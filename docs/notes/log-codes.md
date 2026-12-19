@@ -62,6 +62,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UI-W03` | the mod's row could not be put into the pause menu beside the rows of another mod | another mod or runner (LarpCity) changed the pause list in a way not known, or a game update | `src/dev/ui_research.cpp` |
 | `UI-W04` | the mod's window chosen in the pause menu opened late: the mod's tick did not run in between | the loader (VISE) did not run the mod's tick while the pause menu was open | `src/plugin/plugin_pause_menu.cpp` |
+| `UI-W05` | the mod menu's camera could not be made or the game's camera read: the game's own camera stays | a game update changed the camera calls, or another mod or script holds the camera | `src/styles/kept_styles_menu_stage.cpp` |
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |
 | `UPD-W02` | GitHub's answer had no release tag | GitHub changed its answer or limited the requests | `src/plugin/update_check.cpp` |
 | `UPD-W03` | the update check's thread could not start | Windows refused a new thread | `src/plugin/update_check.cpp` |

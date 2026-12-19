@@ -135,8 +135,10 @@ public:
     // Makes the picture ready for a layered window: every pixel gets `alpha` (premultiplied); `solid` areas 255.
     void finish_alpha(int alpha, const std::vector<RECT>& solid = {});
     // The same with an alpha per column and per row of pixels: each pixel gets the larger of the two (the mod menu's
-    // middle, where the game shows through, dev.2001); `solid` areas 255.
-    void finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y,
+    // middle, where the game shows through, dev.2001); `solid` areas 255. dev.2411 (Nico 2026-12-19: the sides hid the
+    // game): a pixel that differs from `shade` (text, switches, the selected row) stays opaque in proportion, so the
+    // shade itself can be thin and the text still reads.
+    void finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y, COLORREF shade,
                       const std::vector<RECT>& solid);
     // For a window of its own shape (messages, panels): start from a cleared picture (alpha 0 everywhere), paint the
     // colours over the whole box, give each shape its alpha with mask (soft edges; where shapes overlap the larger

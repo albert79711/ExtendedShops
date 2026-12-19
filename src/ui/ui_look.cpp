@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cwctype>
 
 namespace extshops {
@@ -502,9 +503,12 @@ void Canvas::finish_alpha(int alpha, const std::vector<RECT>& solid)
         }
 }
 
-void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y,
+void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y, COLORREF shade,
                           const std::vector<RECT>& solid)
 {
+    // how far a pixel must be from the shade to be fully opaque
+    constexpr int kOpaqueFrom = 72;
+    const int sb = GetBValue(shade), sg = GetGValue(shade), sr = GetRValue(shade);
     flush();
     for (int y = 0; y < h_; ++y)
         for (int x = 0; x < w_; ++x) {
@@ -514,6 +518,10 @@ void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<ui
                 if (x >= r.left && x < r.right && y >= r.top && y < r.bottom)
                     a = 255;
             uint8_t* d = &px_[(static_cast<size_t>(y) * w_ + x) * 4];
+            if (a < 255) {
+                const int off = std::max({std::abs(d[0] - sb), std::abs(d[1] - sg), std::abs(d[2] - sr)});
+                a += (255 - a) * std::min(off, kOpaqueFrom) / kOpaqueFrom;
+            }
             d[0] = static_cast<uint8_t>(d[0] * a / 255);
             d[1] = static_cast<uint8_t>(d[1] * a / 255);
             d[2] = static_cast<uint8_t>(d[2] * a / 255);

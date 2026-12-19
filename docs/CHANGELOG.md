@@ -94,8 +94,17 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
-  <sub><i>Pages in a bar on the left, the game visible in the middle, help for each row at the bottom right, Roboto
-  for all text.</i></sub>
+  <sub><i>Pages in a bar on the left, your character in the middle with the camera held on them, help for each row
+  at the bottom right, Roboto for all text. The sides are see-through. In a car, in water or falling the camera stays
+  where it was.</i></sub>
+  </details>
+- <details><summary>Added turning and zooming the view of your character in the menu</summary>
+  <sub><i>Z / C or the right stick turn the view round your character, Q / E or the right stick move it nearer or
+  further. H or Y / triangle hides the menu for a screenshot.</i></sub>
+  </details>
+- <details><summary>Added Menu shade setting</summary>
+  <sub><i>Settings > Menu shade: light, normal or dark sides. "Slow world while this menu is open" (test, off by
+  default) slows the world around your character.</i></sub>
   </details>
 - <details><summary>Pages regrouped into Start, Settings, Controls, Conversion, Styles, Help</summary>
   <sub><i>Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and Sort &

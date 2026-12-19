@@ -882,6 +882,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     toenail_cam_tick(
         host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
         !g_in_loading);
+    tick_step("mod menu stage");
+    menu_stage_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        !g_in_loading);
     tick_step("hair types");
     warm_hair_types_after_start();
     tick_step("random look");

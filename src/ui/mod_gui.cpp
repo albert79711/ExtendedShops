@@ -504,7 +504,8 @@ void set_mask(uint16_t want)
 }
 
 // kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256 };
+// kHide (dev.2781, Narcissus' hide key): Y / triangle or H hides the menu for a screenshot and shows it again
+enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256, kHide = 512 };
 
 std::atomic<bool> g_typing{false}; // a typing row is being changed: Backspace erases, letters type
 
@@ -551,6 +552,8 @@ unsigned read_buttons(bool* any_pad)
             b |= kB;
         if (w & 0x4000)
             b |= kColumn;
+        if (w & 0x8000)
+            b |= kHide;
         constexpr int kStick = 20000;
         if (st.ly > kStick)
             b |= kUp;
@@ -564,7 +567,9 @@ unsigned read_buttons(bool* any_pad)
             *any_pad = b != 0;
     }
     if (game_in_front()) {
-        const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+        // dev.2551 (test round 12-19: the first Esc did not close the menu): a key pressed and let go between two
+        // reads counts too (the low bit, "pressed since the last call"), so a short tap is never lost
+        const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8001) != 0; };
         if (down(VK_UP))
             b |= kUp;
         if (down(VK_DOWN))
@@ -580,6 +585,8 @@ unsigned read_buttons(bool* any_pad)
             b |= kB;
         if (down(VK_TAB))
             b |= kColumn;
+        if (down('H') && !g_typing.load())
+            b |= kHide;
     }
     return b;
 }
@@ -854,6 +861,23 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         return;
     }
     const GuiRow* row = cursor_row(s);
+    // hidden for a screenshot: Y / H, select or back show the menu again (back does not close it then)
+    if (s.hidden) {
+        if (fire & (kHide | kA | kB)) {
+            s.hidden = false;
+            menu_sound(MenuSound::kBack);
+            ++s.serial;
+            poke();
+        }
+        return;
+    }
+    if ((fire & kHide) && s.see_through && !s.setup && !s.editing) {
+        s.hidden = true;
+        menu_sound(MenuSound::kSelect);
+        ++s.serial;
+        poke();
+        return;
+    }
     if (s.editing) {
         // dev.2001: a choice being changed: left / right change it, A or B ends it (the menu stays open)
         if (!row || row->kind != GuiKind::Choice || (fire & (kA | kB))) {
@@ -943,6 +967,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.notes_open = false;
             g_state.editing = false;
             g_state.in_bar = false;
+            g_state.hidden = false;
             // over the game's pause menu the middle stays covered (its list and hints would show through)
             g_state.see_through = !g_open_without_look.load();
             g_over_pause = !g_state.see_through;
@@ -1067,6 +1092,56 @@ bool gui_shows_window()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_state.open;
+}
+bool gui_shows_game_middle()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.open && g_state.see_through;
+}
+double gui_middle_share()
+{
+    const RECT r = game_client_area();
+    return mod_gui_parts::middle_centre_share(r.right - r.left, r.bottom - r.top);
+}
+GuiStageInput gui_stage_input()
+{
+    GuiStageInput in;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (!g_state.open || !g_state.see_through || g_state.setup)
+            return in;
+    }
+    PadState st{};
+    if (g_raw && g_raw(0, &st) == 0) {
+        constexpr int kDead = 8000;
+        const auto axis = [](int v) {
+            return std::abs(v) < kDead ? 0.0f : static_cast<float>(v - (v > 0 ? kDead : -kDead)) / (32768 - kDead);
+        };
+        in.turn = axis(st.rx);
+        in.zoom = axis(st.ry);
+    }
+    if (game_in_front() && !g_typing.load()) { // letters go into a search field while one is being typed in
+        const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+        in.turn += (down('C') ? 1.0f : 0.0f) - (down('Z') ? 1.0f : 0.0f);
+        in.zoom += (down('Q') ? 1.0f : 0.0f) - (down('E') ? 1.0f : 0.0f);
+    }
+    in.turn = std::clamp(in.turn, -1.0f, 1.0f);
+    in.zoom = std::clamp(in.zoom, -1.0f, 1.0f);
+    return in;
+}
+void gui_set_shade(int level)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_state.shade == level)
+        return;
+    g_state.shade = std::clamp(level, 0, 2);
+    ++g_state.serial;
+    poke();
+}
+double gui_aspect()
+{
+    const RECT r = game_client_area();
+    return r.bottom > r.top ? double(r.right - r.left) / (r.bottom - r.top) : 16.0 / 9.0;
 }
 bool gui_in_setup()
 {

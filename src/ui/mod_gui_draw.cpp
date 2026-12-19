@@ -35,6 +35,7 @@ using namespace look;
 
 struct Keys {
     std::wstring move, change, select, close, column;
+    std::wstring turn, hide; // the character in the middle: turn the view round them, hide the menu (dev.2781)
 };
 
 Keys keys_for(InputDevice d, PadKind p)
@@ -46,14 +47,20 @@ Keys keys_for(InputDevice d, PadKind p)
         k.select = L"Enter";
         k.close = L"Esc";
         k.column = L"Tab";
+        k.turn = L"Z C";
+        k.hide = L"H";
     } else if (p == PadKind::PlayStation) {
         k.select = L"\x2715";
         k.close = L"\x25CB";
         k.column = L"\x25A1";
+        k.turn = L"R";
+        k.hide = L"\x25B3";
     } else {
         k.select = L"A";
         k.close = L"B";
         k.column = L"X";
+        k.turn = L"RS";
+        k.hide = L"Y";
     }
     return k;
 }
@@ -86,8 +93,9 @@ const wchar_t* const kTips[] = {
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
-// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20))
-constexpr COLORREF kShade = RGB(0x0A, 0x09, 0x14);
+// The shade laid over the game around the mod menu's middle (dev.2001, the draft's rgba(10, 9, 20); dev.2411 less
+// violet, Nico: the colours beside the middle were too strong)
+constexpr COLORREF kShade = RGB(0x08, 0x08, 0x0D);
 // Around a popup the game shows through: the mod's ground over it at this alpha (0..255), dark enough to read the card
 constexpr int kGameShowsThroughAlpha = 110;
 
@@ -164,8 +172,9 @@ PageLayout page_layout_for(int W, int H)
     l.help_y = H - u * 104 / 10 - l.help_h;
     l.left_bottom = l.foot_y - u * 3;
     l.right_bottom = l.help_y - u * 2;
-    l.clear_lo = l.left_x + l.left_w + u * 9;
-    l.clear_hi = l.right_x - u * 12;
+    // dev.2552 (Nico 2026-12-19: the gradient on the left was much too short): long soft edges into the middle
+    l.clear_lo = l.left_x + l.left_w + u * 20;
+    l.clear_hi = l.right_x - u * 14;
     return l;
 }
 
@@ -649,10 +658,14 @@ void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* pa
     } else if (s.in_bar) {
         items = {{k.move, L"PAGE"}, {k.select, L"OPEN"}, {k.close, s.setup ? L"DONE" : L"BACK"}};
     } else {
+        if (s.see_through && !s.setup && !(page && page->popup)) {
+            items.push_back({k.turn, L"TURN"});
+            items.push_back({k.hide, L"HIDE"});
+        }
         if (has_button_row(s, s.page))
-            items = {{k.change, L"MOVE"}}; // the buttons stand side by side
+            items.push_back({k.change, L"MOVE"}); // the buttons stand side by side
         else
-            items = {{k.move + k.change, L"MOVE"}};
+            items.push_back({k.move + k.change, L"MOVE"});
         items.push_back({k.select, L"SELECT"});
         items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
     }
@@ -984,6 +997,12 @@ void draw_info(Canvas& c, const State& s, const Layout& l)
 
 int tip_index() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
 
+double middle_centre_share(int W, int H)
+{
+    const PageLayout l = page_layout_for(std::max(640, W), std::max(360, H));
+    return (l.clear_lo + l.clear_hi) / 2.0 / l.W;
+}
+
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
@@ -1004,24 +1023,35 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.row_h);
 }
 
-// How much of the shade stays over the game, per column of pixels: nearly all of it under the bar and the columns,
-// none in the middle, a soft edge between (the draft's gradient)
-std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l)
+// How much of the shade stays over the game, per column of pixels: most of it under the bar, less under the columns,
+// none in the middle, a soft edge between. dev.2411 (Nico 2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
+// columns let the game through; their text stays readable because finish_alpha keeps drawn pixels opaque.
+// dev.2781 (Narcissus' vignette strength): Settings > Menu shade picks light, normal or dark
+constexpr double kBarShades[] = {0.70, 0.80, 0.88}, kColumnShades[] = {0.40, 0.58, 0.75};
+std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l, int shade)
 {
+    const double kBarShade = kBarShades[std::clamp(shade, 0, 2)], kColumnShade = kColumnShades[std::clamp(shade, 0, 2)];
     std::vector<uint8_t> a(l.W);
-    const int u = l.u, left_end = l.left_x + l.left_w + u * 3, right_start = l.right_x - u * 3;
+    const int u = l.u, left_end = l.left_x + l.left_w, right_start = l.right_x - u * 2;
+    // a smooth step from the column's shade at `from` to nothing at `to`
+    const auto fade = [kColumnShade](int x, int from, int to) {
+        const double t = to == from ? 1.0 : std::clamp(double(x - from) / (to - from), 0.0, 1.0);
+        return kColumnShade * (1.0 - t * t * (3.0 - 2.0 * t));
+    };
     for (int x = 0; x < l.W; ++x) {
         double v;
-        if (x < left_end)
-            v = 0.95 - 0.04 * x / std::max(1, left_end);
+        if (x < l.bar_w)
+            v = kBarShade;
+        else if (x < left_end)
+            v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
         else if (x < l.clear_lo)
-            v = 0.91 * (l.clear_lo - x) / std::max(1, l.clear_lo - left_end);
+            v = fade(x, left_end, l.clear_lo);
         else if (x < l.clear_hi)
             v = 0.0;
         else if (x < right_start)
-            v = 0.91 * (x - l.clear_hi) / std::max(1, right_start - l.clear_hi);
+            v = fade(x, right_start, l.clear_hi);
         else
-            v = 0.93;
+            v = kColumnShade;
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);
     }
     return a;
@@ -1033,7 +1063,7 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
     std::vector<uint8_t> a(l.H);
     for (int y = 0; y < l.H; ++y) {
         const double t = static_cast<double>(y) / std::max(1, l.H);
-        const double v = t < 0.16 ? 0.4 * (0.16 - t) / 0.16 : t > 0.84 ? 0.55 * (t - 0.84) / 0.16 : 0.0;
+        const double v = t < 0.14 ? 0.3 * (0.14 - t) / 0.14 : t > 0.86 ? 0.45 * (t - 0.86) / 0.14 : 0.0;
         a[y] = static_cast<uint8_t>(v * 255 + 0.5);
     }
     return a;
@@ -1089,11 +1119,13 @@ void render(const State& s, Drawing& out)
         // Opaque: the window opens from the game's pause menu, whose side bar and button hints stay drawn under it and
         // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16). dev.2001: a page leaves its
         // middle to the game once the pause menu is gone (see_through), the info window over it stays whole.
-        if (see_through) {
+        if (s.hidden) {
+            c.finish_alpha(0); // hidden for a screenshot: only the game shows
+        } else if (see_through) {
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
             c.finish_alpha(kGameShowsThroughAlpha, solid);
         } else if (pl.W && s.see_through && !s.info_open) {
-            c.finish_alpha(middle_alpha_by_x(pl), middle_alpha_by_y(pl), {});
+            c.finish_alpha(middle_alpha_by_x(pl, s.shade), middle_alpha_by_y(pl), kShade, {});
         } else {
             c.finish_alpha(255);
         }

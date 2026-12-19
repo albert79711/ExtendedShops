@@ -102,7 +102,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             g_tattoo_hair_lucia,
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
-            s.developer && g_play_as_beside_modmee};
+            s.developer && g_play_as_beside_modmee,
+            s.menu_slow_world};
 }
 
 namespace {

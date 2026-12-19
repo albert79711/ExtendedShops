@@ -139,5 +139,19 @@ void gui_set_side(GuiSide side);
 // the window gets its own pause look (Nico 2026-12-18: the pause menu closes when the mod menu opens from it)
 void gui_left_pause_menu();
 bool gui_over_pause_menu(); // opened over the pause menu and it is still there
+// Any thread: the window is open and its middle shows the game (not over the pause menu): the character is put there
+bool gui_shows_game_middle();
+// Where the middle the game shows through lies, as a share of the game's width (0.5 = the screen's middle), and the
+// game's width / height
+double gui_middle_share();
+double gui_aspect();
+// Any thread, while the middle shows the game: how the player turns the view round the character and moves it
+// nearer (each -1 .. 1, this frame): Z / C and Q / E, or the right stick
+struct GuiStageInput {
+    float turn = 0, zoom = 0;
+};
+GuiStageInput gui_stage_input();
+// How dark the sides of the menu are: 0 light, 1 normal, 2 dark
+void gui_set_shade(int level);
 
 } // namespace extshops
