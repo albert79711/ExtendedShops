@@ -45,6 +45,7 @@ constexpr uint32_t kEyesCategory = 0xEA24B45Eu;
 // a head's category: the leads' and story characters' (docs/notes/dressing.md), other people's
 constexpr uint32_t kLeadHeadCategory = 0x378AD10Cu, kHeadCategory = 0xF87BA513u;
 constexpr uint32_t kHandsCategory = 0x3817131Du, kFeetCategory = 0x44925BFDu; // hands = torso and arms, feet = legs
+constexpr double kQuickDressSeconds = 0.5; // a pick or the way back: dressed this long after it is asked for
 constexpr uint64_t kSettleMs = 1500; // the look is on for this long before the controls are written (probe rounds)
 constexpr const char* kNoticeKey = "play_as";
 constexpr const char* kSaveName = "ExtendedShops.play_as"; // the name of the mod's blob in the story saves
@@ -361,12 +362,25 @@ void write_size(EntityHandle ped, float size)
     log("play as: height factor %.3f written to %zu places of the lead", size + 1.0f, written);
 }
 
-void ask_for_dressing(const char* why)
+// The lead's own controls, and every control only the character set back at nothing: a body of the character has
+// controls the lead's own does not list (Cal: 188 against Jason's 175), and they kept Cal's values after the way back
+// (Nico 2026-12-19: Jason's cap stayed bigger).
+std::vector<BodyControl> own_controls_back(const Played& p)
+{
+    std::vector<BodyControl> back = p.own_controls;
+    for (const BodyControl& c : p.controls)
+        if (std::none_of(back.begin(), back.end(), [&](const BodyControl& o) { return o.hash == c.hash; }))
+            back.push_back({c.hash, 0.0f});
+    return back;
+}
+
+void ask_for_dressing(const char* why, bool after_a_load = false)
 {
     g_dress_why = why;
     g_after_load = true;
     g_state = Dress::Settling;
-    g_waited = 0.0;
+    // after a load the game dresses the lead from the inventory first; else the look changes at the next quiet moment
+    g_waited = after_a_load ? 0.0 : kSettleSeconds - kQuickDressSeconds;
     g_retries_left = kMaxRetries;
 }
 
@@ -380,7 +394,7 @@ void settle_look(EntityHandle ped, uint32_t model)
     Played& p = it->second;
     if (p.leaving) {
         if (!p.own_controls.empty())
-            set_ped_body_controls(ped, p.own_controls);
+            set_ped_body_controls(ped, own_controls_back(p));
         if (p.has_size)
             write_size(ped, p.own_size);
         copies_set_lead_body(0, 0);
@@ -529,7 +543,7 @@ void take_pick(uint32_t model, uint64_t character, bool loading)
     g_aliases_changed = true;
     mark_lead_body(model, g_played[model]);
     if (!loading)
-        ask_for_dressing("play as: a save was loaded");
+        ask_for_dressing("play as: a save was loaded", true);
 }
 
 // A story save was loaded (or this copy of the mod starts): each lead plays as the save says. A save of a build before
