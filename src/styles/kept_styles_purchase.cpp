@@ -185,6 +185,14 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
 // For the other units: the kits of the game beard the player wears (the studio takes it off with the hair).
 std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(StyleGroup::FacialHair); }
 
+// The mod's own dressing books the inventory like the game's: a look applied a moment after a game beard was bought
+// took the beard's count again, its kit worn as an NPC style instead (round 24, 06:32:41.418, D34B1C10 -> 24ADB8C0).
+void hide_worn_game_beard_kits_for_own_dressing()
+{
+    worn_game_kits_of_kind(StyleGroup::FacialHair, true);
+    note_game_dresses_from_look();
+}
+
 // The shop builds a look for every tile of a list once and puts it on its ped again when the player comes back to the
 // tile; 64 were too few to know them all (a tab has more tiles).
 constexpr size_t kFilledLooksKept = 512;
@@ -284,6 +292,7 @@ bool finish_renewal()
     if (!outfit_request_loaded(r.request) && GetTickCount64() - r.tile.since_ms < kGiveUpMs)
         return true;
     const bool was = g_dressing.exchange(true);
+    hide_worn_game_beard_kits_for_own_dressing();
     const bool ok = apply_outfit_request(r.ped, r.request);
     g_dressing = was;
     log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,

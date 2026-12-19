@@ -1046,6 +1046,7 @@ void poll_dressing(double dt)
         g_dressing = true;
         for (uint32_t kit : g_renew_now)
             take_style_off_ped(g_dress_ped, kit);
+        hide_worn_game_beard_kits_for_own_dressing();
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         g_dressing = false;
         if (g_dress_quiet) {

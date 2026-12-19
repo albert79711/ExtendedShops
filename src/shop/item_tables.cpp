@@ -108,10 +108,32 @@ constexpr uint32_t kUiName = 0x73186832u;
 constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
-// A grill tile has two lines: the set ("Partial Grill Set") and what it is made of ("Gold Canine Panels"). A grill of
-// the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
-// line must fit the grill). An own colour shows the set of the game grill it is made from and its own name below; an
-// NPC grill has its name and no second line.
+// A grill tile has two lines: the set ("Full Grill Set") and what it is made of ("Gold & Diamond Bejeweled"). A grill
+// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
+// line must fit the grill). The second line shows only texts of the game's own (a name of the mod's stayed empty
+// there, round 24): a grill of the mod has its name on top and its set below. An own colour takes the set of the
+// game grill it is made from; an NPC grill whose model is a full set (docs/styles/style_rigs.csv, "..._full") takes
+// "Full Grill Set" (Nico 2026-12-19: a fitting line instead of none), one whose model is not known has no line.
+constexpr uint32_t kFullSetNpcGrills[] = {0x0CB5BAEBu, 0x11E6C54Du, 0x24F6E337u, 0x3B367C8Fu, 0x5E8B3D38u,
+                                          0x8BD687E8u, 0x9CB0EAB2u, 0xC9C7686Du, 0xD1ED592Eu, 0xEAD5F724u}; // sorted
+constexpr uint32_t kFullSetGameGrills[] = {0x3FC7A60Fu, 0xE267091Fu, 0x14A3ED98u, 0x27DAF62Eu};
+
+// The first line of a game grill's tile (its set), 0 when the table has no such entry.
+uint32_t set_title_of_game_grill(const uint8_t* arr, size_t n, uint32_t item)
+{
+    const uint8_t* from = find_entry(arr, n, 0x30, item);
+    if (!from)
+        return 0;
+    const auto* labels = *reinterpret_cast<const UiLabel* const*>(from + 0x10);
+    const uint16_t theirs = *reinterpret_cast<const uint16_t*>(from + 0x18);
+    if (!labels || !theirs || theirs > 8 || !readable(labels, theirs * sizeof(UiLabel)))
+        return 0;
+    for (uint16_t i = 0; i < theirs; ++i)
+        if (labels[i].type == kUiTitle && labels[i].values && labels[i].count && readable(labels[i].values, 4))
+            return labels[i].values[0];
+    return 0;
+}
+
 void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLabel* own, uint32_t* values,
                                 uint16_t count)
 {
@@ -123,22 +145,15 @@ void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLa
         return;
     uint32_t set_title = 0;
     if (colour)
-        if (const uint8_t* from = find_entry(arr, n, 0x30, colour->source)) {
-            const auto* labels = *reinterpret_cast<const UiLabel* const*>(from + 0x10);
-            const uint16_t theirs = *reinterpret_cast<const uint16_t*>(from + 0x18);
-            if (labels && theirs && theirs <= 8 && readable(labels, theirs * sizeof(UiLabel)))
-                for (uint16_t i = 0; i < theirs; ++i)
-                    if (labels[i].type == kUiTitle && labels[i].values && labels[i].count &&
-                        readable(labels[i].values, 4))
-                        set_title = labels[i].values[0];
-        }
+        set_title = set_title_of_game_grill(arr, n, colour->source);
+    else if (std::binary_search(std::begin(kFullSetNpcGrills), std::end(kFullSetNpcGrills), key))
+        for (uint32_t game : kFullSetGameGrills)
+            if (!set_title)
+                set_title = set_title_of_game_grill(arr, n, game);
     for (uint16_t i = 0; i < count; ++i) {
-        if (own[i].type == kUiTitle && set_title)
-            values[i] = set_title;
-        else if (own[i].type == kUiName)
-            values[i] = set_title ? name_label_of(key) : kEmptyPromptLabel;
-        else
+        if (own[i].type != kUiName)
             continue;
+        values[i] = set_title ? set_title : kEmptyPromptLabel;
         own[i].values = &values[i];
         own[i].count = own[i].capacity = 1;
     }

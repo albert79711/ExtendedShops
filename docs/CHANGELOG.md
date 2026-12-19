@@ -124,7 +124,7 @@ Restart needed: yes
 - Fixed putting on an owned NPC piercing or grill taking the other owned one of its slot out of the save
 - Fixed the character's own eyebrows and lashes missing after buying and removing a brow or lash style at the barber
 - Fixed the Remove Makeup prompt disappearing from a worn make-up tile after a purchase
-- Grillz added by the mod no longer all read "Gold & Pink Bejeweled": a recoloured grill shows its set and its colour, an NPC grill just its name
+- Grillz added by the mod no longer all read "Gold & Pink Bejeweled": every grill shows its own name and its set
 - Remove Mod Piercings and Remove Mod Grillz now only take off what you wear; pieces you own stay owned and can be put on again with EQUIP
 - Fixed some beards from the game's own list (such as Pencil Mustache or Half Horseshoe Mustache) being paid for but not applied
 - Fixed the character's own lashes flickering off and on after a barber visit
