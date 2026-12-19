@@ -12,6 +12,9 @@
 
 #include "game/played_body.hpp"
 
+#include <algorithm>
+#include <cctype>
+
 namespace es_plugin {
 
 namespace {
@@ -23,6 +26,59 @@ uint64_t g_pick_model = 0;
 std::string g_pick_name;
 
 void start_pick() { extshops::play_as_pick(g_pick_model, g_pick_name); }
+
+// The search row (Nico 2026-12-19: a search field for the long list): capitals, "" shows everyone
+std::string g_search;
+
+// A name matches when one of its words starts with the search ("CAL" finds "Cal" and "Cal Brother In Law")
+bool matches_search(const std::string& name)
+{
+    if (g_search.empty())
+        return true;
+    for (size_t at = 0; at < name.size();
+         at = name.find(' ', at) == std::string::npos ? name.size() : name.find(' ', at) + 1) {
+        size_t i = 0;
+        while (i < g_search.size() && at + i < name.size() &&
+               std::toupper(static_cast<unsigned char>(name[at + i])) == g_search[i])
+            ++i;
+        if (i == g_search.size())
+            return true;
+    }
+    return false;
+}
+
+// Left / right on the search row (a controller has no letters): the next or the previous first letter of the names
+// listed, then "" (everyone) again
+void step_search_letter(const std::vector<extshops::PlayAsPerson>& people, int dir)
+{
+    std::string letters;
+    for (const extshops::PlayAsPerson& p : people)
+        if (!p.name.empty() && p.met) {
+            const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(p.name[0])));
+            if (letters.find(c) == std::string::npos)
+                letters += c;
+        }
+    std::sort(letters.begin(), letters.end());
+    if (letters.empty())
+        return;
+    const size_t now = g_search.empty() ? std::string::npos : letters.find(g_search[0]);
+    if (now == std::string::npos)
+        g_search = dir > 0 ? letters.substr(0, 1) : letters.substr(letters.size() - 1);
+    else if ((dir > 0 && now + 1 >= letters.size()) || (dir < 0 && now == 0))
+        g_search.clear();
+    else
+        g_search = letters.substr(dir > 0 ? now + 1 : now - 1, 1);
+}
+
+void type_into_search(const std::string& key)
+{
+    if (key == "\b") {
+        if (!g_search.empty())
+            g_search.pop_back();
+    } else if (g_search.size() < 24) {
+        g_search += key;
+    }
+}
 
 uint32_t g_stop_model = 0;
 void stop_playing_as() { extshops::play_as_stop(g_stop_model); }
@@ -64,9 +120,23 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
                         : "Back to " + own + "'s own face and body. The menu closes, the look changes a moment later.");
     self.value = playing.empty() ? "yourself" : "back to yourself";
     page.rows.push_back(std::move(self));
+    extshops::GuiRow search;
+    search.kind = extshops::GuiKind::Choice;
+    search.id = "play_as_search";
+    search.label = "Search";
+    search.value = g_search.empty() ? "Everyone" : g_search;
+    search.typing = true;
+    search.help = "Select it, then type a name on the keyboard (Backspace erases) or pick a first letter with left / "
+                  "right on the controller. Select or Back again ends the search.";
+    page.rows.push_back(std::move(search));
     const uint64_t picking = extshops::play_as_picking();
+    size_t shown = 0;
     for (size_t i = 0; i < people.size(); ++i) {
         const extshops::PlayAsPerson& p = people[i];
+        // the search finds met people by name; the ones not met have none to find
+        if (!g_search.empty() && (!p.met || !matches_search(p.name)))
+            continue;
+        ++shown;
         if (!p.met) {
             page.rows.push_back(focus_info("? ? ?", "not met yet",
                                            "Meet this person in the game first: the list grows as you meet people."));
@@ -80,6 +150,9 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
         r.value = picking == p.model ? "getting ready ..." : p.name == playing ? "playing now" : "";
         page.rows.push_back(std::move(r));
     }
+    if (!shown && !g_search.empty())
+        page.rows.push_back(focus_info("No one you met is called \"" + g_search + "\"", "",
+                                       "Change the search, or clear it with Backspace or left / right."));
 }
 
 void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
@@ -149,6 +222,13 @@ bool play_as_page_do(const extshops::GuiInput& in)
         return true;
     }
     const extshops::Lead lead = played_lead();
+    if (id == "play_as_search") {
+        if (in.dir == extshops::kGuiTyped)
+            type_into_search(in.text);
+        else if (in.dir != 0)
+            step_search_letter(people_for(lead), in.dir);
+        return true;
+    }
     if (id == "play_as_self") {
         g_stop_model = extshops::model_of(lead);
         if (!g_stop_model || extshops::play_as_name(g_stop_model).empty())

@@ -12,7 +12,7 @@
 //
 // Controller and keyboard, keys shown for the device in use: up / down move in a column, left / right change the
 // column, A / cross or Enter flips a switch, presses a button or starts changing a choice (then left / right change
-// it, A or B ends that), LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window
+// it, A or B ends that; a search row also takes typed letters), LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window
 // is open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
 // are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
 //
@@ -58,6 +58,9 @@ struct GuiRow {
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
     bool focus = false;         // Info: the cursor stops on it although there is nothing to change (its help shows)
     bool headline = false;      // Text: one large line in the accent colour ("Update available!")
+    // Choice (dev.2592, Nico 2026-12-19: a search field): while it is changed, typed letters and digits come as
+    // {id, kGuiTyped, "K"} and Backspace as {id, kGuiTyped, "\b"}; left / right still change it, A / B / Enter end it
+    bool typing = false;
 };
 
 struct GuiPage {
@@ -89,9 +92,12 @@ struct GuiSide {
     bool operator==(const GuiSide&) const = default;
 };
 
+constexpr int kGuiTyped = 2; // GuiInput::dir of a key typed into a typing row
+
 struct GuiInput {
     std::string id;
-    int dir = 0; // 0 select (A / Enter), -1 left, +1 right
+    int dir = 0;        // 0 select (A / Enter), -1 left, +1 right, kGuiTyped a typed key (in `text`)
+    std::string text{}; // kGuiTyped: the letter or digit (capital), "\b" for Backspace
 };
 
 void gui_start(void (*log)(const std::string&));

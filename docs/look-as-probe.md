@@ -63,7 +63,8 @@ The feature rests while Modmee is loaded. On a test machine that has Modmee, `[D
 
 `[Developer] play_as_page=1` shows the PLAY AS page in the mod menu (after Start; read at game start or hot reload,
 works without `developer=1`). It lists the played lead first, then the characters of the lead's body (met ones by
-name, the others as "? ? ?"), and on the right what changes, with the switch `play_as_body`. Picking a character
+name, the others as "? ? ?"; a Search row filters the met ones: typed letters on the keyboard, first letters
+with left / right on a controller), and on the right what changes, with the switch `play_as_body`. Picking a character
 closes the menu; once no dressing, shop menu or test ped is busy, `styles/kept_styles_play_as_pick.cpp` spawns that
 character hidden under the lead, reads its look 4 s later (up to four tries, 2 s apart) through the same
 `play_as_keep` as `look_as_keep.request`, and deletes it. The lead's own row gives the lead its own face and body

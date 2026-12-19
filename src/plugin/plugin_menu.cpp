@@ -8,6 +8,7 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "game/play_stats.hpp"
+#include "game/played_body.hpp"
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
 #include "shop/style_pictures.hpp"
@@ -546,16 +547,24 @@ extshops::GuiPage face_popup_page()
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;
     const std::string name = extshops::face_sets_name(g_face_popup);
-    headline.label = name.empty() ? "New face found" : "New face found: " + name;
+    const std::string lead = extshops::face_sets_lead_name();
+    // the face of a character the player plays as through this mod (no other mod gave it)
+    const extshops::Lead lead_id = lead == "Jason"   ? extshops::Lead::Jason
+                                   : lead == "Lucia" ? extshops::Lead::Lucia
+                                                     : extshops::Lead::None;
+    const bool played = !name.empty() && extshops::play_as_name(extshops::model_of(lead_id)) == name;
+    headline.label = played         ? "Your styles on " + name + "'s face"
+                     : name.empty() ? "A new face"
+                                    : "A new face: " + name;
     page.rows.push_back(headline);
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
     // Nico 12-17: say which face it is (the name the other mod gave it, else its head kit) and on whom
-    const std::string lead = extshops::face_sets_lead_name();
     char kit[16];
     std::snprintf(kit, sizeof kit, "%08X", g_face_popup);
-    t.label = (name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
-                            : "Another mod gave " + lead + " the face of " + name) +
+    t.label = (played         ? lead + " plays as " + name
+               : name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
+                              : "Another mod gave " + lead + " the face of " + name) +
               ". NPC hairstyles, beards and piercings are fitted to " + lead +
               "'s own face, so on this one they can sit a little off. The mod can fit them to this face in the "
               "background while you play.";
