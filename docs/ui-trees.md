@@ -48,7 +48,9 @@ upwards off the screen (the row sits at the bottom of the product panel): the vi
 `CONTENT_MODE_RAW`. `64` lets up and down go to the tile below: the row's navigable behaviour has only
 `NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT`, the game's grid `NAV_FLAGS_WRAPPING_Y` (written over it in place). `128` gives
 the description and counter grid above the row (`GRD_Description_And_Counter_Container`) the grid's width, so the
-counter sits above the grid's right edge instead of the row's. `255` does all. `[Developer] tile_grid_height` sets
+counter sits above the grid's right edge instead of the row's. `256` renames the row's `hScrollBarVisibility` to `vScrollBarVisibility` (same length and text, hash
+`AAE66720`) instead of part `1`: without it the viewer did not scroll down, and the barber's list stopped at 19 of 51
+(round 12, 4 columns). `511` does all (part `1` is then left out); a session that already ran part `1` needs a restart. `[Developer] tile_grid_height` sets
 the height (0 = 708, three rows; 472 showed two). With `63` (1.2.2-dev.4018) the grid showed in all three shops, 3 x 2,
 but down went to the next tile and the counter stayed at the row's right edge. Up and down also switch a tile's
 variants (hair variants, the game's own variant groups), so `191` (all but `64`) is the set to test first. With `31`

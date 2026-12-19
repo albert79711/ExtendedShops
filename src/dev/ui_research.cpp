@@ -862,7 +862,8 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter (or-ed, 255 = all).
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
+// kGridDownScroll (or-ed, 511 = all; kGridDownScroll takes the leaf kGridSideScroll would change).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -872,7 +873,9 @@ constexpr int kGridStretch = 16;
 constexpr int kGridHeight = 32;
 constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
-constexpr int kGridDefaultHeight = 708; // three rows of tiles: 472 showed two (236 each with padding)
+constexpr int kGridDownScroll = 256;
+constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
+constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
@@ -1236,7 +1239,16 @@ void tile_row_before_parse(void* element)
         const void* const bar = child_called(scroll_params, "hScrollBarVisibility");
         const void* const max_width = child_called(child_called(scroll, "LayoutParams"), "maxWidth");
         std::string done;
-        if (parts & kGridSideScroll) {
+        // round 12: with 4 columns the barber's list stopped at 19 of 51: the viewer had no vScrollBarVisibility (the
+        // game's grid has SCROLLBAR_VISIBILITY_AUTO), so it never scrolled down and the panel made no tiles past the
+        // first rows. The row's hScrollBarVisibility (same length, same text) becomes it; sideways scrolling stays on
+        // then, which the fixed width should make harmless.
+        if (parts & kGridDownScroll)
+            done += std::string(", down scroll ") +
+                    (rename_leaf(bar, "hScrollBarVisibility", "vScrollBarVisibility", kDownScrollBarHash)
+                         ? "on"
+                         : (child_called(scroll_params, "vScrollBarVisibility") ? "on already" : "NOT changed"));
+        if ((parts & kGridSideScroll) && !(parts & kGridDownScroll)) {
             const bool off = bar ? make_no_side_scroll_leaf(bar, leaf_value_name(max_width))
                                  : child_called(scroll_params, kNoSideScroll) != nullptr;
             done += std::string(", side scroll ") + (off ? "off" : "NOT changed");

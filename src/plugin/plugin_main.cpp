@@ -1035,7 +1035,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
     extshops::tile_row_configure(
         trees,
-        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 255)
+        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 511)
                     : 0,
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())),
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str())));
