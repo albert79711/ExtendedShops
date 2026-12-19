@@ -36,14 +36,23 @@ scroll bar) `> SP_List` (`rage__fwuiVirtualizingStackPanel`, horizontal). The ga
 items (`shop_controller_menu.ItemSource`) in a `rage__fwuiVirtualizingWrapPanel` with a vertical scroll bar.
 
 With `developer=1` the row's elements are also written raw (all 0x60 bytes each, numbers are no text leaves) under
-`# ... tile row SV_List raw`, and `ui.log` gets `dev: tile row found`. With `[Developer] tile_grid_test=1` the row's
-panel and its parameters get the wrap panel's type names and the scroll bar the vertical one, before the game reads
-the tree; the line then ends with `grid test: panel wrap, parameters wrap, scroll bar vertical` (or `NOT changed` for
-a part that was not found). The names point at copies on the process heap that are never freed (the menu source stays loaded and is read again at each visit, also after a hot reload); the game's shared strings are never written. Once changed, the row stays a grid until the game restarts, also with `tile_grid_test=0`.
+`# ... tile row SV_List raw`, and `ui.log` gets `dev: tile row found`. `[Developer] tile_grid_test` changes the row
+before the game reads the tree, in parts that can be tried one by one (add them up): `1` turns the row's sideways
+scrolling off, `2` gives the panel the wrap panel's type, `4` gives its parameters the wrap parameters' type, `7` does
+all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
+`NOT changed` for a part that was not found). The names point at copies on the process heap that are never freed (the
+menu source stays loaded and is read again at each visit, also after a hot reload); the game's shared strings are
+never written. Once changed, the row keeps the change until the game restarts, also with `tile_grid_test=0`.
 The menu is read at every shop visit, so the switch takes effect at the next visit.
 
-**Known crash (1.2.2-dev.2261):** with `tile_grid_test=1` the game stopped (breakpoint exception) 4 ms after the
-change, inside the layout parse. Elements are matched by a hash of their name at `+0x20` (case-sensitive joaat), not
-by the name text, so changed texts alone do not make a consistent tree. Do not switch the test on until the
-attribute records (now written raw under each element, `attrs @...`) show where a type's hash is kept. The game's
-own full-list grid is written the same way under `# game's full-list grid SV_List raw` for comparison.
+**Crash of 1.2.2-dev.2261 and the fix:** the first test only changed the panel and stopped the game (breakpoint
+exception) inside the layout parse. The attribute records (`attrs @...`, 24 bytes: name, value, kind in the low byte
+of the third word: 2 a decimal number, 3 yes/no) carry no hash, so the type comes from its text; elements are matched
+by a hash of their name at `+0x20` (case-sensitive joaat). The likely cause: the row's scroll viewer scrolls sideways (it
+leaves `scrollHorizontally` out, which means on), and a panel that wraps sideways has no width to wrap at inside it.
+The game's own grid sets `scrollHorizontally` 0, so part `1` turns the row's only scroll parameter
+(`hScrollBarVisibility`) into that yes/no leaf (name, hash `454894AE`, flags, one `value` of kind 3 whose name is the
+game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all parts still stopped the game the same
+way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels, 0 = the
+game's 1432) sets the row's `maxWidth`, which decides how many columns fit. The `ui.log` line then also
+says `width N`.

@@ -667,26 +667,37 @@ bool log_crash_seen() { return g_crash_seen.load(); }
 
 namespace {
 
-// Windows calls this when the game crashes (no handler took the exception): the crash goes into ExtendedShops.log
-// and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
-// "exception C0000005 at GTA6.exe+0x1234"
-std::string crash_place(const EXCEPTION_RECORD& record)
+// "GTA6.exe+0x1234", or the bare address when no module holds it
+std::string code_place(const void* at)
 {
-    const void* at = record.ExceptionAddress;
     HMODULE module = nullptr;
-    char name[MAX_PATH] = "?";
-    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           static_cast<LPCSTR>(at), &module) &&
-        module) {
-        char path[MAX_PATH] = {};
-        GetModuleFileNameA(module, path, MAX_PATH);
-        const char* slash = std::strrchr(path, '\\');
-        std::snprintf(name, sizeof name, "%s", slash ? slash + 1 : path);
-    }
     char where[400];
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCSTR>(at), &module) ||
+        !module) {
+        std::snprintf(where, sizeof where, "0x%llX (no module)",
+                      static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(at)));
+        return where;
+    }
+    char path[MAX_PATH] = {};
+    GetModuleFileNameA(module, path, MAX_PATH);
+    const char* slash = std::strrchr(path, '\\');
     std::snprintf(
-        where, sizeof where, "exception %08lX at %s+0x%llX", static_cast<unsigned long>(record.ExceptionCode), name,
+        where, sizeof where, "%s+0x%llX", slash ? slash + 1 : path,
         static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)));
+    return where;
+}
+
+// "exception C0000005 at GTA6.exe+0x1234"; where a raised exception names an address that is no code (a breakpoint
+// raised by another program's handler named the process id there), the thread's instruction pointer follows
+std::string crash_place(const EXCEPTION_POINTERS& e)
+{
+    char code[32];
+    std::snprintf(code, sizeof code, "exception %08lX at ",
+                  static_cast<unsigned long>(e.ExceptionRecord->ExceptionCode));
+    std::string where = code + code_place(e.ExceptionRecord->ExceptionAddress);
+    if (e.ContextRecord && reinterpret_cast<const void*>(e.ContextRecord->Rip) != e.ExceptionRecord->ExceptionAddress)
+        where += ", rip " + code_place(reinterpret_cast<const void*>(e.ContextRecord->Rip));
     return where;
 }
 
@@ -696,7 +707,7 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
 {
     g_crash_seen.store(true);
     if (e && e->ExceptionRecord) {
-        const std::string where = crash_place(*e->ExceptionRecord);
+        const std::string where = crash_place(*e);
         const std::string last_call = last_game_call_text(GetCurrentThreadId());
         if (TryEnterCriticalSection(&g_lock.cs)) {
             if (g_open) {
