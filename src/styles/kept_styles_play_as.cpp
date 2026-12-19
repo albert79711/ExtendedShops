@@ -472,6 +472,15 @@ void mark_lead_body(uint32_t model, Played& p)
         if (!p.pairs.empty())
             remember(model, p);
     }
+    if (!g_look_drawn && !p.leaving) {
+        // The dressing waits for the character's kits (character_kits_ready): the lead keeps its own look whole.
+        // With the aliases on, the kits already in the store drew the character and the rest the lead, and the big
+        // body's marker sized the lead's own kits: Lucia as Raina stood without head, skin and arms after a
+        // character switch (round 25, 2026-12-19 23:19:15, 2 of 5 kits not there yet).
+        copies_set_lead_aliases({}, false, 0);
+        copies_set_lead_body(0, 0);
+        return;
+    }
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)

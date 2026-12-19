@@ -17,6 +17,7 @@
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
+#include "dev/item_kit_probe.hpp"
 #include "dev/sound_probe.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
@@ -42,7 +43,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4028";
+constexpr const char* kVersion = "1.2.2-dev.4030";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -757,6 +758,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::menu_sound_tick(g_dir, dt);
     extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
+    extshops::item_kit_probe_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
@@ -1118,6 +1120,7 @@ void configure_body_fit_and_converter()
         extshops::body_fit_open_early();
     extshops::game_dump_configure(g_image_base, g_dir, &log_dev);
     extshops::store_trace_configure(g_image_base, g_dir, &log_dev);
+    extshops::item_kit_probe_configure(&log_dev);
     extshops::convert_configure(converter, g_ini, g_image_base, &log_convert);
 }
 
