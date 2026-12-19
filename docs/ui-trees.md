@@ -44,7 +44,8 @@ becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, on
 (`HALIGN_STRETCH`, its text buffer swapped with the row's scroll bar container, which has it; fixed width alone left
 one column in 1.2.2-dev.3501), `32` gives the viewer a fixed height so a long list scrolls instead of growing
 upwards off the screen (the row sits at the bottom of the product panel): the viewer has no height leaf, so its
-`verticalAlignment` leaf trades contents with the scroll bar container's `height` leaf, and `heightContentMode` becomes
+scroll bar container's `height` leaf is moved (relinked) under it (trading contents with the viewer's
+`verticalAlignment` leaf instead stopped the game at the next shop visit, 1.2.2-dev.4026), and `heightContentMode` becomes
 `CONTENT_MODE_RAW`. `64` lets up and down go to the tile below: the row's navigable behaviour has only
 `NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT`, the game's grid `NAV_FLAGS_WRAPPING_Y` (written over it in place). `128` gives
 the description and counter grid above the row (`GRD_Description_And_Counter_Container`) the grid's width, so the
