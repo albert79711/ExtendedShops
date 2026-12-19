@@ -197,6 +197,10 @@ Restart needed: yes
     faces.</i></sub>
     </details>
   - Fixed the fitted files' folders growing with every run
+  - <details><summary>Fixed parts of the look vanishing when converted styles are off</summary>
+    <sub><i>After the crash guard turned converted styles off, a fitted style still in the look or the save was not
+    drawn at all; it is now drawn as the game has it.</i></sub>
+    </details>
 - **Other mods**
   - Fixed the ExtendedShops row missing from LarpCity's pause menu
   - <details><summary>Fixed bought styles coming off</summary>

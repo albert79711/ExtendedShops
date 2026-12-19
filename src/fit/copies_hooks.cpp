@@ -86,7 +86,7 @@ thread_local int t_look_rig = -1;       // its rig, read at the kit objects unti
 
 struct Counts {
     std::atomic<uint32_t> asset{0}, data{0}, lods{0}, own_answers{0}, own_made{0}, female{0}, male{0}, list{0},
-        items{0}, no_list{0};
+        items{0}, no_list{0}, plain{0};
 };
 Counts g_counts;
 
@@ -215,6 +215,32 @@ bool read_record(const uint8_t* at, size_t size, void* out)
 {
     SIZE_T got = 0;
     return at && ReadProcessMemory(GetCurrentProcess(), at, out, size, &got) && got == size;
+}
+
+// A game record under an own kit's name, with its parts array copied: the kit store frees a record's parts when the
+// kit leaves the store, and a look may still hold this record then. nullptr when it cannot be read.
+uint8_t* copy_game_record(const uint8_t* game, uint32_t own_name)
+{
+    uint8_t rec[kRecordSize];
+    if (!read_record(game, kRecordSize, rec))
+        return nullptr;
+    uint32_t count = 0;
+    uint64_t parts = 0;
+    std::memcpy(&count, rec + 8, 4);
+    std::memcpy(&parts, rec + 0x10, 8);
+    const size_t parts_size = parts && count && count <= 32 ? size_t(count) * kPartSize : 0;
+    uint8_t* const at = lasting_bytes(kRecordSize + parts_size);
+    if (!at)
+        return nullptr;
+    if (parts_size) {
+        if (!read_record(reinterpret_cast<const uint8_t*>(parts), parts_size, at + kRecordSize))
+            return nullptr; // the bytes stay unused: lasting memory is never given back
+        const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(at + kRecordSize);
+        std::memcpy(rec + 0x10, &own_parts_at, 8);
+    }
+    std::memcpy(rec, &own_name, 4);
+    std::memcpy(at, rec, kRecordSize);
+    return at;
 }
 
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting);
@@ -596,8 +622,8 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     uint8_t* own = make_own_record(list, store, drawn_as ? alias : kit, rig, game, before, still_waiting, depth);
     if (drawn_as) {
         // the character's record as it is where none of its parts draws a copy; it answers for the lead's kit
-        if (!own && (own = lasting_bytes(kRecordSize)) != nullptr)
-            std::memcpy(own, game, kRecordSize);
+        if (!own)
+            own = copy_game_record(game, own_kit_hash(kit, rig));
         if (own) {
             const uint32_t own_name = own_kit_hash(kit, rig);
             std::memcpy(own, &own_name, 4);
@@ -765,6 +791,46 @@ uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig
     if (tell_kit_outcome(kit, rig, made, waiting))
         tell_kit_parts(list, store, kit, rig);
     return made ? own_kit_hash(kit, rig) : 0;
+}
+
+// An own kit that a look or a save still names while nothing of the mod draws it any more: converted styles are off
+// (the crash guard), the lead is no longer played as a character, or the character's kit left the kit store. It is
+// answered with the game kit's record under the own name, so the part is drawn as the game holds it. Unanswered, the
+// part was left out of the look: after a respawn while playing as Cal the lead was not drawn at all, also after going
+// back and after a restart (2026-12-19). Kept while the game's record is the same.
+struct PlainOwnKit {
+    const uint8_t* game = nullptr;
+    uint8_t seen[kRecordSize] = {};
+    uint8_t* own = nullptr;
+};
+std::unordered_map<uint64_t, PlainOwnKit> g_plain_own; // g_own_mutex; the key of g_own
+
+// g_own_mutex held; `first`: the kit got its first plain record now (said once in the log, outside the lock)
+uint8_t* plain_own_record_locked(uint32_t store, uint32_t kit, int rig, const uint8_t* game, bool& first)
+{
+    PlainOwnKit& e = g_plain_own[uint64_t(store) << 40 | uint64_t(rig) << 32 | kit];
+    if (e.own && e.game == game && !std::memcmp(e.seen, game, kRecordSize))
+        return e.own;
+    uint8_t* const own = copy_game_record(game, own_kit_hash(kit, rig));
+    if (!own)
+        return nullptr;
+    first = !e.own;
+    e.game = game;
+    std::memcpy(e.seen, game, kRecordSize);
+    e.own = own;
+    g_own_names[own_kit_hash(kit, rig)] = kit;
+    g_counts.plain.fetch_add(1, std::memory_order_relaxed);
+    return own;
+}
+
+void tell_plain_own_kit(uint32_t kit, int rig)
+{
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "copies: own kit %08X of a %s body is still named, nothing of the mod draws it now: drawn as the "
+                  "game's kit %08X",
+                  own_kit_hash(kit, rig), body_word(rig), kit);
+    log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
 }
 
 // ---- the look's own lists (dev.303, dev.308) ----------------------------------------------------------------------
@@ -978,19 +1044,27 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     found = grill_colour_record(store & 0xFF, hash, g_orig_kit_lookup);
     if (found)
         return found;
-    const CopyList* list = list_now();
-    if (!list)
-        return found;
+    const CopyList* list = list_now(); // nullptr: converted styles are off, own kits looks still name are plain
     store &= 0xFF;
     for (int rig = 1; rig < kRigs; ++rig) {
         const uint32_t kit = hash ^ kOwnKitBits[rig];
-        if (!game_record(store, kit))
+        const uint8_t* const game = game_record(store, kit);
+        if (!game)
             continue;
-        std::lock_guard<SafeMutex> g(g_own_mutex);
-        if (uint8_t* const own = own_record_locked(*list, store, kit, rig, 0, nullptr)) {
-            g_counts.own_answers.fetch_add(1, std::memory_order_relaxed);
-            return own;
+        bool first_plain = false;
+        {
+            std::lock_guard<SafeMutex> g(g_own_mutex);
+            if (list)
+                found = own_record_locked(*list, store, kit, rig, 0, nullptr);
+            if (found)
+                g_counts.own_answers.fetch_add(1, std::memory_order_relaxed);
+            else
+                found = plain_own_record_locked(store, kit, rig, game, first_plain);
         }
+        if (first_plain)
+            tell_plain_own_kit(kit, rig);
+        if (found)
+            return found;
     }
     return found;
 }
@@ -1238,15 +1312,15 @@ std::string hook_counts_text()
     const uint32_t female = c.female.exchange(0), male = c.male.exchange(0), made = c.own_made.exchange(0),
                    answers = c.own_answers.exchange(0), asset = c.asset.exchange(0), data = c.data.exchange(0),
                    lods = c.lods.exchange(0), list = c.list.exchange(0), items = c.items.exchange(0),
-                   no_list = c.no_list.exchange(0);
+                   no_list = c.no_list.exchange(0), plain = c.plain.exchange(0);
     const std::string grills = grill_colour_counts();
-    if (!(female | male | made | answers | asset | data | lods | no_list))
+    if (!(female | male | made | answers | asset | data | lods | no_list | plain))
         return grills;
-    char line[440];
+    char line[480];
     snprintf(line, sizeof line,
              "kits swapped in looks: %u female, %u male (look list %u, items %u, not in the list %u); own kit "
-             "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u",
-             female, male, list, items, no_list, made, answers, asset, data, lods);
+             "records made %u, asked for %u, made plain %u; copies asked for: models %u, model data %u, strand LODs %u",
+             female, male, list, items, no_list, made, answers, plain, asset, data, lods);
     return grills.empty() ? std::string(line) : std::string(line) + "; " + grills;
 }
 
@@ -1297,9 +1371,9 @@ uint32_t copies_game_kit_of(uint32_t kit)
             return it->second;
     }
     // made by the copy of the mod before a hot reload: the game's kit is in the store and has copies or stand-ins for
-    // the body
+    // the body. With converted styles off (no list) the lead's kits that drew a character are still read back.
     const CopyList* list = list_now();
-    if (!list || !g_base)
+    if (!g_base)
         return 0;
     for (int rig = 1; rig < kRigs; ++rig) {
         const uint32_t game = kit ^ kOwnKitBits[rig];
@@ -1313,7 +1387,7 @@ uint32_t copies_game_kit_of(uint32_t kit)
         if (rig > 2)
             return game;
         for (uint64_t m : models)
-            if (list->copy_rig(m, rig) || stand_in_model(m, base_rig(rig), false, true))
+            if ((list && list->copy_rig(m, rig)) || stand_in_model(m, base_rig(rig), false, true))
                 return game;
     }
     return 0;

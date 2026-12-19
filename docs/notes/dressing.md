@@ -208,6 +208,12 @@ before that build.
   copy after a hot reload can map the own hashes worn back to their kits.
 - A character's kits leave the kit store with its last ped: `npc_outfit_hold_model` holds the model's first outfit
   while the character is played.
+- An own kit a look or a save still names must always be answered: when nothing of the mod draws it any more
+  (converted styles off, no character played any more, the character's kit out of the store) the lookup answers the
+  game kit's record under the own name (`plain_own_record_locked`, log line "still named ... drawn as the game's
+  kit"). Unanswered, the part was left out: after a respawn as Cal the lead was not drawn at all, also after going
+  back and a restart (dev.2821, 2026-12-19). Records the mod makes from a game record copy its parts array: the
+  store frees it when the kit leaves.
 - The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
   its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
   garment made after the torso was drawn unconverted (holes at the straps and the back).
