@@ -102,11 +102,13 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
         auto& by_copy = type == 88 ? l->strand_of_copy : l->model_of_copy;
         auto& by_original = type == 88 ? l->strand_of_original[c.rig] : l->model_of_original[c.rig];
         auto& to = type == 88 ? l->strands : l->models;
-        // a face set's copy (fit/face_sets.cpp, a hash of its own) takes the original's place from the normal set's:
-        // the played lead wears that face now (a set fitted as needed brings its copies while the game runs)
+        // a face set's copy takes the original's place from the normal set's: the played lead wears that face now (a
+        // set fitted as needed brings its copies while the game runs). A model copy has the normal copy's hash
+        // (fit/face_sets.cpp): registered already, the game keeps the normal file under it until the next start.
         const auto had = by_original.find(c.original);
-        if (by_copy.count(c.copy) ||
-            (had != by_original.end() && !(is_face_set_path(c.path) && !is_face_set_path(to[had->second].path))))
+        const bool takes_place =
+            had != by_original.end() && is_face_set_path(c.path) && !is_face_set_path(to[had->second].path);
+        if (!takes_place && (by_copy.count(c.copy) || had != by_original.end()))
             continue;
         by_copy[c.copy] = uint32_t(to.size());
         by_original[c.original] = uint32_t(to.size());

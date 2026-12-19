@@ -187,9 +187,14 @@ before that build.
   without the line `# own face` is put back from `src/generated/own_faces.hpp`.
 - A face set's copies have the same name, and so the same hash, as the normal set's copy of a model. The game keeps
   one file per hash for the session, so a style drawn once with the normal copy kept that shape after its face copy
-  came (barber as Cal, 12-19: "Being fitted to Cal's face" for good). Face set copy lines get a hash of their own
-  (`own_copy_hash`, the copy hash mixed with the head kit) and take the original's place in the copy list; while such
-  a face is worn and its set is not done, styles not fitted to the body go straight to the face's run.
+  came (barber as Cal, 12-19: "Being fitted to Cal's face" for good). Strand part copy lines of a face set get a hash
+  of their own (`own_copy_hash`, the copy hash mixed with the head kit; the mod registers strand files under the hash
+  it gives). A model file is registered by its file name: a model copy under another hash was refused by the game
+  (FIT-W03 "the game did not take the file", dev.4014), so model copies keep the converter's hash. A face set's copy
+  takes the original's place in the copy list; while such a face is worn and its set is not done, styles not fitted
+  to the body go straight to the face's run.
+- After an on-demand fit the shop shows the new shape when the tile is previewed again. The mod's own tile hop for
+  that (right, then left) moved the player's focus; since 12-19 the notice asks to look at the tile again instead.
 
 ## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2311)
 

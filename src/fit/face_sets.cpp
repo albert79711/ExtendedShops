@@ -149,9 +149,11 @@ bool has_parts(uint32_t head)
 // A line of a face set's converted.txt or convert_live.txt for `rig`, its path made relative to the converter folder
 // replace <model> <rig> <path> | replacet <type> <model> <rig> <path> | copy <model> <copy> <rig> <path>
 // | copyt <type> <model> <copy> <rig> <path>: the rig is the word before the path
-// A copy of a face set gets a hash of its own (the converter names it like the normal set's copy of the same model).
-// The game keeps a file under a hash for the whole session: with the normal set's hash, a style whose normal copy was
-// drawn once kept that shape (Nico 12-19, Cal at the barber: fitted to his face, still drawn fitted to Jason's).
+// A strand part copy of a face set gets a hash of its own (the converter names it like the normal set's copy of the
+// same part). The game keeps a file under a hash for the whole session: with the normal set's hash, a hairstyle whose
+// normal copy was drawn once kept that shape (Nico 12-19, Cal at the barber). Only strand parts: the mod registers
+// them under the hash it gives; a model file the game names by its file name, so a model copy keeps the converter's
+// hash (dev.4014 gave model copies their own hash too: "the game did not take the file", FIT-W03, broken hair).
 std::string own_copy_hash(const std::string& word, uint32_t head)
 {
     const unsigned long long copy = std::strtoull(word.c_str(), nullptr, 16);
@@ -161,12 +163,12 @@ std::string own_copy_hash(const std::string& word, uint32_t head)
     return out;
 }
 
-// The words of a copy line: copy <model> <copy> <rig> <path> | copyt <type> <model> <copy> <rig> <path>
+// The words of a strand copy line: copyt 88 <model> <copy> <rig> <path>
 std::string with_own_copy_hash(const std::string& s, uint32_t head)
 {
-    const int copy_word = s.rfind("copyt ", 0) == 0 ? 3 : s.rfind("copy ", 0) == 0 ? 2 : -1;
-    if (copy_word < 0)
+    if (s.rfind("copyt 88 ", 0) != 0)
         return s;
+    const int copy_word = 3;
     size_t from = 0;
     for (int i = 0; i < copy_word && from != std::string::npos; ++i)
         from = s.find(' ', from + (i ? 1 : 0));
