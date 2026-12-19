@@ -77,6 +77,16 @@ bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_
 // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION: hair, tattoos ... without the clothes. The game keeps that
 // per character in the stored outfit kAppearanceOutfit.
 bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);
+// Inside one of the two copies above made by the mod: the copy is worn at once (a dressing, the studio's ready looks),
+// so the copy hook of playing as a character leaves the own kits in it. A copy that goes into the save (the stored
+// outfit) is made inside a CopyForTheSave and is treated like the game's own copies.
+bool is_mods_copy_to_wear();
+struct CopyForTheSave {
+    CopyForTheSave();
+    ~CopyForTheSave();
+    CopyForTheSave(const CopyForTheSave&) = delete;
+    CopyForTheSave& operator=(const CopyForTheSave&) = delete;
+};
 constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
 bool load_outfit_collection(uint32_t coll);                          // the game's own collection load
 OutfitRequest outfit_request(uint32_t coll);                         // MISC::_GET_APPEARANCE_OF_OUTFIT_...

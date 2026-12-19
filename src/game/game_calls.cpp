@@ -1234,7 +1234,26 @@ uint32_t request_outfit_collection()
     return call(kRequestCollection, {}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
-bool copy_ped_to_collection(EntityHandle ped, uint32_t coll) { return call_bool(kCopyOutfit, {ped.lo, ped.hi, coll}); }
+namespace {
+thread_local bool t_in_mods_copy = false;
+thread_local int t_for_the_save = 0;
+
+struct InModsCopy {
+    bool was = t_in_mods_copy;
+    InModsCopy() { t_in_mods_copy = true; }
+    ~InModsCopy() { t_in_mods_copy = was; }
+};
+} // namespace
+
+bool is_mods_copy_to_wear() { return t_in_mods_copy && !t_for_the_save; }
+CopyForTheSave::CopyForTheSave() { ++t_for_the_save; }
+CopyForTheSave::~CopyForTheSave() { --t_for_the_save; }
+
+bool copy_ped_to_collection(EntityHandle ped, uint32_t coll)
+{
+    const InModsCopy mark;
+    return call_bool(kCopyOutfit, {ped.lo, ped.hi, coll});
+}
 
 bool insert_kit(uint32_t coll, uint32_t kit)
 {
@@ -1273,6 +1292,7 @@ bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_
 
 bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll)
 {
+    const InModsCopy mark;
     uint64_t res[4];
     return coll && call_character(kCopyAppearance, {ped.lo, ped.hi, coll}, res) && (res[0] & 0xFF) != 0;
 }

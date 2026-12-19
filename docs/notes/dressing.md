@@ -260,6 +260,13 @@ before that build.
   ped another way. So while a shop shows previews (one in the last 8 s and its ped still there) the character's
   controls and the ped's own four height places are written every tick (the stance places stay the lead's;
   `play_as_shop_ped_tick`, log line "written to the shop's ped" once per ped).
+- That was not all of it: a probe (dev.4016) never saw the controls of the studio's ped set back. The flash came from
+  the copy hook above: the studio copies its ped's look for every tile, the mod copies the player's look for each of
+  its dressings, and every copy got the game's kits in place of the own kits. A look built from such a copy draws the
+  lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
+  the street at each of the mod's dressings (2026-12-19). Now only copies of the player's ped that are not the mod's
+  copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
+  inside `CopyForTheSave`.
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then

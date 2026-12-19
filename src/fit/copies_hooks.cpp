@@ -1185,9 +1185,24 @@ uint32_t game_kit_for_save(uint32_t kit)
     return 0;
 }
 
+std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0};
+
+// A copy of the look of a ped that is not the player (a shop's preview ped: the tattoo studio copies its ped's look
+// for every tile) never goes into the save. With the game's kits put into it the tile drew the lead's own body and
+// head until the look was built again (Jason's body at each tile of the studio as Cal, 2026-12-19). The same for the
+// mod's own copies that are worn at once (its dressing, the studio's ready looks): with the game's kits in them the
+// lead turned into Jason for a moment at each dressing, also standing in the street (Nico 2026-12-19).
+bool is_copy_of_player(uint64_t ped_lo, uint64_t ped_hi)
+{
+    const uint64_t lo = g_player_lo.load(std::memory_order_relaxed), hi = g_player_hi.load(std::memory_order_relaxed);
+    return !(lo || hi) || (ped_lo == lo && ped_hi == hi);
+}
+
 void put_game_kits_into_copy(const char* what, uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll || (!g_has_aliases.load(std::memory_order_relaxed) && !g_lead_body.load(std::memory_order_relaxed)))
+        return;
+    if (!is_copy_of_player(ped_lo, ped_hi) || is_mods_copy_to_wear())
         return;
     std::vector<uint32_t> kits, parts;
     if (!ped_drawn_kits(EntityHandle{ped_lo, ped_hi}, kits, parts))
@@ -1411,6 +1426,12 @@ void copies_set_lead_body(uint32_t marker_kit, int body)
 {
     copies_parts::g_lead_marker.store(body ? marker_kit : 0);
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+}
+
+void copies_set_player_ped(uint64_t lo, uint64_t hi)
+{
+    copies_parts::g_player_lo.store(lo, std::memory_order_relaxed);
+    copies_parts::g_player_hi.store(hi, std::memory_order_relaxed);
 }
 
 void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig)
