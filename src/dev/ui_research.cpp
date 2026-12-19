@@ -862,12 +862,13 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams, kGridFixedWidth (or-ed, 15 = all).
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch (or-ed, 31 = all).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
 constexpr int kGridFixedWidth = 8;
+constexpr int kGridStretch = 16;
 constexpr int kGridDefaultWidth = 424;       // about three tiles of the row (1432 holds about ten) with their padding
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
@@ -1013,6 +1014,27 @@ bool set_text_leaf(const void* element, const char* old, const char* text)
     return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + kChildArrayCount,
                               &shorter, sizeof shorter, &done) &&
            done == sizeof shorter;
+}
+
+// Swaps the texts (buffer and length) of two text leaves so that `first` reads `wanted` (already so counts as done).
+bool swap_text_leaves(const void* first, const void* second, const char* wanted)
+{
+    uint8_t a[kElementBytes], b[kElementBytes];
+    if (!first || !second || !rd(first, a, sizeof a) || !rd(second, b, sizeof b) ||
+        !(read<uint32_t>(a, 0x18) & kTextNode) || !(read<uint32_t>(b, 0x18) & kTextNode))
+        return false;
+    if (safe_text(read<const char*>(a, kChildArray)) == wanted)
+        return true;
+    if (safe_text(read<const char*>(b, kChildArray)) != wanted)
+        return false;
+    uint8_t text_a[16], text_b[16];
+    std::memcpy(text_a, a + kChildArray, sizeof text_a);
+    std::memcpy(text_b, b + kChildArray, sizeof text_b);
+    SIZE_T done = 0;
+    auto* const at_a = static_cast<uint8_t*>(const_cast<void*>(first)) + kChildArray;
+    auto* const at_b = static_cast<uint8_t*>(const_cast<void*>(second)) + kChildArray;
+    return WriteProcessMemory(GetCurrentProcess(), at_a, text_b, sizeof text_b, &done) && done == sizeof text_b &&
+           WriteProcessMemory(GetCurrentProcess(), at_b, text_a, sizeof text_a, &done) && done == sizeof text_a;
 }
 
 // The name string of a leaf's one attribute (`value`), or null.
@@ -1169,6 +1191,17 @@ void tile_row_before_parse(void* element)
         } else if (g_tile_grid_width.load() > 0) {
             done +=
                 std::string(", width ") + (set_number_leaf(max_width, width) ? std::to_string(width) : "NOT changed");
+        }
+        // the viewer's width does not reach the panel: it sits at HALIGN_LEFT and sizes itself to one tile, while the
+        // game's grid panel stretches (HALIGN_STRETCH) to its viewer. The longer text does not fit the panel's buffer,
+        // so the panel swaps buffers with the row's scroll bar container (HALIGN_STRETCH; a sideways bar is off):
+        // both stay the game's own, each freed once.
+        if (parts & kGridStretch) {
+            const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
+            const bool stretched = swap_text_leaves(
+                child_called(child_called(panel, "LayoutParams"), "horizontalAlignment"),
+                child_called(child_called(bar_box, "LayoutParams"), "horizontalAlignment"), "HALIGN_STRETCH");
+            done += std::string(", panel ") + (stretched ? "stretched" : "NOT stretched");
         }
         line += ", grid test " + std::to_string(parts) + done;
     }

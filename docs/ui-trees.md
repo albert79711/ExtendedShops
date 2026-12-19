@@ -40,7 +40,9 @@ With `developer=1` the row's elements are also written raw (all 0x60 bytes each,
 before the game reads the tree, in parts that can be tried one by one (add them up): `1` turns the row's sideways
 scrolling off, `2` gives the panel the wrap panel's type, `4` gives its parameters the wrap parameters' type, `8` gives
 the row's scroll viewer a fixed width as the game's own grid has it (`maxWidth` becomes `width`, `widthContentMode`
-becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, one column), `15` does all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
+becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, one column), `16` makes the panel stretch to the viewer's width
+(`HALIGN_STRETCH`, its text buffer swapped with the row's scroll bar container, which has it; fixed width alone left
+one column in 1.2.2-dev.3501), `31` does all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
 `NOT changed` for a part that was not found). Every change is written into the game's own buffers (a shorter text over the old one; the
 yes/no leaf's attribute in the old text's buffer): the game frees the menu source's strings itself, and a copy on the
 mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it freed it. Shared strings are never
