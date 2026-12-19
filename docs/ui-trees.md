@@ -42,7 +42,11 @@ scrolling off, `2` gives the panel the wrap panel's type, `4` gives its paramete
 the row's scroll viewer a fixed width as the game's own grid has it (`maxWidth` becomes `width`, `widthContentMode`
 becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, one column), `16` makes the panel stretch to the viewer's width
 (`HALIGN_STRETCH`, its text buffer swapped with the row's scroll bar container, which has it; fixed width alone left
-one column in 1.2.2-dev.3501), `31` does all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
+one column in 1.2.2-dev.3501), `31` does all. `32` (alone) lets the game's own full-list grid viewer
+(`GRD_List_and_ScrollBar > SV_List`, a wrap panel that does make columns) take the row's place: the two viewers'
+contents are swapped while each element keeps its links in its own tree, the children get their new parent, and the
+panels' Name texts are swapped back so the row's paths find `SP_List`. The grid viewer has to be read once first (the
+line says so; open the shop again). Parts 1 to 31 still gave one column in 1.2.2-dev.3502. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
 `NOT changed` for a part that was not found). Every change is written into the game's own buffers (a shorter text over the old one; the
 yes/no leaf's attribute in the old text's buffer): the game frees the menu source's strings itself, and a copy on the
 mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it freed it. Shared strings are never
@@ -58,5 +62,5 @@ The game's own grid sets `scrollHorizontally` 0, so part `1` turns the row's onl
 (`hScrollBarVisibility`) into that yes/no leaf (name, hash `454894AE`, flags, one `value` of kind 3 whose name is the
 game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all parts still stopped the game the same
 way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels) sets that fixed
-width with part `8` (0 = 424, about three tiles), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
+width with part `8` (0 = 712, three tiles: the row holds six in 1432), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
 and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into one column.
