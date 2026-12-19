@@ -65,8 +65,9 @@ kits in place of the mod's own kits (`fit/copies_hooks.cpp`, "looks copied into 
 made while playing as someone loads with the lead's own face, body and clothes without the mod.
 
 The feature rests while Modmee or Protagonist Swap is loaded (`protagonist-swap.dll`, or a `winmm.dll` with
-`protagonist-swap.ini` beside it); the PLAY AS page names the mod. On a test machine that has one of them,
-`[Developer] play_as_beside_modmee=1` (with `developer=1`) lets it work all the same.
+`protagonist-swap.ini` beside it); the PLAY AS page names the mod. On a test machine with Modmee,
+`[Developer] play_as_beside_modmee=1` (with `developer=1`) lets it work all the same. Beside Protagonist Swap it always
+rests: both changed the clothes shop's preview look at once and the game crashed (2026-12-19).
 
 ## The PLAY AS page (before the release)
 

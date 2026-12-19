@@ -264,11 +264,11 @@ std::string swap_mod_of(const MODULEENTRY32W& entry)
 }
 
 // A mod that gives the lead another look itself (Modmee, Protagonist Swap): the two would take each other's kits
-// off, so playing as a character through this mod rests while one is loaded (Nico 2026-12-18 and 12-19).
+// off, so playing as a character through this mod rests while one is loaded (Nico 2026-12-18 and 12-19). The test
+// switch play_as_beside_modmee lets it run beside Modmee only; beside Protagonist Swap it always rests (Nico 12-19:
+// the two crashed the game in a clothes shop).
 bool other_swap_mod_loaded()
 {
-    if (g_options.play_as_beside_modmee)
-        return false;
     if (g_other_mod >= 0)
         return g_other_mod == 1;
     g_other_mod = 0;
@@ -278,7 +278,8 @@ bool other_swap_mod_loaded()
     MODULEENTRY32W entry{};
     entry.dwSize = sizeof entry;
     for (BOOL more = Module32FirstW(snap, &entry); more && g_other_mod == 0; more = Module32NextW(snap, &entry))
-        if (const std::string mod = swap_mod_of(entry); !mod.empty()) {
+        if (const std::string mod = swap_mod_of(entry);
+            !mod.empty() && !(mod == "Modmee" && g_options.play_as_beside_modmee)) {
             g_other_mod = 1;
             g_swap_mod_name = mod;
         }

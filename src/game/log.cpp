@@ -701,6 +701,40 @@ std::string crash_place(const EXCEPTION_POINTERS& e)
     return where;
 }
 
+// What led to a crash: a few registers and the return addresses on the crashing thread's stack that point into a
+// loaded module (the first 16 from the stack pointer up), so a crash inside the game names its callers. The stack is
+// the crashing thread's own, read within the limits Windows gives for it.
+std::string crash_trail(const EXCEPTION_POINTERS& e)
+{
+    if (!e.ContextRecord)
+        return {};
+    const CONTEXT& c = *e.ContextRecord;
+    char regs[160];
+    std::snprintf(regs, sizeof regs, "rcx %llX rdx %llX rbx %llX rsi %llX rdi %llX", (unsigned long long)c.Rcx,
+                  (unsigned long long)c.Rdx, (unsigned long long)c.Rbx, (unsigned long long)c.Rsi,
+                  (unsigned long long)c.Rdi);
+    std::string out = regs;
+    ULONG_PTR low = 0, high = 0;
+    GetCurrentThreadStackLimits(&low, &high);
+    const auto* at = reinterpret_cast<const uintptr_t*>(c.Rsp & ~uintptr_t(7));
+    const auto* end = reinterpret_cast<const uintptr_t*>(high);
+    if (reinterpret_cast<uintptr_t>(at) < low || at >= end)
+        return out;
+    out += " | stack";
+    int found = 0;
+    for (int i = 0; i < 4096 && at + i < end && found < 16; ++i) {
+        HMODULE module = nullptr;
+        const void* value = reinterpret_cast<const void*>(at[i]);
+        if (at[i] < 0x10000 ||
+            !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                static_cast<LPCSTR>(value), &module))
+            continue;
+        out += " " + code_place(value);
+        ++found;
+    }
+    return out;
+}
+
 // Windows calls this when the game crashes (no handler took the exception): the crash goes into ExtendedShops.log
 // and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
 LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
@@ -717,6 +751,7 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
                 flush_repeat(f);
                 write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where +
                                  " | last_call=\"" + last_call + "\"");
+                write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | crash trail: " + crash_trail(*e));
                 ++g_counts[0];
                 ++g_area_counts[0][0];
                 CodeSeen& c = g_codes["CORE-E02"];
