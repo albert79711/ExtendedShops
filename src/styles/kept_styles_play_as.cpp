@@ -678,8 +678,7 @@ uint8_t played_character_face_parts(uint32_t)
 
 void play_as_note_dressed(EntityHandle ped)
 {
-    if (!g_settle_model || !(ped == EntityHandle{g_player_lo.load(std::memory_order_relaxed),
-                                                 g_player_hi.load(std::memory_order_relaxed)}))
+    if (!g_settle_model || !(ped == current_player_ped()))
         return;
     g_settle_at = GetTickCount64() + kSettleMs;
 }

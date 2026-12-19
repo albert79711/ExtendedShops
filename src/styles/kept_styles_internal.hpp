@@ -141,6 +141,11 @@ extern std::atomic<uint32_t> g_player_model;
 // The played body (game/played_body.hpp): a lead's model gives its own, any other model PED::IS_PED_MALE.
 extern std::atomic<int> g_player_body;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
+// The player's ped as the tick last saw it (g_dress_ped is the ped dressed last, which can be the companion).
+inline EntityHandle current_player_ped()
+{
+    return EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+}
 extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles

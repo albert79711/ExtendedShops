@@ -742,9 +742,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
-    const bool players =
-        ped == EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)} &&
-        model == g_player_model.load(std::memory_order_relaxed);
+    const bool players = ped == current_player_ped() && model == g_player_model.load(std::memory_order_relaxed);
     const bool plays_as = players && !play_as_name(model).empty();
     if ((kits.empty() && !refresh && !plays_as && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
         return;

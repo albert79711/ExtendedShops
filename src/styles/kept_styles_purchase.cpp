@@ -1665,7 +1665,7 @@ void read_shop_look()
     read_ms = now;
     EntityHandle ped = shop_ped();
     if (!ped.valid())
-        ped = EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+        ped = current_player_ped();
     std::vector<uint32_t> parts;
     g_shop_look_kits.clear();
     g_shop_look_ok = ped.valid() && ped_worn_kits(ped, g_shop_look_kits, parts);

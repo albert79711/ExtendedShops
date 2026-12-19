@@ -222,6 +222,7 @@ Restart needed: yes
     </details>
 - **Random look**
   - Fixed "Underwear only" sometimes not switching while a look was still loading
+  - Fixed a saved random look getting the other character's hairstyle a moment later
 
 ## [1.2.1] - 2026-12-16
 

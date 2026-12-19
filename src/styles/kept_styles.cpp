@@ -855,55 +855,33 @@ void kept_styles_tick(const vise::Host& host, double dt)
     book_probe_tick();
     tattoo_alone_tick();
     remove_item_probe_tick();
-    skin_probe_tick(
-        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        g_player_model.load(), g_in_loading);
-    look_as_probe_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        g_player_model.load(), g_in_loading);
+    skin_probe_tick(current_player_ped(), g_player_model.load(), g_in_loading);
+    look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");
-    play_as_pick_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        g_player_model.load(), g_in_loading);
-    play_as_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-                 g_player_model.load(), g_in_loading);
+    play_as_pick_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
+    play_as_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     book_next_style();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");
-    face_cam_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        !g_in_loading);
-    mouth_tick(host,
-               EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-               !g_in_loading);
-    head_still_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
-    toenail_cam_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        !g_in_loading);
+    face_cam_tick(host, current_player_ped(), !g_in_loading);
+    mouth_tick(host, current_player_ped(), !g_in_loading);
+    head_still_tick(host, current_player_ped());
+    toenail_cam_tick(host, current_player_ped(), !g_in_loading);
     tick_step("mod menu stage");
-    menu_stage_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        !g_in_loading);
+    menu_stage_tick(host, current_player_ped(), !g_in_loading);
     tick_step("hair types");
     warm_hair_types_after_start();
     tick_step("random look");
-    roll_enforce_tick(
-        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        !g_in_loading);
-    underwear_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        !g_in_loading);
-    restore_verify_tick(
-        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    roll_enforce_tick(current_player_ped(), !g_in_loading);
+    underwear_tick(host, current_player_ped(), !g_in_loading);
+    restore_verify_tick(current_player_ped());
     count_down_random_loop(dt);
     watch_price_range_research();
     tick_step("look");
     if (g_state != Dress::Loading)
         shop_ped_off_check();
-    renew_own_face_after_remove(
-        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    renew_own_face_after_remove(current_player_ped());
     tied_hair_beside_tick();
     if (g_state == Dress::Loading) {
         tick_step("dressing");
@@ -917,20 +895,14 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_state == Dress::Settling)
         g_waited += dt;
     if (g_clean_in.load(std::memory_order_relaxed))
-        clean_kind_leftovers(
-            EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-            purchase_model());
+        clean_kind_leftovers(current_player_ped(), purchase_model());
     watch_out_item_tick();
     tick_step("shop preview without its kit");
-    show_tile_again_once_its_kit_is_in(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    show_tile_again_once_its_kit_is_in(host, current_player_ped());
     tick_step("style not fitted notice");
-    tell_when_focused_style_is_unfitted(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    tell_when_focused_style_is_unfitted(host, current_player_ped());
     tick_step("style pictures");
-    style_picture_tick(
-        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-        g_player_model.load(), g_in_loading);
+    style_picture_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     body_fit_note_tick_running();
     tick_step("copies");
     copies_tick();

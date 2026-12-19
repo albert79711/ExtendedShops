@@ -228,8 +228,11 @@ namespace {
 // that is not on.
 void keep_the_hairstyle_that_is_worn(uint32_t model)
 {
+    // The player's own ped: the ped dressed last can be the companion (Cal played on Jason, kept 0.3 s after Lucia's
+    // dressing: her hairstyle became Jason's kept one, CNF log 2026-12-19 11:59:14).
+    const EntityHandle player = current_player_ped();
     std::vector<uint32_t> on, parts;
-    if (!g_dress_ped.valid() || !ped_worn_kits(g_dress_ped, on, parts))
+    if (!player.valid() || !ped_worn_kits(player, on, parts))
         return;
     std::lock_guard<SafeMutex> g(g_mutex);
     const auto it = g_kept.find(model);
