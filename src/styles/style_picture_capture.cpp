@@ -130,7 +130,7 @@ bool style_spot(const vise::Host& host, EntityHandle ped, Framing framing, vise:
         if (!bone_at(host, ped, kHeadBone, a, p))
             return false;
         middle = {a.x, a.y, a.z + 0.06f};
-        half = 0.2f;
+        half = 0.14f; // 0.2 took in the stylist and the shop's tile row beside the head (dev.2701 round)
         return true;
     case Framing::Hands:
     case Framing::Feet: {
@@ -510,7 +510,9 @@ void redraw_when_loaded(uint64_t now)
     if (!g_redraw.tile)
         return;
     const uint32_t tile = g_redraw.tile;
-    if (g_walk.running || now - g_redraw.since_ms > kRedrawGiveUpMs) {
+    // The picture's time is read after this poll's `now`: unsigned, it gave up at once (dev.2701 round).
+    const uint64_t waited = now > g_redraw.since_ms ? now - g_redraw.since_ms : 0;
+    if (g_walk.running || waited > kRedrawGiveUpMs) {
         log_pictures("style pictures: tile %08X not drawn anew (%s)", tile,
                      g_walk.running ? "the walk goes on"
                                     : "its picture was not in the store, or another hop ran, for 5 s");
