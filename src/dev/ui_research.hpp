@@ -46,3 +46,10 @@ void pause_icon_before_parse(void* element);   // from the layout parser detour,
 // its pause row in itself when rows of another mod make VISE pass the list by. Call once the row is registered.
 void pause_row_configure(uintptr_t image_base);
 } // namespace extshops
+
+namespace extshops {
+// dev.2141 research (developer, [Developer] ui_trees, default 1 with developer=1; docs/ui-trees.md): every menu
+// element tree the layout parser is handed at its outermost call goes to ExtendedShops_ui_trees.txt (read only).
+void shop_layout_configure(const std::wstring& folder); // empty: off
+void shop_layout_research(void* element);               // from the parser detour, outermost call, before the game
+} // namespace extshops

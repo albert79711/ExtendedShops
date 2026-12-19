@@ -12,6 +12,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -335,10 +336,10 @@ std::vector<const void*> children_of(const uint8_t (&e)[kElementBytes])
 // Element kinds seen in the first file: flags dword at +0x18; bit 0x200000 = a text value (text at +0x50,
 // length at +0x58), bit 0x10000 = attributes at +0x08 (count +0x10); otherwise children (+0x48 first, +0x30 next).
 constexpr uint32_t kTextNode = 0x200000u;
-void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen, int& budget)
+void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen, int& budget, int deepest = 14)
 {
     uint8_t e[kElementBytes];
-    if (depth > 14 || --budget < 0 || !rd(element, e, sizeof e))
+    if (depth > deepest || --budget < 0 || !rd(element, e, sizeof e))
         return;
     const void* name = read<const void*>(e, 0);
     const std::string nt = name ? safe_text(name) : std::string();
@@ -382,7 +383,7 @@ void write_pause_element(std::string& f, const void* element, int depth, bool& r
     }
     add(f, "> @%p flags %08X\n", element, flags);
     for (const void* c : children_of(e))
-        write_pause_element(f, c, depth + 1, row_seen, budget);
+        write_pause_element(f, c, depth + 1, row_seen, budget, deepest);
 }
 } // namespace
 
@@ -775,5 +776,77 @@ void pause_icon_before_parse(void* element)
         }
         at = parent;
     }
+}
+} // namespace extshops
+
+// ---- dev.2141 research: the shop menu's tile row (Nico 2026-12-19: several columns / a grid instead of one row) ----
+// The shop script only fills data-bound lists and is told which tile has the focus; it reads no left/right keys. So
+// where the tiles stand and how the D-pad moves between them is in the menu's layout source. Every element tree the
+// parser is handed at its outermost call (not at boot) goes to ExtendedShops_ui_trees.txt with a timestamp, read
+// through ReadProcessMemory only, and one line per tree to dev.log. The times next to the shop log tell which tree is
+// the shop menu, whether it is read at every shop visit, and what the tile list's element is. Nothing is changed.
+namespace extshops {
+namespace {
+SafeMutex g_trees_mutex;
+std::wstring g_trees_folder;
+uint64_t g_trees_since = 0;
+size_t g_trees_bytes = 0;
+int g_trees_count = 0;
+constexpr size_t kMostTreeBytes = 24u << 20; // per session
+constexpr int kTreeBudget = 20000;           // elements per tree
+constexpr int kTreeDeepest = 40;
+constexpr const char* kShopWords[] = {"Shop",   "SHOP",   "shop", "Tile", "TILE",   "Carousel", "Catalog",    "Store",
+                                      "Barber", "Tattoo", "Grid", "GRD_", "Scroll", "Wrap",     "Orientation"};
+} // namespace
+
+void shop_layout_configure(const std::wstring& folder)
+{
+    std::lock_guard<SafeMutex> g(g_trees_mutex);
+    g_trees_folder = folder;
+    g_trees_since = GetTickCount64();
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    const std::wstring path = folder + L"ExtendedShops_ui_trees.txt";
+    if (!folder.empty() && GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d) &&
+        ((uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow) > (32ull << 20))
+        DeleteFileW(path.c_str());
+}
+
+void shop_layout_research(void* element)
+{
+    if (!element)
+        return;
+    std::lock_guard<SafeMutex> g(g_trees_mutex);
+    if (g_trees_folder.empty() || GetTickCount64() - g_trees_since < 45000 || g_trees_bytes >= kMostTreeBytes)
+        return;
+    std::string tree;
+    bool unused = false;
+    int budget = kTreeBudget;
+    write_pause_element(tree, element, 0, unused, budget, kTreeDeepest);
+    if (tree.find("fwui") == std::string::npos)
+        return; // tunables, hair shading ...: not a menu
+    std::string words;
+    for (const char* w : kShopWords)
+        if (tree.find(w) != std::string::npos)
+            words += std::string(words.empty() ? "" : " ") + w;
+    size_t lines = 0;
+    for (char c : tree)
+        lines += c == '\n';
+    const size_t first_end = tree.find('\n');
+    std::string root = tree.substr(0, first_end == std::string::npos ? 80 : std::min<size_t>(first_end, 160));
+    root.erase(0, root.find_first_not_of(' '));
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    std::string head;
+    add(head, "\n# %02u:%02u:%02u.%03u tree %d at %p: %u elements%s, words: %s\n", t.wHour, t.wMinute, t.wSecond,
+        t.wMilliseconds, ++g_trees_count, element, static_cast<unsigned>(lines), budget < 0 ? " (cut)" : "",
+        words.empty() ? "-" : words.c_str());
+    if (std::FILE* out = _wfopen((g_trees_folder + L"ExtendedShops_ui_trees.txt").c_str(), L"ab")) {
+        std::fwrite(head.data(), 1, head.size(), out);
+        std::fwrite(tree.data(), 1, tree.size(), out);
+        std::fclose(out);
+    }
+    g_trees_bytes += head.size() + tree.size();
+    log_debug(LogArea::Ui, "dev: ui tree " + std::to_string(g_trees_count) + ": " + std::to_string(lines) +
+                               " elements, words: " + (words.empty() ? "-" : words) + ", root " + root);
 }
 } // namespace extshops
