@@ -1160,9 +1160,22 @@ bool is_own_code(const void* address)
                 // An NPC style asked by its own key with no beard colour to stand in stays "not found": a "found"
                 // without kits in the out list made the tattoo studio's script read a kit 0 and crash
                 // (2026-12-12 01:43, beard colour D78B3D56 asked 11 times, then _INSERT_OUTFIT_COLLECTION_ITEM 0).
-                static std::atomic<int> lines{0}, after_purchase{0};
-                if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400
-                                                           : worn >= 0 && lines.fetch_add(1) < 12)) {
+                // Each style's answer once (it changes only with the look): the first 12 lines of a session were
+                // all of one tab, so a worn style of a later tab without "Applied" left no trace (round 26, 00FD06EF).
+                static std::atomic<int> after_purchase{0};
+                static SafeMutex told_mutex;
+                static std::unordered_map<uint32_t, int> told; // style -> last answer logged
+                const auto first_answer = [&] {
+                    std::lock_guard<SafeMutex> g(told_mutex);
+                    if (told.size() > 4000)
+                        return false;
+                    const auto [it, added] = told.emplace(key, worn);
+                    if (added || it->second == worn)
+                        return added;
+                    it->second = worn;
+                    return true;
+                };
+                if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400 : first_answer())) {
                     char line[200];
                     std::snprintf(line, sizeof line,
                                   "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",

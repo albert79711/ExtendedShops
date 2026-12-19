@@ -866,7 +866,7 @@ namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
 // kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
-// kGridDownScroll (or-ed, 511 = all; kGridDownScroll does kGridSideScroll its own way).
+// kGridDownScroll, kGridRealizeMore (or-ed, 1023 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -877,6 +877,8 @@ constexpr int kGridHeight = 32;
 constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
 constexpr int kGridDownScroll = 256;
+constexpr int kGridRealizeMore = 512;
+constexpr double kGridRealized = 60.0;               // tiles the virtualizing panel keeps made ahead (the row has 6)
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
@@ -1334,6 +1336,20 @@ void tile_row_before_parse(void* element)
             done += bound_grid_height(scroll, holder);
         if (parts & kGridUpDown)
             done += allow_up_down(scroll);
+        // round 15: five columns stopped at tile 18 of 91 while three scrolled to 46: the row's panel keeps only
+        // VirtualizationThreshold 6 tiles made ahead, which suspectedly runs out first with wider rows.
+        if (parts & kGridRealizeMore) {
+            const void* threshold = nullptr;
+            for (const char* holder_name : {"SpecializedLayoutParams", "LayoutParams"})
+                if (!threshold)
+                    threshold = child_called(child_called(panel, holder_name), "VirtualizationThreshold");
+            if (!threshold)
+                threshold = child_called(panel, "VirtualizationThreshold");
+            done += std::string(", tiles made ahead ") + (set_number_leaf(threshold, kGridRealized)
+                                                              ? std::to_string(static_cast<int>(kGridRealized))
+                                                          : threshold ? std::string("NOT changed (not a number leaf)")
+                                                                      : std::string("NOT found"));
+        }
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)

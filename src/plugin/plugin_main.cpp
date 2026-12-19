@@ -881,7 +881,7 @@ std::string barber_hair_tile_text()
 int tile_grid_test(const extshops::RuleSettings& s)
 {
     return s.developer
-               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 511)
+               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 1023)
                : 0;
 }
 
