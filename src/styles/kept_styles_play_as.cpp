@@ -19,6 +19,7 @@
 // developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
 
+#include "dev/recorder.hpp"
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/game_call_mark.hpp"
@@ -33,6 +34,7 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -859,6 +861,39 @@ namespace {
 // the studio and the tied-back hair put ready looks on its ped by ways that are no dressing event here. So while a
 // shop shows its previews (one lately and its ped still there) they are written every tick: one control table and a
 // few hundred floats a tick, only in a shop menu.
+// Developer research: Jason's body still shows for a moment at each tile of the tattoo studio although the body is
+// written every tick (dev.4014). Which call of the game sets the controls back: each tick that finds them back at
+// the model's own (most of the character's values gone) tells the recorder, whose lines around it name the calls;
+// the line here says whether the table was made anew (another count) and how long after the last preview.
+void note_shop_ped_body_reset(EntityHandle shop, const std::vector<BodyControl>& wanted)
+{
+    constexpr float kStep = 0.02f;
+    constexpr size_t kMostLines = 40;
+    static size_t lines = 0, last_count = 0;
+    std::vector<BodyControl> now;
+    if (lines >= kMostLines || !ped_body_controls(shop, now))
+        return;
+    size_t back = 0, compared = 0;
+    for (const BodyControl& w : wanted)
+        for (const BodyControl& n : now)
+            if (n.hash == w.hash) {
+                ++compared;
+                back += std::fabs(n.value - w.value) > kStep ? 1 : 0;
+                break;
+            }
+    const size_t count = now.size();
+    const bool table_changed = last_count && count != last_count;
+    last_count = count;
+    if (back * 2 < compared || !compared)
+        return;
+    ++lines;
+    recorder_trigger("shop-ped-body-reset", static_cast<uint32_t>(back));
+    log("dev: shop ped body reset: %zu of %zu controls back at the model's own, table %zu controls%s, %llu ms after "
+        "the last preview",
+        back, compared, count, table_changed ? " (made anew)" : "",
+        static_cast<unsigned long long>(ms_since_last_preview()));
+}
+
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
     static EntityHandle checked{}, given{};
@@ -876,6 +911,8 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     if (!is_lead_copy)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
+    if (g_options.developer)
+        note_shop_ped_body_reset(shop, p->controls);
     const int written = set_ped_body_controls(shop, p->controls);
     if (written <= 0)
         return; // its control table is not there yet: the next tick tries again
