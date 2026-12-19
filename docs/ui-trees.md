@@ -28,3 +28,16 @@ name, attributes (`key="text"` or `key=(kind)hex`), text leaves as `<Name>text</
 Open a shop, switch a tab, close it; repeat once. The trees whose time matches the shop's open in `shop.log` and
 whose words name tiles are the shop menu; whether a second visit writes them again tells whether the menu is read at
 every visit or once a session.
+
+## The tile row as a grid (test)
+
+The style shops' tile row is `GRD_Tile_Row > SP_List_And_ScrollBar > SV_List` (`rage__fwuiScrollViewer`, horizontal
+scroll bar) `> SP_List` (`rage__fwuiVirtualizingStackPanel`, horizontal). The game's own full-list view shows the same
+items (`shop_controller_menu.ItemSource`) in a `rage__fwuiVirtualizingWrapPanel` with a vertical scroll bar.
+
+With `developer=1` the row's elements are also written raw (all 0x60 bytes each, numbers are no text leaves) under
+`# ... tile row SV_List raw`, and `ui.log` gets `dev: tile row found`. With `[Developer] tile_grid_test=1` the row's
+panel and its parameters get the wrap panel's type names and the scroll bar the vertical one, before the game reads
+the tree; the line then ends with `grid test: panel wrap, parameters wrap, scroll bar vertical` (or `NOT changed` for
+a part that was not found). The names point at copies on the process heap that are never freed (the menu source stays loaded and is read again at each visit, also after a hot reload); the game's shared strings are never written. Once changed, the row stays a grid until the game restarts, also with `tile_grid_test=0`.
+The menu is read at every shop visit, so the switch takes effect at the next visit.

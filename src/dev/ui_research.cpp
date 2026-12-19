@@ -850,3 +850,164 @@ void shop_layout_research(void* element)
                                " elements, words: " + (words.empty() ? "-" : words) + ", root " + root);
 }
 } // namespace extshops
+
+// ---- research (Nico 2026-12-19: shop tiles in several columns): the tile row as a wrapping grid ---------------------
+// The first round of ui_trees showed the style shops' tile row: GRD_Tile_Row > SP_List_And_ScrollBar > SV_List
+// (rage__fwuiScrollViewer, hScrollBarVisibility) > SP_List (rage__fwuiVirtualizingStackPanel, StackPanelParams
+// orientation horizontal, bound to shop_controller_menu.ItemSource). The game's own full-list view uses the same items
+// in a rage__fwuiVirtualizingWrapPanel (WrapPanelParams) inside a ScrollViewer with vScrollBarVisibility. With
+// developer=1 the row's elements are written raw (numbers are not text leaves); with [Developer] tile_grid_test=1 the
+// row's panel and its parameters are pointed at the wrap panel's type names and the scroll bar at the vertical one,
+// before the game reads the tree. The names are the mod's own strings (shared game strings are never written).
+namespace extshops {
+namespace {
+std::atomic<bool> g_tile_row_dump{false};
+std::atomic<bool> g_tile_grid_test{false};
+SafeMutex g_tile_row_mutex;
+int g_tile_row_lines = 0;
+constexpr const char kWrapPanelType[] = "rage__fwuiVirtualizingWrapPanel";
+constexpr const char kWrapParamsType[] = "rage__WrapPanelParams";
+constexpr const char kVerticalBar[] = "vScrollBarVisibility";
+
+// The menu's source stays loaded between shop visits and is read again at each one, so a name put into it must
+// outlive this copy of the mod (hot reload): a copy on the process heap that is never freed.
+const char* lasting(const char* text)
+{
+    const size_t n = std::strlen(text) + 1;
+    auto* copy = static_cast<char*>(HeapAlloc(GetProcessHeap(), 0, n));
+    if (copy)
+        std::memcpy(copy, text, n);
+    return copy;
+}
+
+// The child Item of `list` (a "Children" element) whose own Name leaf is `name`.
+const void* item_named(const void* list, const char* name)
+{
+    uint8_t e[kElementBytes];
+    if (!rd(list, e, sizeof e))
+        return nullptr;
+    for (const void* item : children_of(e))
+        if (row_name(item) == name)
+            return item;
+    return nullptr;
+}
+
+// The direct child element called `name` (Children, SpecializedLayoutParams ...).
+const void* child_called(const void* element, const char* name)
+{
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e))
+        return nullptr;
+    for (const void* c : children_of(e)) {
+        uint8_t ce[kElementBytes];
+        if (rd(c, ce, sizeof ce) && elem_name(ce) == name)
+            return c;
+    }
+    return nullptr;
+}
+
+// Points the text value of the `type` attribute of `element` at `text` when it reads `old`.
+bool retype(const void* element, const char* old, const char* text)
+{
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & 0x10000u))
+        return false;
+    auto* attrs = read<Attribute*>(e, kAttributes);
+    const unsigned count = read<uint16_t>(e, kAttributeCount);
+    for (unsigned i = 0; attrs && i < count && i < 16; ++i) {
+        Attribute a{};
+        if (!rd(attrs + i, &a, sizeof a) || a.kind != 0 || safe_text(a.name) != "type")
+            continue;
+        const std::string now = safe_text(reinterpret_cast<const void*>(a.value));
+        if (now == text)
+            return true; // changed at an earlier visit
+        if (now != old)
+            continue;
+        const char* const lasting_text = lasting(text);
+        if (!lasting_text)
+            return false;
+        const uint64_t value = reinterpret_cast<uintptr_t>(lasting_text);
+        SIZE_T done = 0;
+        return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attrs + i) + 8, &value, sizeof value,
+                                  &done) &&
+               done == sizeof value;
+    }
+    return false;
+}
+
+// Points the name of `element` at `text`.
+bool rename_element(const void* element, const char* text)
+{
+    const char* const lasting_text = lasting(text);
+    if (!lasting_text)
+        return false;
+    const uint64_t value = reinterpret_cast<uintptr_t>(lasting_text);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(element), &value, sizeof value, &done) &&
+           done == sizeof value;
+}
+
+void write_raw(std::string& f, const void* element, int depth, int& budget)
+{
+    uint8_t e[kElementBytes];
+    if (depth > 10 || --budget < 0 || !rd(element, e, sizeof e))
+        return;
+    const std::string name = elem_name(e);
+    add(f, "%*s%s @%p:", depth * 2, "", name.empty() ? "?" : name.c_str(), element);
+    for (size_t i = 0; i < kElementBytes; i += 8)
+        add(f, " %016llX", static_cast<unsigned long long>(read<uint64_t>(e, i)));
+    f += '\n';
+    if (read<uint32_t>(e, 0x18) & kTextNode)
+        return;
+    for (const void* c : children_of(e))
+        write_raw(f, c, depth + 1, budget);
+}
+} // namespace
+
+void tile_row_configure(bool dump, bool grid_test)
+{
+    g_tile_row_dump = dump;
+    g_tile_grid_test = grid_test;
+}
+
+void tile_row_before_parse(void* element)
+{
+    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
+        return;
+    const void* const holder = item_named(element, "SP_List_And_ScrollBar");
+    if (!holder)
+        return;
+    const void* const scroll = item_named(child_called(holder, "Children"), "SV_List");
+    const void* const panel = scroll ? item_named(child_called(scroll, "Children"), "SP_List") : nullptr;
+    if (!panel)
+        return;
+    std::lock_guard<SafeMutex> g(g_tile_row_mutex);
+    if (g_tile_row_dump.load() && g_tile_row_lines < 6) {
+        std::string f;
+        int budget = 400;
+        SYSTEMTIME t{};
+        GetLocalTime(&t);
+        add(f, "\n# %02u:%02u:%02u.%03u tile row SV_List raw (+0 name, +8 attrs, +0x10 count, +0x18 flags, ...)\n",
+            t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+        write_raw(f, scroll, 0, budget);
+        if (std::FILE* out = _wfopen((g_trees_folder + L"ExtendedShops_ui_trees.txt").c_str(), L"ab")) {
+            std::fwrite(f.data(), 1, f.size(), out);
+            std::fclose(out);
+        }
+    }
+    std::string line = "dev: tile row found";
+    if (g_tile_grid_test.load()) {
+        const bool typed = retype(panel, "rage__fwuiVirtualizingStackPanel", kWrapPanelType);
+        const bool params =
+            retype(child_called(panel, "SpecializedLayoutParams"), "rage__StackPanelParams", kWrapParamsType);
+        const void* const scroll_params = child_called(scroll, "SpecializedLayoutParams");
+        const void* const bar = child_called(scroll_params, "hScrollBarVisibility");
+        const bool vertical =
+            bar ? rename_element(bar, kVerticalBar) : child_called(scroll_params, kVerticalBar) != nullptr;
+        line += std::string(", grid test: panel ") + (typed ? "wrap" : "NOT changed") + ", parameters " +
+                (params ? "wrap" : "NOT changed") + ", scroll bar " + (vertical ? "vertical" : "NOT changed");
+    }
+    if (g_tile_row_lines++ < 40)
+        log_debug(LogArea::Ui, line);
+}
+} // namespace extshops
