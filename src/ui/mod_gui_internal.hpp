@@ -24,9 +24,9 @@ namespace extshops::mod_gui_parts {
 // Sizes the drawing learns from the screen and the input needs (set by each drawing)
 extern std::atomic<int> g_info_visible; // lines the info window shows at once
 extern std::atomic<int> g_notes_most;   // the changelog: how far it can scroll (pixels), from the last drawing
-extern std::atomic<int> g_notes_page;   // the changelog: the height shown at once (pixels)
 extern std::atomic<int> g_notes_step;   // the changelog: one step of up / down (pixels)
 extern std::atomic<int> g_visible;      // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
+extern std::atomic<int> g_visible_right; // the same for the right column (dev.2001: the help box stands under it)
 
 struct State {
     bool open = false, setup = false;
@@ -50,7 +50,11 @@ struct State {
     std::string notes_title;
     std::vector<MarkdownBlock> notes;
     int notes_scroll = 0;           // pixels
-    std::string hint_key, hint_pad; // The random look's combos, shown on the card left of the menu
+    std::string hint_key, hint_pad; // The random look's combos, shown on the Start page's card
+    GuiSide side;                   // the player's line and the stats
+    bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
+    bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
+    bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
     uint64_t serial = 0;            // + 1 on every change the window must draw
 };
 
@@ -70,8 +74,10 @@ int scroll_of(const State& s, int page, int column);
 void set_row_slots(int page, std::vector<int> slots);
 int row_slots(int page, int row);
 // How many rows from `first` (before `end`) fit into the list at once (at least one)
-int rows_in_view(int page, int first, int end);
+int rows_in_view(int page, int first, int end, int column);
 bool game_in_front();
+// The row of the other column nearest to the cursor's height (dev.2001: left / right), -1 when it has none
+int row_in_other_column(const State& s, int to_column);
 // The update popup and the setup's last step draw their buttons side by side: left / right moves between them, up /
 // down does nothing there (1.1.3-dev.465, Nico 2026-12-16)
 bool has_button_row(const State& s, int page);
@@ -87,7 +93,7 @@ struct Drawing {
 void render(const State& s, Drawing& out);
 // Frees the bitmap and the pictures kept for drawing (the window's thread ends)
 void release_drawing(Drawing& d);
-// Which of the tips beside the menu shows now (each stays a few seconds): a new one is a reason to draw again
+// Which of the tips on the Start page shows now (each stays a few seconds): a new one is a reason to draw again
 int tip_index();
 
 } // namespace extshops::mod_gui_parts

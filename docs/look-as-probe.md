@@ -1,0 +1,50 @@
+# Look-as probe (developer tool)
+
+Research for "play as another character": can Jason's or Lucia's own ped take another character's face, body shape
+and size while it stays the lead (character, weapons, wheel, saves)? Runs only with `developer=1`. Code:
+`src/styles/kept_styles_look_as.cpp`.
+
+1. `look_as.request` beside the ini, a line `model <hex>` (the character's 64-bit model hash): the character is
+   spawned 2.5 m in front of the player (with the word `hidden`: not drawn, held 5 m under the player); after 4 s
+   `dev\look_as.txt` holds both peds' kits (with category), body controls and bones (in the ped's space).
+   `logs\styles.log`: `dev: look as: ...` with how far the skeletons differ. A second later
+   `dev\look_as_fields.txt` lists every field of the ped object (and of the blocks its pointers lead to) that stays
+   the same in each ped over that second but differs between the lead and the character, the size factor of both
+   (+0x5C / +0x6C, the place Modmee showed) and the places holding each ped's size value. Code: `src/dev/ped_fields.cpp`.
+   With `size F` in `look_as.request` the character's model data (ped+0x20 -> +0x1CC) gets the size F after the
+   first reading and the character is spawned once more: the second reading's size factor shows whether a new ped
+   takes its size from its model data. The old value goes back at the stop.
+   `look_as_size.request` then gives each such place on the lead 1.15 x its value for half a second and logs whether
+   the size factor followed (the place the game takes the size from) and whether the game wrote the place back.
+   With the word `deep` it first searches two pointers away from the lead (ped -> block -> block, about 2 ms a tick)
+   for places holding its size (or size minus one) and tests those instead.
+   `look_as_size_hold.request` (`factor F`, default 1.06; `seconds S`, default 60; `direct`) then holds that size on
+   the lead for a walk test: the found places get F x their value (written again if the game puts them back); with
+   `direct`, or when no place was found, the ped's own size fields are written every tick; `once` writes them once and only watches whether the
+   game puts them back (the log counts the writes); `source` writes the size once to the ped's fields and to
+   the place the game sets it anew from (ped+0x38 -> +0x6C / +0x7C) and then only watches; `place <hex> <hex>` adds
+   a place to hold by hand (offset in the ped, offset in the block its pointer leads to). At the end, a stop or a
+   reload the old values go back.
+2. `look_as_apply.request`: `kits <hex> ...` puts these kits of the character on the lead (the lead's kit of the same
+   category comes out), `controls` writes all the character's body controls to the lead and keeps them so,
+   `seconds N` (default 20) how long. Every 5 s a line compares the lead's bones with the character's. Several
+   apply requests in a row are fine.
+3. `look_as_stop.request`: the lead's look from before goes back on and the character is deleted.
+
+A character switch or a load ends the probe without putting the look back.
+
+`look_as_links.request` (any time, no character needed): which of the last 32 looks the game built belong to the
+lead's ped. The ped object and the blocks its pointers lead to are searched for a look's address, and each look for the
+ped's address or one of those blocks, and each look's kit list is compared with the kits the ped wears (`look links:`
+lines; 2026-12-18: no pointer links, the lead's look lists 40 of its 42 kits). For the clothing copies of a big-body character: they may
+go only into the lead's look, not into those of NPCs with the lead's body.
+
+`look_as_body.request`: `fit fb1` (or `mb1`; with `grow 1.2` the copies are made that much bigger, to see that the
+game draws them) fits the garments the lead wears to that body in the background
+(esconvert `--reskin-list`, a busy notice; the copies go to `converter\converted\body\` and are listed in
+`body_copies.txt` there); `kit <hex> fb1` lets every look that lists that kit (the character's head kit on the lead) draw
+them from its next build, `off` ends that.
+
+`look_as_body.request` with `held <item> ...` says which of the named catalog items (clothes, hex hashes) the
+lead's inventory holds and wears; `wear <item> ...` also asks the game to put the held ones on (other garments to
+fit, without the wardrobe).

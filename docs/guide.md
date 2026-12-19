@@ -138,7 +138,7 @@ badges. A shop menu that is open during the swap does not redraw by itself; leav
 setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
 `plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
 game if the release needs a restart or VISE's plugin watch is off. If the install fails, your old files are put back.
-**About** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
+**Settings** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
 `auto_update` (see [Switches](#switches)). Nothing is installed without your pick.
 
 **Version numbers** follow [Semantic Versioning](https://semver.org): a release is `MAJOR.MINOR.PATCH` (1.1.0); the
@@ -399,8 +399,11 @@ in the tattoo studio (**Remove All Tattoos**, **Remove All Piercings**); they st
 
 ### The mod's menu
 
-Open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or newer), or press <kbd>F4</kbd> (vise-menu) and
-pick **ExtendedShops** there. Every row shows an explanation and its recommended value.
+Open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or newer; the pause menu closes and the game shows
+in the middle of the menu), press <kbd>Ctrl</kbd> + <kbd>M</kbd> or hold <kbd>R3</kbd> and press D-pad right anywhere
+in the game, or press <kbd>F4</kbd> (vise-menu) and pick **ExtendedShops** there. The pages are in the bar on the
+left, the rows stand left and right of your character, and the box at the bottom right explains the row under the
+cursor with its recommended value.
 
 <table>
   <tr>
@@ -411,29 +414,21 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 
 | Page | What it holds |
 |---|---|
-| **Start** | The four presets: Immersive, Complete, Lite, Custom |
-| **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols |
-| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
-| **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
-| **Faces** | Faces another mod (e.g. Modmee) gave Jason or Lucia, whether the styles are fitted to each, and a start for each |
-| **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
-| **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
-| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
-| **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
-| **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), **Open the mod folder**, mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
-
-Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
-to the other one. The column not in use is drawn faded.
+| **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
+| **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols, menu sounds, updates (look for them, download, install) |
+| **Controls** | The keys and controller buttons of the mod: the combos that open this menu and Random look, reporting a wrong style in a shop, the keys in the shops and inside the Random look panel |
+| **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, the progress, and the faces another mod (e.g. Modmee) gave Jason or Lucia with a start for each |
+| **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
+| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), the guide, the website; version, problems of this session, what runs right now, whether the mod is installed so that it runs; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder**, reset to the recommended settings |
 
 The bottom row shows the keys for the device you use:
 
 | | Controller | Keyboard |
 |---|---|---|
-| Move | D-pad up / down | <kbd>↑</kbd> <kbd>↓</kbd> |
-| Change value | D-pad left / right | <kbd>←</kbd> <kbd>→</kbd> |
-| Confirm | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
-| Switch tab | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
-| Switch column | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
+| Move through rows and columns | D-pad | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> |
+| Flip a switch, press a button, change a choice | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
+| While changing a choice | D-pad left / right, then <kbd>A</kbd> or <kbd>B</kbd> | <kbd>←</kbd> <kbd>→</kbd>, then <kbd>Enter</kbd> or <kbd>Esc</kbd> |
+| Switch page | D-pad left from the left column into the page bar, then up / down | <kbd>←</kbd>, then <kbd>↑</kbd> <kbd>↓</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
@@ -505,13 +500,15 @@ Changes in the ini are read at the next game start.
 
 | Key | Default | Meaning |
 |---|:---:|---|
+| `menu_key_mod`, `menu_key_vk` | 3, 77 | The keyboard combo that opens the mod menu anywhere in the game: the keys to hold (0 Ctrl + Shift, 1 Ctrl + Alt, 2 Shift + Alt, 3 Ctrl, 4 Alt, 5 off) and the key to press (77 = M; a letter or F1 to F12) |
+| `menu_pad` | right | The controller button that opens the mod menu while `[Random] pad_hold` (R3) is held: `right`, `left`, `up`, `y`, `x` or `none` |
 | `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. A message that fitted styles are off is always a box to close with OK |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `menu_sound_volume` | 20 | The mod menu plays the game's own menu sounds (open, close, move, tabs, pick, back); `0` switches them off. Where the game's sounds can't be reached the mod plays its own short tones at this volume (0 to 100) |
-| `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, Open changelog), later in the game only a small message points to About > Updates |
+| `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, Open changelog), later in the game only a small message points to Settings > Updates |
 | `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
-| `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
+| `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > Settings > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
 | `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
@@ -566,7 +563,7 @@ in [`assets/logo`](../assets/logo).
 
 All in `bin\plugins\ExtendedShops\`. At the top only the settings, the main log and the setup's files; the rest is in
 folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versions there, nothing is deleted).
-**About > Open the mod folder** in the mod's window opens it.
+**Help > Open the mod folder** in the mod's window opens it.
 
 <details>
 <summary><b>All files</b></summary>
@@ -575,11 +572,11 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 |---|---|
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
-| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
-| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Help page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
+| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Styles page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about), `stats.txt` (the play stats on the menu's Start page) |
 | folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
-| folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
+| folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the Help page, `exports\ExtendedShops_sorting_<time>.txt` from the Styles page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
 | folder `dev\` | Only with `developer=1`: dumps and tables of the developer tools |
 | `before-1.1.0\` in a folder | Only when the update to 1.1.0 found a file twice (the old one at the top and a newer one in its folder): the old one is kept there. Nothing in it is used; delete it when everything works |
@@ -706,7 +703,7 @@ player. Nothing is bought, and your own look comes back when you stop.
 ### Start
 
 1. Open the mod's menu (pause menu → **ExtendedShops**, or vise-menu).
-2. Go to the page **Sort & check** with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd>.
+2. Go to the page **Styles** in the page bar on the left (D-pad / arrow keys left, then down).
 3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
    character's face and the tool's panel opens. Every style is put on your character in turn.
 
@@ -778,12 +775,12 @@ In **U1** and **U2** each row is one colour: mark every colour that looks differ
 moves the style shown one place up or down, so that similar styles stand side by side.
 
 Your answers are saved in `data\copy_check.txt`. Of a group you called the same, the shops list only the
-first style **from the next game start**, in every tab (a style of the game always stays). The Sort & check page
+first style **from the next game start**, in every tab (a style of the game always stays). The Styles page
 shows how far you got ("12 of 485 groups checked").
 
 ### Send in your sorting
 
-1. On the Sort & check page press **Export my sorting**. It writes both lists into one file,
+1. On the Styles page press **Export my sorting**. It writes both lists into one file,
    `plugins\ExtendedShops\reports\exports\ExtendedShops_sorting_<date>_<time>.txt`, and opens the folder with the file marked.
    The file holds only the styles' keys and names, your answers and the mod's version, nothing about you or your PC.
 2. [Open a new issue on GitHub](https://github.com/iMex6K/ExtendedShops/issues/new) (a free GitHub account is
@@ -806,7 +803,7 @@ The mod sends nothing by itself. All buttons and details of both tools: [copy-ch
   <sub>The About page with Report a problem on GitHub</sub>
 </p>
 
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **Help** →
 **Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
 runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
 `logs\*.log`, `summary.txt`, the `.previous` files, the parts of this session that rotation moved to `logs\archive\`,
@@ -898,14 +895,14 @@ scripts in `tools/`).
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |
-| `plugin_style_tools_page.cpp` | The Sort & check page: starts Sort styles and Find copies, their progress, the export |
-| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
+| `plugin_style_tools_page.cpp` | The sorting rows of the Styles page: starts Sort styles and Find copies, their progress, the export |
+| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Help page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `data\TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `game_call_mark.cpp`, `thread_stop.cpp` | The last game call (named at a crash, a hang and the unload); stopping the mod's threads at an unload with a time limit |
 | `process_end.cpp` | Tells a normal close of the game from a crash (hook on the process end), so converted styles stay on after a close |
-| `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the Status and Logs pages |
+| `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the status and log rows of the Help page |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `hook_target.hpp` | What stands where a hook goes: the game's code, another mod's jump with the game's code behind it (hooked over, both run), or an unknown build (left alone) |

@@ -39,7 +39,9 @@ pub fn joaat(s: &str) -> u32 {
 /// The body tag in a model or part name: its byte position and the body it names (1 female, 2 male).
 fn body_tag(stem: &str) -> Option<(usize, u8)> {
     const TAGS: [(&str, u8); 4] = [("_fr1_", 1), ("_mr1_", 2), ("_mk1_", 2), ("_mi1_", 2)];
-    TAGS.iter().filter_map(|(t, b)| stem.find(t).map(|p| (p + 1, *b))).min_by_key(|(p, _)| *p)
+    TAGS.iter()
+        .filter_map(|(t, b)| stem.find(t).map(|p| (p + 1, *b)))
+        .min_by_key(|(p, _)| *p)
 }
 
 /// The name of the copy for body `rig`; None when the name has no body tag or already names that body.
@@ -50,6 +52,33 @@ pub fn copy_name(stem: &str, rig: u8) -> Option<String> {
     }
     let mut s = stem.to_string();
     s.replace_range(at..at + 3, if rig == 1 { "fx1" } else { "mx1" });
+    Some(s)
+}
+
+/// Two characters that change with the converter's build (40 builds until one comes again).
+fn build_mark() -> String {
+    let b = crate::CONVERTER_BUILD;
+    format!(
+        "{}{}",
+        ['y', 'z', 'w', 'v', 'u'][(b % 5) as usize],
+        1 + b / 5 % 8
+    )
+}
+
+/// The name of a garment's copy for a lead playing a character with another body type (`body` "fb1" / "mb1": the big
+/// female / male body): the body tag becomes `_fy1_` / `_my1_` and the like (same length, no game file uses them). None when the
+/// name has no lead body tag.
+pub fn body_copy_name(stem: &str, body: &str) -> Option<String> {
+    let (at, _) = body_tag(stem)?;
+    // the letter changes with the converter's build: a copy made anew gets a name the game has not loaded yet (round
+    // 21: the game kept drawing the first copy of the same name after a re-run)
+    let tag = match body {
+        "fb1" => format!("f{}", build_mark()),
+        "mb1" => format!("m{}", build_mark()),
+        _ => return None,
+    };
+    let mut s = stem.to_string();
+    s.replace_range(at..at + 3, &tag);
     Some(s)
 }
 
@@ -104,10 +133,23 @@ pub struct Counts {
 }
 
 /// One copy file of a model: the converted file with its name patched (written when missing or older than it).
-fn write_model_copy(out: &Path, src: &str, dst: &str, from: &str, to: &str, c: &mut Counts) -> bool {
-    let (sp, dp) = (out.join(src.replace('\\', "/")), out.join(dst.replace('\\', "/")));
+fn write_model_copy(
+    out: &Path,
+    src: &str,
+    dst: &str,
+    from: &str,
+    to: &str,
+    c: &mut Counts,
+) -> bool {
+    let (sp, dp) = (
+        out.join(src.replace('\\', "/")),
+        out.join(dst.replace('\\', "/")),
+    );
     let newer = |a: &Path, b: &Path| -> bool {
-        match (a.metadata().and_then(|m| m.modified()), b.metadata().and_then(|m| m.modified())) {
+        match (
+            a.metadata().and_then(|m| m.modified()),
+            b.metadata().and_then(|m| m.modified()),
+        ) {
             (Ok(x), Ok(y)) => x >= y,
             _ => false,
         }
@@ -115,7 +157,9 @@ fn write_model_copy(out: &Path, src: &str, dst: &str, from: &str, to: &str, c: &
     if newer(&dp, &sp) {
         return true;
     }
-    let Ok(mut d) = std::fs::read(&sp) else { return false };
+    let Ok(mut d) = std::fs::read(&sp) else {
+        return false;
+    };
     if d.len() <= 16 {
         return false;
     }
@@ -138,11 +182,18 @@ fn write_model_copy(out: &Path, src: &str, dst: &str, from: &str, to: &str, c: &
 
 /// The copy line of one converted.txt line, writing the model's copy file when needed; None for a line that is no
 /// conversion from the other body (or whose copy name a game file already has).
-pub fn copy_line(line: &str, out: &Path, game_names: &dyn Fn(u64) -> bool, c: &mut Counts) -> Option<String> {
+pub fn copy_line(
+    line: &str,
+    out: &Path,
+    game_names: &dyn Fn(u64) -> bool,
+    c: &mut Counts,
+) -> Option<String> {
     let w: Vec<&str> = line.split_whitespace().collect();
     match w.first() {
         Some(&"replace") if w.len() >= 4 => {
-            let (Ok(hash), Ok(rig)) = (u64::from_str_radix(w[1], 16), w[2].parse::<u8>()) else { return None };
+            let (Ok(hash), Ok(rig)) = (u64::from_str_radix(w[1], 16), w[2].parse::<u8>()) else {
+                return None;
+            };
             let file = w[3];
             let stem = file.rsplit('\\').next()?.strip_suffix(".zdd")?;
             if name64(stem) != hash {
@@ -158,7 +209,12 @@ pub fn copy_line(line: &str, out: &Path, game_names: &dyn Fn(u64) -> bool, c: &m
             // A model's +hi and +lo files keep the model's own name inside: patched under the full name nothing
             // was found and they got no copy, so a grill or piercing of the other body was drawn close up with the
             // game's own +hi model, off the teeth (1.2.2-dev.1927)
-            let inner = |s: &str| s.strip_suffix("+hi").or_else(|| s.strip_suffix("+lo")).unwrap_or(s).to_string();
+            let inner = |s: &str| {
+                s.strip_suffix("+hi")
+                    .or_else(|| s.strip_suffix("+lo"))
+                    .unwrap_or(s)
+                    .to_string()
+            };
             if !write_model_copy(out, file, &dst, &inner(stem), &inner(&copy), c) {
                 return None;
             }
@@ -166,7 +222,9 @@ pub fn copy_line(line: &str, out: &Path, game_names: &dyn Fn(u64) -> bool, c: &m
             Some(format!("copy {hash:016X} {ch:016X} {rig} {dst}"))
         }
         Some(&"replacet") if w.len() >= 5 && w[1] == "88" => {
-            let (Ok(hash), Ok(rig)) = (u64::from_str_radix(w[2], 16), w[3].parse::<u8>()) else { return None };
+            let (Ok(hash), Ok(rig)) = (u64::from_str_radix(w[2], 16), w[3].parse::<u8>()) else {
+                return None;
+            };
             let stem = w[4].rsplit('\\').next()?.strip_suffix(".strands")?;
             let ch = strand_copy_hash(stem, hash, rig)?;
             if game_names(ch) {
@@ -181,7 +239,11 @@ pub fn copy_line(line: &str, out: &Path, game_names: &dyn Fn(u64) -> bool, c: &m
 }
 
 /// The copy lines for every line of a converted.txt text (one per original and body).
-pub fn copy_lines(text: &str, out: &Path, game_names: &dyn Fn(u64) -> bool) -> (Vec<String>, Counts) {
+pub fn copy_lines(
+    text: &str,
+    out: &Path,
+    game_names: &dyn Fn(u64) -> bool,
+) -> (Vec<String>, Counts) {
     let mut c = Counts::default();
     let mut seen: HashSet<String> = HashSet::new();
     let mut lines = Vec::new();
@@ -201,15 +263,43 @@ mod tests {
 
     #[test]
     fn names() {
-        assert_eq!(copy_name("hairbuzzcut_mr1_010_straight_l03_f02_sf_n_full", 1).as_deref(),
-            Some("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"));
-        assert_eq!(copy_name("hairbun_fr1_001_x_full+hi", 2).as_deref(), Some("hairbun_mx1_001_x_full+hi"));
+        assert_eq!(
+            copy_name("hairbuzzcut_mr1_010_straight_l03_f02_sf_n_full", 1).as_deref(),
+            Some("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full")
+        );
+        assert_eq!(
+            copy_name("hairbun_fr1_001_x_full+hi", 2).as_deref(),
+            Some("hairbun_mx1_001_x_full+hi")
+        );
         assert_eq!(copy_name("hairbun_fr1_001_x_full", 1), None);
         assert_eq!(copy_name("teethmodular_x", 1), None);
         // the proven copy of French Crop (2026-12-16): its key at file offset 0x6C0
-        assert_eq!(joaat("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"), 0xEA33806A);
-        assert_eq!(name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"), 0x1375456005E95788);
-        assert_eq!(name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_base"), 0x88F4A2E82D3674EE);
+        assert_eq!(
+            joaat("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"),
+            0xEA33806A
+        );
+        assert_eq!(
+            name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_full"),
+            0x1375456005E95788
+        );
+        assert_eq!(
+            name64("hairbuzzcut_fx1_010_straight_l03_f02_sf_n_base"),
+            0x88F4A2E82D3674EE
+        );
+    }
+
+    #[test]
+    fn body_names() {
+        let l = build_mark();
+        assert_eq!(
+            body_copy_name("tshirtcrewneck_fr1_041_regular_cc_un_short_full", "fb1"),
+            Some(format!("tshirtcrewneck_f{l}_041_regular_cc_un_short_full"))
+        );
+        assert_eq!(
+            body_copy_name("shirtcasual_mr1_001_slim_c_oc_un_long_full", "mb1"),
+            Some(format!("shirtcasual_m{l}_001_slim_c_oc_un_long_full"))
+        );
+        assert_eq!(body_copy_name("teethmodular_x", "fb1"), None);
     }
 
     #[test]
@@ -217,8 +307,14 @@ mod tests {
         let mut b = b"xxxxhairbuzzcut_mr1_010_full.#dr\0\0\0\0".to_vec(); // the key 4-aligned, as in the files
         let k = joaat("hairbuzzcut_mr1_010_full").to_le_bytes();
         b.extend_from_slice(&k);
-        let (n, j) = patch_name(&mut b, "hairbuzzcut_mr1_010_full", "hairbuzzcut_fx1_010_full");
+        let (n, j) = patch_name(
+            &mut b,
+            "hairbuzzcut_mr1_010_full",
+            "hairbuzzcut_fx1_010_full",
+        );
         assert_eq!((n, j), (1, 1));
-        assert!(b.windows(4).any(|w| w == joaat("hairbuzzcut_fx1_010_full").to_le_bytes()));
+        assert!(b
+            .windows(4)
+            .any(|w| w == joaat("hairbuzzcut_fx1_010_full").to_le_bytes()));
     }
 }

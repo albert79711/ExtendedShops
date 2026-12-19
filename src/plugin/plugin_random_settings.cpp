@@ -7,6 +7,8 @@
 // The random look's settings: [Random] in the ini, read at the start and written when the menu or the panel changes one.
 #include "plugin/plugin_internal.hpp"
 
+#include <algorithm>
+
 namespace es_plugin {
 
 // ---- the random look: [Random] in the ini, the beard switch is one of the menu's -------------------------------------
@@ -85,13 +87,7 @@ void load_random_options(const extshops::RuleSettings& s)
     WritePrivateProfileStringW(L"Random", L"loop_3s_done", L"1", g_ini.c_str());
     g_random.replace_all = num(L"replace_all", 1, 0, 1) != 0;
     // Controller buttons by name, '+' for several ("none" = off).
-    const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
-        wchar_t text[64] = {};
-        GetPrivateProfileStringW(L"Random", key, L"", text, 64, g_ini.c_str());
-        if (!text[0]) {
-            WritePrivateProfileStringW(L"Random", key, def, g_ini.c_str());
-            wcscpy_s(text, def);
-        }
+    const auto button_bits = [](wchar_t* text) -> uint16_t {
         static const std::pair<const wchar_t*, uint16_t> names[] = {
             {L"up", 0x0001},    {L"down", 0x0002}, {L"left", 0x0004}, {L"right", 0x0008},
             {L"start", 0x0010}, {L"menu", 0x0010}, {L"back", 0x0020}, {L"view", 0x0020},
@@ -104,6 +100,15 @@ void load_random_options(const extshops::RuleSettings& s)
                 if (_wcsicmp(t, name) == 0)
                     bits |= bit;
         return bits;
+    };
+    const auto buttons = [&](const wchar_t* key, const wchar_t* def) -> uint16_t {
+        wchar_t text[64] = {};
+        GetPrivateProfileStringW(L"Random", key, L"", text, 64, g_ini.c_str());
+        if (!text[0]) {
+            WritePrivateProfileStringW(L"Random", key, def, g_ini.c_str());
+            wcscpy_s(text, def);
+        }
+        return button_bits(text);
     };
     // Older combos (0.32.17 View + D-pad, 0.32.25 RB + up, down) are replaced once.
     {
@@ -142,6 +147,18 @@ void load_random_options(const extshops::RuleSettings& s)
     if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') ||
           (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
         g_random.key_vk = 'R';
+    // dev.2001: the combos that open the mod menu ([ExtendedShops] menu_key_mod / menu_key_vk / menu_pad)
+    g_random.menu_key_mod =
+        std::clamp(int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_mod", 3, g_ini.c_str())), 0, 5);
+    g_random.menu_key_vk = int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_vk", 'M', g_ini.c_str()));
+    if (!((g_random.menu_key_vk >= 'A' && g_random.menu_key_vk <= 'Z') ||
+          (g_random.menu_key_vk >= VK_F1 && g_random.menu_key_vk <= VK_F12)))
+        g_random.menu_key_vk = 'M';
+    {
+        wchar_t text[16] = {};
+        GetPrivateProfileStringW(L"ExtendedShops", L"menu_pad", L"right", text, 16, g_ini.c_str());
+        g_random.pad_menu = button_bits(text);
+    }
     // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());

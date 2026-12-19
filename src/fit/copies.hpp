@@ -12,10 +12,12 @@
 // copy; the inventory, the save and the mod's own lists keep the game's kit. The game finds the copy, its parts and
 // the own kits through four lookups the mod answers (copies_hooks.cpp); everything handed to the game lives in memory
 // that is never given back, so it outlives a hot reload. Research: docs/modding-notes.md "Per-character copies".
+#include "game/game_calls.hpp"
 #include "game/hook_tally.hpp"
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -49,8 +51,32 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
-// A game kit -> the own kits of the mod that stand for it in looks (up to two, one per body). Any thread.
-int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2]);
+// A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
+int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
+// The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which
+// only the lead wears then) draws the lead's garments from their copies for `body` (3 fb1 for Lucia, 4 mb1 for Jason,
+// see reskin.txt); body 0 ends it. Any thread.
+void copies_set_lead_body(uint32_t marker_kit, int body);
+// Developer research: the layers (hashes of a kit part's hide list) no garment of a body copy look hides any more;
+// one 0 = every layer, empty = the game's lists again. Any thread.
+void copies_show_layers(const std::vector<uint32_t>& layers);
+// Developer research: bits for the lists of a kit part a body copy look gets empty (1 +0x78, 2 +0x50, 4 +0x90,
+// 8 +0xA8); 0 = the game's lists. Any thread.
+void copies_empty_part_lists(int which);
+// Developer research (the dark band at the neck of a big body): a body copy look draws part model `to` wherever a kit
+// part names `from` (the hidden head poly first); from 0 = the game's models again. Any thread.
+void copies_swap_part_model(uint64_t from, uint64_t to);
+// Developer research: a body copy look for fb1 hides the big body's own chest zones where its garments hide the lead
+// body's zones there (on by default; off for a comparison). Any thread.
+void copies_hide_big_body_zones(bool on);
+// The lead plays as a character of the big body type `body` (3, 4): its garments without a copy for that body yet are
+// fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
+// when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).
+// `grow` (developer, 0 = off): the copies are made that many times bigger, to see that the game draws them.
+bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name, float grow = 0.0f);
+// Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
+// 0 neither). Any thread.
+std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
 // The mod shuts down (hot reload or the game closing): the counters go to the log.
 void copies_shutdown();
 

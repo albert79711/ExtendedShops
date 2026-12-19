@@ -111,6 +111,42 @@ void leave_pause_menu_tick(const vise::Host& host)
     }
 }
 
+// dev.2001 (Nico 2026-12-18: "Pausenmenü soll dann zu gehen"): the mod menu opened from the pause row closes the
+// pause menu under it, the same way as for a tool (UIAPPS::_CLOSE_ALL_UIAPPS, dev.176). Once the game runs, the
+// window shows the game in its middle with its own pause look; the row gives the pause commands back. Where the
+// mod's tick stands still in the pause menu (LarpCity) this waits until it runs, and the window stays covered.
+void close_pause_menu_under_window(const vise::Host& h)
+{
+    static int calls = 0;
+    static uint64_t first = 0;
+    if (!extshops::gui_over_pause_menu() || g_after_leave) {
+        calls = 0;
+        return;
+    }
+    const uint64_t now = GetTickCount64();
+    if (!game_paused(h)) {
+        if (g_pause_owned.exchange(false))
+            g_pause_release_at = now + 400; // the row's page is let go by pause_entry_tick
+        extshops::gui_left_pause_menu();
+        log_line("pause menu: closed under the mod menu (" + std::to_string(calls) + " close calls, " +
+                 std::to_string(calls ? now - first : 0) + " ms)");
+        calls = 0;
+        return;
+    }
+    if (calls == 0 || (calls == 1 && now - first > kCloseAgainMs)) {
+        if (calls == 0)
+            first = now;
+        vise::NativeCall call;
+        const vise_status_t st = extshops::invoke_marked(h, "plugin", kCloseAllUiApps, call);
+        ++calls;
+        log_line(std::string("pause menu: UIAPPS::_CLOSE_ALL_UIAPPS under the mod menu (") + vise_status_name(st) +
+                 ")");
+    } else if (calls == 2 && now - first > kLeaveGiveUpMs) {
+        ++calls; // once: the window stays over the pause menu
+        log_line("pause menu: still paused 3 s after the close calls, the mod menu stays over it");
+    }
+}
+
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
     // 0.32.295 (Nico 18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
@@ -205,6 +241,7 @@ void pause_entry_tick()
 {
     const vise::Host h(g_host);
     leave_pause_menu_tick(h);
+    close_pause_menu_under_window(h);
     back_to_window_tick(); // also without a pause row (VISE before 0.5.0)
     if (!vise_handle_valid(g_pause_entry))
         return;

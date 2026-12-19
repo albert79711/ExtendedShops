@@ -147,3 +147,10 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   drawable's shader parameters: the grill drawable names its five textures by such hashes only (shader parameters
   of type 6) and holds no texture data. Textures live in the `.ttpf` stores. A kit made from a base can override one
   slot's textures with a part of model 0 (`2D949F89`).
+- A game beard item names an outfit, and the kit in it can be one the NPC style tables list too: Pencil Mustache
+  `013D77F8` puts on kit `9CE0FB76` ("NPC Beard 196"), Half Horseshoe Mustache `078C943A` kit `7BF39BA2`
+  ("NPC Moustache 6"), Horseshoe & Growth `D34B1C10` kit `24ADB8C0`. Dressing a ped from a look also books the
+  inventory: every item whose kit the look holds is added and marked worn. An NPC style's kit is its item, so the
+  engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
+  game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
+  kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).

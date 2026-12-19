@@ -333,6 +333,26 @@ using ItemLookupFn = const void* (*)(const void* db, uint32_t key);
 
 ItemLookupFn g_orig_item_lookup = nullptr;
 
+// A game beard's item names an outfit, and the kit in it can be one the mod lists as an NPC style too (Pencil
+// Mustache 013D77F8 puts on kit 9CE0FB76 = "NPC Beard 196", Half Horseshoe 078C943A kit 7BF39BA2). An NPC style's
+// kit is its item, so when the shop dressed the player from its look after the purchase, the engine found an item
+// for that kit, put it into the beard slot and the bought game beard left the save: paid, count 0 (rounds 17 to 23).
+// While the game dresses from a look, the kits of the game items worn are no items of their own.
+constexpr size_t kGameWornKits = 8;
+std::atomic<uint32_t> g_game_worn_kits[kGameWornKits];
+std::atomic<uint64_t> g_game_dresses_until{0};
+constexpr uint64_t kGameDressingMs = 1500; // the inventory follows the look within a few frames
+
+bool is_hidden_kit_of_worn_game_item(uint32_t key)
+{
+    if (GetTickCount64() >= g_game_dresses_until.load(std::memory_order_relaxed))
+        return false;
+    for (const auto& kit : g_game_worn_kits)
+        if (kit.load(std::memory_order_relaxed) == key)
+            return true;
+    return false;
+}
+
 constexpr uintptr_t kPurchaseLookupCaller = 0x03EA879Eu; // return address inside the purchase (transaction) code
 
 const void* detour_item_lookup(const void* db, uint32_t key)
@@ -351,6 +371,12 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     if (is_virtual_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         on_purchase_item_lookup(key);
+    else if (record && key && is_hidden_kit_of_worn_game_item(key)) {
+        if (developer())
+            log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                     "the kit of a worn game item while the game dresses from a look: no item");
+        return nullptr;
+    }
     if (record || !db || !g_rules || !is_virtual_item(key)) {
         if (record && developer() && is_virtual_item(key))
             log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
@@ -383,6 +409,8 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     body_fit_early_hook(); // Converted files on while the save is read, before its look streams
     extend_tables_on_game_thread(g_game_base);
     const void* entry = g_orig_item_def_lookup(db, key);
+    if (entry && key && is_hidden_kit_of_worn_game_item(key))
+        return nullptr;
     if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
         entry = g_orig_item_def_lookup(db, key);
         if (developer())
@@ -543,6 +571,17 @@ void remove_hooks()
     // Only disabled: a game thread may still be inside a trampoline or one of our detours, so neither the
     // trampolines nor this module are freed (the module pins itself, see plugin_main.cpp).
     MH_DisableHook(MH_ALL_HOOKS);
+}
+
+void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits)
+{
+    for (size_t i = 0; i < kGameWornKits; ++i)
+        g_game_worn_kits[i].store(i < kits.size() ? kits[i] : 0, std::memory_order_relaxed);
+}
+
+void note_game_dresses_from_look()
+{
+    g_game_dresses_until.store(GetTickCount64() + kGameDressingMs, std::memory_order_relaxed);
 }
 
 } // namespace extshops

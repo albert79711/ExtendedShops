@@ -32,9 +32,9 @@ namespace extshops::mod_gui_parts {
 
 std::atomic<int> g_info_visible{20};
 std::atomic<int> g_notes_most{0};
-std::atomic<int> g_notes_page{400};
 std::atomic<int> g_notes_step{40};
 std::atomic<int> g_visible{9};
+std::atomic<int> g_visible_right{9};
 
 bool selectable(const GuiRow& r)
 {
@@ -96,9 +96,9 @@ int row_slots(int page, int row)
     return std::max(1, g_row_slots[page][row]);
 }
 
-int rows_in_view(int page, int first, int end)
+int rows_in_view(int page, int first, int end, int column)
 {
-    const int most = g_visible.load(std::memory_order_relaxed);
+    const int most = (column ? g_visible_right : g_visible).load(std::memory_order_relaxed);
     int used = 0, n = 0;
     for (int i = first; i < end; ++i) {
         const int k = row_slots(page, i);
@@ -112,9 +112,9 @@ int rows_in_view(int page, int first, int end)
 
 namespace {
 // The last first row that still shows the column's end: scrolling further would leave room empty
-int last_first_row(int page, const ColumnSpan& span)
+int last_first_row(int page, const ColumnSpan& span, int column)
 {
-    const int most = g_visible.load(std::memory_order_relaxed);
+    const int most = (column ? g_visible_right : g_visible).load(std::memory_order_relaxed);
     int used = 0, i = span.hi;
     while (i > span.lo) {
         const int k = row_slots(page, i - 1);
@@ -134,7 +134,7 @@ int scroll_of(const State& s, int page, int column)
     const std::vector<int>& v = column ? s.scroll_right : s.scroll;
     const ColumnSpan span = column_span(s.pages[page], column);
     const int sc = page < static_cast<int>(v.size()) ? v[page] : 0;
-    return std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span)));
+    return std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span, column)));
 }
 
 bool has_button_row(const State& s, int page)
@@ -143,6 +143,24 @@ bool has_button_row(const State& s, int page)
     if (page < 0 || page >= n)
         return false;
     return s.pages[page].popup || (s.setup && page > 0 && page + 1 == n);
+}
+
+int row_in_other_column(const State& s, int to)
+{
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.page >= static_cast<int>(s.cursor.size()))
+        return -1;
+    const GuiPage& pg = s.pages[s.page];
+    const int c = s.cursor[s.page];
+    if (right_column_start(pg) < 0 || c < 0 || column_of(pg, c) == to)
+        return -1;
+    const int from = 1 - to;
+    const ColumnSpan span = column_span(pg, to);
+    const int want = scroll_of(s, s.page, to) + (c - scroll_of(s, s.page, from));
+    int best = -1;
+    for (int i = span.lo; i < span.hi; ++i)
+        if (selectable(pg.rows[i]) && (best < 0 || std::abs(i - want) < std::abs(best - want)))
+            best = i;
+    return best;
 }
 
 bool game_in_front()
@@ -208,30 +226,18 @@ void fix_cursor(State& s, int page, int dir)
             const int top = (c > span.lo && rows[c - 1].kind == GuiKind::Section) ? c - 1 : c;
             if (top < sc)
                 sc = top;
-            while (sc < c && c >= sc + rows_in_view(page, sc, span.hi))
+            while (sc < c && c >= sc + rows_in_view(page, sc, span.hi, column))
                 ++sc;
         }
-        sc = std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span)));
+        sc = std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span, column)));
     }
 }
 
-// Mutex held. X / square or Tab on a two-column page: to the row of the other column at the same height, or the
-// nearest one that can be picked.
-void switch_column(State& s)
+// Mutex held. dev.2001 (Nico 2026-12-18: the D-pad alone moves through rows and columns): left / right go to the row
+// of the other column at the same height, or the nearest one that can be picked.
+void change_column(State& s, int to)
 {
-    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.page >= static_cast<int>(s.cursor.size()))
-        return;
-    const GuiPage& pg = s.pages[s.page];
-    const int c = s.cursor[s.page];
-    if (right_column_start(pg) < 0 || c < 0)
-        return;
-    const int from = column_of(pg, c), to = 1 - from;
-    const ColumnSpan span = column_span(pg, to);
-    const int want = scroll_of(s, s.page, to) + (c - scroll_of(s, s.page, from));
-    int best = -1;
-    for (int i = span.lo; i < span.hi; ++i)
-        if (selectable(pg.rows[i]) && (best < 0 || std::abs(i - want) < std::abs(best - want)))
-            best = i;
+    const int best = row_in_other_column(s, to);
     if (best < 0)
         return;
     s.cursor[s.page] = best;
@@ -239,7 +245,7 @@ void switch_column(State& s)
     ++s.serial;
 }
 
-// dev.156 (Nico): up / down stay inside the column the cursor is in; X / square or Tab changes the column
+// dev.156 (Nico): up / down stay inside the column the cursor is in
 void move_cursor(State& s, int dir)
 {
     if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()))
@@ -302,6 +308,16 @@ void push(bool show)
 }
 
 uint64_t g_drawn_serial = ~0ull;
+std::atomic<uint64_t> g_opened_ms{0}; // when the window was opened, until its first picture is drawn
+
+// The tip on the Start page changes every few seconds: a reason to draw again only while it is seen
+int tip_shown(const State& s)
+{
+    const bool start = !s.setup && !s.info_open && !s.notes_open && s.page >= 0 &&
+                       s.page < static_cast<int>(s.pages.size()) && !s.pages[s.page].popup &&
+                       s.pages[s.page].name == "Start";
+    return start ? tip_index() : -1;
+}
 bool g_shown = false;
 void poke();
 
@@ -357,7 +373,7 @@ void ui_update()
             g_cover_told = false;
             return;
         }
-        if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_index() == g_drawn_tip) {
+        if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_shown(g_state) == g_drawn_tip) {
             if (g_shown)
                 keep_above_other_windows();
             return;
@@ -370,10 +386,17 @@ void ui_update()
         g_shown = false;
         return;
     }
-    if (copy.serial != g_drawn_serial || !g_drawing.bitmap || tip_index() != g_drawn_tip) {
-        g_drawn_tip = tip_index();
+    if (copy.serial != g_drawn_serial || !g_drawing.bitmap || tip_shown(copy) != g_drawn_tip) {
+        g_drawn_tip = tip_shown(copy);
+        const uint64_t t0 = GetTickCount64();
         render(copy, g_drawing);
         g_drawn_serial = copy.serial;
+        // dev.2001: how long the menu takes to show (the first picture after opening), for the perf plan
+        if (const uint64_t asked = g_opened_ms.exchange(0)) {
+            const uint64_t t1 = GetTickCount64();
+            log("first picture after " + std::to_string(t1 - asked) + " ms (drawing " + std::to_string(t1 - t0) +
+                " ms)");
+        }
     }
     push(true);
     g_shown = true;
@@ -481,7 +504,7 @@ void set_mask(uint16_t want)
 }
 
 // kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128, kColumn = 256 };
+enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256 };
 
 unsigned read_buttons(bool* any_pad)
 {
@@ -501,10 +524,6 @@ unsigned read_buttons(bool* any_pad)
             b |= kA;
         if (w & 0x2000)
             b |= kB;
-        if (w & 0x0100)
-            b |= kLB;
-        if (w & 0x0200)
-            b |= kRB;
         if (w & 0x4000)
             b |= kColumn;
         constexpr int kStick = 20000;
@@ -533,10 +552,6 @@ unsigned read_buttons(bool* any_pad)
             b |= kA;
         if (down(VK_ESCAPE) || down(VK_BACK))
             b |= kB;
-        if (down('Q'))
-            b |= kLB;
-        if (down('E'))
-            b |= kRB;
         if (down(VK_TAB))
             b |= kColumn;
     }
@@ -674,10 +689,11 @@ void remove_key_filter()
 }
 
 unsigned g_was = 0;
-// Opened from the game's pause menu, which already lays its own pause look over the world. The window
-// then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
+// Opened from the game's pause menu: the window stays opaque until the pause menu is closed, then the pause
+// menu's blur is stopped so the middle shows the game as it is.
 std::atomic<bool> g_open_without_look{false};
-bool g_look_played = false;
+std::atomic<bool> g_over_pause{false};   // opened over the game's pause menu, which is still there
+std::atomic<bool> g_pause_gone{false};   // gui_left_pause_menu: for the next tick
 std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
 std::mutex g_input_mutex;               // the input state below: gui_tick, or the window's thread while the tick stands
 std::vector<GuiInput> g_pending_inputs; // chosen while the tick stood still, handed out by the next tick
@@ -701,6 +717,34 @@ void send_insert(bool down)
     if (down && !game_in_front())
         return; // Never type into another program
     SendInput(1, &in, sizeof in);
+}
+
+// Mutex held. Left from the left column goes into the page bar (Nico 2026-12-18: the pages stand one under the
+// other, so the D-pad must reach them, not only LB / RB); popups have no bar.
+bool can_enter_bar(const State& s)
+{
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.pages[s.page].popup)
+        return false;
+    const int c = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
+    return c < 0 || column_of(s.pages[s.page], c) == 0;
+}
+
+// Mutex held. The cursor in the page bar: up / down open the page above or below at once, right or A go back into
+// the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
+void bar_buttons(State& s, unsigned fire)
+{
+    const int pages = static_cast<int>(s.pages.size());
+    if (pages && (fire & (kUp | kDown))) {
+        s.page = (s.page + ((fire & kDown) ? 1 : -1) + pages) % pages;
+        fix_cursor(s, s.page, 1);
+        menu_sound(MenuSound::kTab);
+    } else if (fire & (kRight | kA)) {
+        s.in_bar = false;
+        menu_sound(MenuSound::kMove);
+    } else {
+        return;
+    }
+    ++s.serial;
 }
 
 // The pad and keys turned into moves in the window; what the plugin must do (rows chosen, values changed) goes to `out`.
@@ -735,10 +779,6 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
             s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
         else if (fire & kDown)
             s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
-        else if (fire & kLB)
-            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
-        else if (fire & kRB)
-            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
         ++s.serial;
         poke();
         return;
@@ -753,10 +793,26 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
             s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
         else if (fire & kDown)
             s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
-        else if (fire & kLB)
-            s.info_scroll = std::clamp(s.info_scroll - g_info_visible.load(), 0, most);
-        else if (fire & kRB)
-            s.info_scroll = std::clamp(s.info_scroll + g_info_visible.load(), 0, most);
+        ++s.serial;
+        poke();
+        return;
+    }
+    const int pages = static_cast<int>(s.pages.size());
+    const GuiRow* row = nullptr;
+    if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
+        const int c = s.cursor[s.page];
+        if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()))
+            row = &s.pages[s.page].rows[c];
+    }
+    if (s.editing) {
+        // dev.2001: a choice being changed: left / right change it, A or B ends it (the menu stays open)
+        if (!row || row->kind != GuiKind::Choice || (fire & (kA | kB))) {
+            s.editing = false;
+            menu_sound(MenuSound::kSelect);
+        } else if (fire & (kLeft | kRight)) {
+            out.push_back({row->id, (fire & kRight) ? 1 : -1});
+            menu_sound(MenuSound::kMove);
+        }
         ++s.serial;
         poke();
         return;
@@ -771,16 +827,10 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         poke();
         return;
     }
-    const int pages = static_cast<int>(s.pages.size());
-    if (pages && (fire & (kLB | kRB))) {
-        s.page = (s.page + ((fire & kRB) ? 1 : -1) + pages) % pages;
-        menu_sound(MenuSound::kTab);
-        fix_cursor(s, s.page, 1);
-        ++s.serial;
-    }
-    if (fire & kColumn) {
-        switch_column(s);
-        menu_sound(MenuSound::kMove);
+    if (s.in_bar) {
+        bar_buttons(s, fire);
+        poke();
+        return;
     }
     if (has_button_row(s, s.page)) {
         if (fire & (kLeft | kRight)) {
@@ -788,47 +838,42 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
             menu_sound(MenuSound::kMove);
         }
         poke();
-        if ((fire & kA) && s.page < static_cast<int>(s.cursor.size())) {
-            const int c = s.cursor[s.page];
-            if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) &&
-                s.pages[s.page].rows[c].kind != GuiKind::Info) {
-                out.push_back({s.pages[s.page].rows[c].id, 0});
-                menu_sound(MenuSound::kSelect);
-            }
+        if ((fire & kA) && row && row->kind != GuiKind::Info) {
+            out.push_back({row->id, 0});
+            menu_sound(MenuSound::kSelect);
         }
         return;
     }
-    if (fire & (kUp | kDown)) {
+    if (row && row->kind == GuiKind::Cards) {
+        // the presets one under the other: up / down pick, A uses the picked one
+        const int n = static_cast<int>(row->cards.size());
+        const int pick = picked_card(s, s.page, *row);
+        if (fire & (kUp | kDown)) {
+            s.card.resize(s.pages.size(), -1);
+            s.card[s.page] = std::clamp(pick + ((fire & kDown) ? 1 : -1), 0, std::max(0, n - 1));
+            menu_sound(MenuSound::kMove);
+        } else if (fire & kA) {
+            out.push_back({row->id, pick});
+            menu_sound(MenuSound::kSelect);
+        }
+    } else if (fire & (kUp | kDown)) {
         move_cursor(s, (fire & kUp) ? -1 : 1);
         menu_sound(MenuSound::kMove);
+    } else if ((fire & kA) && row && row->kind == GuiKind::Choice) {
+        s.editing = true;
+        menu_sound(MenuSound::kSelect);
+    } else if ((fire & kA) && row && row->kind != GuiKind::Info) {
+        out.push_back({row->id, 0});
+        menu_sound(MenuSound::kSelect);
     }
-    if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
-        const int c = s.cursor[s.page];
-        if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size())) {
-            const GuiRow& r = s.pages[s.page].rows[c];
-            if (r.kind == GuiKind::Cards) {
-                const int n = static_cast<int>(r.cards.size());
-                int pick = picked_card(s, s.page, r);
-                if (fire & (kLeft | kRight)) {
-                    pick = std::clamp(pick + ((fire & kRight) ? 1 : -1), 0, std::max(0, n - 1));
-                    s.card.resize(s.pages.size(), -1);
-                    s.card[s.page] = pick;
-                    ++s.serial;
-                    menu_sound(MenuSound::kMove);
-                }
-                if (fire & kA) {
-                    out.push_back({r.id, pick});
-                    menu_sound(MenuSound::kSelect);
-                }
-            } else if ((fire & kA) && r.kind != GuiKind::Info) {
-                out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
-                menu_sound(MenuSound::kSelect);
-            } else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle)) {
-                out.push_back({r.id, (fire & kRight) ? 1 : -1});
-                menu_sound(MenuSound::kMove);
-            }
-        }
+    if ((fire & (kLeft | kRight)) && row_in_other_column(s, (fire & kRight) ? 1 : 0) >= 0) {
+        change_column(s, (fire & kRight) ? 1 : 0);
+        menu_sound(MenuSound::kMove);
+    } else if ((fire & kLeft) && can_enter_bar(s)) {
+        s.in_bar = true;
+        menu_sound(MenuSound::kMove);
     }
+    ++s.serial;
     poke();
 }
 
@@ -846,6 +891,11 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.page = 0;
             g_state.info_open = false;
             g_state.notes_open = false;
+            g_state.editing = false;
+            g_state.in_bar = false;
+            // over the game's pause menu the middle stays covered (its list and hints would show through)
+            g_state.see_through = !g_open_without_look.load();
+            g_over_pause = !g_state.see_through;
         }
         g_state.waiting_vise = vise_menu_open;
         g_state.device = last_input_device();
@@ -857,8 +907,9 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
         g_was = read_buttons(nullptr); // a key still held from opening is no press
         g_insert_sent = 0;
         g_vise_since = now_ms;
-        g_look_played = !g_open_without_look.exchange(false);
+        g_open_without_look = false;
         menu_sound(MenuSound::kOpen);
+        g_opened_ms = now_ms;
         log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
             (vise_menu_open ? ", VISE menu open" : ""));
     }
@@ -952,6 +1003,8 @@ void gui_stop()
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }
+void gui_left_pause_menu() { g_pause_gone = true; }
+bool gui_over_pause_menu() { return g_open_flag.load() && g_over_pause.load(); }
 void gui_open_over_pause_menu()
 {
     g_open_without_look = true;
@@ -1026,6 +1079,16 @@ void gui_set_random_hint(const std::string& keys, const std::string& pad)
     g_state.hint_key = keys;
     g_state.hint_pad = pad;
     ++g_state.serial;
+}
+
+void gui_set_side(GuiSide side)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (side == g_state.side)
+        return;
+    g_state.side = std::move(side);
+    ++g_state.serial;
+    poke();
 }
 
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages)
@@ -1114,8 +1177,9 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     std::vector<GuiInput> out = take_pending_inputs();
     const int req = g_open_request.exchange(0);
     if (req == 1 || req == 2) {
-        if (open_window(req, vise_menu_open, now_ms) && g_look_played)
-            pause_look(host, true);
+        // dev.2004 (Nico 2026-12-19: the middle was blurred): the game's pause look is not played any more, the
+        // middle shows the game as it is; the window's own shade darkens the sides
+        open_window(req, vise_menu_open, now_ms);
     } else if (req == 3 && g_open_flag.load()) {
         menu_sound(MenuSound::kClose);
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -1124,6 +1188,14 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         g_state.setup = false;
         g_closed_pending = true;
         ++g_state.serial;
+    }
+    if (g_pause_gone.exchange(false) && g_open_flag.load()) {
+        g_over_pause = false;
+        pause_look(host, false); // the closed pause menu can leave its blur over the world
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_state.see_through = true;
+        ++g_state.serial;
+        poke();
     }
     if (g_insert_up_at && now_ms >= g_insert_up_at) {
         send_insert(false);
@@ -1142,9 +1214,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             g_closed_pending = false;
             g_open_flag = false;
             g_after_close = 0.6;
-            if (g_look_played)
-                pause_look(host, false);
-            g_look_played = false;
+            g_over_pause = false;
             out.push_back({"__closed", g_closed_setup ? 1 : 0});
             log("closed");
             poke();

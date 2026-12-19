@@ -91,10 +91,11 @@ void log_line(const std::string& text); // area core (ExtendedShops.log)
 extshops::GuiRow action_row(const char* id, const std::string& label, const std::string& help);
 extshops::GuiRow section_row(const std::string& label);
 extshops::GuiRow info_row(const std::string& label, const std::string& value);
-// The Status and Logs tabs (plugin_log_pages.cpp): the pages, and what their actions do (true = handled)
-void add_status_and_log_pages(std::vector<extshops::GuiPage>& pages);
+// The state and the logs on the Help page (plugin_log_pages.cpp): its rows, and what they do (true = handled)
+void add_status_rows(extshops::GuiPage& page);
+void add_log_rows(extshops::GuiPage& page);
 bool log_pages_do(const extshops::GuiInput& in);
-// The install check's rows, on the Status page (plugin_install_page.cpp)
+// The install check's rows, on the Help page (plugin_install_page.cpp)
 void add_install_rows(extshops::GuiPage& page);
 bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
@@ -211,5 +212,6 @@ struct GuiHelpKind {
     uint32_t ask; // kept_styles_help_remove: StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only
 };
 void gui_main_tick(double dt);
+void count_play_time(double dt); // the play stats' clock (game/play_stats.hpp), every tick
 
 } // namespace es_plugin

@@ -366,7 +366,7 @@ void alert_new_conflicts()
     if (fresh.empty())
         return;
     g_setup.alert("ExtendedShops found mods that get in its way:" + fresh +
-                  "\n\nThe mod window's Status page lists them (pause menu > ExtendedShops).");
+                  "\n\nThe mod window's Help page lists them (pause menu > ExtendedShops).");
     if (FILE* f = open_new_version(seen_path)) {
         fputs(all.c_str(), f);
         put_new_version(f, seen_path);

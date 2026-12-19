@@ -62,6 +62,10 @@ void set_my_mask(uint16_t want)
 
 std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time random mode goes on
 
+std::atomic<bool> g_menu_combo{false}; // the mod menu's combo was pressed (key or pad), for the plugin's tick
+
+bool kept_styles_take_menu_combo() { return g_menu_combo.exchange(false); }
+
 namespace {
 
 // 0.32.118 (Nico: keyboard too, keys shown for the device in use): the panel menu on the keyboard while the game
@@ -86,10 +90,8 @@ void keyboard_keys(WORD pad_now)
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
     if (shot_panel_keyboard(ctrl_shift && down('P'), down))
         return; // the developer screenshot panel has the keys while it shows
-    // The random look's own combo (Controls tab): its modifiers, and none of the others, plus the key
-    bool toggle_combo = false;
-    {
-        const int m = g_random.key_mod;
+    // The random look's and the mod menu's combos (Controls tab): their modifiers, and none of the others, plus the key
+    const auto combo_down = [&](int m, int vk) {
         const bool c = down(VK_CONTROL), sh = down(VK_SHIFT), al = down(VK_MENU);
         const bool mods = m == 0   ? c && sh && !al
                           : m == 1 ? c && al && !sh
@@ -97,7 +99,15 @@ void keyboard_keys(WORD pad_now)
                           : m == 3 ? c && !sh && !al
                           : m == 4 ? al && !c && !sh
                                    : false;
-        toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
+        return mods && vk > 0 && down(vk);
+    };
+    const bool toggle_combo = combo_down(g_random.key_mod, g_random.key_vk);
+    {
+        static bool menu_was = true;
+        const bool menu_now = combo_down(g_random.menu_key_mod, g_random.menu_key_vk);
+        if (menu_now && !menu_was)
+            g_menu_combo = true;
+        menu_was = menu_now;
     }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
     // Up / down also step hair variants with the random look off, so the panel's move switch is checked there.
@@ -218,8 +228,8 @@ void pad_thread_main()
             // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
             // while it is held, not the whole D-pad.
             const bool random_on = g_random_on.load(std::memory_order_relaxed);
-            const uint16_t combo =
-                static_cast<uint16_t>(o.pad_toggle | (random_on ? (hide | style | underwear) : o.pad_report));
+            const uint16_t combo = static_cast<uint16_t>(o.pad_toggle | o.pad_menu |
+                                                         (random_on ? (hide | style | underwear) : o.pad_report));
             if (pressed & combo)
                 combo_used = true;
             want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
@@ -229,6 +239,8 @@ void pad_thread_main()
                 shot_panel_toggle(); // R3 + left: the developer screenshot panel
             } else if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
+            else if (o.pad_menu && (pressed & o.pad_menu))
+                g_menu_combo = true;
             else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) &&
                      shop_menu_open())
                 g_report_style = true;

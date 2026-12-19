@@ -990,6 +990,20 @@ std::vector<uint32_t> studio_row_categories(uint32_t row)
 
 uint32_t last_studio_node() { return g_last_studio_node.load(); }
 
+bool style_shop_listed_last(ResetShop& shop)
+{
+    const uint32_t type = g_list_type.load(std::memory_order_relaxed);
+    if (type == kBarberJason || type == kBarberLucia)
+        shop = ResetShop::Barber;
+    else if (type == kTattooJason || type == kTattooLucia)
+        shop = ResetShop::Studio;
+    else if (type == kNailSalon)
+        shop = ResetShop::NailSalon;
+    else
+        return false;
+    return true;
+}
+
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {
     const uint32_t node = g_last_studio_node.load();

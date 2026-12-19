@@ -20,6 +20,7 @@
 #include "dev/sound_probe.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
+#include "game/play_stats.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -41,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1931";
+constexpr const char* kVersion = "1.2.2-dev.2041";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -717,6 +718,8 @@ void VISE_CALL on_tick(void*, double dt)
         try_register_menu(dt);
     extshops::tick_step("menu window");
     gui_main_tick(dt);
+    extshops::tick_step("play stats");
+    count_play_time(dt);
     extshops::tick_step("menu state");
     show_random_state_in_vise_menu();
     write_panel_changes_to_ini();
@@ -1335,6 +1338,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_dir = plugin_directory();
     CreateDirectoryW(g_dir.c_str(), nullptr);
     const std::string tidied = move_old_files_into_folders();
+    extshops::play_stats_load();
     open_log();
     report_tidied_mod_folder(tidied);
     extshops::log_watch_crashes();
@@ -1471,6 +1475,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_pause_entry = {};
     }
     hand_over_to_next_copy(); // after the tick is gone: nothing changes the state any more
+    extshops::play_stats_save();
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();

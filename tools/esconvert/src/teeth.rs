@@ -60,7 +60,11 @@ fn arch(cy: f64, rad: f64, p: &V3) -> (f64, f64, [f64; 2]) {
     if p[1] > cy {
         // the sides run straight back: outward is sideways
         let s = if p[0] < 0.0 { -1.0 } else { 1.0 };
-        return (s * (90.0 + ((p[1] - cy) / rad).to_degrees()), p[0].abs(), [s, 0.0]);
+        return (
+            s * (90.0 + ((p[1] - cy) / rad).to_degrees()),
+            p[0].abs(),
+            [s, 0.0],
+        );
     }
     let a = p[0].atan2(-(p[1] - cy));
     (a.to_degrees(), p[0].hypot(p[1] - cy), [a.sin(), -a.cos()])
@@ -70,7 +74,9 @@ impl Teeth {
     /// `pts`: the teeth model's vertices in the body's bind pose (face looks to -y, z up), `bones`: the bone each
     /// hangs on most.
     pub fn new(pts: &[V3], bones: &[u32]) -> Option<Teeth> {
-        if pts.len() < 100 || bones.len() != pts.len() { return None; }
+        if pts.len() < 100 || bones.len() != pts.len() {
+            return None;
+        }
         let (mut ymin, mut xmax, mut z0, mut z1) = (f64::MAX, 0.0f64, f64::MAX, f64::MIN);
         for p in pts {
             ymin = ymin.min(p[1]);
@@ -86,12 +92,24 @@ impl Teeth {
             e.0 += p[2];
             e.1 += 1;
         }
-        let mut big: Vec<(u32, f64, usize)> = by_bone.iter().map(|(b, (z, n))| (*b, z / *n as f64, *n)).collect();
+        let mut big: Vec<(u32, f64, usize)> = by_bone
+            .iter()
+            .map(|(b, (z, n))| (*b, z / *n as f64, *n))
+            .collect();
         big.sort_by_key(|b| std::cmp::Reverse(b.2));
-        if big.len() < 2 { return None; }
-        let (zu, zl) = if big[0].1 > big[1].1 { (big[0].1, big[1].1) } else { (big[1].1, big[0].1) };
+        if big.len() < 2 {
+            return None;
+        }
+        let (zu, zl) = if big[0].1 > big[1].1 {
+            (big[0].1, big[1].1)
+        } else {
+            (big[1].1, big[0].1)
+        };
         let mid = (zu + zl) / 2.0;
-        let row_of: HashMap<u32, usize> = big.iter().map(|(b, z, _)| (*b, if *z > mid { 0 } else { 1 })).collect();
+        let row_of: HashMap<u32, usize> = big
+            .iter()
+            .map(|(b, z, _)| (*b, if *z > mid { 0 } else { 1 }))
+            .collect();
         // the front of the arch is about a half circle as wide as the teeth
         let cy = ymin + xmax;
         let na = (2.0 * A_MAX / DA) as usize;
@@ -100,12 +118,23 @@ impl Teeth {
         for (p, b) in pts.iter().zip(bones) {
             let (a, r, _) = arch(cy, xmax, p);
             let ia = ((a + A_MAX) / DA).floor();
-            if !(0.0..na as f64).contains(&ia) { continue; }
+            if !(0.0..na as f64).contains(&ia) {
+                continue;
+            }
             let iz = ((p[2] - z0) / DZ) as usize;
             let c = &mut front[row_of[b]][ia as usize * nz + iz.min(nz - 1)];
-            if c.is_nan() || r > *c { *c = r; }
+            if c.is_nan() || r > *c {
+                *c = r;
+            }
         }
-        Some(Teeth { cy, rad: xmax, z0, nz, front, row_of })
+        Some(Teeth {
+            cy,
+            rad: xmax,
+            z0,
+            nz,
+            front,
+            row_of,
+        })
     }
 
     /// Distance of the tooth front from the arch near a point (within 2 degrees and 1 mm), in the row of the
@@ -115,15 +144,23 @@ impl Teeth {
         let na = self.front[0].len() / self.nz;
         let ia = ((a + A_MAX) / DA).floor() as i64;
         let iz = ((p[2] - self.z0) / DZ).floor() as i64;
-        let rows: &[usize] = match self.row_of.get(&bone) { Some(0) => &[0], Some(_) => &[1], None => &[0, 1] };
+        let rows: &[usize] = match self.row_of.get(&bone) {
+            Some(0) => &[0],
+            Some(_) => &[1],
+            None => &[0, 1],
+        };
         let mut best: Option<f64> = None;
         for &row in rows {
             for da in -2..=2i64 {
                 for dz in -2..=2i64 {
                     let (x, z) = (ia + da, iz + dz);
-                    if x < 0 || z < 0 || x >= na as i64 || z >= self.nz as i64 { continue; }
+                    if x < 0 || z < 0 || x >= na as i64 || z >= self.nz as i64 {
+                        continue;
+                    }
                     let r = self.front[row][x as usize * self.nz + z as usize];
-                    if !r.is_nan() { best = Some(best.map_or(r, |b: f64| b.max(r))); }
+                    if !r.is_nan() {
+                        best = Some(best.map_or(r, |b: f64| b.max(r)));
+                    }
                 }
             }
         }
@@ -133,29 +170,48 @@ impl Teeth {
     /// How far each point lies in front of its teeth (m, negative = behind the tooth front), for the outer side
     /// of a grill only (None = no tooth there or deeper than the outer layer).
     pub fn gaps(&self, pts: &[V3], bones: &[u32]) -> Vec<Option<f64>> {
-        pts.iter().enumerate().map(|(i, p)| {
-            let f = self.front_at(p, bones.get(i).copied().unwrap_or(0))?;
-            let g = arch(self.cy, self.rad, p).1 - f;
-            (g > -OUTER_LAYER).then_some(g)
-        }).collect()
+        pts.iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let f = self.front_at(p, bones.get(i).copied().unwrap_or(0))?;
+                let g = arch(self.cy, self.rad, p).1 - f;
+                (g > -OUTER_LAYER).then_some(g)
+            })
+            .collect()
     }
 
     /// Moves a grill's vertices out to `CLEARANCE` in front of their teeth (see the module text).
     pub fn push_out(&self, pts: &mut [V3], bones: &[u32]) {
-        let need: Vec<f64> = self.gaps(pts, bones).iter().map(|g| g.map_or(0.0, |g| (CLEARANCE - g).clamp(0.0, MAX_PUSH))).collect();
+        let need: Vec<f64> = self
+            .gaps(pts, bones)
+            .iter()
+            .map(|g| g.map_or(0.0, |g| (CLEARANCE - g).clamp(0.0, MAX_PUSH)))
+            .collect();
         // a push spreads to the neighbours of the same row only (upper and lower parts touch at the bite)
         let row = |i: usize| bones.get(i).and_then(|b| self.row_of.get(b)).copied();
-        let src: Vec<(V3, f64, Option<usize>)> = (0..pts.len()).filter(|&i| need[i] > 0.0).map(|i| (pts[i], need[i], row(i))).collect();
-        if src.is_empty() { return; }
+        let src: Vec<(V3, f64, Option<usize>)> = (0..pts.len())
+            .filter(|&i| need[i] > 0.0)
+            .map(|i| (pts[i], need[i], row(i)))
+            .collect();
+        if src.is_empty() {
+            return;
+        }
         for (i, p) in pts.iter_mut().enumerate() {
             let ri = row(i);
             let mut push = 0.0f64;
             for (q, n, rq) in &src {
-                if ri.is_some() && rq.is_some() && ri != *rq { continue; }
-                let d = ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
-                if d < SPREAD { push = push.max(n * (1.0 - d / SPREAD)); }
+                if ri.is_some() && rq.is_some() && ri != *rq {
+                    continue;
+                }
+                let d =
+                    ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt();
+                if d < SPREAD {
+                    push = push.max(n * (1.0 - d / SPREAD));
+                }
             }
-            if push <= 0.0 { continue; }
+            if push <= 0.0 {
+                continue;
+            }
             let (.., dir) = arch(self.cy, self.rad, p);
             p[0] += push * dir[0];
             p[1] += push * dir[1];

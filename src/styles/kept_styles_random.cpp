@@ -8,6 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/play_stats.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
@@ -826,6 +827,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     const uint64_t started = GetTickCount64();
     g_loop_since = 0.0; // a look by hand starts the loop's countdown again
+    play_stats_count_random_look();
     uint32_t inventory = inventory_of_model(model);
     if (!inventory)
         inventory = g_inventory.load(std::memory_order_relaxed);

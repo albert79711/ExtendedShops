@@ -168,12 +168,17 @@ struct SkeletonReading {
     std::vector<BonePose> bones;
 };
 bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out);
+// The ped's own game object (the one with the game's vtable; the player's from the game's player place when the
+// handle's object has none). nullptr: not found.
+const uint8_t* game_ped_object(EntityHandle ped);
 // A look built for one body can hold the mod's own copy of a game kit (per-character copies, 1.1.3): the worn list
 // names the game's kit again through this function (set by fit/body_fit; 0 = not a copy).
 void set_worn_kit_original(uint32_t (*original_of)(uint32_t));
-// The other way: the own kits that stand for a game kit in looks (up to two, one per body), so that taking the game's
-// kit off a ped or out of a look also takes its copy (set by fit/body_fit). Returns how many it wrote.
-void set_own_kits_of(int (*own_kits_of)(uint32_t kit, uint32_t (&own)[2]));
+// The other way: the own kits that stand for a game kit in looks (one per body: female, male, and the leads playing as
+// a big-body character), so that taking the game's kit off a ped or out of a look also takes its copy (set by
+// fit/body_fit). Returns how many it wrote.
+constexpr int kMostOwnKits = 4;
+void set_own_kits_of(int (*own_kits_of)(uint32_t kit, uint32_t (&own)[kMostOwnKits]));
 // The peds the game's scanner of this ped knows (what PED::GET_PED_NEARBY_PEDS lists, up to 24). False: none read.
 bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
 // The peds of the game's pool this ped lives in (all peds loaded, far ones too), `count` pool entries from `at` on

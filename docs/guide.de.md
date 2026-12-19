@@ -145,7 +145,7 @@ Shop und geh wieder hinein.
 Setup aus dem GitHub-Release, prüft es gegen die SHA-256, die GitHub dafür angibt, sichert deine Dateien nach
 `plugins\ExtendedShops\update\backup-<Version>\` und installiert es: sofort per Hot Reload, oder wenn du das Spiel
 schließt, falls das Release einen Neustart braucht oder VISEs Plugin-Watch aus ist. Klappt die Installation nicht,
-kommen deine alten Dateien zurück. **About** hat dieselben Knöpfe unter Updates; die Schalter sind `check_updates`,
+kommen deine alten Dateien zurück. **Settings** hat dieselben Knöpfe unter Updates; die Schalter sind `check_updates`,
 `update_check_minutes` und `auto_update` (siehe [Schalter](#schalter)). Ohne deine Wahl wird nichts installiert.
 
 **Versionsnummern** folgen [Semantic Versioning](https://semver.org): ein Release heißt `MAJOR.MINOR.PATCH` (1.1.0);
@@ -414,8 +414,11 @@ Piercings**); sie bleiben dein Besitz.
 
 ### Das Menü des Mods
 
-Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 oder neuer), oder <kbd>F4</kbd> (vise-menu)
-drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung und ihren empfohlenen Wert.
+Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 oder neuer; das Pause-Menü schließt sich und
+das Spiel ist in der Mitte des Menüs zu sehen), irgendwo im Spiel <kbd>Strg</kbd> + <kbd>M</kbd> drücken oder
+<kbd>R3</kbd> halten und Steuerkreuz rechts drücken, oder <kbd>F4</kbd> (vise-menu) drücken und dort
+**ExtendedShops** wählen. Die Seiten stehen in der Leiste links, die Zeilen links und rechts von deiner Figur, und
+das Feld unten rechts erklärt die Zeile unter dem Cursor mit ihrem empfohlenen Wert.
 
 <table>
   <tr>
@@ -426,29 +429,21 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 
 | Seite | Was dort steht |
 |---|---|
-| **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom |
-| **Settings** | Links: was Friseure, Tattoostudios und Nagelstudios verkaufen (gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment). Rechts: wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole |
-| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, falschen Style im Shop melden, die Tasten im Panel des Zufalls-Looks |
-| **Conversion** | Links: warum und was, welche Arten an deinen Körper angepasst werden. Rechts: starten, ausschalten, neu konvertieren oder löschen, und der Fortschritt |
-| **Faces** | Gesichter, die eine andere Mod (z. B. Modmee) Jason oder Lucia gegeben hat, ob die Styles an jedes angepasst sind, und ein Start für jedes |
-| **Remove styles** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
-| **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
-| **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |
-| **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
-| **About** | Version, **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Open the mod folder**, Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
-
-Die meisten Seiten haben zwei Spalten: hoch / runter bewegen innerhalb einer Spalte, <kbd>X</kbd> / <kbd>□</kbd> oder
-<kbd>Tab</kbd> wechselt in die andere. Die Spalte, die gerade nicht benutzt wird, ist blasser.
+| **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom. Rechts: der Zufalls-Look und seine Kombinationen, deine Spielstatistik (Spielzeit gesamt und als Jason und als Lucia, gekaufte Styles, Zufalls-Looks, die Art Shop, in der du am meisten kaufst) |
+| **Settings** | Links: was Friseure, Tattoostudios und Nagelstudios verkaufen (gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment). Rechts: wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole, Menü-Töne, Updates (suchen, laden, installieren) |
+| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombinationen, die dieses Menü und den Zufalls-Look öffnen, falschen Style im Shop melden, die Tasten in den Shops und im Panel des Zufalls-Looks |
+| **Conversion** | Links: warum und was, welche Arten an deinen Körper angepasst werden. Rechts: starten, ausschalten, neu konvertieren oder löschen, der Fortschritt, und die Gesichter, die eine andere Mod (z. B. Modmee) Jason oder Lucia gegeben hat, mit einem Start für jedes |
+| **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
+| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), die Anleitung, die Website; Version, Probleme dieser Sitzung, was gerade läuft, ob der Mod so installiert ist, dass er läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder**, alles auf die empfohlenen Werte zurücksetzen |
 
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
 | | Controller | Tastatur |
 |---|---|---|
-| Bewegen | Steuerkreuz hoch / runter | <kbd>↑</kbd> <kbd>↓</kbd> |
-| Wert ändern | Steuerkreuz links / rechts | <kbd>←</kbd> <kbd>→</kbd> |
-| Bestätigen | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
-| Tab wechseln | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
-| Spalte wechseln | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
+| Durch Zeilen und Spalten bewegen | Steuerkreuz | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> |
+| Schalter umlegen, Knopf drücken, Auswahl ändern | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
+| Während eine Auswahl geändert wird | Steuerkreuz links / rechts, dann <kbd>A</kbd> oder <kbd>B</kbd> | <kbd>←</kbd> <kbd>→</kbd>, dann <kbd>Enter</kbd> oder <kbd>Esc</kbd> |
+| Seite wechseln | Steuerkreuz links aus der linken Spalte in die Seitenleiste, dann hoch / runter | <kbd>←</kbd>, dann <kbd>↑</kbd> <kbd>↓</kbd> |
 | Zurück | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
@@ -521,13 +516,15 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
+| `menu_key_mod`, `menu_key_vk` | 3, 77 | Die Tastenkombination, die das Menü des Mods überall im Spiel öffnet: die gehaltenen Tasten (0 Strg + Umschalt, 1 Strg + Alt, 2 Umschalt + Alt, 3 Strg, 4 Alt, 5 aus) und die gedrückte Taste (77 = M; ein Buchstabe oder F1 bis F12) |
+| `menu_pad` | right | Der Controller-Knopf, der das Menü des Mods öffnet, während `[Random] pad_hold` (R3) gehalten wird: `right`, `left`, `up`, `y`, `x` oder `none` |
 | `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Eine Meldung, dass angepasste Styles aus sind, ist immer ein Fenster, das man mit OK schließt |
 | `shop_notices` | 1 | Meldungen erscheinen im eigenen kleinen Fenster des Mods; `0`: in der Hinweisbox des Spiels |
 | `notice_corner` | 0 | Ecke dieses Fensters: 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links |
 | `menu_sound_volume` | 20 | Das Menü des Mods spielt die Menü-Töne des Spiels (öffnen, schließen, bewegen, Reiter, auswählen, zurück); `0` schaltet sie aus. Wo die Töne des Spiels nicht erreichbar sind, spielt der Mod eigene kurze Töne in dieser Lautstärke (0 bis 100) |
-| `check_updates` | 1 | Fragt GitHub, ob es ein neueres Release gibt: beim Spielstart wird es in einem Popup angeboten (Start update, Later, Open changelog), später im Spiel nur mit einer kleinen Nachricht, die auf About > Updates zeigt |
+| `check_updates` | 1 | Fragt GitHub, ob es ein neueres Release gibt: beim Spielstart wird es in einem Popup angeboten (Start update, Later, Open changelog), später im Spiel nur mit einer kleinen Nachricht, die auf Settings > Updates zeigt |
 | `update_check_minutes` | 30 | Wie oft die Prüfung während des Spielens wiederholt wird (0 = nur beim Spielstart) |
-| `auto_update` | 0 | 1: Das Setup eines neueren Release wird beim Spielstart geladen und mit GitHubs SHA-256 geprüft. Installiert wird es erst, wenn du **Install when the game closes** wählst (Mod-Fenster > About > Updates) |
+| `auto_update` | 0 | 1: Das Setup eines neueren Release wird beim Spielstart geladen und mit GitHubs SHA-256 geprüft. Installiert wird es erst, wenn du **Install when the game closes** wählst (Mod-Fenster > Settings > Updates) |
 | `pause_icon` | 1 | Die ExtendedShops-Zeile im Pause-Menü zeigt das Logo des Mods |
 | `body_fit` | 1 | Hat das Spiel denselben Style schon für deinen Körper, wird dieses Modell benutzt |
 | `tattoo_hair` | 1 | Die Vorschauen von Kopf & Hals können bei Tattoos und Piercings des Mods die Haare zurückbinden |
@@ -583,7 +580,7 @@ liegen in [`assets/logo`](../assets/logo).
 
 Alle in `bin\plugins\ExtendedShops\`. Oben liegen nur die Einstellungen, das Haupt-Log und die Dateien des Setups;
 der Rest liegt in Ordnern (seit 1.1.0; der erste Start von 1.1.0 verschiebt die Dateien älterer Versionen dorthin,
-gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öffnet ihn.
+gelöscht wird nichts). **Help > Open the mod folder** im Fenster des Mods öffnet ihn.
 
 <details>
 <summary><b>Alle Dateien</b></summary>
@@ -593,10 +590,10 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
-| Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat) |
+| Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Styles), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat), `stats.txt` (die Spielstatistik auf der Seite Start des Menüs) |
 | Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `ExtendedShops Converter.exe` (passt sie ohne das Spiel an), `convert_models.txt` (die Modelle, die er umwandelt), `game_folder.txt` (der Spielordner, für das Konverter-Fenster), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `convert_tidy.request` (nach einem fertigen Lauf: nicht gelistete angepasste Dateien werden beim nächsten Start gelöscht), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, Sitzungen ohne erkanntes Ende) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, ...). Wird neu angelegt, wenn du ihn löschst |
-| Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der About-Seite, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Sort & check |
+| Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der Seite Help, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Styles |
 | Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<Version>\` (deine Dateien vor dem Update) |
 | Ordner `dev\` | Nur mit `developer=1`: Dumps und Tabellen der Entwickler-Werkzeuge |
 | `before-1.1.0\` in einem Ordner | Nur wenn das Update auf 1.1.0 eine Datei doppelt fand (die alte oben und eine neuere in ihrem Ordner): die alte liegt dort. Nichts darin wird benutzt; lösch es, wenn alles läuft |
@@ -729,8 +726,7 @@ wenn du aufhörst.
 ### Starten
 
 1. Das Menü des Mods öffnen (Pause-Menü → **ExtendedShops**, oder vise-menu).
-2. Mit <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd> auf die Seite
-   **Sort & check** gehen.
+2. In der Seitenleiste links auf die Seite **Styles** gehen (Steuerkreuz / Pfeiltasten links, dann runter).
 3. Ein Werkzeug wählen und <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> drücken. Das Menü schließt sich, die Kamera
    dreht sich zum Gesicht deiner Figur und das Feld des Werkzeugs geht auf. Deine Figur trägt einen Style nach dem
    anderen.
@@ -808,11 +804,11 @@ In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht 
 
 Deine Antworten werden in `data\copy_check.txt` gespeichert. Von einer Gruppe, die du gleich genannt hast,
 zeigen die Shops **ab dem nächsten Spielstart** nur noch den ersten Style, in allen Tabs (ein Style des Spiels bleibt
-immer). Die Seite Sort & check zeigt, wie weit du bist ("12 of 485 groups checked").
+immer). Die Seite Styles zeigt, wie weit du bist ("12 of 485 groups checked").
 
 ### Deine Sortierung einschicken
 
-1. Auf der Seite Sort & check **Export my sorting** drücken. Das schreibt beide Listen in eine Datei,
+1. Auf der Seite Styles **Export my sorting** drücken. Das schreibt beide Listen in eine Datei,
    `plugins\ExtendedShops\reports\exports\ExtendedShops_sorting_<Datum>_<Uhrzeit>.txt`, und öffnet den Ordner mit der Datei
    markiert. In der Datei stehen nur die Schlüssel und Namen der Styles, deine Antworten und die Version des Mods,
    nichts über dich oder deinen PC.
@@ -838,7 +834,7 @@ Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [co
   <sub>Die Seite About mit Report a problem on GitHub</sub>
 </p>
 
-[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **About** →
+[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **Help** →
 **Report a problem on GitHub** `reports\ExtendedShops_report_<Zeit>.zip` in `plugins\ExtendedShops\`: `report.txt` (Version, Runner,
 Einstellungen, getragene Styles, das Ende der `vise.log`) und alle Logs dieser und der letzten Sitzung (`ExtendedShops.log`,
 `logs\*.log`, `summary.txt`, die `.previous`-Dateien, die Teile dieser Sitzung, die die Rotation nach `logs\archive\`

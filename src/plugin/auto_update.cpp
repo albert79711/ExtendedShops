@@ -646,7 +646,7 @@ std::vector<std::string> auto_update_notes()
 {
     std::lock_guard<SafeMutex> g(g_lock);
     if (g_update.notes.empty())
-        return {"\tThe release notes were not loaded in this session: \"Check for updates now\" on the About page "
+        return {"\tThe release notes were not loaded in this session: \"Check for updates now\" on the Settings page "
                 "loads them."};
     return release_notes_lines(g_update.notes, 92);
 }

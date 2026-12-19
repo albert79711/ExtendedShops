@@ -347,7 +347,8 @@ void say(void (*log)(const std::string&), size_t i, const char* what)
 
 } // namespace
 
-bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count, void (*log)(const std::string&))
+bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count, void (*log)(const std::string&),
+                          uint64_t wanted_model, bool hidden)
 {
     const uintptr_t base = find_game_image();
     if (!base || !executable(base + kTaskPinRva) || !executable(base + kTaskUnpinRva) || !player.valid())
@@ -360,7 +361,7 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
     for (size_t i = 0; i < g_peds.size(); ++i) {
         TestPed& p = g_peds[i];
         if (!p.model)
-            p.model = random_npc_model(i % 2 == 0);
+            p.model = wanted_model ? wanted_model : random_npc_model(i % 2 == 0);
         const uint64_t model = p.model;
         if (p.step == Step::Done || p.step == Step::Failed)
             continue;
@@ -395,6 +396,8 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
                 continue;
             }
             p.at = at;
+            if (hidden)
+                p.at.z -= 5.0f;
             p.step = Step::Spawning;
             p.since = now;
             continue;
@@ -407,7 +410,10 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
             if (r == 1) {
                 call_with_flags(host, kSetMissionEntity, p.ped, {true, true});
                 put_at(host, p.ped, p.at);
-                show(host, p.ped);
+                if (hidden)
+                    call_with_flags(host, kFreezeEntity, p.ped, {true});
+                else
+                    show(host, p.ped);
                 call_with_flags(host, kBlockEvents, p.ped, {true});
                 p.step = Step::Done;
                 const vise::Vec3 got = coords_of(host, p.ped), me = coords_of(host, player);

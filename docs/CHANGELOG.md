@@ -18,6 +18,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
 - 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
 - The brows and lashes of all NPCs at the barber, in the Brows and Lashes tabs
+- New mod menu with the game visible in the middle; Ctrl+M or R3 + D-pad right opens it anywhere
 
 Restart needed: yes
 
@@ -68,6 +69,16 @@ Restart needed: yes
 
 ### Mod Menu
 
+- New menu layout: pages in a bar on the left, the game stays visible in the middle, help for each row at the
+  bottom right
+- Pages are now Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and
+  Sort & check to Styles, Status, Logs and About to Help
+- Ctrl+M or R3 + D-pad right opens the menu anywhere in the game (Controls page)
+- Opening the menu from the pause menu closes the pause menu
+- The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer used in the menu
+- Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks, favourite shop
+- Settings holds all update rows
+- The menu uses Roboto for all its text, and slanted edges are smoother
 - Every key and controller combo on the Controls tab can be switched off one by one
 - The menu plays the game's own menu sounds when it opens and closes and when you move, switch tabs, pick or go
   back; Settings > Menu sounds turns them off
@@ -109,6 +120,12 @@ Restart needed: yes
 - Fixed EQUIP on an owned NPC piercing or grill not putting it on
 - Fixed a worn style of the other body reading "Owned" instead of "Applied" in the tattoo studio
 - Fixed putting on an owned NPC piercing or grill taking the other owned one of its slot out of the save
+- Fixed the character's own eyebrows and lashes missing after buying and removing a brow or lash style at the barber
+- Fixed the Remove Makeup prompt disappearing from a worn make-up tile after a purchase
+- Grillz added by the mod no longer all read "Gold & Pink Bejeweled": a recoloured grill shows its set and its colour, an NPC grill just its name
+- Remove Mod Piercings and Remove Mod Grillz now only take off what you wear; pieces you own stay owned and can be put on again with EQUIP
+- Fixed some beards from the game's own list (such as Pencil Mustache or Half Horseshoe Mustache) being paid for but not applied
+- Fixed the character's own lashes flickering off and on after a barber visit
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

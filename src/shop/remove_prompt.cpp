@@ -217,6 +217,13 @@ void remove_prompt_tick()
     const uint64_t other_at = g_other_tile_ms.load(std::memory_order_relaxed);
     if (!other_at || other_at <= g_makeup_focus_ms.load(std::memory_order_relaxed) + 300)
         return;
+    // The shop also fills the worn look anew after a purchase or its own dressing, and that look starts with a
+    // style of another kind (round 15, 2026-12-18 13:49:38: hair colour 4C110104 first, the prompt left the worn
+    // lipstick's tile). While the menu's focus is on a make-up tile the prompt is that tile's.
+    if (makeup_page_of(focused_tile_this_tick()) >= 0) {
+        g_other_tile_ms.store(0, std::memory_order_relaxed);
+        return;
+    }
     auto* const shown = reinterpret_cast<uint8_t*>(field - kTextField + 0x90);
     uint64_t held = 0;
     if (!readable(reinterpret_cast<const void*>(field), 8) || !readable(shown, 2, true))

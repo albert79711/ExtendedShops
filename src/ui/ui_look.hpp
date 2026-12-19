@@ -134,11 +134,18 @@ public:
 
     // Makes the picture ready for a layered window: every pixel gets `alpha` (premultiplied); `solid` areas 255.
     void finish_alpha(int alpha, const std::vector<RECT>& solid = {});
+    // The same with an alpha per column and per row of pixels: each pixel gets the larger of the two (the mod menu's
+    // middle, where the game shows through, dev.2001); `solid` areas 255.
+    void finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y,
+                      const std::vector<RECT>& solid);
     // For a window of its own shape (messages, panels): start from a cleared picture (alpha 0 everywhere), paint the
     // colours over the whole box, give each shape its alpha with mask (soft edges; where shapes overlap the larger
     // value wins), then premultiply once at the end.
     void mask(const std::vector<PointF>& pts, int alpha);
     void premultiply();
+    // The mod menu (dev.2004, Nico 2026-12-19): labels in Roboto Bold instead of the condensed face, a little smaller
+    // so they take about the room the condensed letters did
+    void use_roboto_labels() { roboto_labels_ = true; }
 
 private:
     void flush();
@@ -151,6 +158,7 @@ private:
     int w_, h_, u_;
     std::vector<std::pair<int, HFONT>> fonts_;
     Picture brush_;
+    bool roboto_labels_ = false;
 };
 
 } // namespace extshops

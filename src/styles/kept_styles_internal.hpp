@@ -274,6 +274,7 @@ uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 // Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it
 size_t leave_base_face_kits_out(uint32_t coll, uint8_t face);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
+void renew_own_face_after_remove(EntityHandle ped); // kept_styles_character_steps.cpp, a tick step
 // Kits just taken off the player: dressings of the next seconds leave them out of their copy of the ped, which the
 // game has not worked the removal into yet. Script thread only.
 void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
@@ -320,6 +321,10 @@ bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t 
 void skin_probe_tick(EntityHandle player, uint32_t model, bool loading);
 void skin_probe_hand_over(std::vector<uint64_t>& out);
 size_t skin_probe_take_over(const std::vector<uint64_t>& in);
+// kept_styles_look_as.cpp (developer=1): another character's kits and body controls on the lead (docs/look-as-probe.md).
+void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
+void look_as_hand_over(std::vector<uint64_t>& out);
+size_t look_as_take_over(const std::vector<uint64_t>& in);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
@@ -351,6 +356,7 @@ struct FilledCollection {
     uint64_t filled_ms = 0;         // when the game last put a kit into it
     uint32_t first_kit = 0;         // the style the shop put in first (the tile the look is for)
     std::vector<uint32_t> kept_in;  // kept styles the mod put in last and that are still in
+    std::vector<uint32_t> npc_in;   // NPC styles the game put in so far (one worn without being kept can come first)
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;

@@ -20,9 +20,16 @@ pub type Pose = [f64; 10];
 pub fn read_played_face(text: &str) -> Result<(HashMap<u32, Pose>, Vec<u32>)> {
     let mut out = HashMap::new();
     let mut order = Vec::new();
-    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
         let (h, rest) = line.split_once(':').context("line without a bone hash")?;
-        let v: Vec<f64> = rest.split_whitespace().map(str::parse).collect::<Result<_, _>>()?;
+        let v: Vec<f64> = rest
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()?;
         anyhow::ensure!(v.len() == 10, "bone {h}: {} values", v.len());
         let mut p = [0.0; 10];
         p.copy_from_slice(&v);
@@ -38,13 +45,27 @@ pub fn read_played_face(text: &str) -> Result<(HashMap<u32, Pose>, Vec<u32>)> {
 pub fn matrix(p: &Pose, transposed: bool) -> M4 {
     let (x, y, z, w) = (p[0], p[1], p[2], p[3]);
     let r = [
-        [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y + z * w), 2.0 * (x * z - y * w)],
-        [2.0 * (x * y - z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + x * w)],
-        [2.0 * (x * z + y * w), 2.0 * (y * z - x * w), 1.0 - 2.0 * (x * x + y * y)],
+        [
+            1.0 - 2.0 * (y * y + z * z),
+            2.0 * (x * y + z * w),
+            2.0 * (x * z - y * w),
+        ],
+        [
+            2.0 * (x * y - z * w),
+            1.0 - 2.0 * (x * x + z * z),
+            2.0 * (y * z + x * w),
+        ],
+        [
+            2.0 * (x * z + y * w),
+            2.0 * (y * z - x * w),
+            1.0 - 2.0 * (x * x + y * y),
+        ],
     ];
     let mut m = [[0.0; 4]; 4];
     for i in 0..3 {
-        for j in 0..3 { m[i][j] = p[7 + i] * if transposed { r[j][i] } else { r[i][j] }; }
+        for j in 0..3 {
+            m[i][j] = p[7 + i] * if transposed { r[j][i] } else { r[i][j] };
+        }
     }
     m[3] = [p[4], p[5], p[6], 1.0];
     m
@@ -53,22 +74,46 @@ pub fn matrix(p: &Pose, transposed: bool) -> M4 {
 /// What `retarget` takes as the target skeleton: for every bone of the face, the inverse of its pose taken into
 /// the head's bind frame, so that bind -> bone -> ped space -> back by the head bone's own move skins the base head
 /// as the face stands, without the head's turn.
-pub fn targets(face: &HashMap<u32, Pose>, inv_bind: &HashMap<u32, M4>, head: u32, transposed: bool) -> Option<HashMap<u32, M4>> {
+pub fn targets(
+    face: &HashMap<u32, Pose>,
+    inv_bind: &HashMap<u32, M4>,
+    head: u32,
+    transposed: bool,
+) -> Option<HashMap<u32, M4>> {
     let g_head = matrix(face.get(&head)?, transposed);
     let back = mul(&inv(&g_head), &inv(inv_bind.get(&head)?));
-    Some(face.iter().filter(|(h, _)| inv_bind.contains_key(h)).map(|(h, p)| (*h, inv(&mul(&matrix(p, transposed), &back)))).collect())
+    Some(
+        face.iter()
+            .filter(|(h, _)| inv_bind.contains_key(h))
+            .map(|(h, p)| (*h, inv(&mul(&matrix(p, transposed), &back))))
+            .collect(),
+    )
 }
 
 /// How far the face's bones stand from the skeleton's bind pose, in the head's frame (mm, median and 90 %): small
 /// for the right rotation order on a face at rest.
-pub fn bind_distance(face: &HashMap<u32, Pose>, inv_bind: &HashMap<u32, M4>, head: u32, transposed: bool) -> Option<(f64, f64)> {
+pub fn bind_distance(
+    face: &HashMap<u32, Pose>,
+    inv_bind: &HashMap<u32, M4>,
+    head: u32,
+    transposed: bool,
+) -> Option<(f64, f64)> {
     let to = targets(face, inv_bind, head, transposed)?;
-    let mut d: Vec<f64> = to.iter().map(|(h, m)| {
-        let bind = inv(&inv_bind[h]);
-        let now = inv(m);
-        (0..3).map(|c| (bind[3][c] - now[3][c]).powi(2)).sum::<f64>().sqrt() * 1000.0
-    }).collect();
-    if d.is_empty() { return None; }
+    let mut d: Vec<f64> = to
+        .iter()
+        .map(|(h, m)| {
+            let bind = inv(&inv_bind[h]);
+            let now = inv(m);
+            (0..3)
+                .map(|c| (bind[3][c] - now[3][c]).powi(2))
+                .sum::<f64>()
+                .sqrt()
+                * 1000.0
+        })
+        .collect();
+    if d.is_empty() {
+        return None;
+    }
     d.sort_by(|a, b| a.total_cmp(b));
     Some((d[d.len() / 2], d[d.len() * 9 / 10]))
 }

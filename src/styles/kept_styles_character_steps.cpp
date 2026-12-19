@@ -169,6 +169,16 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
 namespace {
 
 void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed);
+
+// The own brow and lash kits a shop's remove gave back, to be put on anew once the make-up's removal is worked off
+struct OwnFaceRenew {
+    uint32_t model = 0;
+    std::vector<uint32_t> kits;
+    uint64_t at = 0;
+    bool shop_ped_done = false; // the shop's own ped had its turn, the player is next
+};
+OwnFaceRenew g_own_face_renew;
+constexpr uint64_t kOwnFaceRenewMs = 700;
 } // namespace
 
 namespace kept_styles_parts {
@@ -221,9 +231,48 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
     if (face.empty())
         return;
     g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
+    // A brow make-up draws the model of the own brows too (00436A15 and 2E50B2E8 both end in browsflat_fr1_000):
+    // taking it off the ped took that model with it while the own kit, put into the tile's look a moment before,
+    // still counted as worn, so no brows showed until another look was applied (round 18, 18:12:17). An own kit
+    // the ped already wears is put on anew with this look.
+    std::vector<uint32_t>& renew = g_renew_on_apply[model];
+    for (uint32_t kit : face)
+        if (std::find(renew.begin(), renew.end(), kit) == renew.end())
+            renew.push_back(kit);
     log("the shop's remove took a make-up with brows or lashes: %zu own base kits go back on", face.size());
     start_dressing(ped, model, true);
+    // The game works the make-up's removal off a moment after that look went on (round 19, 18:25:32: the own kit
+    // was worn, "0 put on anew", no brows): one more look a moment later puts the own kits on anew.
+    g_own_face_renew = {model, face, GetTickCount64() + kOwnFaceRenewMs};
 }
+} // namespace
+
+// A barber shows its menu on a ped of its own: the remove takes the make-up off that ped too, and the own brows put
+// on the player never reached it, so the figure on screen had none until the next tile's look (rounds 17 to 20).
+// The ped on screen comes first, the player a moment later.
+void renew_own_face_after_remove(EntityHandle ped)
+{
+    if (!g_own_face_renew.at || GetTickCount64() < g_own_face_renew.at || g_state == Dress::Loading)
+        return;
+    OwnFaceRenew job = std::move(g_own_face_renew);
+    g_own_face_renew = {};
+    if (!ped.valid() || job.model != g_player_model.load(std::memory_order_relaxed))
+        return;
+    const EntityHandle other = shop_ped();
+    const bool on_shop_ped = !job.shop_ped_done && other.valid() && !(other == ped);
+    g_renew_on_apply[job.model] = job.kits;
+    g_put_on_extra.insert(g_put_on_extra.end(), job.kits.begin(), job.kits.end());
+    log("own brows and lashes after the shop's remove: %zu kits put on anew on %s now that the make-up is off",
+        job.kits.size(), on_shop_ped ? "the shop's own ped" : "the player");
+    start_dressing(on_shop_ped ? other : ped, job.model, true);
+    if (on_shop_ped) {
+        job.shop_ped_done = true;
+        job.at = GetTickCount64() + kOwnFaceRenewMs;
+        g_own_face_renew = std::move(job);
+    }
+}
+
+namespace {
 
 // The kits the player wore as the shop visit began: read every second while no style shown in a shop counts as
 // shown any more (kVisitMs), kept as they were from the first preview on, so a preview still on as the shop closes
@@ -254,8 +303,10 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
         std::lock_guard<SafeMutex> g(g_preview_mutex);
         for (const auto& [kit, at] : g_previewed_ms) {
             AppearanceItem a{};
-            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
-                (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
+            // The characters' own lashes and brows are NPC styles too (NPC Lashes 20 = Jason's own 5D08BCE5): never an
+            // unbought preview, or they came off and went back on every 3 s after a barber visit (round 16, 14:49:59)
+            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) ||
+                !describe_layer(kit, a) || (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
                 continue;
             shown.emplace_back(kit, at);
         }

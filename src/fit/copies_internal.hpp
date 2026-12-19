@@ -19,8 +19,16 @@
 namespace extshops::copies_parts {
 
 // The body a look is built for (look object +0xB0, dev.240): Lucia and female NPCs, Jason and male NPCs. Rig numbers
-// as in converted.txt: 1 female, 2 male.
+// as in converted.txt: 1 female, 2 male. 3 and 4 are the lead (female, male) playing as a character of the big body
+// type (fb1, mb1; "copyb" lines of reskin.txt): their look draws the lead's garments from body copies first and
+// everything else as rig 1 or 2 does.
 constexpr uint64_t kFemaleLookKey = 0x3639210EAB791B13ull, kMaleLookKey = 0xAE1C116888BE974Aull;
+constexpr int kRigs = 5; // index 0 unused
+constexpr int base_rig(int rig) { return rig > 2 ? rig - 2 : rig; }
+constexpr const char* body_word(int rig)
+{
+    return rig == 1 ? "female" : rig == 2 ? "male" : rig == 3 ? "big female" : "big male";
+}
 
 enum class CopyState : uint8_t { NotYet, Ready, Failed };
 
@@ -50,16 +58,27 @@ struct CopyList {
     std::unique_ptr<ModelCopyState[]> model_state;
     std::unique_ptr<StrandCopyState[]> strand_state;
     std::unordered_map<uint64_t, uint32_t> model_of_copy, strand_of_copy;
-    std::unordered_map<uint64_t, uint32_t> model_of_original[3], strand_of_original[3]; // [rig]
-    std::unordered_map<std::string, uint32_t> strand_of_path[3];                        // [rig], by file path
+    std::unordered_map<uint64_t, uint32_t> model_of_original[kRigs], strand_of_original[kRigs]; // [rig]
+    std::unordered_map<std::string, uint32_t> strand_of_path[kRigs];                            // [rig], by file path
 
     // The copy of `model` for `rig` that is ready, or nullptr
     const CopyEntry* ready_model(uint64_t model, int rig) const;
+    // The rig whose copy of `model` a look of `rig` draws: a body copy (rig 3, 4) before the lead's (1, 2); 0: none
+    int copy_rig(uint64_t model, int rig) const;
 };
 
 const CopyList* list_now(); // nullptr while there is none or copies are off
+std::string copies_dir();   // the folder of converted.txt (UTF-8, with the backslash)
+void copies_log(const std::string& text);
+// ---- copies_body.cpp: garments of the lead for a big-body character ------------------------------------------------
+std::vector<std::string> body_copy_lines(); // the copyb lines made in earlier runs (body\body_copies.txt)
+void body_copies_tick();                    // a run that ended: its copies are listed (game thread)
 extern uintptr_t g_base;
 extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
+
+// A body copy's own model data (without the original's cloth parts), made when the original's is loaded; nullptr
+// until then. Inside the game's model data lookup.
+uint8_t* body_copy_model_data(const CopyList& list, uint32_t index);
 
 // ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
 // The game's functions behind the hooks (the original when not hooked); game thread or the game's own threads.

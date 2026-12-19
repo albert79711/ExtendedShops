@@ -11,6 +11,7 @@
 #include <map>
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
+#include "fit/grill_colours.hpp"
 
 #include "generated/appearance_items.hpp"
 #include "generated/piercing_templates.hpp"
@@ -107,6 +108,42 @@ constexpr uint32_t kUiName = 0x73186832u;
 constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
+// A grill tile has two lines: the set ("Partial Grill Set") and what it is made of ("Gold Canine Panels"). A grill of
+// the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
+// line must fit the grill). An own colour shows the set of the game grill it is made from and its own name below; an
+// NPC grill has its name and no second line.
+void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLabel* own, uint32_t* values,
+                                uint16_t count)
+{
+    const GrillColour* colour = grill_colour_of(key);
+    bool is_grill = colour != nullptr;
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        is_grill = is_grill || (a.hash == key && a.group == StyleGroup::Grills);
+    if (!is_grill)
+        return;
+    uint32_t set_title = 0;
+    if (colour)
+        if (const uint8_t* from = find_entry(arr, n, 0x30, colour->source)) {
+            const auto* labels = *reinterpret_cast<const UiLabel* const*>(from + 0x10);
+            const uint16_t theirs = *reinterpret_cast<const uint16_t*>(from + 0x18);
+            if (labels && theirs && theirs <= 8 && readable(labels, theirs * sizeof(UiLabel)))
+                for (uint16_t i = 0; i < theirs; ++i)
+                    if (labels[i].type == kUiTitle && labels[i].values && labels[i].count &&
+                        readable(labels[i].values, 4))
+                        set_title = labels[i].values[0];
+        }
+    for (uint16_t i = 0; i < count; ++i) {
+        if (own[i].type == kUiTitle && set_title)
+            values[i] = set_title;
+        else if (own[i].type == kUiName)
+            values[i] = set_title ? name_label_of(key) : kEmptyPromptLabel;
+        else
+            continue;
+        own[i].values = &values[i];
+        own[i].count = own[i].capacity = 1;
+    }
+}
+
 // Gives the NPC styles ExtendedShops added to the UI table labels of their own instead of their template's: their own name. Memory is never freed: the game keeps reading it.
 size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& pairs)
 {
@@ -137,6 +174,8 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
             own[i].values = &values[i];
             own[i].count = own[i].capacity = 1;
         }
+        if (has_title)
+            give_grill_its_second_line(arr, n, p.key, own, values, count);
         *reinterpret_cast<const UiLabel**>(e + 0x10) = own;
         ++done;
     }

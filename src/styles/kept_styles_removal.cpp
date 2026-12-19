@@ -819,6 +819,14 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 : step == TakeOff::NotFound ? "not found in the inventory"
                                             : "inventory calls missing",
                 static_cast<long long>(answer));
+            // A piercing or grill of the mod's is owned once bought and put on with EQUIP: the remove tile takes off
+            // the ones worn and they stay owned; one that is owned but not worn is left alone (Nico 2026-12-18).
+            AppearanceItem layer{};
+            const bool is_owned_kind = i >= others && item != tile && !own_styles.count(item) &&
+                                       is_virtual_item(item) && describe_layer(item, layer) &&
+                                       (layer.group == StyleGroup::Piercings || layer.group == StyleGroup::Grills);
+            if (is_owned_kind && step != TakeOff::Asked)
+                continue;
             if (step == TakeOff::Asked) {
                 ++removed;
                 const uint64_t now = GetTickCount64();
@@ -833,7 +841,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             // record, count 0), so the save itself says it is gone and no list of the mod's has to: another save
             // that still holds it keeps wearing it.
             const bool npc_style = i >= others && item != tile && !own_styles.count(item) && is_virtual_item(item);
-            if (npc_style && use_up_removed_style(inventory, item))
+            if (npc_style && !is_owned_kind && use_up_removed_style(inventory, item))
                 continue;
             if (item != tile && !own_styles.count(item)) {
                 std::lock_guard<SafeMutex> g(g_mutex);

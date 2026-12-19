@@ -53,14 +53,23 @@ bool parse_copy_line(const char* line, CopyEntry& c, uint32_t& type)
     unsigned long long original = 0, copy = 0;
     unsigned rig = 0, t = 0;
     char path[300] = {};
-    if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
+    if (!strncmp(line, "copyb ", 6)) {
+        // a garment of the lead for a character of the big body type (reskin.txt): rig 3 (fb1) or 4 (mb1). Told by
+        // its word first: "copy %llx" also reads "copyb <hash>" (the b as a number), and a copy whose hash starts
+        // with a digit then gave a rig no body has (round 22 of 2026-12-18: one of seven garments was drawn)
+        char body[8] = {};
+        if (sscanf(line, "copyb %llx %llx %7s %299[^\r\n]", &original, &copy, body, path) != 4)
+            return false;
+        type = 4;
+        rig = !strcmp(body, "fb1") ? 3 : !strcmp(body, "mb1") ? 4 : 0;
+    } else if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
         type = 88;
     } else if (sscanf(line, "copy %llx %llx %u %299[^\r\n]", &original, &copy, &rig, path) == 4) {
         type = 4;
     } else {
         return false;
     }
-    if ((rig != 1 && rig != 2) || !original || !copy)
+    if (rig < 1 || rig >= unsigned(kRigs) || !original || !copy)
         return false;
     c.original = original;
     c.copy = copy;
@@ -218,6 +227,11 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
             at += 4; // the next part starts behind this one
         }
     }
+    // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
+    // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
+    // body, 2026-12-18); the copy hangs on the body's bones alone
+    if (c.rig > 2)
+        std::memset(own_list, 0, 4);
     const uint64_t own_list_at = reinterpret_cast<uintptr_t>(own_list);
     std::memcpy(object + 0x10, &own_list_at, 8);
     return object;
@@ -281,6 +295,17 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     own[1] = value[1] ? detail_copy_of(l, value[1], c.rig) : 0;
     own[2] = value[2] ? detail_copy_of(l, value[2], c.rig) : 0;
     own[3] = value[3];
+    if (c.rig > 2 && log_wants(LogLevel::Debug, LogArea::Fit)) {
+        // developer research (2026-12-18: a T-shirt under a jacket keeps the lead's shape on a big body): which
+        // far and close-up models the copy hands out; goes once the cause is in docs/notes/dressing.md
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "dev: copies: body copy registered, the original's far %016llX close-up %016llX, the copy's far "
+                      "%016llX close-up %016llX: ",
+                      static_cast<unsigned long long>(value[1]), static_cast<unsigned long long>(value[2]),
+                      static_cast<unsigned long long>(own[1]), static_cast<unsigned long long>(own[2]));
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line + c.path);
+    }
     s.registry.store(own, std::memory_order_release);
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
@@ -295,9 +320,10 @@ void give_copies_their_model_data(const CopyList& l, uint32_t kit, int rig)
     if (!kit || !kit_models(kit, models))
         return;
     for (uint64_t model : models) {
-        const auto it = l.model_of_original[rig].find(model);
-        if (it == l.model_of_original[rig].end())
+        const int from = l.copy_rig(model, rig);
+        if (!from)
             continue;
+        const auto it = l.model_of_original[from].find(model);
         ModelCopyState& s = l.model_state[it->second];
         if (s.state.load() != CopyState::Ready || s.data.load(std::memory_order_acquire))
             continue;
@@ -328,8 +354,11 @@ std::vector<uint32_t> waiting_models_of(const CopyList& l, uint32_t kit, int rig
     if (!kit || !kit_models(kit, models))
         return out;
     for (uint64_t m : models) {
-        const auto it = l.model_of_original[rig].find(m);
-        if (it != l.model_of_original[rig].end() && l.model_state[it->second].state.load() == CopyState::NotYet)
+        const int from = l.copy_rig(m, rig);
+        if (!from)
+            continue;
+        const auto it = l.model_of_original[from].find(m);
+        if (l.model_state[it->second].state.load() == CopyState::NotYet)
             out.push_back(it->second);
     }
     return out;
@@ -349,8 +378,8 @@ void note_needed_models(const CopyList& l, uint32_t kit, int rig, uint64_t now)
     if (!kit || !kit_models(kit, models))
         return;
     for (uint64_t m : models)
-        if (l.model_of_original[rig].count(m)) {
-            uint64_t& at = g_needed[{m, rig}];
+        if (const int from = l.copy_rig(m, rig)) {
+            uint64_t& at = g_needed[{m, from}];
             g_needed_dirty = g_needed_dirty || !at;
             at = now;
         }
@@ -428,6 +457,17 @@ void tell_counts()
 
 } // namespace
 
+uint8_t* body_copy_model_data(const CopyList& list, uint32_t index)
+{
+    ModelCopyState& s = list.model_state[index];
+    if (uint8_t* const data = s.data.load(std::memory_order_acquire))
+        return data;
+    uint8_t* const made = copy_model_data(list, list.models[index]);
+    if (made)
+        s.data.store(made, std::memory_order_release);
+    return made;
+}
+
 void note_strand_waiting(uint64_t original, int rig)
 {
     std::lock_guard<SafeMutex> g(g_strands_waiting_mutex);
@@ -454,7 +494,7 @@ bool tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting)
             return false;
     }
     char line[160];
-    snprintf(line, sizeof line, "kit %08X on a %s body: %s%s", kit, rig == 1 ? "female" : "male",
+    snprintf(line, sizeof line, "kit %08X on a %s body: %s%s", kit, body_word(rig),
              own_kit_made ? "drawn from its copies" : "the game's own models (no ready copy)",
              waiting ? ", copies listed but not registered yet" : "");
     log_write(LogLevel::Debug, LogArea::Fit, nullptr, std::string("dev: copies: ") + line);
@@ -472,14 +512,30 @@ const CopyList* list_now()
     return &kNoCopies;
 }
 
+int CopyList::copy_rig(uint64_t model, int rig) const
+{
+    if (rig < 1 || rig >= kRigs)
+        return 0;
+    if (model_of_original[rig].count(model))
+        return rig;
+    const int base = base_rig(rig);
+    return base != rig && model_of_original[base].count(model) ? base : 0;
+}
+
 const CopyEntry* CopyList::ready_model(uint64_t model, int rig) const
 {
+    rig = copy_rig(model, rig);
+    if (!rig)
+        return nullptr;
     const auto it = model_of_original[rig].find(model);
     if (it == model_of_original[rig].end() ||
         model_state[it->second].state.load(std::memory_order_acquire) != CopyState::Ready)
         return nullptr;
     return &models[it->second];
 }
+
+std::string copies_dir() { return g_dir_utf8; }
+void copies_log(const std::string& text) { log_line(text); }
 
 } // namespace extshops::copies_parts
 
@@ -513,6 +569,8 @@ void copies_load_list(const std::wstring& file)
                 lines.emplace_back(line);
         fclose(f);
     }
+    for (std::string& line : body_copy_lines())
+        lines.push_back(std::move(line));
     std::lock_guard<SafeMutex> g(g_list_mutex);
     std::lock_guard<SafeMutex> r(g_register_mutex);
     // a list read anew: copies registered before stay registered with the game and are found again (str index)
@@ -544,6 +602,8 @@ void copies_add_lines(const std::vector<std::string>& lines)
     g_queue.clear();                            // indices of the old list
     g_queued.clear();
     g_worn_waiting.clear();
+    // a kit asked for before its copies were listed was noted as drawing none: asked anew
+    g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
     log_line(std::to_string(mine.size()) + " copies added by the conversion");
 }
 
@@ -567,7 +627,7 @@ bool copies_has_copy(uint64_t model, uint32_t type, int rig)
 void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn)
 {
     const CopyList* l = list_now();
-    if (!l || l->models.empty() || rig < 1 || rig > 2)
+    if (!l || l->models.empty() || rig < 1 || rig >= kRigs)
         return;
     std::lock_guard<SafeMutex> g(g_register_mutex);
     const uint64_t now = GetTickCount64();
@@ -590,7 +650,7 @@ void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn)
 void copies_prepare_preview(uint32_t kit, int rig)
 {
     const CopyList* l = list_now();
-    if (!l || l->models.empty() || rig < 1 || rig > 2)
+    if (!l || l->models.empty() || rig < 1 || rig >= kRigs)
         return;
     std::lock_guard<SafeMutex> g(g_register_mutex);
     // before the shop builds the preview: a hairstyle is one model and a dozen strand parts, a few ms the first time
@@ -620,7 +680,8 @@ void copies_early()
     while (fgets(line, sizeof line, f)) {
         unsigned type = 0, r = 0;
         unsigned long long h = 0;
-        if (line[0] == '#' || sscanf(line, "%u %llx %u", &type, &h, &r) != 3 || type != 4 || r < 1 || r > 2)
+        if (line[0] == '#' || sscanf(line, "%u %llx %u", &type, &h, &r) != 3 || type != 4 || r < 1 ||
+            r >= unsigned(kRigs))
             continue;
         const auto it = l->model_of_original[r].find(h);
         if (it != l->model_of_original[r].end())
@@ -634,6 +695,7 @@ void copies_early()
 
 void copies_tick()
 {
+    body_copies_tick();
     const CopyList* l = list_now();
     if (!l || l->models.empty())
         return;
