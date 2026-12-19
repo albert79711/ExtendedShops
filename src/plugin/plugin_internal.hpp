@@ -108,6 +108,7 @@ bool style_tools_page_do(const extshops::GuiInput& in);
 bool play_as_page_shown();
 extshops::GuiPage play_as_page();
 bool play_as_page_do(const extshops::GuiInput& in);
+void play_as_page_tick(); // the loading ring while a look changes in the menu
 // Closes the mod window for a tool that is used in the game (random look panel, Sort styles, Find copies): opened
 // from the game's pause menu, the pause menu is left too, and `then` runs once the game runs again; otherwise at
 // once (plugin_pause_menu.cpp). Plugin thread.

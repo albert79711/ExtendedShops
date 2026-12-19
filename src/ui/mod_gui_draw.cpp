@@ -236,19 +236,22 @@ void draw_bar(Canvas& c, const State& s, const PageLayout& l)
     c.art(kGuiArtLogo, l.bar_x - u * 8 / 10, l.logo_y, lw, lh, g_logo);
     int y = l.logo_y + lh + u * 26 / 10;
     const int w = l.bar_w - l.bar_x - u * 3;
+    // dev.3092 (Nico 2026-12-19: hover != active, and one must see whether the cursor is in the bar or the page): the
+    // page under the bar's cursor on the white bar with a pink edge; the open page a pink edge and white letters only
     for (size_t i = 0; i < s.pages.size(); ++i) {
-        const bool on = static_cast<int>(i) == s.page;
-        if (on) {
+        const bool hover = s.in_bar && static_cast<int>(i) == s.bar_cursor;
+        const bool active = static_cast<int>(i) == s.page;
+        const bool on = hover;
+        if (hover)
             c.selected_bar(l.bar_x, y, w, l.nav_h);
-            if (s.in_bar) // the cursor is in the bar: a pink edge, as on a row being changed
-                c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
-        }
-        HFONT f = c.label_font(on ? 20 : 19);
+        if (hover || active)
+            c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
+        HFONT f = c.label_font(hover || active ? 20 : 19);
         std::wstring name = upper(wide(s.pages[i].name));
         if (s.setup)
             name = std::to_wstring(i + 1) + L"  " + name;
         const SIZE ns = c.measure(f, name);
-        c.text(f, on ? kInk : kDim, l.bar_x + u * 16 / 10, y + (l.nav_h - ns.cy) / 2, name);
+        c.text(f, on ? kInk : active ? kWhite : kDim, l.bar_x + u * 16 / 10, y + (l.nav_h - ns.cy) / 2, name);
         y += l.nav_h + l.nav_gap;
     }
     HFONT vf = c.text_font(13, FW_NORMAL);
@@ -323,7 +326,7 @@ int text_row_height(Canvas& c, const std::wstring& t, int w)
            u * 2 / 3;
 }
 
-void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
+void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h, bool editing = false)
 {
     const int u = c.u();
     const std::wstring label = wide(r.label);
@@ -363,10 +366,14 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
     default:
         break;
     }
-    if (sel)
+    // dev.3092 (Nico 2026-12-19: a choice being changed must look different from the cursor): a pink row with white
+    // letters while left / right change it
+    if (editing)
+        c.fill(x, y, w, h, kAccent);
+    else if (sel)
         c.selected_bar(x, y, w, h);
     const bool quiet = r.kind == GuiKind::Info || r.kind == GuiKind::Progress;
-    const COLORREF ink = sel ? kInk : (quiet ? kText2 : kText);
+    const COLORREF ink = editing ? kWhite : sel ? kInk : (quiet ? kText2 : kText);
     const int lx = x + u * 2, right = x + w - u * 2;
     // A label and the value beside it share the row: when both do not fit, both get smaller, step by step, before
     // anything is cut (1.1.3-dev.463: "306 fitted, ..." lost its size beside a long label)
@@ -406,9 +413,9 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
         const SIZE as = c.measure(af, L"\x203A");
         const int arrow_w = as.cx + u;
         const int rb = right, lb = rb - arrow_w * 2 - vw;
-        c.text(af, sel ? kInk : kDim, lb, cy - as.cy / 2, L"\x2039");
-        c.text(af, sel ? kInk : kDim, rb - as.cx, cy - as.cy / 2, L"\x203A");
-        c.text(vf, sel ? kInk : kText2, lb + arrow_w + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
+        c.text(af, editing ? kWhite : sel ? kInk : kDim, lb, cy - as.cy / 2, L"\x2039");
+        c.text(af, editing ? kWhite : sel ? kInk : kDim, rb - as.cx, cy - as.cy / 2, L"\x203A");
+        c.text(vf, editing ? kWhite : sel ? kInk : kText2, lb + arrow_w + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
         c.text(lf, ink, lx, cy - ls.cy / 2, c.fitted(lf, label, lb - u - lx));
         return;
     }
@@ -437,22 +444,36 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
     HFONT nf = c.label_font(30), lf = c.text_font(15, FW_NORMAL);
     for (int i = 0; i < n; ++i) {
         const GuiCard& card = r.cards[i];
-        const bool on = i == pick;
+        const bool on = i == pick && !s.in_bar;
         const int ry = y + i * rh;
+        // (Nico 2026-12-19: the cursor must not replace the preset in use, only light it up; no pink
+        // plate): the preset in use is a grey plate with a pink edge and the ACTIVE chip; the cursor lights whatever
+        // plate is there and draws a white frame round it, the pink edge stays
+        const int t = std::max(2, u * 2 / 10);
         if (on)
-            c.selected_bar(x, ry, w, rh);
+            c.fill(x, ry, w, rh, card.active ? RGB(0x4E, 0x4F, 0x62) : RGB(0x44, 0x45, 0x57));
+        else if (card.active)
+            c.fill(x, ry, w, rh, RGB(0x2C, 0x2D, 0x3A));
         else
             c.fill(x, ry + rh - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
+        if (on) {
+            c.fill(x, ry, w, t, kWhite);
+            c.fill(x, ry + rh - t, w, t, kWhite);
+            c.fill(x + w - t, ry, t, rh, kWhite);
+        }
+        if (on || card.active)
+            c.fill(x, ry, std::max(4, u * 6 / 10), rh, card.active ? kAccent : kWhite);
         const int pic = std::clamp(card.picture, 0, 3);
         const int ph = rh - u / 2,
                   pw = ph * static_cast<int>(kGuiPresetPicWidth) / static_cast<int>(kGuiPresetPicHeight);
-        Picture& keep = g_presets[pic][on ? 0 : 1];
+        const bool coloured = on || card.active;
+        Picture& keep = g_presets[pic][coloured ? 0 : 1];
         if (keep.w != pw || keep.h != ph) {
             keep.w = pw;
             keep.h = ph;
             if (!decode_picture(kGuiPresetPics[pic], kGuiPresetPicSizes[pic], pw, ph, keep.px))
                 keep.px.clear();
-            else if (!on)
+            else if (!coloured)
                 for (size_t p = 0; p + 3 < keep.px.size(); p += 4) {
                     const uint8_t g = static_cast<uint8_t>(
                         (keep.px[p + 2] * 77 + keep.px[p + 1] * 150 + keep.px[p] * 29) * 85 / 25600);
@@ -466,18 +487,18 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         const SIZE ns = c.measure(nf, name);
         const int line_h = c.measure(lf, L"X").cy;
         int ty = ry + (rh - ns.cy - line_h - u / 2) / 2;
-        c.text(nf, on ? kInk : kWhite, tx, ty, name);
+        c.text(nf, kWhite, tx, ty, name);
         int chip_x = tx + ns.cx + u;
         const int chip_y = ty + (ns.cy - c.measure(c.text_font(11, FW_BOLD), L"X").cy) / 2;
         if (!card.badge.empty())
             chip_x += c.chip(chip_x, chip_y, upper(wide(card.badge)), kTeal, kInk, 11) + u / 2;
         if (card.active)
-            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kAccent, kWhite, 11) + u / 2;
+            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kWhite, kAccent, 11) + u / 2;
         if (!card.warning.empty())
-            c.chip(chip_x, chip_y, L"BROKEN STYLES", on ? RGB(0x9A, 0x5B, 0x0B) : kShade, kWarn, 11);
+            c.chip(chip_x, chip_y, L"BROKEN STYLES", kShade, kWarn, 11);
         ty += ns.cy + u / 2;
         const std::wstring line = card.bullets.empty() ? std::wstring() : wide(card.bullets[0]);
-        c.wrapped(lf, on ? RGB(0x3B, 0x38, 0x52) : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
+        c.wrapped(lf, on || card.active ? kText : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
     }
 }
 
@@ -516,11 +537,12 @@ const GuiRow* draw_list(Canvas& c, const State& s, const PageLayout& l, const Gu
                 break;
             }
             const int h = l.row_h * row_slots(s.page, i);
-            draw_row(c, r, sel, x, y, w, h);
+            const bool editing = sel && s.editing;
+            draw_row(c, r, sel, x, y, w, h, editing);
             if (!sel && r.kind != GuiKind::Section && r.kind != GuiKind::Text)
                 c.fill(x, y + h - std::max(1, u / 10), w, std::max(1, u / 10), RGB(0x2E, 0x2E, 0x38));
-            if (sel && s.editing && r.kind == GuiKind::Choice) // being changed: a pink edge on the left
-                c.fill(x, y, std::max(3, u * 4 / 10), h, kAccent);
+            if (sel && !editing) // dev.3092 (Nico: the cursor was too quiet): a pink edge beside the white bar
+                c.fill(x, y, std::max(4, u * 6 / 10), h, kAccent);
             y += h;
         }
         const int span_n = span.hi - span.lo;
@@ -539,19 +561,28 @@ const GuiRow* draw_list(Canvas& c, const State& s, const PageLayout& l, const Gu
 }
 
 // The explanation of the row under the cursor, in a box under the right column
-void draw_help(Canvas& c, const PageLayout& l, const GuiRow* selected, int card)
+void draw_help(Canvas& c, const State& s, const PageLayout& l, const GuiRow* selected, int card)
 {
     const int u = l.u;
     const int x = l.right_x, y = l.help_y, w = l.right_w;
-    c.hud_panel(x, y, w, l.help_h);
-    if (!selected)
+    // dev.3092 (Nico 2026-12-19: an empty box stayed while the cursor was in the page bar): in the bar the box tells
+    // what the page under the cursor holds; with nothing to tell it is not drawn
+    const GuiPage* bar_page = s.in_bar && s.bar_cursor >= 0 && s.bar_cursor < static_cast<int>(s.pages.size())
+                                  ? &s.pages[s.bar_cursor]
+                                  : nullptr;
+    if (!selected && !bar_page)
         return;
+    c.hud_panel(x, y, w, l.help_h);
     HFONT hf = c.text_font(20, FW_BOLD);
     const int tx = x + u * 28 / 10, ty = y + u * 2;
     std::wstring head, text, warning;
     std::wstring extra;
     COLORREF extra_c = kPink;
-    if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
+    if (!selected) {
+        head = wide(bar_page->name);
+        text = wide(bar_page->intro);
+        extra = L"\x00B7 Right goes into it";
+    } else if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
         const GuiCard& cd = selected->cards[card];
         head = wide(cd.title);
         text = wide(cd.help);
@@ -568,7 +599,7 @@ void draw_help(Canvas& c, const PageLayout& l, const GuiRow* selected, int card)
     if (!extra.empty()) {
         HFONT ef = c.text_font(20, FW_NORMAL);
         c.text(ef, extra_c, hx, ty, extra);
-    } else if (!selected->recommended.empty()) {
+    } else if (selected && !selected->recommended.empty()) {
         const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
         hx +=
             c.chip(hx, ty + (hs.cy - chip_h) / 2, L"Recommended: " + wide(selected->recommended), kTeal, kInk, 11) + u;
@@ -1006,6 +1037,43 @@ double middle_centre_share(int W, int H)
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
+// A page that cannot be used (Nico 2026-12-19): the page darkened right of the bar, a card in the middle with why
+void draw_blocked(Canvas& c, const PageLayout& l, const GuiPage& page)
+{
+    const int u = l.u;
+    const double x0 = l.bar_w + std::max(1, u / 10);
+    c.polygon({{x0, 0}, {double(l.W), 0}, {double(l.W), double(l.foot_y - u)}, {x0, double(l.foot_y - u)}}, kShade,
+              215);
+    const int w = std::min(u * 64, l.W - l.bar_w - u * 8), x = l.bar_w + (l.W - l.bar_w - w) / 2;
+    HFONT tf = c.label_font(30), bf = c.text_font(18, FW_NORMAL);
+    const std::wstring title = upper(wide(page.blocked_title)), text = wide(page.blocked_text);
+    const int pad = u * 4, title_h = c.measure(tf, title).cy;
+    const int text_h = c.wrapped(bf, kText2, RECT{0, 0, w - 2 * pad, 10000}, text, false);
+    const int h = pad * 2 + title_h + u * 2 + text_h, y = (l.foot_y - h) / 2;
+    c.hud_panel(x, y, w, h, true);
+    c.text(tf, kWhite, x + pad, y + pad, c.fitted(tf, title, w - 2 * pad));
+    c.wrapped(bf, kText2, RECT{x + pad, y + pad + title_h + u * 2, x + w - pad, y + h - pad / 2}, text);
+}
+
+// A loading ring with a line under it at (cx, cy): the brightest dot goes round (opening from the pause menu, a look
+// changing on the character)
+void draw_ring(Canvas& c, int u, int cx, int cy, int spin, const std::wstring& line)
+{
+    const int n = 12, r = u * 3, dot = std::max(3, u * 7 / 10);
+    for (int i = 0; i < n; ++i) {
+        const double a = 2 * 3.14159265358979 * i / n;
+        const int age = ((spin - i) % n + n) % n; // 0: the head of the ring
+        const COLORREF col = age == 0 ? kWhite : age < 4 ? kPink : RGB(0x4A, 0x4B, 0x5E);
+        const int x = cx + static_cast<int>(r * std::sin(a)) - dot / 2;
+        const int y = cy - static_cast<int>(r * std::cos(a)) - dot / 2;
+        c.plate(x, y, dot, dot, col, 0);
+    }
+    HFONT f = c.label_font(16);
+    const std::wstring t = upper(line);
+    const SIZE ts = c.measure(f, t);
+    c.text(f, kWhite, cx - ts.cx / 2, cy + r + u * 2, t);
+}
+
 void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, const GuiPage* page)
 {
     // the shade over everything; where the game shows through, finish_alpha thins it out
@@ -1017,8 +1085,10 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
     const GuiRow* selected = page ? draw_list(c, s, l, *page, &card) : nullptr;
     if (page && page->start_side)
         draw_start_side(c, px, s, l);
-    draw_help(c, l, selected, card);
+    draw_help(c, s, l, selected, card);
     draw_page_controls(c, s, l, page);
+    if (page && !page->blocked_title.empty())
+        draw_blocked(c, l, *page);
     g_visible = std::max(1, (l.left_bottom - l.list_y) / l.row_h);
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.row_h);
 }
@@ -1071,6 +1141,23 @@ std::vector<uint8_t> middle_alpha_by_y(const PageLayout& l)
 
 } // namespace
 
+// Opened from the pause menu, while it closes (Nico 2026-12-19: choosing the menu takes 1-2 s, a loading sign in the
+// middle says it is coming): a ring of dots, the brightest one going round, and a line under it
+void draw_opening_ring(Canvas& c, int W, int H, int spin)
+{
+    draw_ring(c, page_layout_for(W, H).u, W / 2, H / 2, spin, L"Opening ExtendedShops");
+}
+
+// Hidden for a screenshot: the logo with a line (dev.3092, Nico 2026-12-19: one must still see that the menu is open)
+void draw_hidden_mark(Canvas& c, const State& s, int W, int H)
+{
+    const PageLayout hl = page_layout_for(W, H);
+    const int lw = hl.u * 16, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
+    c.art(kGuiArtLogo, hl.bar_x - hl.u * 8 / 10, hl.logo_y, lw, lh, g_logo);
+    const Keys k = keys_for(s.device, s.pad);
+    c.chip(hl.bar_x, hl.logo_y + lh + hl.u, L"MENU HIDDEN \x00B7 " + k.hide + L" SHOWS IT", kAccent, kWhite, 11);
+}
+
 void render(const State& s, Drawing& out)
 {
     const RECT area = game_client_area();
@@ -1111,6 +1198,8 @@ void render(const State& s, Drawing& out)
         } else {
             pl = page_layout_for(W, H);
             draw_page(c, px, s, pl, page);
+            if (!s.busy.empty())
+                draw_ring(c, pl.u, static_cast<int>(W * middle_centre_share(W, H)), H / 2, s.spin, wide(s.busy));
         }
         if (s.info_open && !s.notes_open)
             draw_info(c, s, l);
@@ -1120,7 +1209,12 @@ void render(const State& s, Drawing& out)
         // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16). dev.2001: a page leaves its
         // middle to the game once the pause menu is gone (see_through), the info window over it stays whole.
         if (s.hidden) {
-            c.finish_alpha(0); // hidden for a screenshot: only the game shows
+            c.fill(0, 0, W, H, kShade);
+            if (s.opening)
+                draw_opening_ring(c, W, H, s.spin);
+            else
+                draw_hidden_mark(c, s, W, H);
+            c.finish_alpha(std::vector<uint8_t>(W, 0), std::vector<uint8_t>(H, 0), kShade, {});
         } else if (see_through) {
             solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
             c.finish_alpha(kGameShowsThroughAlpha, solid);

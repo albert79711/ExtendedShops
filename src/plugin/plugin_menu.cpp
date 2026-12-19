@@ -1802,6 +1802,7 @@ void gui_main_tick(double dt)
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
         gui_do(in);
+    play_as_page_tick();
     pause_entry_tick();
     open_menu_on_combo(host);
     if (!extshops::gui_is_open()) {

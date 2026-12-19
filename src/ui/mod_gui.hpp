@@ -81,6 +81,9 @@ struct GuiPage {
     // A popup that comes up while the player plays (not from the pause menu): the game stays to be seen around the
     // card, only darkened (Nico 12-17, the face popup)
     bool game_shows_through = false;
+    // (Nico 2026-12-19, the PLAY AS page while Play as rests): a card over the page says why it cannot be used; the
+    // rows stay to be seen behind it but take no input (only the page bar and Back)
+    std::string blocked_title{}, blocked_text{};
 };
 
 // dev.2001 (Nico 2026-12-18, the menu with the character in the middle): what stands around the pages. The player's
@@ -153,5 +156,8 @@ struct GuiStageInput {
 GuiStageInput gui_stage_input();
 // How dark the sides of the menu are: 0 light, 1 normal, 2 dark
 void gui_set_shade(int level);
+// Any thread: a loading ring with this line in the middle of the menu while something changes on the character
+// (Nico 2026-12-19: the menu stays open while the look changes); "" takes it away
+void gui_set_busy(const std::string& text);
 
 } // namespace extshops

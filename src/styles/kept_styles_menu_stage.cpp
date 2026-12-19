@@ -8,9 +8,9 @@
 // player's own character; 2026-12-19: the camera stayed free and nobody stood in the gap). While the menu shows the
 // game in its middle, a script camera holds the view: on foot it swings round to the front of the character, who turns
 // to it and idles there, placed so that they stand in the menu's free middle, and the player turns the view round them
-// and zooms; in a car, in water or falling the view
-// is held where it was (Nico 12-18: open anyway with another view). The world runs slower around the character. On
-// close the camera blends back.
+// and zooms; in a car the view does the same round the car; in water or falling it is held where it was (Nico 12-18:
+// open anyway with another view). With ini menu_slow_world the world runs slower around the character. On close the
+// camera blends back.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "ui/mod_gui.hpp"
@@ -50,6 +50,22 @@ bool ask_ped(const vise::Host& host, const char* name, EntityHandle ped, int ext
     return invoke_marked(host, "styles", fn, c) == VISE_OK && c.return_bool();
 }
 
+// The car the character sits in, or an invalid handle
+EntityHandle vehicle_of(const vise::Host& host, EntityHandle ped)
+{
+    if (!ask_ped(host, "PED::IS_PED_IN_ANY_VEHICLE", ped, 0))
+        return {};
+    const uint64_t fn = native_of(host, "PED::GET_VEHICLE_PED_IS_USING");
+    if (!fn)
+        return {};
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    if (invoke_marked(host, "styles", fn, c) != VISE_OK)
+        return {};
+    const vise::NativeHandle h = c.return_handle();
+    return EntityHandle{h.lo, h.hi};
+}
+
 // Standing on their feet, where the camera can swing round them
 bool is_standing(const vise::Host& host, EntityHandle ped)
 {
@@ -79,9 +95,21 @@ bool gameplay_view(const vise::Host& host, vise::Vec3& eye, vise::Vec3& rot)
 // The view round the character on foot (dev.2781, from Narcissus): it starts from the side the game's camera was on (it
 // stood in free space), at that distance within 2.8 to 3.4 m, a quarter turn of 25 degrees to the side; the player
 // turns it round the character and moves it nearer or further (gui_stage_input).
+// What the view turns round: the character on foot, or the car they sit in (Nico 2026-12-19: "in einem Auto ... die
+// Kamera auf das Auto, genauso wie zu Fuss auf den Menschen")
+struct Subject {
+    float nearest = 1.2f, farthest = 4.5f;  // how near and far the player can zoom
+    float start_lo = 2.8f, start_hi = 3.4f; // the distance it starts at (the game camera's, within these)
+    float eye_up = 0.25f, aim_up = -0.05f;  // above the subject's middle
+};
+constexpr Subject kOnFoot{};
+constexpr Subject kInCar{3.0f, 11.0f, 5.5f, 7.5f, 0.9f, 0.1f};
+
 struct Orbit {
     bool on = false;
-    vise::Vec3 at{};     // the character's middle when the menu opened
+    bool car = false;
+    EntityHandle subject{};
+    vise::Vec3 at{};     // the subject's middle (a car's is followed while the menu is open)
     float base = 0.0f;   // radians: the direction from the character to the game's camera
     float dist = 3.0f;   // metres
     float turn = 0.0f;   // radians the player turned the view
@@ -91,9 +119,13 @@ struct Orbit {
 Orbit g_orbit;
 constexpr float kThreeQuarter = 0.436f; // 25 degrees
 
-bool start_orbit(const vise::Host& host, EntityHandle ped, const vise::Vec3& game_eye)
+const Subject& subject_of(const Orbit& o) { return o.car ? kInCar : kOnFoot; }
+
+bool start_orbit(const vise::Host& host, EntityHandle ped, bool car, const vise::Vec3& game_eye)
 {
     Orbit o;
+    o.car = car;
+    o.subject = ped;
     if (!offset_from_ped(host, ped, {0.0f, 0.0f, 0.0f}, o.at))
         return false;
     float dx = game_eye.x - o.at.x, dy = game_eye.y - o.at.y;
@@ -106,7 +138,7 @@ bool start_orbit(const vise::Host& host, EntityHandle ped, const vise::Vec3& gam
         dy = ahead.y - o.at.y;
     }
     o.base = std::atan2(dy, dx);
-    o.dist = std::clamp(flat, 2.8f, 3.4f);
+    o.dist = std::clamp(flat, subject_of(o).start_lo, subject_of(o).start_hi);
     o.on = true;
     g_orbit = o;
     return true;
@@ -171,15 +203,16 @@ void orbit_view(vise::Vec3& eye, vise::Vec3& target)
     const Orbit& o = g_orbit;
     const float angle = o.base + kThreeQuarter + o.turn;
     const float dx = std::cos(angle), dy = std::sin(angle);
-    const float dist = std::min(std::clamp(o.dist - o.nearer, 1.2f, 4.5f), std::max(0.8f, o.room));
-    const float lift = std::clamp((3.0f - dist) * 0.2f, 0.0f, 0.35f);
-    eye = {o.at.x + dx * dist, o.at.y + dy * dist, o.at.z + 0.25f + lift};
+    const Subject& k = subject_of(o);
+    const float dist = std::min(std::clamp(o.dist - o.nearer, k.nearest, k.farthest), std::max(0.8f, o.room));
+    const float lift = o.car ? 0.0f : std::clamp((3.0f - dist) * 0.2f, 0.0f, 0.35f);
+    eye = {o.at.x + dx * dist, o.at.y + dy * dist, o.at.z + k.eye_up + lift};
     // the camera's right is (-dy, dx) when it looks along (-dx, -dy): aim to its left to move the character right
     // (dev.2411 aimed to its right and put the character over the left column)
     const double share = gui_middle_share();
     const float half_w = static_cast<float>(std::tan(kFov * 3.14159265 / 360.0) * gui_aspect());
     const float side = static_cast<float>((share - 0.5) * 2.0) * dist * half_w;
-    target = {o.at.x + dy * side, o.at.y - dx * side, o.at.z - 0.05f + lift * 1.6f};
+    target = {o.at.x + dy * side, o.at.y - dx * side, o.at.z + k.aim_up + lift * 1.6f};
 }
 
 // The room in the view's direction as it is now: the camera stays 0.3 m off a wall
@@ -188,8 +221,10 @@ void measure_room(const vise::Host& host, EntityHandle ped, bool tell)
     Orbit& o = g_orbit;
     const float angle = o.base + kThreeQuarter + o.turn;
     const vise::Vec3 from{o.at.x, o.at.y, o.at.z + 0.3f};
-    const vise::Vec3 to{o.at.x + std::cos(angle) * 4.8f, o.at.y + std::sin(angle) * 4.8f, o.at.z + 0.6f};
-    const float free = free_distance(host, ped, from, to);
+    const float reach = subject_of(o).farthest + 0.3f;
+    const vise::Vec3 to{o.at.x + std::cos(angle) * reach, o.at.y + std::sin(angle) * reach,
+                        o.at.z + subject_of(o).eye_up + 0.3f};
+    const float free = free_distance(host, o.car ? o.subject : ped, from, to);
     o.room = free < 0.0f ? 99.0f : free - 0.3f;
     if (tell)
         log("mod menu stage: %.2f m free between the character and the camera (%s)", free,
@@ -206,13 +241,24 @@ void move_orbit(const vise::Host& host, EntityHandle ped)
     if (!g_orbit.on || g_menu_cam <= 0)
         return;
     const GuiStageInput in = gui_stage_input();
-    if (in.turn == 0.0f && in.zoom == 0.0f)
+    bool moved = false;
+    if (g_orbit.car) { // a car can still roll: the view follows it
+        vise::Vec3 at{};
+        if (offset_from_ped(host, g_orbit.subject, {0.0f, 0.0f, 0.0f}, at)) {
+            moved =
+                std::abs(at.x - g_orbit.at.x) + std::abs(at.y - g_orbit.at.y) + std::abs(at.z - g_orbit.at.z) > 0.02f;
+            g_orbit.at = at;
+        }
+    }
+    if (in.turn == 0.0f && in.zoom == 0.0f && !moved)
         return;
     const float turned = in.turn * dt * 1.6f;
     g_orbit.turn += turned;
     if (turned != 0.0f)
         measure_room(host, ped, false);
-    g_orbit.nearer = std::clamp(g_orbit.nearer + in.zoom * dt * 1.5f, g_orbit.dist - 4.5f, g_orbit.dist - 1.2f);
+    const Subject& k = subject_of(g_orbit);
+    g_orbit.nearer = std::clamp(g_orbit.nearer + in.zoom * dt * (g_orbit.car ? 4.0f : 1.5f), g_orbit.dist - k.farthest,
+                                g_orbit.dist - k.nearest);
     vise::Vec3 eye{}, target{};
     orbit_view(eye, target);
     aim_script_cam(host, g_menu_cam, eye, target);
@@ -253,9 +299,12 @@ void put_camera(const vise::Host& host, EntityHandle ped)
         return;
     }
     g_orbit = Orbit{};
-    const bool standing = is_standing(host, ped) && start_orbit(host, ped, game_eye);
+    const EntityHandle car = vehicle_of(host, ped);
+    const bool in_car = car.valid() && start_orbit(host, car, true, game_eye);
+    const bool standing = !in_car && is_standing(host, ped) && start_orbit(host, ped, false, game_eye);
+    const bool orbit = in_car || standing;
     vise::Vec3 eye = game_eye, target{};
-    if (standing) {
+    if (orbit) {
         measure_room(host, ped, true);
         orbit_view(eye, target);
     } else {
@@ -266,7 +315,7 @@ void put_camera(const vise::Host& host, EntityHandle ped)
                   static_cast<float>(eye.y + std::cos(h) * std::cos(p) * 10.0),
                   static_cast<float>(eye.z + std::sin(p) * 10.0)};
     }
-    g_menu_cam = make_script_cam(host, eye, target, standing ? kFov : 50.0f, standing ? kBlendInMs : 0, kMenuCamMark);
+    g_menu_cam = make_script_cam(host, eye, target, orbit ? kFov : 50.0f, orbit ? kBlendInMs : 0, kMenuCamMark);
     if (!g_menu_cam) {
         warn(LogArea::Ui, "UI-W05", "mod menu stage: the menu's camera could not be made: the game's camera stays");
         g_menu_cam = -1;
@@ -279,7 +328,10 @@ void put_camera(const vise::Host& host, EntityHandle ped)
         turn_to(host, ped, face);
     }
     log("mod menu stage: camera %d %s (eye %.1f %.1f %.1f)", g_menu_cam,
-        standing ? "in front of the character" : "held where it was (vehicle, water or falling)", eye.x, eye.y, eye.z);
+        in_car     ? "round the car"
+        : standing ? "in front of the character"
+                   : "held where it was (water or falling)",
+        eye.x, eye.y, eye.z);
 }
 
 void blend_back(const vise::Host& host)
@@ -327,6 +379,33 @@ void set_world_speed(const vise::Host& host, EntityHandle ped, float speed)
         rate_ok ? "sped up to match" : "not sped up (no call)");
 }
 
+// (Nico 2026-12-19, 11:28: with the world slowed Jason was slow too; SET_ANIM_RATE went through but changed
+// nothing): the game's move rate override speeds up the character's own motion; the game forgets it after a frame,
+// so it is set every tick while the world is slowed and cleared when it ends.
+void keep_character_speed(const vise::Host& host, EntityHandle ped, float speed)
+{
+    static const uint64_t set = native_of(host, "PED::SET_PED_MOVE_RATE_OVERRIDE"),
+                          clear = native_of(host, "PED::_CLEAR_PED_MOVE_RATE_OVERRIDE");
+    static bool told = false;
+    if (!ped.valid())
+        return;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    vise_status_t st = VISE_OK;
+    if (speed < 1.0f && set) {
+        c.push_f32(1.0f / speed);
+        st = invoke_marked(host, "styles", set, c);
+    } else if (speed >= 1.0f && clear) {
+        st = invoke_marked(host, "styles", clear, c);
+    }
+    if (!told && speed < 1.0f) {
+        told = true;
+        log("mod menu stage: character's move rate %s", !set            ? "not kept (no call)"
+                                                        : st == VISE_OK ? "kept at 1/world speed"
+                                                                        : "NOT kept (call failed)");
+    }
+}
+
 void finish_leaving(const vise::Host& host, bool now)
 {
     if (!g_leaving_cam || (!now && GetTickCount64() < g_leaving_until))
@@ -351,8 +430,10 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
     }
     const bool want = gui_shows_game_middle() && in_game && player.valid() && !shop_menu_open();
     if (!want) {
-        if (g_slowed)
+        if (g_slowed) {
             set_world_speed(host, player, 1.0f);
+            keep_character_speed(host, player, 1.0f);
+        }
         g_slowed = false;
         g_slow_from = 0;
         g_orbit = Orbit{};
@@ -367,6 +448,8 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
         g_slowed = true;
         set_world_speed(host, player, kWorldSpeed);
     }
+    if (g_slowed)
+        keep_character_speed(host, player, kWorldSpeed);
     if (g_menu_cam) {
         move_orbit(host, player);
         return;

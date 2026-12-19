@@ -95,8 +95,8 @@ Restart needed: yes
 
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
   <sub><i>Pages in a bar on the left, your character in the middle with the camera held on them, help for each row
-  at the bottom right, Roboto for all text. The sides are see-through. In a car, in water or falling the camera stays
-  where it was.</i></sub>
+  at the bottom right, Roboto for all text. The sides are see-through. In a car the camera goes round the car; in water or
+  falling it stays where it was.</i></sub>
   </details>
 - <details><summary>Added turning and zooming the view of your character in the menu</summary>
   <sub><i>Z / C or the right stick turn the view round your character, Q / E or the right stick move it nearer or
