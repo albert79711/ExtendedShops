@@ -10,8 +10,11 @@
 // nothing checks on a timer whether they are still on. A moment after such a dressing the body controls and the
 // height are written once; the height goes to the place the game takes it from when it sets it anew (the ped's
 // +0x38 block, own finding; the ped's own fields +0x5C / +0x6C are the place Modmee showed, see
-// docs/THIRD_PARTY_NOTICES.md). Clothes for a big body come from fit/copies_body.cpp. What the lead plays as is kept in
-// data\play_as.txt with the lead's own kits, so a hot reload and the way back need no memory of this copy.
+// docs/THIRD_PARTY_NOTICES.md). Clothes for a big body come from fit/copies_body.cpp.
+// Who a lead plays as belongs to the save, like a bought style (Nico 2026-12-19): the save keeps only the character's
+// model hash per lead, in VISE's save data (game/save_data.hpp), which the game ignores without the mod. What the mod
+// learnt of each character (its kits, the pairs, the controls, the lead's own kits) is kept per lead and character in
+// data\play_as.txt, so a load, a hot reload and the way back need no memory of this copy.
 // A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
 // developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
@@ -21,8 +24,10 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
+#include "game/save_data.hpp"
 #include "game/state_file.hpp"
 #include "styles/npc_outfits.hpp"
+#include "styles/play_as_picks.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <tlhelp32.h>
@@ -42,6 +47,8 @@ constexpr uint32_t kLeadHeadCategory = 0x378AD10Cu, kHeadCategory = 0xF87BA513u;
 constexpr uint32_t kHandsCategory = 0x3817131Du, kFeetCategory = 0x44925BFDu; // hands = torso and arms, feet = legs
 constexpr uint64_t kSettleMs = 1500; // the look is on for this long before the controls are written (probe rounds)
 constexpr const char* kNoticeKey = "play_as";
+constexpr const char* kSaveName = "ExtendedShops.play_as"; // the name of the mod's blob in the story saves
+constexpr const char* kViseTooOld = "VISE is too old: update it to 0.7.1 or newer";
 
 struct Played {
     uint64_t character = 0; // its 64-bit model hash
@@ -57,7 +64,12 @@ struct Played {
     bool leaving = false; // the next dressing puts the lead's own kits back, then the entry goes
 };
 
-std::map<uint32_t, Played> g_played; // by the lead's model; script thread
+std::map<uint32_t, Played> g_played; // who each lead plays as in the loaded save, by the lead's model; script thread
+std::map<std::pair<uint32_t, uint64_t>, Played> g_known; // every character a lead played as: lead model, character
+// From the file: picks of a build before saves kept them (taken over once, by the first save that holds none), and a
+// way back a hot reload cut short (the save no longer names the character, the lead's own controls are still owed)
+std::map<uint32_t, uint64_t> g_older_picks, g_owed_way_back;
+uint64_t g_save_generation = 0; // the load of a story save the picks were taken from (0: none yet)
 bool g_read = false;
 uint64_t g_fit_at = 0;    // when the worn clothes are fitted to the big body (0: nothing due)
 uint64_t g_settle_at = 0; // when the controls and the height are written (0: nothing due)
@@ -96,28 +108,46 @@ void write_controls(std::FILE* f, const char* word, uint32_t model, const std::v
     std::fprintf(f, "\n");
 }
 
+void write_entry(std::FILE* f, uint32_t model, const Played& p)
+{
+    std::fprintf(f, "lead %08X %016llX %d %d %d %.6f %.6f %s\n", model, static_cast<unsigned long long>(p.character),
+                 p.big_body, p.has_size ? 1 : 0, 0, p.size, p.own_size, p.name.c_str());
+    write_kits(f, "face", model, p.face);
+    write_kits(f, "body", model, p.body);
+    write_kits(f, "own", model, p.own);
+    std::fprintf(f, "pairs %08X", model);
+    for (const auto& [own, theirs] : p.pairs)
+        std::fprintf(f, " %08X=%08X", own, theirs);
+    std::fprintf(f, "\n");
+    write_controls(f, "controls", model, p.controls);
+    write_controls(f, "own_controls", model, p.own_controls);
+}
+
+// The file: "format 2", then every character each lead played as (a "lead" line and the lines of its model after
+// it), then the ways back still owed ("leaving <lead model> <character>").
 void save()
 {
     const std::wstring path = file_path();
     std::FILE* f = open_new_version(path);
     if (!f)
         return;
-    std::fprintf(f, "# ExtendedShops: the character each lead plays as, with the lead's own kits for the way back\n");
-    for (const auto& [model, p] : g_played) {
-        std::fprintf(f, "lead %08X %016llX %d %d %d %.6f %.6f %s\n", model,
-                     static_cast<unsigned long long>(p.character), p.big_body, p.has_size ? 1 : 0, p.leaving ? 1 : 0,
-                     p.size, p.own_size, p.name.c_str());
-        write_kits(f, "face", model, p.face);
-        write_kits(f, "body", model, p.body);
-        write_kits(f, "own", model, p.own);
-        std::fprintf(f, "pairs %08X", model);
-        for (const auto& [own, theirs] : p.pairs)
-            std::fprintf(f, " %08X=%08X", own, theirs);
-        std::fprintf(f, "\n");
-        write_controls(f, "controls", model, p.controls);
-        write_controls(f, "own_controls", model, p.own_controls);
-    }
+    std::fprintf(f, "# ExtendedShops: the characters each lead played as, with the lead's own kits for the way back."
+                    "\n# Who a lead plays as is kept in the save.\nformat 2\n");
+    for (const auto& [key, p] : g_known)
+        write_entry(f, key.first, p);
+    for (const auto& [model, p] : g_played)
+        if (p.leaving)
+            std::fprintf(f, "leaving %08X %016llX\n", model, static_cast<unsigned long long>(p.character));
     put_new_version(f, path);
+}
+
+// What the mod learnt of a character (its pairs, a pick) is kept for every save that plays as it.
+void remember(uint32_t model, const Played& p)
+{
+    Played& known = g_known[{model, p.character}];
+    known = p;
+    known.leaving = false;
+    save();
 }
 
 std::vector<uint32_t> kits_in(const char* text)
@@ -152,42 +182,65 @@ void read()
     if (!f)
         return;
     static char line[16384]; // a controls line holds about 190 values
+    bool format_2 = false;
+    Played* entry = nullptr; // the entry the lines of its model belong to
+    uint32_t entry_model = 0;
+    std::map<uint32_t, uint64_t> active; // a build before format 2 kept one entry per lead, the one it played as
     while (std::fgets(line, sizeof line, f)) {
         char word[16] = {};
         unsigned model = 0;
         int at = 0;
+        if (!std::strncmp(line, "format 2", 8))
+            format_2 = true;
         if (std::sscanf(line, "%15s %x %n", word, &model, &at) != 2 || !is_lead_model(model))
             continue;
         const char* rest = line + at;
-        Played& p = g_played[model];
         if (!std::strcmp(word, "lead")) {
             unsigned long long character = 0;
-            int has_size = 0, leaving = 0, used = 0;
-            if (std::sscanf(rest, "%llx %d %d %d %f %f %n", &character, &p.big_body, &has_size, &leaving, &p.size,
-                            &p.own_size, &used) == 6) {
-                p.character = character;
-                p.has_size = has_size != 0;
-                p.leaving = leaving != 0;
-                p.name.assign(rest + used, std::strcspn(rest + used, "\r\n"));
-            }
-        } else if (!std::strcmp(word, "face"))
-            p.face = kits_in(rest);
+            int big_body = 0, has_size = 0, leaving = 0, used = 0;
+            float size = 0.0f, own_size = 0.0f;
+            entry = nullptr;
+            if (std::sscanf(rest, "%llx %d %d %d %f %f %n", &character, &big_body, &has_size, &leaving, &size,
+                            &own_size, &used) != 6 ||
+                !character)
+                continue;
+            entry = &g_known[{model, character}];
+            entry_model = model;
+            *entry = Played{};
+            entry->character = character;
+            entry->big_body = big_body;
+            entry->has_size = has_size != 0;
+            entry->size = size;
+            entry->own_size = own_size;
+            entry->name.assign(rest + used, std::strcspn(rest + used, "\r\n"));
+            if (!leaving)
+                active[model] = character;
+        } else if (!std::strcmp(word, "leaving")) {
+            unsigned long long character = 0;
+            if (std::sscanf(rest, "%llx", &character) == 1 && character)
+                g_owed_way_back[model] = character;
+        } else if (!entry || model != entry_model)
+            continue;
+        else if (!std::strcmp(word, "face"))
+            entry->face = kits_in(rest);
         else if (!std::strcmp(word, "body"))
-            p.body = kits_in(rest);
+            entry->body = kits_in(rest);
         else if (!std::strcmp(word, "own"))
-            p.own = kits_in(rest);
+            entry->own = kits_in(rest);
         else if (!std::strcmp(word, "pairs")) {
             unsigned own = 0, theirs = 0;
             int used = 0;
             for (const char* text = rest; std::sscanf(text, " %x=%x%n", &own, &theirs, &used) == 2; text += used)
-                p.pairs.emplace_back(own, theirs);
+                entry->pairs.emplace_back(own, theirs);
         } else if (!std::strcmp(word, "controls"))
-            p.controls = controls_in(rest);
+            entry->controls = controls_in(rest);
         else if (!std::strcmp(word, "own_controls"))
-            p.own_controls = controls_in(rest);
+            entry->own_controls = controls_in(rest);
     }
     std::fclose(f);
-    std::erase_if(g_played, [](const auto& entry) { return !entry.second.character || entry.second.face.empty(); });
+    std::erase_if(g_known, [](const auto& known) { return known.second.face.empty(); });
+    if (!format_2)
+        g_older_picks = active;
 }
 
 // A mod that gives the lead another look itself (Modmee): the two would take each other's kits off, so playing as
@@ -316,6 +369,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
         overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
         g_played.erase(it);
+        g_owed_way_back.erase(model);
         save();
         return;
     }
@@ -376,25 +430,132 @@ std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool als
     return pairs;
 }
 
-void mark_lead_body(Played& p)
+void mark_lead_body(uint32_t model, Played& p)
 {
     if (p.pairs.empty()) {
         find_pairs(p);
         if (!p.pairs.empty())
-            save();
+            remember(model, p);
     }
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)
         if (!p.body.empty() && theirs == p.body.front())
             own_torso = own; // the torso is the first body kit (play_as_keep)
-    int lead_rig = 0;
-    for (const auto& [model, played] : g_played)
-        if (&played == &p)
-            lead_rig = is_lucia_model(model) ? 1 : 2;
-    copies_set_lead_aliases(aliases, !p.leaving, lead_rig);
+    copies_set_lead_aliases(aliases, !p.leaving, is_lucia_model(model) ? 1 : 2);
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
     copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
+}
+
+// ---- the pick per save -------------------------------------------------------------------------------------------
+
+PlayAsPicks current_picks()
+{
+    PlayAsPicks picks;
+    for (const auto& [model, p] : g_played)
+        if (!p.leaving)
+            picks[model] = p.character;
+    return picks;
+}
+
+// Whether a pick can go into the loaded save now. False with the reason for the player.
+bool save_takes_picks(SaveData& data, const char*& why_not)
+{
+    data = save_data_read(kSaveName);
+    why_not = data.state == SaveDataState::Missing ? kViseTooOld
+              : data.state == SaveDataState::NotRead || data.state == SaveDataState::Busy ||
+                      data.generation != g_save_generation
+                  ? "The save is not ready yet: try again in a moment"
+                  : nullptr;
+    return !why_not;
+}
+
+// The picks of this session go into the loaded save's blob, which the game writes into the next save made.
+void keep_picks_in_save(const SaveData& data)
+{
+    const std::string text = play_as_picks_text(current_picks());
+    if (save_data_write(kSaveName, data.generation, text))
+        log("play as: the next save keeps: %s", text.empty() ? "every lead as itself\n" : text.c_str());
+    else {
+        warn(LogArea::Styles, "STYL-W15", "play as: VISE refused the pick for the save (load %llu)",
+             static_cast<unsigned long long>(data.generation));
+        overlay_show("Not kept in the save", "Your next save does not hold this pick", 6.0f, kNoticeKey,
+                     OverlayTone::Problem);
+    }
+}
+
+// The lead of `model` plays as `character` in the save loaded now (0: as itself).
+void take_pick(uint32_t model, uint64_t character, bool loading)
+{
+    const auto it = g_played.find(model);
+    const bool same = it != g_played.end() && !it->second.leaving && it->second.character == character;
+    if (same || (!character && (it == g_played.end() || it->second.leaving)))
+        return;
+    const auto known = character ? g_known.find({model, character}) : g_known.end();
+    if (character && known == g_known.end())
+        warn(LogArea::Styles, "STYL-W14",
+             "play as: this save plays the lead of model %08X as character %016llX, which data\\play_as.txt does not "
+             "hold: the lead plays as itself",
+             model, static_cast<unsigned long long>(character));
+    if (known != g_known.end()) {
+        g_played[model] = known->second;
+        log("play as: this save plays the lead of model %08X as %s", model, known->second.name.c_str());
+    } else if (it != g_played.end()) {
+        it->second.leaving = true;
+        log("play as: this save plays the lead of model %08X as itself (was %s)", model, it->second.name.c_str());
+    } else
+        return;
+    if (model != g_player_model.load(std::memory_order_relaxed))
+        return; // its next dressing (a character switch) takes the pick
+    g_aliases_changed = true;
+    mark_lead_body(model, g_played[model]);
+    if (!loading)
+        ask_for_dressing("play as: a save was loaded");
+}
+
+// A story save was loaded (or this copy of the mod starts): each lead plays as the save says. A save of a build before
+// picks were kept in saves holds none: the first such save loaded takes the picks of that build.
+void follow_save(bool loading)
+{
+    static uint64_t asked_at = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - asked_at < 250)
+        return;
+    asked_at = now;
+    const SaveData data = save_data_read(kSaveName);
+    if (data.state == SaveDataState::Missing || data.state == SaveDataState::Busy ||
+        data.generation == g_save_generation)
+        return;
+    g_save_generation = data.generation;
+    if (data.state == SaveDataState::NotRead) {
+        log("play as: VISE could not read the mod's data of the loaded save: the leads stay as they are");
+        return;
+    }
+    PlayAsPicks picks = play_as_picks_from(data.payload);
+    const bool older = data.state == SaveDataState::Absent && !g_older_picks.empty();
+    if (older) {
+        picks = g_older_picks;
+        g_older_picks.clear();
+    }
+    // a way back a hot reload cut short: the lead's own controls and height are still owed
+    for (const auto& [model, character] : g_owed_way_back)
+        if (!picks.count(model) && !g_played.count(model))
+            if (const auto known = g_known.find({model, character}); known != g_known.end()) {
+                g_played[model] = known->second;
+                g_played[model].leaving = true;
+            }
+    std::vector<uint32_t> leads;
+    for (const auto& [model, p] : g_played)
+        leads.push_back(model);
+    for (const auto& [model, character] : picks)
+        if (!g_played.count(model))
+            leads.push_back(model);
+    for (uint32_t model : leads)
+        take_pick(model, picks.count(model) ? picks[model] : 0, loading);
+    if (older) {
+        save(); // the file in format 2: the older picks are taken
+        keep_picks_in_save(data);
+    }
 }
 
 } // namespace
@@ -430,10 +591,10 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
                 p->big_body = big;
         if (p->big_body) {
             log("play as: %s has a big %s body", p->name.c_str(), p->big_body == 3 ? "female" : "male");
-            save();
+            remember(model, *p);
         }
     }
-    mark_lead_body(*p);
+    mark_lead_body(model, *p);
     if (g_aliases_changed && ready) {
         g_aliases_changed = false;
         ++changed; // the look is loaded anew: its kit objects are asked for again
@@ -498,6 +659,15 @@ bool play_as_takes_head_change(uint32_t model, uint32_t head)
     return own;
 }
 
+const char* play_as_save_refusal()
+{
+    if (!g_read)
+        read();
+    SaveData data;
+    const char* why_not = nullptr;
+    return save_takes_picks(data, why_not) ? nullptr : why_not;
+}
+
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name)
 {
@@ -505,6 +675,16 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
         return false;
     if (!g_read)
         read();
+    SaveData save_data;
+    const char* why_not = nullptr;
+    if (!save_takes_picks(save_data, why_not)) {
+        log("play as: not kept, the save cannot hold the pick (%s)", why_not);
+        if (why_not == kViseTooOld)
+            warn(LogArea::Styles, "STYL-W16", "play as: VISE offers no save data (older than 0.5.2): no pick is kept");
+        overlay_show("Cannot play as " + (name.empty() ? std::string("this character") : name), why_not, 6.0f,
+                     kNoticeKey, OverlayTone::Problem);
+        return false;
+    }
     std::vector<uint32_t> theirs, parts, mine;
     if (!ped_worn_kits(character, theirs, parts) || !ped_worn_kits(lead, mine, parts))
         return false;
@@ -561,9 +741,10 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
                           : "",
         p.controls.size(), p.has_size ? std::to_string(p.size + 1.0f).c_str() : "not read");
     find_pairs(p);
+    remember(model, p);
     g_played[model] = std::move(p);
     g_aliases_changed = true;
-    save();
+    keep_picks_in_save(save_data);
     overlay_show("Playing as " + g_played[model].name, "Your clothes, hair and styles stay yours", 6.0f, kNoticeKey,
                  OverlayTone::Done);
     ask_for_dressing("play as: a character was picked");
@@ -574,13 +755,18 @@ bool play_as_stop(uint32_t model)
 {
     if (!g_read)
         read();
+    const char* why_not = nullptr;
     const auto it = g_played.find(model);
     if (it == g_played.end() || it->second.leaving)
         return false;
     it->second.leaving = true;
     g_aliases_changed = true;
-    mark_lead_body(it->second);
-    save();
+    mark_lead_body(model, it->second);
+    save(); // the way back is owed until it is done, also over a hot reload
+    if (SaveData data; save_takes_picks(data, why_not))
+        keep_picks_in_save(data);
+    else
+        log("play as: the way back is not kept in the save (%s)", why_not);
     ask_for_dressing("play as: back to the lead's own look");
     return true;
 }
@@ -595,6 +781,9 @@ std::string play_as_name(uint32_t model)
 
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {
+    if (!g_read)
+        read();
+    follow_save(loading);
     // while a save still loads: the character's outfit is asked for and the lead's kits answer with the character's,
     // so the first look the game builds for the lead draws it once its kits are in the kit store
     static bool early = true;
@@ -602,7 +791,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         early = false;
         if (Played* p = played(model)) {
             npc_outfit_hold_model(p->character);
-            mark_lead_body(*p);
+            mark_lead_body(model, *p);
         }
     }
     // a record of an older build: its pairs are found once the character's kits are in the kit store
@@ -610,7 +799,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     if (is_lead_model(model) && GetTickCount64() - pairs_tried_at >= 1000) {
         pairs_tried_at = GetTickCount64();
         if (Played* p = played(model); p && p->pairs.empty()) {
-            mark_lead_body(*p);
+            mark_lead_body(model, *p);
             if (!p->pairs.empty() && !loading) {
                 g_aliases_changed = true;
                 ask_for_dressing("play as: the character's kits are known");
@@ -626,7 +815,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         first = false;
         if (Played* p = played(model)) {
             npc_outfit_hold_model(p->character);
-            mark_lead_body(*p);
+            mark_lead_body(model, *p);
             // a hot reload in the moment between a dressing and its controls: they are written now
             if (!p->leaving) {
                 g_settle_model = model;

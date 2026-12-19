@@ -138,6 +138,8 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 // The kits (and loose parts) the ped wears right now, read from the ped's own lists. False: ped not found.
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
+// The same as the ped's look names them: a kit that draws the mod's copies under its own hash (fit/copies.hpp).
+bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
 // A ped's body controls: the shape values (keyed by hash) that make one face or body out of the shared base head and
 // body, e.g. a story character's face on the lead's head. Read only. False: ped, its body or the code not found.
 struct BodyControl {

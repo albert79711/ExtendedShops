@@ -593,9 +593,10 @@ std::atomic<uint32_t (*)(uint32_t)> g_worn_kit_original{nullptr};
 
 void set_worn_kit_original(uint32_t (*original_of)(uint32_t)) { g_worn_kit_original.store(original_of); }
 
-bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
+namespace {
+bool read_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts, bool as_game_kits)
 {
-    const auto original_of = g_worn_kit_original.load();
+    const auto original_of = as_game_kits ? g_worn_kit_original.load() : nullptr;
     kits.clear();
     parts.clear();
     const Wearer w = wearer_of(ped);
@@ -620,6 +621,17 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
         if (part[i])
             parts.push_back(*part[i]);
     return true;
+}
+} // namespace
+
+bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
+{
+    return read_worn_kits(ped, kits, parts, true);
+}
+
+bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
+{
+    return read_worn_kits(ped, kits, parts, false);
 }
 
 namespace {

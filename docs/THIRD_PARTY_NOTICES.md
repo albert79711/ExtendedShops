@@ -3,7 +3,7 @@
 | Component | Path | License |
 |---|---|---|
 | MinHook by Tsuda Kageyu | `third_party/minhook/` | BSD-2-Clause (see `LICENSE.txt` there) |
-| VISE plugin header (`vise.h`, `vise.hpp`) by letilav0 | `third_party/vise/` | MIT (see `LICENSE` there) |
+| VISE plugin headers (`vise.h`, `vise.hpp`, `game_ui.hpp` of VISE 0.7.1) by letilav0 | `third_party/vise/` | MIT (see `LICENSE` there) |
 | vise-menu extension ABI (mirrored struct) by letilav0 | `src/plugin/vise_menu_ext.hpp` | MIT |
 | Kit list with the game's kit categories (`data/item_links/ped_kits.tsv`) of [gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes), read from the running game | generated into `src/generated/appearance_items.hpp` by `tools/gen_appearance_items.py` (which category is which style page: `tools/style_categories.tsv`, the mod's own) | shared for modding research, credit welcome |
 | Names of ten of the game's scenarios (`data/scenarios.tsv` of [gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes)); the mod keeps their joaat hashes | the poses of the developer screenshot panel, `src/styles/kept_styles_shots.cpp` | shared for modding research, credit welcome |

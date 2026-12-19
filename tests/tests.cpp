@@ -26,6 +26,7 @@
 #include "shop/picture_pixels.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
+#include "styles/play_as_picks.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
@@ -1162,6 +1163,21 @@ void style_pictures_scale_check_and_round_trip()
     DeleteFileW(file.c_str());
 }
 
+// Who a lead plays as goes into the save as text and comes back the same; anything else in it is left out.
+void play_as_picks_round_trip()
+{
+    const extshops::PlayAsPicks picks{{0x3F959856u, 0x95FDE9269319160Eull}, {0x0B19B5D5u, 0x45AB7E764CE674A0ull}};
+    const std::string text = extshops::play_as_picks_text(picks);
+    CHECK(text.find("lead 3F959856 95FDE9269319160E\n") != std::string::npos);
+    CHECK(extshops::play_as_picks_from(text) == picks);
+    CHECK(extshops::play_as_picks_text({}).empty());
+    CHECK(extshops::play_as_picks_from("").empty());
+    const extshops::PlayAsPicks odd = extshops::play_as_picks_from(
+        "lead 3F959856 0\nlead 0 95FDE9269319160E\nnext 1 2\nlead 3F959856 95FDE9269319160E extra\n"
+        "lead 0B19B5D5 45AB7E764CE674A0\r\n");
+    CHECK(odd.size() == 1 && odd.at(0x0B19B5D5u) == 0x45AB7E764CE674A0ull);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -1195,6 +1211,7 @@ int main()
     played_body_comes_from_the_lead_or_the_ped();
     mod_api_answers_and_hands_over_after_a_reload();
     style_pictures_scale_check_and_round_trip();
+    play_as_picks_round_trip();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

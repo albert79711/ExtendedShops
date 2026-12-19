@@ -217,5 +217,12 @@ before that build.
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
 - The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
   visit (dev.2235 to dev.2311).
+- Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
+  data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
+  The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
+  `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`), and the look names own kits (the shop preview log of 2026-12-19
+  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): both copy natives
+  are hooked and the own kits of playing as someone go back to the game's kits there. Not checked in the game yet:
+  whether the game also writes the stored outfit another way (`PERSCHAR::_UPDATE_PERSCHAR_FROM_PED`).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 

@@ -50,10 +50,10 @@ void start_waiting(uint64_t now)
 
 void log_spawn(const std::string& line) { log("play as: pick: %s", line.c_str()); }
 
-void give_up(const vise::Host& host, const char* why)
+void give_up(const vise::Host& host, const char* why, const char* for_player = "Try again in a moment")
 {
     log("play as: pick of %s given up: %s", g_pick.name.c_str(), why);
-    overlay_show("Could not play as " + g_pick.name, "Try again in a moment", 6.0f, kNoticeKey, OverlayTone::Problem);
+    overlay_show("Could not play as " + g_pick.name, for_player, 6.0f, kNoticeKey, OverlayTone::Problem);
     remove_test_peds(host);
     g_pick = Pick{};
 }
@@ -105,6 +105,11 @@ void reading_step(const vise::Host& host, uint64_t now)
         g_pick = Pick{};
         return;
     }
+    // the save cannot hold the pick: no use reading the look again
+    if (const char* refusal = play_as_save_refusal()) {
+        give_up(host, refusal, refusal);
+        return;
+    }
     // its look may still be loading
     if (++g_pick.tries >= kReadTries) {
         give_up(host, "its look could not be read");
@@ -119,6 +124,13 @@ void play_as_pick(uint64_t character, const std::string& name)
 {
     if (!character)
         return;
+    // no hidden ped and no wait when the save cannot hold the pick (an old VISE)
+    if (const char* refusal = play_as_save_refusal()) {
+        log("play as: %s picked in the menu, not kept: %s", name.c_str(), refusal);
+        overlay_show("Could not play as " + (name.empty() ? std::string("this character") : name), refusal, 6.0f,
+                     kNoticeKey, OverlayTone::Problem);
+        return;
+    }
     const bool replaces = g_pick.step != Step::Idle;
     g_pick.character = character;
     g_pick.name = name.empty() ? "another character" : name;

@@ -338,6 +338,8 @@ void play_as_note_dressed(EntityHandle ped);
 bool play_as_takes_head_change(uint32_t model, uint32_t head);
 // The lead takes the look of `character` (a ped in the world, its look loaded) from the next dressing on; false
 // when its kits could not be read or another mod swaps the lead's look.
+// Why a pick cannot go into the loaded save now (VISE too old, a save being read), nullptr when it can. Script thread.
+const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);

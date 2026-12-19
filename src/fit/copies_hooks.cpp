@@ -12,6 +12,7 @@
 #include "fit/body_fit.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
 #include "game/log.hpp"
@@ -27,6 +28,7 @@
 #include <mutex>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <unordered_set>
 
 namespace extshops::copies_parts {
@@ -1070,6 +1072,98 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
 
+// ---- looks copied into an outfit collection -----------------------------------------------------------------------
+// While the lead plays as a character its look names own kits: its face and body kits that draw the character, and
+// with a big body its garments that draw their fitted copies. A copy of the ped's look into an outfit collection (the
+// game's scripts after a change of look, the mod's own store_players_look) is what the game keeps as the character's
+// outfit, and that goes into the save: without the mod the own kits are nothing, the lead had no head, body or
+// clothes there. So such a copy gets the game's kit in place of each own kit; with the mod the lead's kits draw the
+// character again, as they do when the game dresses the lead from the inventory.
+constexpr NativeSite kCopyPedOutfitSite{"MISC::_COPY_PED_OUTFIT_TO_COLLECTION", 0xB50C7619AE6B8700ull, 0x03E83710u};
+constexpr NativeSite kCopyAppearanceSite{"MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION", 0xC4A66B60B1AB2291ull,
+                                         0x03E835F0u};
+Handler g_orig_copy_ped_outfit = nullptr;
+Handler g_orig_copy_appearance = nullptr;
+
+// The game's kit an own kit of playing as a character stands for, 0 for any other kit. Per-character copies of the
+// mod's styles (the two leads' bodies) stay as they are: their game kit is an NPC style, which leaves the save without
+// the mod anyway.
+uint32_t game_kit_for_save(uint32_t kit)
+{
+    const uint32_t game = copies_game_kit_of(kit);
+    if (!game || game == kit)
+        return 0;
+    if (lead_alias_of(game))
+        return game;
+    for (int rig = 3; rig < kRigs; ++rig)
+        if (kit == own_kit_hash(game, rig))
+            return game;
+    return 0;
+}
+
+void put_game_kits_into_copy(const char* what, uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
+{
+    if (!coll || (!g_has_aliases.load(std::memory_order_relaxed) && !g_lead_body.load(std::memory_order_relaxed)))
+        return;
+    std::vector<uint32_t> kits, parts;
+    if (!ped_drawn_kits(EntityHandle{ped_lo, ped_hi}, kits, parts))
+        return;
+    int put = 0, refused = 0;
+    for (uint32_t kit : kits)
+        if (const uint32_t game = game_kit_for_save(kit)) {
+            if (remove_collection_item(coll, kit) && insert_kit(coll, game))
+                ++put;
+            else
+                ++refused;
+        }
+    if (!put && !refused)
+        return;
+    // once per collection and count: the scripts copy the look a few times after each change
+    static uint64_t last = 0;
+    const uint64_t said = uint64_t(coll) << 32 | uint32_t(put) << 16 | uint32_t(refused);
+    if (std::exchange(last, said) == said)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "copies: %s into collection %08X: %d own kits of playing as a character put back as the game's "
+                  "kits%s",
+                  what, coll, put, refused ? " (some the collection did not take)" : "");
+    copies_log(line);
+}
+
+void detour_copy_ped_outfit(NativeCallContext* c)
+{
+    const GameCallMark mark("fit", "copies: ped look copied");
+    g_orig_copy_ped_outfit(c);
+    if (c->arg_count >= 3)
+        put_game_kits_into_copy("look copied", c->args[0], c->args[1], static_cast<uint32_t>(c->args[2]));
+}
+
+void detour_copy_appearance(NativeCallContext* c)
+{
+    const GameCallMark mark("fit", "copies: ped appearance copied");
+    g_orig_copy_appearance(c);
+    if (c->arg_count >= 3)
+        put_game_kits_into_copy("appearance copied", c->args[0], c->args[1], static_cast<uint32_t>(c->args[2]));
+}
+
+bool hook_native(uintptr_t base, const NativeSite& site, void* detour, Handler* original, std::string& details)
+{
+    const uintptr_t target = base + site.rva;
+    if (!is_native_handler(target, site.hash)) {
+        details += std::string(site.name) + ": handler does not match this game build, left alone\n";
+        return false;
+    }
+    void* trampoline = nullptr;
+    MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), hook_counted(detour, site.name), &trampoline);
+    if (st == MH_OK) {
+        *original = reinterpret_cast<Handler>(trampoline);
+        st = MH_QueueEnableHook(reinterpret_cast<void*>(target));
+    }
+    details += std::string(site.name) + ": " + (st == MH_OK ? "hooked" : MH_StatusToString(st)) + "\n";
+    return st == MH_OK;
+}
+
 SafeMutex g_waiting_mutex;
 std::vector<std::pair<uint32_t, int>> g_waiting;
 
@@ -1176,6 +1270,10 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
                          &g_orig_look_build, "copies: look build", details));
     placed.add(hook_code(image_base, kFillKitObjectRva, kFillKitObjectCode, sizeof kFillKitObjectCode,
                          &detour_fill_kit_object, &g_orig_fill_kit_object, "copies: kit object fill", details));
+    placed.add(hook_native(image_base, kCopyPedOutfitSite, reinterpret_cast<void*>(&detour_copy_ped_outfit),
+                           &g_orig_copy_ped_outfit, details));
+    placed.add(hook_native(image_base, kCopyAppearanceSite, reinterpret_cast<void*>(&detour_copy_appearance),
+                           &g_orig_copy_appearance, details));
     return placed;
 }
 
