@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
-- NPC styles are fitted as you need them; fitting all is optional, also in the Setup
+- Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber
 - 32 new two-tone grillz
@@ -24,12 +24,16 @@ Restart needed: yes
 
 - <details><summary>NPC styles are fitted as you need them</summary>
   <sub><i>Fitting reshapes NPC hair, beards, piercings and grillz to Jason's or Lucia's head (clothes are not part of
-  it). New setting Fit styles: As needed (default) fits a style when you wear it or look at it in a shop, in a few
-  seconds; All in the background fits every style once. The update sets As needed once for everyone. The menu page
-  Conversion is now Fit NPC styles, with Fit all now, Fit all again and Delete fitted files.</i></sub>
+  it). The menu page Conversion is now Fit NPC styles with two settings: Fit NPC styles on or off, and Styles other
+  than clothes: On demand (default, a style is fitted when you wear it or look at it in a shop, in a few seconds) or
+  All in advance (every style once). The update sets On demand once for everyone. The kinds to fit, the face
+  questions, the game folder and "Use the game's own model for this body first" are gone: the mod takes care of
+  them. Buttons left: Fit all again and Delete fitted files. Your earlier choice carries over: fitting stays on if
+  any kind was on.</i></sub>
   </details>
 - <details><summary>Styles can be fitted without the game running</summary>
-  <sub><i>Optional: the Setup's last page offers Fit all NPC styles now; ExtendedShops Converter.exe in the mod's
+  <sub><i>Optional: the Setup's last page Fit NPC styles has the same two settings and, with All in advance, Fit all
+  now; ExtendedShops Converter.exe in the mod's
   converter folder (or a double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes
   over where fitting stopped.</i></sub>
   </details>
@@ -37,13 +41,11 @@ Restart needed: yes
   <sub><i>Fitting all pauses while you are in a shop. The game's message shows a spinner and the time left.</i></sub>
   </details>
 - <details><summary>Styles are fitted to faces from other mods</summary>
-  <sub><i>Styles you wear or look at are fitted to the new face as needed. With All in the background the mod asks
-  once whether to fit all of them. The Setup and the converter can fit them before playing. Fit NPC styles lists
-  every face, its state and a start.</i></sub>
+  <sub><i>By themselves: on demand the styles you wear or look at, with All in advance all of them. The Setup and
+  the converter fit them too.</i></sub>
   </details>
 - <details><summary>Fitting asks for the game folder if not found</summary>
-  <sub><i>When the mod does not find the game folder, it asks for it in a folder window; the page Fit NPC styles can
-  change it.</i></sub>
+  <sub><i>When the mod does not find the game folder, it asks for it in a folder window.</i></sub>
   </details>
 - <details><summary>Fitted styles come only from each character's copy</summary>
   <sub><i>NPCs nearby keep their styles while you shop.</i></sub>
@@ -114,7 +116,7 @@ Restart needed: yes
   <sub><i>Settings > Menu shade: light, normal or dark sides.</i></sub>
   </details>
 - <details><summary>Pages regrouped into Start, Settings, Controls, Fit NPC styles, Styles, Help</summary>
-  <sub><i>Start, Settings, Controls, Fit NPC styles, Styles and Help: Faces moved to Fit NPC styles, Remove styles and
+  <sub><i>Start, Settings, Controls, Fit NPC styles, Styles and Help: Remove styles and
   Sort & check to Styles, Status, Logs and About to Help. Settings holds all update rows.</i></sub>
   </details>
 - <details><summary>Ctrl+M or R3 + D-pad right opens the menu</summary>

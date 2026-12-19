@@ -89,8 +89,8 @@ const wchar_t* const kTips[] = {
     L"This menu opens anywhere with its own key combo and controller combo (see the Controls page), and from the "
     L"pause menu.",
     L"Presets are only a start: every switch on the Settings page can be changed at any time.",
-    L"NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"Fit all "
-    L"now\" on the page Fit NPC styles does every style at once.",
+    L"NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"All in "
+    L"advance\" on the page Fit NPC styles does every style at once.",
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;

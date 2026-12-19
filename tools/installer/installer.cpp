@@ -2198,11 +2198,14 @@ enum HotId {
     HOT_FIT_OPEN,       // check page: fit the styles now
     HOT_FIT_START,      // fit page: Start fitting
     HOT_FIT_STOP,       // fit page: Stop
+    HOT_FIT_ON,         // fit page: Fit NPC styles On
+    HOT_FIT_OFF,        // fit page: Fit NPC styles Off
+    HOT_FIT_DEMAND,     // fit page: styles other than clothes On demand
+    HOT_FIT_ALL,        // fit page: styles other than clothes All in advance
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
     HOT_SAVES_ROW = 3000,  // a runner row's "Set save folder" link (+ row index)
-    HOT_FIT_ROW = 4000,    // fit page: a runner's tick box (+ index)
     HOT_FIT_GAME = 5000,   // fit page: a runner's "Game folder" link (+ index)
 };
 
@@ -3396,9 +3399,9 @@ void draw_bar(Graphics& gc, float W, float H) {
         return;
     }
     if (g.page == PAGE_CHECK) {
-        // Nico 2026-12-19: fitting is done as needed in the game; fitting every style here is a choice, not a step
+        // Nico 2026-12-19: fitting is done on demand in the game; its two settings and fitting all here are a choice
         right(L"Done", HOT_CANCEL, true, true);
-        right(L"Fit all NPC styles now", HOT_FIT_OPEN, false, true);
+        right(L"Fit NPC styles", HOT_FIT_OPEN, false, true);
         if (need) right(L"Get VISE", HOT_VISE, false, true);
         else right(L"Open plugins folder", HOT_OPEN, false, true);
         right(L"Save backups", HOT_BACKUPS, false, true);
@@ -3873,6 +3876,10 @@ struct FitRun {
     int stall_restarts = 0;      // of this window, twice at most
     bool game_running = false;   // the mod holds kGameMutex
     bool other_running = false;  // an esconvert of the game (or of another window) holds kEsconvertMutex
+    // 1.2.2 (Nico 12-19): the mod's two fitting settings, the same as its page Fit NPC styles; read from the first
+    // runner's ini, written into every listed runner's ini
+    bool fitting_on = true;
+    bool fit_all = false;
 };
 FitRun g_fit;
 constexpr UINT_PTR kFitTimer = 5;
@@ -3945,12 +3952,6 @@ std::string face_line_of(const FitTarget& t, const wchar_t* list) {
     }
     return found;
 }
-// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
-// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
-int face_choice_of(const FitTarget& t) {
-    std::string word = face_line_of(t, L"choices.txt");
-    return word.empty() ? -1 : word == "yes" ? 1 : 0;
-}
 // The face's name as the mod read it from the mod that gave it (faces\names.txt), else its head kit
 std::wstring face_name_of(const FitTarget& t, const wchar_t* hex) {
     std::string name = face_line_of(t, L"names.txt");
@@ -3959,15 +3960,7 @@ std::wstring face_name_of(const FitTarget& t, const wchar_t* hex) {
     MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, wide, 63);
     return wide;
 }
-void save_face_yes(const FitTarget& t) {
-    if (face_choice_of(t) == 1) return;
-    if (FILE* f = _wfopen((t.conv + L"faces\\choices.txt").c_str(), L"a")) {
-        fprintf(f, "%08X yes\n", t.face);
-        fclose(f);
-    }
-}
 bool normal_set_there(const FitTarget& t) { return file_exists(join(t.conv, L"converted.txt")); }
-
 // One target per face the game has seen, after the runner's normal set (a face set needs the normal one first)
 void add_face_targets(const FitTarget& base) {
     WIN32_FIND_DATAW fd;
@@ -3986,7 +3979,7 @@ void add_face_targets(const FitTarget& base) {
         t.name = face_name_of(t, hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
         t.status = extshops::read_fit_status(t.dir);
         if (t.status.state == extshops::FitState::kFitted && !face_set_done(t)) t.status.state = extshops::FitState::kNone;
-        t.ticked = !face_set_done(t) && file_exists(own_face_of(t)) && face_choice_of(t) != 0;
+        t.ticked = !face_set_done(t) && file_exists(own_face_of(t));
         g_fit.targets.push_back(t);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -3998,13 +3991,31 @@ void add_fit_targets(const std::wstring& runner, const std::wstring& name) {
     add_face_targets(base);
 }
 
-// The kinds the player chose in the mod ([Convert] convert_hair, ...; all when the ini has none yet)
+// Every kind while fitting is on in the mod ([Convert] fitting, 1.2.2), none when it is off
 std::wstring fit_kinds_of(const FitTarget& t) {
-    std::wstring kinds;
-    for (const wchar_t* k : {L"hair", L"piercings", L"grillz", L"makeup"})
-        if (GetPrivateProfileIntW(L"Convert", (std::wstring(L"convert_") + k).c_str(), 1, mod_ini_of(t.runner).c_str()))
-            kinds += (kinds.empty() ? L"" : L",") + std::wstring(k);
-    return kinds;
+    return extshops::read_fitting_switch(mod_ini_of(t.runner)) ? L"hair,piercings,grillz,makeup" : L"";
+}
+
+// The settings as the first runner has them (an ini of an earlier version is moved over to the switch there)
+void read_fit_settings() {
+    if (g_fit.targets.empty()) return;
+    const std::wstring ini = mod_ini_of(g_fit.targets.front().runner);
+    g_fit.fitting_on = extshops::read_fitting_switch(ini);
+    wchar_t mode[32] = {};
+    GetPrivateProfileStringW(L"Convert", L"fit_mode", L"", mode, 32, ini.c_str());
+    g_fit.fit_all = wcscmp(mode, L"all") == 0;
+}
+
+// Written into the ini of every runner listed: the game reads them at its next start. A runner whose mod has not
+// run yet (no ini) gets them too: the game's first start keeps keys it finds.
+void write_fit_settings() {
+    std::set<std::wstring> done;
+    for (const auto& t : g_fit.targets) {
+        if (!done.insert(t.runner).second) continue;
+        const std::wstring ini = mod_ini_of(t.runner);
+        extshops::write_fitting_switch(ini, g_fit.fitting_on);
+        WritePrivateProfileStringW(L"Convert", L"fit_mode", g_fit.fit_all ? L"all" : L"as_needed", ini.c_str());
+    }
 }
 
 void poll_fit_neighbours() {
@@ -4034,7 +4045,7 @@ bool start_fit_run(int i) {
     std::wstring kinds = fit_kinds_of(t);
     if (kinds.empty()) {
         t.outcome = FitOutcome::kSkipped;
-        t.note = L"All kinds are switched off in the mod's menu (Fitting styles)";
+        t.note = L"Fit NPC styles is off";
         return false;
     }
     if (t.face && !normal_set_there(t)) {
@@ -4050,7 +4061,6 @@ bool start_fit_run(int i) {
     if (t.face) {
         make_dirs(t.dir);
         DeleteFileW(join(t.dir, L"set_done.txt").c_str());
-        save_face_yes(t);  // the game asks no more about this face
         cmd += L" --rig " + std::to_wstring(t.rig) + L" --face \"" + face_file_of(t) + L"\" --face-own \"" + own_face_of(t) + L"\"";
     }
     DeleteFileW(join(t.dir, L"convert_progress.txt").c_str());
@@ -4223,8 +4233,6 @@ std::wstring fit_status_text(const FitTarget& t) {
     if (!file_exists(join(t.conv, L"esconvert.exe"))) return L"The converter is missing here: install ExtendedShops again";
     if (t.face && !file_exists(own_face_of(t)))
         return std::wstring(L"Play ") + (t.rig == 2 ? L"Jason" : L"Lucia") + L" once with the own face first";
-    if (t.face && t.status.state == extshops::FitState::kNone && face_choice_of(t) == 0)
-        return L"You chose not to fit this face: tick it to fit it anyway";
     switch (t.status.state) {
     case extshops::FitState::kFitted:
         return t.status.all ? L"All fitted (" + std::to_wstring(t.status.files) + L" files)"
@@ -4260,6 +4268,27 @@ void draw_fit_progress(Graphics& gc, const FitTarget& t, const RectF& r) {
          StringAlignmentFar, StringAlignmentNear, true);
 }
 
+// The two settings, the same as the mod's page Fit NPC styles: a label and its two buttons per line, the picked one
+// lit. Returns the y under them.
+float draw_fit_settings(Graphics& gc, const Content& c, float y) {
+    const bool can_change = g_fit.running < 0;
+    auto line = [&](const std::wstring& label, const std::wstring& a, int a_id, bool a_on, const std::wstring& b,
+                    int b_id, bool enabled) {
+        const float bh = g.s(34);
+        text(gc, label, g_fonts.body.get(), enabled ? kText : kMuted, RectF(c.x, y, c.w * 0.4f, bh), StringAlignmentNear,
+             StringAlignmentCenter, true);
+        float x = c.x + c.w * 0.4f;
+        const float aw = button_width(gc, a), bw = button_width(gc, b);
+        button(gc, RectF(x, y, aw, bh), a, a_id, enabled && a_on, enabled && can_change);
+        button(gc, RectF(x + aw + g.s(10), y, bw, bh), b, b_id, enabled && !a_on, enabled && can_change);
+        y += bh + g.s(10);
+    };
+    line(L"Fit NPC styles", L"On", HOT_FIT_ON, g_fit.fitting_on, L"Off", HOT_FIT_OFF, true);
+    line(L"Styles other than clothes", L"On demand (recommended)", HOT_FIT_DEMAND, !g_fit.fit_all, L"All in advance",
+         HOT_FIT_ALL, g_fit.fitting_on);
+    return y + g.s(4);
+}
+
 void draw_fit(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool running = g_fit.running >= 0;
@@ -4269,10 +4298,11 @@ void draw_fit(Graphics& gc, float W, float H) {
                          L"Lucia's heads. Clothes are not part of this.");
     std::wstring hint = g_fit.game_running
                             ? L"The game fits the styles itself while it runs. Close the game to fit them here."
-                            : L"Optional: without it the game fits each style when you wear or look at it (a few seconds). "
-                              L"Fitting all here takes a while on slower PCs; you can close this window or start the game "
-                              L"at any time, the game takes over and goes on where it stopped.";
-    y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y - g.s(8), c.w, g.s(60))) + g.s(10);
+                            : !g_fit.fitting_on ? L"Off: nothing is fitted, styles may float or clip."
+                            : !g_fit.fit_all    ? L"On demand: the game fits a style when you wear or look at it. Nothing to do here."
+                                                : L"All in advance: fit every style here now, or let the game do it in the background.";
+    y = draw_fit_settings(gc, c, y);
+    y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y, c.w, g.s(60))) + g.s(10);
     if (g_fit.targets.empty()) {
         text(gc, L"No runner with ExtendedShops was found.", g_fonts.body.get(), kWarn, RectF(c.x, y, c.w, g.s(24)));
         return;
@@ -4285,13 +4315,6 @@ void draw_fit(Graphics& gc, float W, float H) {
         RectF row(c.x, y, c.w, h);
         panel(gc, row, is_running);
         float x = row.X + g.s(22), w = row.Width - g.s(44);
-        if (!running && fit_can_start(t)) {
-            float bs = g.s(22);
-            tick_box(gc, RectF(x, row.Y + g.s(22), bs, bs), t.ticked, g.hover == HOT_FIT_ROW + (int)i);
-            hot(RectF(row.X, row.Y, row.Width * 0.6f, g.s(60)), HOT_FIT_ROW + (int)i);
-            x += bs + g.s(14);
-            w -= bs + g.s(14);
-        }
         text(gc, upper(t.name), g_fonts.caps_small.get(), kText, RectF(x, row.Y + g.s(20), w * 0.5f, g.s(24)),
              StringAlignmentNear, StringAlignmentNear, true);
         Color sc = t.outcome == FitOutcome::kDone || t.status.state == extshops::FitState::kFitted ? kTeal
@@ -4335,7 +4358,7 @@ void draw_fit_bar(Graphics& gc, float rx, float y, float bh) {
         right(L"Stop", HOT_FIT_STOP, true, true);
         return;
     }
-    bool can = fit_ticked_count() > 0 && !g_fit.game_running && !g_fit.other_running;
+    bool can = g_fit.fitting_on && g_fit.fit_all && fit_ticked_count() > 0 && !g_fit.game_running && !g_fit.other_running;
     right(L"Fit all now", HOT_FIT_START, true, can);
     right(L"Close", HOT_CANCEL, false, true);
     if (!kIsConverterApp) right(L"Back to the check", HOT_BACK, false, true);
@@ -4387,6 +4410,7 @@ void open_fit_page_after_install() {
         const Runner& r = g.runners[i];
         if (r.es_installed) add_fit_targets(r.dir, r.name);
     }
+    read_fit_settings();
     poll_fit_neighbours();
     g.page = PAGE_FIT;
     SetTimer(g.hwnd, kFitTimer, 1000, nullptr);
@@ -4397,12 +4421,15 @@ bool on_fit_click(int id) {
         pick_fit_game_folder(id - HOT_FIT_GAME);
         return true;
     }
-    if (id >= HOT_FIT_ROW && id < HOT_FIT_ROW + 1000) {
-        FitTarget& t = g_fit.targets[id - HOT_FIT_ROW];
-        t.ticked = !t.ticked;
+    if (id >= HOT_FIT_ON && id <= HOT_FIT_ALL) {
+        if (id == HOT_FIT_ON || id == HOT_FIT_OFF) g_fit.fitting_on = id == HOT_FIT_ON;
+        else g_fit.fit_all = id == HOT_FIT_ALL;
+        write_fit_settings();
         return true;
     }
-    if (id == HOT_FIT_START) start_fitting();
+    if (id == HOT_FIT_START) {
+        if (g_fit.fitting_on && g_fit.fit_all) start_fitting();  // Enter reaches here with the button off too
+    }
     else if (id == HOT_FIT_STOP) stop_fitting();
     else return false;
     return true;
@@ -5766,6 +5793,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             if (Finder::resolve_pick(build_runner_list(false), runner, r) && !r.name.empty()) name = r.name;
             add_fit_targets(runner, name);
         }
+        read_fit_settings();
         g.page = PAGE_FIT;
     } else if (!load_payload()) {
         MessageBoxW(nullptr, L"This Setup is damaged (its mod files don't match their checksums). Please download it again.",

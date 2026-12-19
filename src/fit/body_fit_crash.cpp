@@ -72,8 +72,8 @@ std::string place_of(const BodyFitCrash& crash)
 
 std::string how_to_switch_back_on()
 {
-    return " To switch them on again: mod window > Fit NPC styles > \"Use the game's own model for this body first\". "
-           "They are used again at once; the next version of the mod also switches them on again.";
+    return " To switch them on again: mod window > Fit NPC styles > \"Use fitted styles again\". They are used again "
+           "at once; the next version of the mod also switches them on again.";
 }
 
 } // namespace

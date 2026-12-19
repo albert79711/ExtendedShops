@@ -875,7 +875,7 @@ void body_fit_crash_tells_a_converted_file_from_elsewhere()
     const std::string loading_text = body_fit_end_message(loading);
     CHECK(loading_text.find("while it was loading a converted style") != std::string::npos);
     CHECK(loading_text.find("in GTA6.exe") != std::string::npos);
-    CHECK(loading_text.find("Use the game's own model for this body first") != std::string::npos);
+    CHECK(loading_text.find("Use fitted styles again") != std::string::npos);
     // ten minutes later, in the mod's tick: they stay on, and the message names the call
     const BodyFitCrash later = read_body_fit_crash(
         body_fit_crash_line(600000, "exception C0000005 at ExtendedShops.asi+0x99",
@@ -884,14 +884,14 @@ void body_fit_crash_tells_a_converted_file_from_elsewhere()
     const std::string later_text = body_fit_end_message(later);
     CHECK(later_text.find("not while loading a converted style") != std::string::npos);
     CHECK(later_text.find("styles: native 0x0000000000ABCDEF") != std::string::npos);
-    CHECK(later_text.find("Use the game's own model") == std::string::npos);
+    CHECK(later_text.find("Use fitted styles again") == std::string::npos);
     // inside one of the copies' hooks: told, nothing switched off (also right after a switch)
     const BodyFitCrash in_hook = read_body_fit_crash(
         body_fit_crash_line(2000, "exception C0000005 at GTA6.exe+0x10",
                             "fit: copies: model data on thread 4 (the crashing thread), still running"));
     CHECK(in_hook.end == BodyFitEnd::InCopies);
     CHECK(body_fit_end_message(in_hook).find("stay on") != std::string::npos);
-    CHECK(body_fit_end_message(in_hook).find("Use the game's own model") == std::string::npos);
+    CHECK(body_fit_end_message(in_hook).find("Use fitted styles again") == std::string::npos);
     // the same hook mark on another thread says nothing about this crash
     CHECK(read_body_fit_crash(body_fit_crash_line(600000, "exception C0000005 at GTA6.exe+0x10",
                                                   "fit: copies: model data on thread 4, still running"))
@@ -1146,6 +1146,24 @@ void game_folder_is_found_above_the_runner()
     CHECK(find_game_above(L"larp.exe").empty());
 }
 
+// 1.2.2 (Nico 12-19): one switch for every kind; an earlier ini's per-kind keys move over once, a missing ini stays
+void fitting_switch_takes_over_the_kinds_of_an_older_ini()
+{
+    const std::wstring ini = temp_folder() + L"fitting.ini";
+    DeleteFileW(ini.c_str());
+    CHECK(read_fitting_switch(ini));
+    CHECK(GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES); // a new install's ini is the game's to write
+    write_text(ini, "[Convert]\nconvert_hair=0\nconvert_piercings=1\nconvert_grillz=0\nconvert_makeup=0\n");
+    CHECK(read_fitting_switch(ini));
+    CHECK(GetPrivateProfileIntW(L"Convert", L"convert_piercings", 7, ini.c_str()) == 7); // the old keys are gone
+    write_text(ini, "[Convert]\nconvert_hair=0\nconvert_piercings=0\nconvert_grillz=0\nconvert_makeup=0\n");
+    CHECK(!read_fitting_switch(ini));
+    CHECK(!read_fitting_switch(ini)); // kept as off
+    write_fitting_switch(ini, true);
+    CHECK(read_fitting_switch(ini));
+    DeleteFileW(ini.c_str());
+}
+
 void game_folder_is_found_from_a_picked_folder()
 {
     const std::wstring top = temp_folder() + L"game_pick\\";
@@ -1225,6 +1243,7 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     converter_folder_is_read_the_same_by_game_and_window();
+    fitting_switch_takes_over_the_kinds_of_an_older_ini();
     game_folder_is_found_from_a_picked_folder();
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();

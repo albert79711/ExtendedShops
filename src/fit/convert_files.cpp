@@ -165,6 +165,31 @@ long long file_bytes(const std::wstring& path)
     return (static_cast<long long>(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
 }
 
+namespace {
+constexpr const wchar_t* kOldKindKeys[] = {L"convert_hair", L"convert_piercings", L"convert_grillz", L"convert_makeup"};
+}
+
+bool read_fitting_switch(const std::wstring& ini)
+{
+    wchar_t value[16] = {};
+    GetPrivateProfileStringW(L"Convert", L"fitting", L"", value, 16, ini.c_str());
+    if (value[0])
+        return _wcsicmp(value, L"off") != 0 && wcscmp(value, L"0") != 0;
+    bool on = false;
+    for (const wchar_t* key : kOldKindKeys)
+        on = on || GetPrivateProfileIntW(L"Convert", key, 1, ini.c_str()) != 0;
+    if (GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES) // a new install's ini is written by the game
+        write_fitting_switch(ini, on);
+    return on;
+}
+
+void write_fitting_switch(const std::wstring& ini, bool on)
+{
+    WritePrivateProfileStringW(L"Convert", L"fitting", on ? L"on" : L"off", ini.c_str());
+    for (const wchar_t* key : kOldKindKeys)
+        WritePrivateProfileStringW(L"Convert", key, nullptr, ini.c_str());
+}
+
 FitStatus read_fit_status(const std::wstring& dir)
 {
     FitStatus st;

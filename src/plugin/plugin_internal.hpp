@@ -160,7 +160,6 @@ void VISE_CALL on_toggle(void* user, int32_t on)
 void VISE_CALL on_version(void*);
 extern bool g_dump_requested;
 void VISE_CALL on_dump(void*);
-void VISE_CALL on_body_fit(void*, int32_t on);
 void VISE_CALL on_body_fit_material(void*);
 void VISE_CALL on_worn_styles(void*, int32_t on);
 void VISE_CALL on_mod_info(void*);

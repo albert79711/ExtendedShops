@@ -71,6 +71,12 @@ struct FitStatus {
 };
 FitStatus read_fit_status(const std::wstring& dir);
 
+// 1.2.2 (Nico 12-19): fitting NPC styles is one switch for every kind, [Convert] fitting=on|off in the mod's ini, read
+// the same by the game and the Setup. An ini of an earlier version (convert_hair, convert_piercings, ... per kind) is
+// moved over once: on when any kind was on; the old keys go. A missing ini is left alone (on).
+bool read_fitting_switch(const std::wstring& ini);
+void write_fitting_switch(const std::wstring& ini, bool on);
+
 // Time left of a run from its progress: the speed of the last minutes (parts used again from an earlier run go
 // fast at the start and would make the first guess far too short).
 class TimeLeft {

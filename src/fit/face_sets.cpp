@@ -424,32 +424,6 @@ void stop_run(const char* why)
     g_run_head = 0;
 }
 
-// The player's answer per face (Nico 12-17): converter\faces\choices.txt "<head kit> yes|no", the last line of a face
-// counts. No answer yet: the popup asks; "no" is never converted unless the player starts it in the mod menu or the
-// converter window.
-int choice_of(uint32_t head)
-{
-    int choice = -1;
-    if (FILE* f = _wfopen((faces_dir() + L"choices.txt").c_str(), L"r")) {
-        char line[64], word[8];
-        unsigned h = 0;
-        while (std::fgets(line, sizeof line, f))
-            if (std::sscanf(line, "%x %7s", &h, word) == 2 && h == head)
-                choice = std::strcmp(word, "yes") == 0 ? 1 : 0;
-        std::fclose(f);
-    }
-    return choice;
-}
-
-void save_choice(uint32_t head, bool fit)
-{
-    CreateDirectoryW(faces_dir().c_str(), nullptr);
-    if (FILE* f = _wfopen((faces_dir() + L"choices.txt").c_str(), L"a")) {
-        std::fprintf(f, "%08X %s\n", head, fit ? "yes" : "no");
-        std::fclose(f);
-    }
-}
-
 // The name of a face (Nico 12-17: "for Drequan"). Modmee writes the person the player picked per character into
 // modmee_character_<character>.txt beside the plugins ("walkstyle ... @<hash> <name>"). A name read there is kept per
 // face in converter\faces\names.txt "<head kit> <name>" (the last line counts), so it stays when that file changes.
@@ -575,6 +549,15 @@ void learn_name(uint32_t head, int rig)
     keep_name(head, name, "from the other mod's file");
 }
 
+// The name another mod (or play as) gave a face, "" when unknown or a lead's own face
+std::string known_face_name(uint32_t head)
+{
+    if (head == kJasonOwnHead || head == kLuciaOwnHead)
+        return {};
+    const auto it = g_names.find(head);
+    return it == g_names.end() ? std::string() : it->second;
+}
+
 // "Drequan", else "the face for Jason"
 std::string face_title_name(uint32_t head, int rig)
 {
@@ -585,23 +568,6 @@ std::string face_title_name(uint32_t head, int rig)
 }
 
 uint32_t g_worn_unfitted = 0; // the played lead's foreign face that has no set (0: none)
-int g_worn_rig = 0;
-uint32_t g_question = 0;    // a face the popup asks about
-std::set<uint32_t> g_asked; // asked this session (closing the popup asks again at the next start)
-
-// The lead a face file was read on (its first line names the model)
-int rig_of_face_file(const std::wstring& path)
-{
-    unsigned model = 0;
-    if (FILE* f = _wfopen(path.c_str(), L"r")) {
-        char line[160];
-        if (std::fgets(line, sizeof line, f))
-            if (const char* at = std::strstr(line, "model "))
-                std::sscanf(at + 6, "%x", &model);
-        std::fclose(f);
-    }
-    return model == kLuciaModel ? 1 : 2;
-}
 
 // The change a face makes is measured against the lead's own face: both files whole, and the normal set there
 bool can_run(int rig, uint32_t head)
@@ -645,19 +611,12 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     // the parts fitted so far are worn already, the rest keeps the normal shape until its part comes
     use_set(rig, has_parts(head) ? head : 0);
     g_worn_unfitted = head;
-    g_worn_rig = rig;
     if (g_run || g_failed.count(head))
         return;
-    // 1.2.2 (Nico 12-19): fit mode as needed asks nothing and fits no whole set; worn and looked-at styles are fitted to
-    // the face by short runs (face_sets_fit_on_demand). The mod menu still fits the whole set on request.
-    if (!convert_fit_all())
-        return;
-    // Nico 12-17: asked also when the run cannot start yet (loaded straight into the face, own face never seen):
-    // a yes waits until it can, looked at again every 30 s
-    const int choice = choice_of(head);
-    if (choice < 0 && g_asked.insert(head).second)
-        g_question = head;
-    else if (choice == 1 && can_run(rig, head))
+    // 1.2.2 (Nico 12-19): faces need no choice. As needed fits no whole set: worn and looked-at styles are fitted to
+    // the face by short runs (face_sets_fit_on_demand). All in advance fits the face's whole set once it can start
+    // (looked at again every 30 s while it waits: the own face not seen yet, another run going).
+    if (convert_fit_all() && can_run(rig, head))
         start_run(rig, head);
 }
 
@@ -698,6 +657,7 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
 {
     g_dir = converter_dir;
     g_log = log_fn;
+    DeleteFileW((faces_dir() + L"choices.txt").c_str()); // the per-face answers before 1.2.2: faces need none now
     read_names();
     put_in_own_faces();
     if (FILE* f = _wfopen((faces_dir() + L"worn.txt").c_str(), L"r")) {
@@ -716,99 +676,6 @@ void face_sets_teach_name(uint32_t head, const std::string& name)
     keep_name(head, clean_name(name), "the character the lead plays as");
 }
 
-std::string face_sets_name(uint32_t head)
-{
-    if (head == kJasonOwnHead || head == kLuciaOwnHead)
-        return {};
-    const auto it = g_names.find(head);
-    return it == g_names.end() ? std::string() : it->second;
-}
-
-// Nico 12-17: a list of all faces the mod knows (converter\faces\face_<head>.txt), their state, started from the menu
-std::vector<FaceListEntry> face_sets_list()
-{
-    // Nico 12-17: the leads' own faces head the list (their styles come from the normal conversion)
-    std::vector<FaceListEntry> out;
-    for (int rig = 2; rig >= 1; --rig) {
-        FaceListEntry own;
-        own.head = rig == 1 ? kLuciaOwnHead : kJasonOwnHead;
-        own.rig = rig;
-        own.own = true;
-        own.name = rig == 1 ? "Lucia's own face" : "Jason's own face";
-        own.worn = own.head == g_head;
-        own.state = exists(g_dir + L"converted.txt") ? "Fitted (Fit NPC styles)" : "Not fitted yet (Fit NPC styles)";
-        out.push_back(own);
-    }
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((faces_dir() + L"face_*.txt").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE)
-        return out;
-    do {
-        unsigned head = 0;
-        if (std::swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head || head == kJasonOwnHead ||
-            head == kLuciaOwnHead)
-            continue; // an own face written as a foreign one before 1.2.2-dev.1122 (Lucia's head was taken wrong)
-        FaceListEntry e;
-        e.head = head;
-        e.rig = rig_of_face_file(face_file(head));
-        e.name = face_sets_name(head);
-        e.worn = head == g_head;
-        const char* lead = e.rig == 1 ? "Lucia" : "Jason";
-        ConvertProgress p;
-        if (g_run && g_run_head == head) {
-            e.state = read_convert_progress(set_dir(head), p) && p.total
-                          ? "Fitting: " + std::to_string(std::min(p.done, p.total) * 100 / p.total) + " %"
-                          : std::string("Fitting");
-        } else if (set_done(head)) {
-            e.state = "Fitted";
-        } else {
-            e.can_start = !g_run;
-            if (g_failed.count(head))
-                e.state = "Stopped with an error";
-            else if (!face_file_ready(face_file(head)))
-                e.state = "Face not read yet", e.can_start = false;
-            else if (!face_file_ready(own_face_file(e.rig)))
-                e.state = std::string("Waits for ") + lead + "'s own face";
-            else if (choice_of(head) == 0)
-                e.state = "Not wanted";
-            else if (read_convert_progress(set_dir(head), p) && p.total)
-                e.state = "Paused at " + std::to_string(std::min(p.done, p.total) * 100 / p.total) + " %";
-            else
-                e.state = "Not fitted";
-        }
-        out.push_back(std::move(e));
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
-    return out;
-}
-
-void face_sets_start(uint32_t head)
-{
-    save_choice(head, true);
-    g_failed.erase(head);
-    const int rig = rig_of_face_file(face_file(head));
-    const std::string title = "Fitting NPC styles for " + face_title_name(head, rig);
-    if (g_run && g_run_head == head)
-        return;
-    // a fitted face is not run again from the menu: the run would take the set away while it goes (Nico 12-17)
-    if (set_done(head)) {
-        overlay_show(title, "Already fitted", 4.0f);
-        return;
-    }
-    if (g_run || !can_run(rig, head)) {
-        overlay_show(title,
-                     g_run ? std::string("Starts when the run now going has finished")
-                     : !face_file_ready(own_face_file(rig))
-                         ? std::string("Starts once ") + (rig == 1 ? "Lucia" : "Jason") +
-                               " has worn the own face in the game"
-                         : std::string("Starts in a moment"),
-                     6.0f);
-        return;
-    }
-    log("face " + narrow(hex(head)) + ": started from the mod menu");
-    start_run(rig, head);
-}
-
 int face_sets_worn_state(int rig)
 {
     if (rig != g_settled_rig)
@@ -821,16 +688,14 @@ int face_sets_worn_state(int rig)
 
 std::string face_sets_worn_name()
 {
-    const std::string name = face_sets_name(g_settled_head);
+    const std::string name = known_face_name(g_settled_head);
     return name.empty() ? std::string("this face") : name + "'s face";
 }
 
 uint32_t face_sets_worn_head() { return g_settled_head.load(); }
 
-std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; }
-
 // 1.2.2 (Nico: guard against a hanging converter): a face run that stood still is ended and not started again this
-// session (the face's row in the mod's menu starts it again; it goes on where it stopped)
+// session (the next session starts it again; it goes on where it stopped)
 void stop_stuck_run(const ConvertProgress& p)
 {
     const uint32_t head = g_run_head;
@@ -917,41 +782,12 @@ std::vector<std::string> face_set_lines()
     return out;
 }
 
-uint32_t face_sets_question()
-{
-    const uint32_t head = g_question;
-    g_question = 0;
-    return head == g_worn_unfitted ? head : 0;
-}
-
-uint32_t face_sets_worn_unfitted() { return g_run ? 0 : g_worn_unfitted; }
-
-void face_sets_answer(uint32_t head, bool fit)
-{
-    save_choice(head, fit);
-    log("face " + narrow(hex(head)) + ": the player chose " + (fit ? "to fit the styles to it" : "not to fit them"));
-    if (!fit || head != g_worn_unfitted || g_run)
-        return;
-    g_failed.erase(head);
-    if (can_run(g_worn_rig, head))
-        start_run(g_worn_rig, head);
-    else if (!face_file_ready(own_face_file(g_worn_rig)))
-        overlay_show("Fitting NPC styles for " + face_title_name(head, g_worn_rig),
-                     std::string("Starts once ") + (g_worn_rig == 1 ? "Lucia has worn her" : "Jason has worn his") +
-                         " own face in the game",
-                     8.0f);
-    else
-        overlay_show("Fitting NPC styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
-}
-
 bool face_sets_fit_on_demand(const std::vector<uint64_t>& models)
 {
     const int rig = g_settled_rig.load();
     const uint32_t head = g_settled_head.load();
     if (models.empty() || (rig != 1 && rig != 2) || face_sets_worn_state(rig) != 2)
         return false;
-    if (convert_fit_all() && choice_of(head) == 0)
-        return false; // fit mode all: the player chose not to fit styles to this face
     CreateDirectoryW(faces_dir().c_str(), nullptr);
     CreateDirectoryW(set_dir(head).c_str(), nullptr);
     prio_served(head); // before the new lines: they are the ones still to fit

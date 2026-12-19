@@ -57,13 +57,6 @@ void VISE_CALL on_dump(void*)
     menu_message("Writing style data");
 }
 
-void VISE_CALL on_body_fit(void*, int32_t on)
-{
-    g_body_fit = on != 0;
-    extshops::body_fit_set(on != 0);
-    WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", on ? L"1" : L"0", g_ini.c_str());
-}
-
 void VISE_CALL on_body_fit_material(void*)
 {
     g_body_fit_material = !g_body_fit_material;
@@ -238,16 +231,11 @@ bool converted_files_present()
 int matching_preset()
 {
     const extshops::RuleSettings& s = g_rules.settings();
-    bool all_conv = true, no_conv = true;
-    for (int k = 0; k < extshops::kConvKinds; ++k) {
-        all_conv = all_conv && extshops::convert_kind_wanted(k);
-        no_conv = no_conv && !extshops::convert_kind_wanted(k);
-    }
     for (int i = 0; i < kPresetCount; ++i) {
         const GuiPreset& p = kPresets[i];
         if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
             s.prices == p.prices && s.all_styles_everywhere == p.every && s.play_as_met_only == p.met_only &&
-            g_body_fit != 0 && (p.convert ? all_conv : no_conv))
+            extshops::convert_fitting_on() == p.convert)
             return i;
     }
     return -1;
@@ -535,51 +523,6 @@ bool g_update_popup = false;
 // Developer "Show the update popup now": the popup opens as soon as the offer is known, even with the window open.
 bool g_update_popup_forced = false;
 
-// The face popup (Nico 12-17): the played lead wears a face from another mod that the styles are not fitted to yet;
-// the player decides whether they are (an answer is kept per face, fit/face_sets.hpp).
-uint32_t g_face_popup = 0;
-
-extshops::GuiPage face_popup_page()
-{
-    extshops::GuiPage page{"New face", "The styles are not fitted to this face yet.", {}};
-    page.popup = true;
-    page.game_shows_through = true;
-    extshops::GuiRow headline;
-    headline.kind = extshops::GuiKind::Text;
-    headline.headline = true;
-    const std::string name = extshops::face_sets_name(g_face_popup);
-    const std::string lead = extshops::face_sets_lead_name();
-    // the face of a character the player plays as through this mod (no other mod gave it)
-    const extshops::Lead lead_id = lead == "Jason"   ? extshops::Lead::Jason
-                                   : lead == "Lucia" ? extshops::Lead::Lucia
-                                                     : extshops::Lead::None;
-    const bool played = !name.empty() && extshops::play_as_name(extshops::model_of(lead_id)) == name;
-    headline.label = played         ? "Your styles on " + name + "'s face"
-                     : name.empty() ? "A new face"
-                                    : "A new face: " + name;
-    page.rows.push_back(headline);
-    extshops::GuiRow t;
-    t.kind = extshops::GuiKind::Text;
-    // Nico 12-17: say which face it is (the name the other mod gave it, else its head kit) and on whom
-    char kit[16];
-    std::snprintf(kit, sizeof kit, "%08X", g_face_popup);
-    t.label = (played         ? lead + " plays as " + name
-               : name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
-                              : "Another mod gave " + lead + " the face of " + name) +
-              ". NPC hairstyles, beards and piercings are fitted to " + lead +
-              "'s own face, so on this one they can sit a little off. The mod can fit them to this face in the "
-              "background while you play.";
-    page.rows.push_back(t);
-    page.rows.push_back(action_row("face_fit_yes", "Fit NPC styles to this face",
-                                   "Fits all NPC styles once for this face from your game files, in the background. "
-                                   "Worn styles take the new shape when it is done."));
-    page.rows.push_back(action_row("face_fit_no", "No, not for this face",
-                                   "Nothing is fitted for this face, also not after a restart. You can still "
-                                   "start it later on the page Fit NPC styles of this menu or in ExtendedShops "
-                                   "Converter."));
-    return page;
-}
-
 // The game folder popup (Nico 12-17): a run was asked for and the mod does not find the game's files; the player picks
 // the folder in Windows' folder picker, opened from here once the window is closed. A wrong pick asks again.
 bool g_folder_popup = false;
@@ -608,8 +551,9 @@ extshops::GuiPage game_folder_popup_page()
     page.rows.push_back(action_row("game_folder_pick", "Pick the game folder",
                                    "Opens the Windows folder picker over the game. Use the mouse or the keyboard "
                                    "there."));
-    page.rows.push_back(action_row("game_folder_later", "Not now",
-                                   "Nothing is fitted. \"Fit all now\" on the page Fit NPC styles asks again."));
+    page.rows.push_back(
+        action_row("game_folder_later", "Not now",
+                   "Nothing is fitted for now. The mod asks again when styles are to be fitted later."));
     return page;
 }
 
@@ -849,98 +793,29 @@ void add_message_rows(extshops::GuiPage& page)
                                    kMenuShadeNames[menu_shade_level()], "Normal"));
 }
 
-// Nico 12-17: every face from another mod the mod has seen, the state of its fitting, and a start for it
-// (dev.2001, Nico 2026-12-18: a part of the Conversion page; also the faces of playing as someone else, once there)
-void add_face_rows(extshops::GuiPage& page)
+// The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: Nico 12-19, it is no clothes fitting). 1.2.2
+// (Nico 12-19): one switch and one choice; the kinds, the faces, the game folder and the game's own models for the
+// body are taken care of by the mod. Left: why and the two settings; right: the progress and the few buttons.
+extshops::GuiPage conversion_page()
 {
-    page.rows.push_back(section_row("Faces"));
-    const std::vector<extshops::FaceListEntry> faces = extshops::face_sets_list();
-    extshops::GuiRow t;
-    t.kind = extshops::GuiKind::Text;
-    t.label = faces.size() <= 2 ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
-                                  "shows up here."
-              : extshops::convert_fit_all()
-                  ? "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
-                    "Press on a face to fit all styles to it."
-                  : "NPC hairstyles, beards and piercings are fitted to the face worn as you need them. Press on a "
-                    "face to fit all styles to it now.";
-    page.rows.push_back(t);
-    for (int rig = 2; rig >= 1; --rig) {
-        bool section = false;
-        for (const extshops::FaceListEntry& f : faces) {
-            if (f.rig != rig)
-                continue;
-            if (!section) {
-                page.rows.push_back(section_row(rig == 1 ? "Faces of Lucia" : "Faces of Jason"));
-                section = true;
-            }
-            char kit[16];
-            std::snprintf(kit, sizeof kit, "%08X", f.head);
-            extshops::GuiRow r;
-            r.kind = extshops::GuiKind::Action;
-            r.id = std::string("face_") + kit;
-            r.label = (f.name.empty() ? "Face " + std::string(kit) : f.name) + (f.worn ? " (worn now)" : "");
-            if (f.own) {
-                // the own face is fitted with all styles on the Conversion page: shown, nothing to press here
-                r.kind = extshops::GuiKind::Info;
-                r.value = f.state;
-                r.focus = true;
-                r.help = "The styles are fitted to this face as set above (Fit styles).";
-                page.rows.push_back(r);
-                continue;
-            }
-            r.value = f.state;
-            r.help = f.can_start
-                         ? "Fits all styles to this face once, in the background. Head kit " + std::string(kit) + "."
-                         : "Head kit " + std::string(kit) + ".";
-            page.rows.push_back(r);
-        }
-    }
-}
-
-// The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: Nico 12-19, it is no clothes fitting), in two
-// columns: why, the fit mode and the kinds on the left, the buttons and the progress on the right, the faces under them
-extshops::GuiPage conversion_page(bool setup)
-{
-    extshops::GuiPage fit{
-        "Fit NPC styles", "Hair, beards, piercings and grillz made for the other body, fitted to Jason or Lucia.", {}};
+    // Nico 12-19: short and clear, one sentence per row
+    extshops::GuiPage fit{"Fit NPC styles", "NPC hair, beards, piercings and grillz, fitted to your character.", {}};
     {
         extshops::GuiRow t;
         t.kind = extshops::GuiKind::Text;
-        t.label =
-            "Why: many NPC hairstyles, beards, piercings and grillz exist only for a man's or a woman's head. On the "
-            "other character they float, clip or sit in the wrong place.";
-        fit.rows.push_back(t);
-        t.label = "How: the mod fits them from your own game files, in the background. Nothing is downloaded or "
-                  "shared. Clothes are not part of this: when you play as another character, your clothes are "
-                  "fitted to that body by themselves.";
+        t.label = "Many NPC styles are made for the other body and float or clip without fitting. Not for clothes.";
         fit.rows.push_back(t);
     }
     fit.rows.push_back(section_row("Fit NPC styles"));
-    fit.rows.push_back(choice_row(
-        "fit_mode", "Fit styles",
-        "As needed: a style you wear or look at in a shop is fitted then, it takes a few seconds. All in the "
-        "background: every style is fitted once (takes a while, needs more disk space), and again after an update "
-        "that improves the fitting.",
-        extshops::convert_fit_all() ? "All in the background" : "As needed", "As needed"));
-    {
-        const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz",
-                                                   "Make-up, brows, nails & beards"};
-        static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2", "conv3"};
-        for (int k = 0; k < extshops::kConvKinds; ++k)
-            fit.rows.push_back(toggle_row(
-                ids[k], names[k],
-                std::string("On: the ") + names[k] +
-                    " made for the other body are fitted too. The size is the disk space the fitted copies need "
-                    "(plugins\\ExtendedShops\\converter).",
-                extshops::convert_kind_wanted(k), true,
-                extshops::convert_sizes_real()
-                    ? std::to_string(extshops::convert_count(k)) + " fitted, " +
-                          (extshops::convert_bytes(k) ? size_text(extshops::convert_bytes(k)).substr(6) + " on disk"
-                                                      : std::string("nothing on disk"))
-                    : std::to_string(extshops::convert_count(k)) + " models, " +
-                          size_text(extshops::convert_bytes(k))));
-    }
+    const bool on = extshops::convert_fitting_on();
+    fit.rows.push_back(
+        toggle_row("fitting", "Fit NPC styles", "Off: nothing is fitted, styles may float or clip.", on, true));
+    if (on)
+        fit.rows.push_back(
+            choice_row("fit_mode", "Styles other than clothes",
+                       "On demand: fitted when you wear or look at a style. All in advance: all at once, "
+                       "in the background.",
+                       extshops::convert_fit_all() ? "All in advance" : "On demand", "On demand"));
     fit.right_from = static_cast<int>(fit.rows.size());
     fit.rows.push_back(section_row("Fitting"));
     if (extshops::convert_running()) {
@@ -950,37 +825,15 @@ extshops::GuiPage conversion_page(bool setup)
         r.value = g_convert_line.empty() ? "starting" : g_convert_line;
         r.progress = g_convert_frac;
         fit.rows.push_back(r);
-    } else {
-        fit.rows.push_back(action_row("conv_start", "Fit all now",
-                                      "Fits every chosen style from your game files in the background at low "
-                                      "priority; you can keep playing. Sets \"Fit styles\" to \"All in the "
-                                      "background\". Progress shows here and in the small window."));
     }
-    {
-        const std::wstring game = extshops::convert_game_folder();
-        fit.rows.push_back(action_row("conv_game_folder", "Pick the game folder",
-                                      "The folder your game files are read from: " +
-                                          (game.empty() ? std::string("not found") : extshops::narrow(game)) +
-                                          ". Opens the Windows folder picker over the game."));
-    }
-    fit.rows.push_back(action_row("conv_off", "Use the game's own models",
-                                  "Switches the fitted styles off; the game's own models are used again. The fitted "
-                                  "files stay: \"Fit all now\" or a style you wear uses them again at once."));
-    fit.rows.push_back(action_row("conv_redo", "Fit all again",
-                                  "Deletes every fitted style and fits all chosen styles anew from your game files "
-                                  "(e.g. after a game update). Runs in the background."));
-    fit.rows.push_back(
-        action_row("conv_wipe", "Delete fitted files",
-                   "Deletes every fitted style; the game's own models are used. The files on disk go at the next "
-                   "game start. With \"As needed\" styles are fitted again when you wear or look at them."));
-    fit.rows.push_back(section_row("The game's own models"));
-    fit.rows.push_back(
-        toggle_row("body_fit", "Use the game's own model for this body first",
-                   "Where the game already has the same style for your body (every grill, some piercings and "
-                   "hairstyles), that one is used at once, no fitting needed.",
-                   g_body_fit != 0, true));
-    if (!setup)
-        add_face_rows(fit);
+    if (g_body_fit == 0) // a crash paused them for this version (body_fit_guard): the one way back
+        fit.rows.push_back(
+            action_row("body_fit_on", "Use fitted styles again", "They were switched off after a crash."));
+    if (on && extshops::convert_fit_all())
+        fit.rows.push_back(action_row("conv_redo", "Fit all again", "Deletes the fitted styles and fits them anew."));
+    fit.rows.push_back(action_row("conv_wipe", "Delete fitted files",
+                                  on ? "Frees disk space. Styles are fitted again when needed."
+                                     : "Frees the disk space the fitted styles take."));
     return fit;
 }
 
@@ -1192,8 +1045,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     std::vector<GuiPage> pages;
     if (g_update_popup && !setup)
         pages.push_back(update_popup_page());
-    if (g_face_popup && !setup)
-        pages.push_back(face_popup_page());
     if (g_folder_popup && !setup)
         pages.push_back(game_folder_popup_page());
     pages.push_back(start_page(setup));
@@ -1202,7 +1053,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     pages.push_back(settings_page(setup));
     if (!setup)
         pages.push_back(controls_page());
-    pages.push_back(conversion_page(setup));
+    pages.push_back(conversion_page());
     if (!setup) {
         pages.push_back(styles_page());
         pages.push_back(help_page());
@@ -1219,7 +1070,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     return pages;
 }
 
-void apply_preset(int i)
+// keep_fitting: the Setup already wrote the player's fitting choice into a new install's ini (1.2.2)
+void apply_preset(int i, bool keep_fitting = false)
 {
     if (i < 0 || i >= kPresetCount)
         return;
@@ -1233,14 +1085,12 @@ void apply_preset(int i)
     s.all_styles_everywhere = p.every;
     s.play_as_met_only = p.met_only;
     apply_settings(s);
-    if (g_body_fit != 1)
-        on_body_fit(nullptr, 1);
-    for (int k = 0; k < extshops::kConvKinds; ++k)
-        extshops::convert_set_kind(k, p.convert);
+    if (!keep_fitting)
+        extshops::convert_set_fitting(p.convert);
     log_line(std::string("menu window: preset ") + p.name);
 }
 
-// 1.2.2 (Nico 12-19): with "Fit styles: As needed" a preset starts no run of all styles; the styles worn or looked at
+// 1.2.2 (Nico 12-19): with "Styles other than clothes: On demand" a preset starts no run of all styles; the styles worn or looked at
 // are fitted then
 void start_fitting_if_needed()
 {
@@ -1377,7 +1227,6 @@ void gui_do(const extshops::GuiInput& in)
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
     if (id == "__closed") {
         g_update_popup = false;
-        g_face_popup = 0; // no answer: asked again at the next game start
         g_folder_popup = false;
         // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
@@ -1421,19 +1270,14 @@ void gui_do(const extshops::GuiInput& in)
         extshops::set_pad_symbols(g_pad_symbols);
         static const wchar_t* keys[] = {L"auto", L"xbox", L"playstation"};
         ini_write(L"Random", L"pad_symbols", keys[g_pad_symbols]);
-    } else if (id == "body_fit") {
-        on_body_fit(nullptr, flip(g_body_fit != 0) ? 1 : 0);
-    } else if (id.rfind("conv", 0) == 0 && id.size() == 5) {
-        const int k = id[4] - '0';
-        extshops::convert_set_kind(k, flip(extshops::convert_kind_wanted(k)));
+    } else if (id == "body_fit_on") {
+        g_body_fit = 1;
+        extshops::body_fit_set(true); // also ends the pause a crash set for this version
+        menu_message("Fitted styles are used again", "body-fit");
+    } else if (id == "fitting") {
+        extshops::convert_set_fitting(flip(extshops::convert_fitting_on()));
     } else if (id == "fit_mode") {
         extshops::convert_set_fit_all(flip(extshops::convert_fit_all()));
-    } else if (id == "conv_start") {
-        extshops::convert_set_fit_all(true); // starts the run when not everything is fitted
-        if (!extshops::convert_running())
-            extshops::convert_start();
-    } else if (id == "conv_off") {
-        extshops::convert_delete();
     } else if (id == "conv_redo") {
         extshops::convert_wipe(true);
     } else if (id == "conv_wipe") {
@@ -1515,18 +1359,7 @@ void gui_do(const extshops::GuiInput& in)
             menu_message("Leave the shop first, then start the update", "update-now");
         else
             extshops::auto_update_start();
-    } else if (id.rfind("face_", 0) == 0 && id.size() == 13 && in.dir == 0) {
-        extshops::face_sets_start(static_cast<uint32_t>(std::strtoul(id.c_str() + 5, nullptr, 16)));
-        g_gui_build_wait = 0.0;
-    } else if (id == "face_fit_yes" || id == "face_fit_no" || id == "face_fit_now") {
-        const uint32_t face = id == "face_fit_now" ? extshops::face_sets_worn_unfitted() : g_face_popup;
-        if (face)
-            extshops::face_sets_answer(face, id != "face_fit_no");
-        if (id != "face_fit_now") {
-            g_face_popup = 0;
-            extshops::gui_close();
-        }
-    } else if (id == "game_folder_pick" || id == "conv_game_folder") {
+    } else if (id == "game_folder_pick") {
         g_folder_popup = false;
         g_pick_folder_when_closed = true; // the picker opens once the window is gone (it would cover it)
         extshops::gui_close();
@@ -1656,44 +1489,6 @@ void ask_about_update(const vise::Host& host, double dt)
     extshops::gui_set_page(0);
 }
 
-// A face the styles are not fitted to: its popup, like the update's, once the player is in the game with no shop menu
-// or window open.
-void ask_about_face(const vise::Host& host, double dt)
-{
-    static uint32_t waiting = 0;
-    if (!waiting)
-        waiting = extshops::face_sets_question();
-    static double in_game = 0.0;
-    // Nico 12-17: the popup came only minutes later; what held it back is written once per reason
-    static const char* held_by = nullptr;
-    const char* why = !waiting                          ? nullptr
-                      : !g_setup_done                   ? "the setup is not done"
-                      : extshops::gui_is_open()         ? "the mod's window is open"
-                      : extshops::shop_menu_open()      ? "a shop menu is open"
-                      : !extshops::player_in_game(host) ? "the player is not in the game (loading)"
-                                                        : nullptr;
-    if (why && why != held_by)
-        log_line(std::string("face popup waits: ") + why);
-    held_by = why;
-    if (!waiting || why) {
-        in_game = 0.0;
-        return;
-    }
-    if ((in_game += dt) < 3.0)
-        return;
-    if (waiting != extshops::face_sets_worn_unfitted()) {
-        log_line("face popup not shown: the face is not worn any more or its run started");
-        waiting = 0; // the face is gone again
-        return;
-    }
-    log_line("face popup shown");
-    g_face_popup = waiting;
-    waiting = 0;
-    g_gui_build_wait = 0.0;
-    extshops::gui_open(false);
-    extshops::gui_set_page(0);
-}
-
 // A run asked for with no game folder known: the popup at once over an open window (the player pressed "Start
 // fitting"), else once the player is in the game with no shop menu open.
 void ask_about_game_folder(const vise::Host& host)
@@ -1783,7 +1578,10 @@ void gui_main_tick(double dt)
                 in_game = -1e9; // once per load of the mod
                 log_line("menu window: first start with the mod, the setup opens");
                 if (g_fresh_ini) {
-                    apply_preset(kRecommendedPreset); // a new install starts with the recommended preset
+                    // a new install starts with the recommended preset, the fitting as picked in the Setup
+                    wchar_t picked[8] = {};
+                    GetPrivateProfileStringW(L"Convert", L"fitting", L"", picked, 8, g_ini.c_str());
+                    apply_preset(kRecommendedPreset, picked[0] != 0);
                     g_convert_on_finish = true;
                 }
                 extshops::gui_open(true);
@@ -1791,7 +1589,6 @@ void gui_main_tick(double dt)
         }
     }
     ask_about_update(host, dt);
-    ask_about_face(host, dt);
     ask_about_game_folder(host);
     take_picked_game_folder();
     const bool vise_open = g_menu_ext && g_menu_ext->size >= sizeof(vise_menu_ext_v1) && g_menu_ext->is_menu_open &&

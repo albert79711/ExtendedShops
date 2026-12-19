@@ -27,37 +27,13 @@ void face_sets_tick(EntityHandle ped, uint32_t model);
 std::vector<std::string> face_set_lines();
 // The head kit the ped wears (0: none read)
 uint32_t worn_head_kit(EntityHandle ped);
-// A face the player was not asked about yet (Nico 12-17: a popup asks whether to fit the styles to it); 0: none.
-// Taken once: closing the popup without an answer asks again at the next game start.
-uint32_t face_sets_question();
-// The played lead's foreign face that has no set and no run (the mod menu offers to fit it); 0: none
-uint32_t face_sets_worn_unfitted();
-// The name of a face as another mod calls it (Modmee: the person picked), "" when unknown
-std::string face_sets_name(uint32_t head);
-// The mod itself gave a lead this face (playing as a character): its name, for the popup and the list
+// The mod itself gave a lead this face (playing as a character): its name, for the messages about its fitting
 void face_sets_teach_name(uint32_t head, const std::string& name);
-// A face the mod knows, for the list in the mod menu
-struct FaceListEntry {
-    uint32_t head = 0;
-    int rig = 2;       // 1 Lucia, 2 Jason
-    std::string name;  // as the other mod calls it, "" unknown
-    std::string state; // "Fitted", "Fitting: 40 %", "Not fitted", ...
-    bool worn = false; // the played lead wears it now
-    bool own = false;  // the lead's own face: fitted by the normal conversion
-    bool can_start = false;
-};
-std::vector<FaceListEntry> face_sets_list();
-// Fits the styles to a face (menu): its answer becomes yes; waits when it cannot start now
-void face_sets_start(uint32_t head);
 // The face the played lead (body rig) wears: 0 its own or none known, 1 another mod's with its set done, 2 another
-// mod's whose set is not done (running, cut off or not wanted): styles have face lines only for parts fitted so far
+// mod's whose set is not done (running, cut off or fitted as needed): styles have face lines only for parts fitted so far
 int face_sets_worn_state(int rig);
 // "Drequan's face" or "this face", for messages
 std::string face_sets_worn_name();
-// The lead that wears the face of face_sets_worn_unfitted / face_sets_question ("Jason", "Lucia")
-std::string face_sets_lead_name();
-// The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
-void face_sets_answer(uint32_t head, bool fit);
 // A style reported in a shop while the played lead wears another mod's face whose set is used: its models are
 // fitted again in that set (that is the shape the player sees), by the run under way or a short run now. False: no
 // such face or no run can start now, the normal report goes on.

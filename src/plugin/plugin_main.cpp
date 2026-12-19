@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.3652";
+constexpr const char* kVersion = "1.2.2-dev.3801";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1087,11 +1087,10 @@ void pause_body_fit_after_a_crash()
 
 void configure_body_fit_and_converter()
 {
-    g_body_fit = GetPrivateProfileIntW(L"ExtendedShops", L"body_fit", -1, g_ini.c_str());
-    if (g_body_fit < 0) {
-        g_body_fit = 1;
-        WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
-    }
+    // 1.2.2 (Nico 12-19): no switch any more, the game's own model for the body is always used first; an earlier
+    // version's [ExtendedShops] body_fit goes (a crash pause still turns it off for one session)
+    g_body_fit = 1;
+    WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", nullptr, g_ini.c_str());
     if (!extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_fit) && g_image_base && g_body_fit) {
         // 1.0.34 (audit item 1): another game build; the reason is in the log line before
         g_body_fit = 0;
@@ -1291,6 +1290,20 @@ void take_over_from_copy_before()
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
 }
 
+// A new install: no ini yet, or one holding only what the Setup wrote before the game's first start (1.2.2: the
+// player's fitting choice and the game folder in [Convert])
+bool is_new_install_ini(const std::wstring& ini)
+{
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return true;
+    wchar_t names[512] = {};
+    GetPrivateProfileSectionNamesW(names, 512, ini.c_str());
+    for (const wchar_t* n = names; *n; n += wcslen(n) + 1)
+        if (_wcsicmp(n, L"Convert") != 0)
+            return false;
+    return true;
+}
+
 // The session's header in ExtendedShops.log: what a bug report needs to know first.
 void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
 {
@@ -1364,7 +1377,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
-    g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
+    g_fresh_ini = is_new_install_ini(g_ini);
     extshops::worn_styles_configure(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"),
                                     &log_styles);
     extshops::wheel_probe_configure(g_dir, &log_dev);

@@ -158,7 +158,6 @@ void log(const std::string& s)
     if (g_log)
         g_log("convert: " + s);
 }
-int ini_int(const wchar_t* key, int def) { return GetPrivateProfileIntW(L"Convert", key, def, g_ini.c_str()); }
 void ini_set(const wchar_t* key, const std::wstring& v)
 {
     WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str());
@@ -401,7 +400,7 @@ void convert_set_fit_all(bool all)
     g_fit_all = all;
     ini_set(L"fit_mode", all ? L"all" : L"as_needed");
     log(std::string("fit mode set to ") + (all ? "all" : "as needed"));
-    if (!all || g_proc || esconvert_running_elsewhere())
+    if (!all || !convert_fitting_on() || g_proc || esconvert_running_elsewhere())
         return;
     const FitStatus st = read_fit_status(g_dir);
     if (st.state != FitState::kFitted || !st.all)
@@ -416,8 +415,9 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     g_log = logf;
     g_base = image_base;
     g_game = find_game(image_base);
+    const bool fitting = read_fitting_switch(g_ini);
     for (int k = 0; k < kConvKinds; ++k) {
-        g_want[k] = ini_int((std::wstring(L"convert_") + kKindKey[k]).c_str(), 1) != 0;
+        g_want[k] = fitting;
         wchar_t b[32] = {};
         GetPrivateProfileStringW(L"Convert", (std::wstring(L"bytes_") + kKindKey[k]).c_str(), L"0", b, 32,
                                  g_ini.c_str());
@@ -476,13 +476,22 @@ uint64_t convert_bytes(int k)
     return g_have_real ? g_real_bytes[k].load() : g_bytes[k].load();
 }
 bool convert_sizes_real() { return g_have_real; }
-bool convert_kind_wanted(int k) { return k >= 0 && k < kConvKinds && g_want[k]; }
-void convert_set_kind(int k, bool on)
+bool convert_fitting_on() { return g_want[kConvHair]; }
+
+void convert_set_fitting(bool on)
 {
-    if (k < 0 || k >= kConvKinds)
+    if (convert_fitting_on() == on)
         return;
-    g_want[k] = on;
-    ini_set((std::wstring(L"convert_") + kKindKey[k]).c_str(), on ? L"1" : L"0");
+    for (bool& want : g_want)
+        want = on;
+    write_fitting_switch(g_ini, on);
+    log(std::string("fitting NPC styles switched ") + (on ? "on" : "off"));
+    if (!on) {
+        convert_delete(); // the game's own models are used again; the files stay for switching it on again
+        return;
+    }
+    if (g_fit_all && !g_proc && !esconvert_running_elsewhere())
+        convert_start(); // fit all in advance: goes on where it stopped or fits what is missing
 }
 bool convert_running() { return g_proc != nullptr; }
 
@@ -1088,7 +1097,7 @@ static void refresh_old_conversion()
     if (std::exchange(g_tell_fit_mode, false))
         notify(Notice::Action, "fit_mode",
                "NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit "
-               "NPC styles, Fit all now");
+               "NPC styles, Styles other than clothes: All in advance");
     if (g_folder_lost) {
         g_folder_lost = false;
         redone = checked = true;

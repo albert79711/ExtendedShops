@@ -26,8 +26,10 @@ int convert_count(int kind);
 int convert_body_needing_copy(uint64_t model);
 uint64_t convert_bytes(int kind);
 bool convert_sizes_real(); // counts/sizes from the last complete run (else the list and an estimate)
-bool convert_kind_wanted(int kind);
-void convert_set_kind(int kind, bool on);
+// 1.2.2 (Nico 12-19): fitting NPC styles on or off, for every kind together ([Convert] fitting). Off: nothing is
+// fitted and the game's own models are used again (the fitted files stay); on with fit mode all: the run starts.
+bool convert_fitting_on();
+void convert_set_fitting(bool on);
 bool convert_running();
 // A run of the chosen kinds with extra arguments into another folder (a face's set, fit/face_sets.cpp): the process
 // (ends with the game), nullptr when it could not start or another run is going.
