@@ -57,8 +57,8 @@ Restart needed: yes
 ### Shops
 
 - <details><summary>Optional pictures of NPC styles on their tiles (test, off by default)</summary>
-  <sub><i>Setting "Pictures of NPC styles on their tiles": the tile shows a picture of the style on your character
-  instead of the logo. The mod menu can take a whole tab's pictures. Needs the game in a window or borderless
+  <sub><i>Setting "Pictures of NPC styles on their tiles": from the next shop visit on, the tile shows a picture of the
+  style on your character instead of the logo. The mod menu can take a whole tab's pictures. Needs the game in a window or borderless
   window.</i></sub>
   </details>
 - <details><summary>Added the brows and lashes of all NPCs at the barber</summary>

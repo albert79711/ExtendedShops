@@ -39,8 +39,7 @@ enum class PictureState : uint8_t { Wanted, Loaded, Failed };
 
 struct Picture {
     PictureState state = PictureState::Wanted;
-    void* texture = nullptr;    // null after a hot reload: the copy before made it
-    bool asked_by_tile = false; // a tile was drawn with the logo while this picture was not in the store yet
+    void* texture = nullptr; // null after a hot reload: the copy before made it
 };
 
 SafeMutex g_mutex;
@@ -51,11 +50,10 @@ std::atomic<uint16_t> g_model_slot{0xFFFF};       // its number in g_models
 std::vector<uint32_t> g_models;                   // models seen, by slot (guarded by g_mutex)
 std::unordered_set<uint64_t> g_on_disk;           // keys whose PNG is in the cache (guarded)
 std::unordered_set<uint32_t> g_scanned;           // models whose folder was read (guarded)
-std::unordered_map<uint64_t, Picture> g_pictures; // keys asked for by tiles (guarded)
+std::unordered_map<uint64_t, Picture> g_pictures; // keys on disk or taken, and their state (guarded)
 std::deque<uint64_t> g_queue;                     // keys to load (guarded)
 std::atomic<uint32_t> g_taken{0}, g_disk_count{0};
 size_t g_loaded = 0; // guarded
-std::atomic<bool> g_loaded_for_tiles{false};
 
 [[gnu::format(gnu_printf, 1, 2)]] void log_line(const char* fmt, ...)
 {
@@ -101,7 +99,7 @@ uint16_t slot_of(uint32_t model)
     return static_cast<uint16_t>(g_models.size() - 1);
 }
 
-// The PNGs already in the model's folder; caller holds g_mutex.
+// The PNGs already in the model's folder, queued to be loaded ahead; caller holds g_mutex.
 void scan_model_folder(uint32_t model, uint16_t slot)
 {
     if (!g_scanned.insert(model).second)
@@ -112,8 +110,12 @@ void scan_model_folder(uint32_t model, uint16_t slot)
     if (find != INVALID_HANDLE_VALUE) {
         do {
             const uint32_t kit = static_cast<uint32_t>(wcstoul(found.cFileName, nullptr, 16));
-            if (kit && g_on_disk.insert(key_of(slot, kit)).second)
+            const uint64_t key = key_of(slot, kit);
+            if (kit && g_on_disk.insert(key).second) {
                 ++count;
+                if (g_pictures.emplace(key, Picture{}).second)
+                    g_queue.push_back(key);
+            }
         } while (FindNextFileW(find, &found));
         FindClose(find);
     }
@@ -179,16 +181,10 @@ uint64_t style_picture_for_tile(uint32_t kit)
     const auto it = g_pictures.find(key);
     if (it != g_pictures.end())
         return it->second.state == PictureState::Loaded ? key : 0;
-    if (!g_on_disk.count(key))
-        return 0;
-    Picture wanted;
-    wanted.asked_by_tile = true;
-    g_pictures.emplace(key, wanted);
-    g_queue.push_back(key);
-    return 0;
+    return 0; // a picture on disk is queued by the folder's scan and loaded once no shop menu is open
 }
 
-void style_pictures_tick(uint32_t player_model)
+void style_pictures_tick(uint32_t player_model, bool may_load)
 {
     if (!g_on.load(std::memory_order_relaxed) || !player_model)
         return;
@@ -204,6 +200,8 @@ void style_pictures_tick(uint32_t player_model)
         g_model.store(player_model);
         g_model_slot.store(slot);
     }
+    if (!may_load)
+        return;
     for (int i = 0; i < kLoadsPerTick; ++i) {
         uint64_t key = 0;
         uint32_t model = 0;
@@ -231,10 +229,7 @@ void style_pictures_tick(uint32_t player_model)
         if (!model || !mod_picture_store_ready(&log_shop_line) || !load_picture(key, model, loaded))
             loaded.state = PictureState::Failed;
         std::lock_guard<SafeMutex> g(g_mutex);
-        Picture& entry = g_pictures[key];
-        if (loaded.state == PictureState::Loaded && entry.asked_by_tile)
-            g_loaded_for_tiles.store(true);
-        entry = loaded;
+        g_pictures[key] = loaded;
         if (loaded.state == PictureState::Loaded && ++g_loaded <= 20)
             log_line("style pictures: picture of %08X is in the game's picture store (%zu this session)",
                      static_cast<uint32_t>(key), g_loaded);
@@ -273,23 +268,14 @@ bool style_picture_save(uint32_t kit, const std::vector<uint8_t>& bgra)
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_on_disk.insert(key).second)
         ++g_disk_count;
-    // Loaded at once: the tile asks again only when the menu draws it anew, and the capture redraws it once the
-    // picture is in the store (dev.2231 round: the tile kept the logo after its picture was taken).
+    // Loaded once the shop menu has closed (see style_pictures_tick); its tile shows it from the next visit on.
     g_pictures[key] = Picture{};
     g_queue.push_front(key);
     return true;
 }
 
-bool style_pictures_take_loaded_for_tiles() { return g_loaded_for_tiles.exchange(false); }
-
 uint32_t style_pictures_taken() { return g_taken.load(); }
 uint32_t style_pictures_on_disk() { return g_disk_count.load(); }
-
-bool style_picture_ready(uint32_t kit)
-{
-    const uint16_t slot = g_model_slot.load(std::memory_order_relaxed);
-    return slot != 0xFFFF && style_picture_loaded(key_of(slot, kit));
-}
 
 bool style_picture_loaded(uint64_t key)
 {

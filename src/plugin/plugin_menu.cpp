@@ -167,7 +167,8 @@ const GuiSwitch kGuiSwitches[] = {
      true},
     {"pictures", &extshops::RuleSettings::style_pictures, "Pictures of NPC styles on their tiles (test)",
      "On: when a shop shows an NPC style on your character, the mod takes a picture of it and shows it on the "
-     "style's tile from then on, instead of the logo. Needs the game in a window or borderless window.",
+     "style's tile from the next shop visit on, instead of the logo. Needs the game in a window or borderless "
+     "window.",
      false},
 };
 

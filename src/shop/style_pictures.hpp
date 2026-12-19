@@ -31,19 +31,17 @@ bool style_pictures_on();
 inline bool is_style_picture_key(uint64_t key) { return (key >> 48) == 0xE57Eu; }
 
 // Menu thread (a tile is bound): the picture key of the style's tile for the played character when its picture is
-// in the texture store, else 0 (the tile keeps the logo) and the picture is loaded soon if it is on disk.
+// in the texture store, else 0 (the tile keeps the logo).
 uint64_t style_picture_for_tile(uint32_t kit);
-// Script thread, every tick: the played character's model, and a few pictures put into the texture store.
-void style_pictures_tick(uint32_t player_model);
-// Script thread: whether pictures that tiles asked for came into the store since the last call. Those tiles were
-// drawn with the logo while their picture loaded, and the menu draws a tile only when it comes into view.
-bool style_pictures_take_loaded_for_tiles();
+// Script thread, every tick: the played character's model, and a few pictures put into the texture store, only while
+// `may_load` (no shop menu open, no loading screen). All pictures of the character on disk are loaded ahead, a
+// picture taken in a shop after its menu closed: textures made while a shop menu drew its tiles went with crashes
+// of the game on the next shop visits (12-19, three sessions).
+void style_pictures_tick(uint32_t player_model, bool may_load);
 // Whether a picture of this style for the played character is on disk.
 bool style_picture_exists(uint32_t kit);
 // Script thread: keeps a taken picture (rows of blue, green, red, alpha, kStylePictureSide square) and loads it.
 bool style_picture_save(uint32_t kit, const std::vector<uint8_t>& bgra);
-// Whether the picture of this style for the played character is in the texture store (its tile can show it).
-bool style_picture_ready(uint32_t kit);
 // Pictures taken in this session and how many are on disk for the played character (menu line and log).
 uint32_t style_pictures_taken();
 uint32_t style_pictures_on_disk();
