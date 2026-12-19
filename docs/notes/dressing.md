@@ -233,6 +233,13 @@ before that build.
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
 - The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
   visit (dev.2235 to dev.2311).
+- A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
+  has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
+  controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). Each time the
+  game draws a new look on that ped it sets them back to the model's own: written once 250 ms after each dressing,
+  Jason's body showed for a moment at every tile (tattoo studio as Cal, dev.3933). So for 1.5 s after each dressing
+  the character's controls and the ped's own four height places are written every tick (the stance places stay the
+  lead's; `play_as_shop_ped_tick`, log line "written to the shop's ped" once per ped).
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
