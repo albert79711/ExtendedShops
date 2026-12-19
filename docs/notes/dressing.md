@@ -197,6 +197,16 @@ before that build.
   `+0x6C` and `+0x7C`, which it never writes. Writing all four once holds (four teleports, 150 s, rounds 12 to 14).
   The model data's factor (ped `+0x20` -> `+0x1CC`) is not what a ped's height comes from. At twice the height the
   lead sinks into the ground to the knees: only factors of real characters are used.
+- Stance (2026-12-19): the ped's origin stands 1 m times the lead's own factor above the ground (1.027 m for
+  Jason) in every stance, whatever the four fields hold, so a smaller factor lets the lead float on tiptoe (Cal 0.945:
+  feet 0.170 m above the ground against 0.100) and a bigger one sinks in. Not what sets it: putting the lead down in
+  place; scaling any float of the ped's own 0x100 bytes (the next 0x100 are another entity's) and of the blocks one and
+  two pointers away; the model data's factor (ped `+0x20` -> `+0x1CC`), not even over a save load. Two copies of the
+  lead's own factor three pointers away, ped `+0x38` -> `+0x8` -> `+0x158` -> `+0x298` and `+0x20` -> `+0x358`, brought
+  Cal's feet down to 0.097 and 0.091 m while written (dev.3443, found by a walk for 1.027); play as writes them with
+  the factor. The game takes them up at the lead's first step: as Cal the feet then stand 0.086 m and the origin
+  0.945 m above the ground (dev.3445). Writing many places three pointers away and putting them back crashed the game (blocks freed and used
+  again): only these two, looked up anew at each write and only while they hold a height factor.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes

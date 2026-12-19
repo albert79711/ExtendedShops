@@ -346,6 +346,38 @@ std::vector<float*> size_places(EntityHandle ped)
     return places;
 }
 
+// Two copies of the lead's own height factor behind the block the game sets the height from (ped +0x38 -> +0x8 ->
+// +0x158 -> +0x298 and +0x20 -> +0x358). The ped's origin stays 1 m times the lead's own factor above the ground
+// whatever the four places above hold, so a smaller character floated on tiptoe (Cal: feet 0.170 m above the ground,
+// Jason's 0.100) and a bigger one sank in. With these two at Cal's factor the feet came down to 0.097 and 0.091 m
+// (ground probe, CNF 2026-12-19, dev.3443); the model data's factor and 3401 floats nearer the ped moved nothing.
+// The way is looked up anew at every write and each value must be a height factor: the blocks are not the ped's.
+std::vector<float*> stance_places(EntityHandle ped)
+{
+    std::vector<float*> places;
+    const uint8_t* object = game_ped_object(ped);
+    const auto follow = [](const uint8_t* from, uint32_t at) -> const uint8_t* {
+        const uint8_t* to = nullptr;
+        if (!from || !readable(from + at, 8))
+            return nullptr;
+        std::memcpy(&to, from + at, sizeof to);
+        const auto v = reinterpret_cast<uintptr_t>(to);
+        return v > 0x10000 && v < 0x7FFFFFFF0000ull && (v & 7) == 0 ? to : nullptr;
+    };
+    const uint8_t* shared = follow(follow(object, 0x38), 0x8);
+    const std::pair<uint32_t, uint32_t> ways[] = {{0x158, 0x298}, {0x20, 0x358}};
+    for (const auto& [pointer, at] : ways) {
+        const uint8_t* block = follow(shared, pointer);
+        float v = 0.0f;
+        if (!block || !readable(block + at, 4, true))
+            continue;
+        std::memcpy(&v, block + at, 4);
+        if (v > 0.5f && v < 2.0f)
+            places.push_back(reinterpret_cast<float*>(const_cast<uint8_t*>(block + at)));
+    }
+    return places;
+}
+
 bool read_size(EntityHandle ped, float& size)
 {
     const std::vector<float*> places = size_places(ped);
@@ -360,7 +392,11 @@ void write_size(EntityHandle ped, float size)
     size_t written = 0;
     for (float* at : size_places(ped))
         written += write_game_memory(at, &size, 4) ? 1 : 0;
-    log("play as: height factor %.3f written to %zu places of the lead", size + 1.0f, written);
+    const float factor = 1.0f + size;
+    size_t stance = 0;
+    for (float* at : stance_places(ped))
+        stance += write_game_memory(at, &factor, 4) ? 1 : 0;
+    log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
 }
 
 // The lead's own controls, and every control only the character set back at nothing: a body of the character has
