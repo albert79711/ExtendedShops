@@ -40,9 +40,10 @@ With `developer=1` the row's elements are also written raw (all 0x60 bytes each,
 before the game reads the tree, in parts that can be tried one by one (add them up): `1` turns the row's sideways
 scrolling off, `2` gives the panel the wrap panel's type, `4` gives its parameters the wrap parameters' type, `7` does
 all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
-`NOT changed` for a part that was not found). The names point at copies on the process heap that are never freed (the
-menu source stays loaded and is read again at each visit, also after a hot reload); the game's shared strings are
-never written. Once changed, the row keeps the change until the game restarts, also with `tile_grid_test=0`.
+`NOT changed` for a part that was not found). Every change is written into the game's own buffers (a shorter text over the old one; the
+yes/no leaf's attribute in the old text's buffer): the game frees the menu source's strings itself, and a copy on the
+mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it freed it. Shared strings are never
+written. Once changed, the row keeps the change until the game restarts, also with `tile_grid_test=0`.
 The menu is read at every shop visit, so the switch takes effect at the next visit.
 
 **Crash of 1.2.2-dev.2261 and the fix:** the first test only changed the panel and stopped the game (breakpoint

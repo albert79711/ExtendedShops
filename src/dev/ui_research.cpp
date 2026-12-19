@@ -856,9 +856,8 @@ void shop_layout_research(void* element)
 // (rage__fwuiScrollViewer, hScrollBarVisibility) > SP_List (rage__fwuiVirtualizingStackPanel, StackPanelParams
 // orientation horizontal, bound to shop_controller_menu.ItemSource). The game's own full-list view uses the same items
 // in a rage__fwuiVirtualizingWrapPanel (WrapPanelParams) inside a ScrollViewer with vScrollBarVisibility. With
-// developer=1 the row's elements are written raw (numbers are not text leaves); with [Developer] tile_grid_test=1 the
-// row's panel and its parameters are pointed at the wrap panel's type names and the scroll bar at the vertical one,
-// before the game reads the tree. The names are the mod's own strings (shared game strings are never written).
+// developer=1 the row's elements are written raw (numbers are not text leaves); [Developer] tile_grid_test changes
+// the row's scrolling, panel type and parameter type before the game reads the tree, in the game's own buffers.
 namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
@@ -879,15 +878,16 @@ constexpr uint32_t kNoSideScrollHash = 0x454894AEu; // joaat, case kept, as at +
 constexpr uint8_t kBoolValue = 3;                   // kind of a yes/no attribute (the game's full-list grid)
 constexpr uint8_t kNumberValue = 2;                 // kind of a decimal number (maxWidth)
 
-// The menu's source stays loaded between shop visits and is read again at each one, so a name put into it must
-// outlive this copy of the mod (hot reload): a copy on the process heap that is never freed.
-const char* lasting(const char* text)
+// The game frees the strings of its menu source itself, so the mod never puts memory of its own into the tree
+// (the mod's copy of "rage__WrapPanelParams" was handed to the game's free: dev.3163 crash). A text is changed in
+// the game's own buffer, which works only when the new text is not longer than the old one.
+bool overwrite_text(const void* buffer, const std::string& old, const char* text)
 {
     const size_t n = std::strlen(text) + 1;
-    auto* copy = static_cast<char*>(HeapAlloc(GetProcessHeap(), 0, n));
-    if (copy)
-        std::memcpy(copy, text, n);
-    return copy;
+    if (!buffer || n > old.size() + 1)
+        return false;
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(buffer), text, n, &done) && done == n;
 }
 
 // The child Item of `list` (a "Children" element) whose own Name leaf is `name`.
@@ -916,7 +916,7 @@ const void* child_called(const void* element, const char* name)
     return nullptr;
 }
 
-// Points the text value of the `type` attribute of `element` at `text` when it reads `old`.
+// Changes the text value of the `type` attribute of `element` to `text` when it reads `old` (in its own buffer).
 bool retype(const void* element, const char* old, const char* text)
 {
     uint8_t e[kElementBytes];
@@ -933,45 +933,45 @@ bool retype(const void* element, const char* old, const char* text)
             return true; // changed at an earlier visit
         if (now != old)
             continue;
-        const char* const lasting_text = lasting(text);
-        if (!lasting_text)
-            return false;
-        const uint64_t value = reinterpret_cast<uintptr_t>(lasting_text);
-        SIZE_T done = 0;
-        return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attrs + i) + 8, &value, sizeof value,
-                                  &done) &&
-               done == sizeof value;
+        return overwrite_text(reinterpret_cast<const void*>(a.value), now, text);
     }
     return false;
 }
 
 // dev.2261 crash: the row's scroll viewer scrolls sideways (scrollHorizontally is left out, so it is on), and a
-// wrap panel that wraps sideways inside it has no width to wrap at. The game's own grid says scrollHorizontally=0.
-// The row's only scroll parameter (hScrollBarVisibility, a text leaf) becomes that yes/no leaf: name, name hash,
-// flags and one attribute `value` of kind 3, laid out as the game's own grid has it.
-// value_name is the game's own `value` string of another leaf: the game's leaves all point at one copy of it.
+// wrap panel that wraps sideways inside it may have no width to wrap at. The game's own grid says
+// scrollHorizontally=0. The row's only scroll parameter (hScrollBarVisibility, a text leaf) becomes that yes/no leaf,
+// laid out as the game's grid has it, in the game's own memory only: the name is written over the old name, and the
+// old text's buffer (SCROLLBAR_VISIBILITY_AUTO, 26 bytes or more) holds the one 24-byte attribute `value` of kind 3,
+// so the game frees it once as the attribute array. value_name is the game's shared `value` string of another leaf.
 bool make_no_side_scroll_leaf(const void* element, const char* value_name)
 {
     uint8_t e[kElementBytes];
-    if (!element || !value_name || !rd(element, e, sizeof e))
+    if (!element || !value_name || !rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & kTextNode) ||
+        read<uint16_t>(e, kAttributeCount) != 0)
         return false;
-    const char* const name = lasting(kNoSideScroll);
-    auto* const attribute = static_cast<Attribute*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(Attribute)));
-    if (!name || !attribute)
+    const auto* const name = read<const char*>(e, 0x00);
+    const auto* const text = read<const char*>(e, kChildArray);
+    const std::string old_name = safe_text(name), old_text = safe_text(text);
+    if (old_name != "hScrollBarVisibility" || old_text.size() + 1 < sizeof(Attribute) ||
+        !overwrite_text(name, old_name, kNoSideScroll))
         return false;
-    attribute->name = value_name;
-    attribute->value = 0;
-    attribute->kind = kBoolValue;
+    Attribute attribute{};
+    attribute.name = value_name;
+    attribute.value = 0;
+    attribute.kind = kBoolValue;
+    SIZE_T done = 0;
+    if (!WriteProcessMemory(GetCurrentProcess(), const_cast<char*>(text), &attribute, sizeof attribute, &done) ||
+        done != sizeof attribute)
+        return false;
     const auto put = [&e](size_t at, uint64_t v) { std::memcpy(e + at, &v, sizeof v); };
-    put(0x00, reinterpret_cast<uintptr_t>(name));
-    put(0x08, reinterpret_cast<uintptr_t>(attribute));
+    put(0x08, reinterpret_cast<uintptr_t>(text));
     put(0x10, 0x0000000000040001ull); // one attribute
     put(0x18, 0x0000000000000001ull); // no text leaf any more
     const uint32_t hash = kNoSideScrollHash;
     std::memcpy(e + 0x20, &hash, sizeof hash);
     put(0x50, 0);
     put(0x58, 0);
-    SIZE_T done = 0;
     return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(element), e, sizeof e, &done) && done == sizeof e;
 }
 
