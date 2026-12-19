@@ -1419,7 +1419,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
     extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);
     extshops::set_npc_style_prices(s.prices, s.price_range);
-    configure_style_pictures(s);
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
@@ -1465,7 +1464,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) !=
                                         0);
     extshops::mod_picture_fill(
-        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 100, g_ini.c_str())));
     g_outfit_keep_seconds =
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));

@@ -913,6 +913,15 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     span->count = static_cast<uint32_t>(m.list.size());
 }
 
+// The list as the menu gets it: the places of the mod's items for the numbers on their tiles.
+void note_list_places(NativeCallContext* c)
+{
+    const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
+    if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
+        return;
+    note_tile_places(span->entries, span->count, sizeof(SetEntry));
+}
+
 } // namespace
 
 void detour_set_entries(NativeCallContext* c)
@@ -922,11 +931,13 @@ void detour_set_entries(NativeCallContext* c)
     const HookTimer entries_timer(Timed::ItemListsEntries);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     answer_set_entries(c);
-    if (c->arg_count < 2 || !c->result || !g_rules->settings().enabled || g_rules->settings().all_styles_everywhere)
+    if (c->arg_count < 2 || !c->result)
         return;
     const uint32_t type = arg_u32(c, 0);
-    if (std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
+    if (g_rules->settings().enabled && !g_rules->settings().all_styles_everywhere &&
+        std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
         spread_over_shops(c, type, arg_u32(c, 1));
+    note_list_places(c);
 }
 
 } // namespace extshops::shop_hooks

@@ -8,7 +8,6 @@
 // slots and the logo's own answers.
 #include "shop/native_hooks_internal.hpp"
 #include "game/game_call_mark.hpp"
-#include "shop/style_pictures.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -233,14 +232,6 @@ bool g_logo_own_entry = true;
 
 std::atomic<unsigned> g_own_answers[3] = {};
 
-// The logo's key while it is in the store, or the key of a style picture that is (shop/style_pictures.hpp).
-bool is_own_picture(uint64_t key)
-{
-    if (key == kModPictureKey)
-        return mod_picture_key() != 0;
-    return is_style_picture_key(key) && style_picture_loaded(key);
-}
-
 void note_own_answer(int which)
 {
     static const char* const kWhat[] = {"picture reference set to found", "loaded test answered yes",
@@ -261,8 +252,7 @@ void detour_picture_ref(void* reference)
 {
     const GameCallMark mark("shop hook", "detour_picture_ref");
     auto* const r = static_cast<uint8_t*>(reference);
-    const uint64_t key = r ? *reinterpret_cast<const uint64_t*>(r + 0x18) : 0;
-    if (g_logo_own_entry && r && is_own_picture(key)) {
+    if (g_logo_own_entry && r && mod_picture_key() && *reinterpret_cast<const uint64_t*>(r + 0x18) == kModPictureKey) {
         // What the game does for a picture it found (0x19699B0 with state 1): new state, then the reference's
         // second virtual function hears of the change.
         *reinterpret_cast<uint32_t*>(r + 0x10) = 1;
@@ -286,8 +276,8 @@ HolderLoadedFn g_orig_holder_loaded = nullptr;
 bool detour_holder_loaded(void* holder)
 {
     const GameCallMark mark("shop hook", "detour_holder_loaded");
-    if (g_logo_own_entry && holder &&
-        is_own_picture(*reinterpret_cast<const uint64_t*>(static_cast<uint8_t*>(holder) + 8))) {
+    if (g_logo_own_entry && holder && mod_picture_key() &&
+        *reinterpret_cast<const uint64_t*>(static_cast<uint8_t*>(holder) + 8) == kModPictureKey) {
         note_own_answer(1);
         return true;
     }
@@ -305,10 +295,9 @@ PictureSizeFn g_orig_picture_size = nullptr;
 void detour_picture_size(float* size, uint64_t key)
 {
     const GameCallMark mark("shop hook", "detour_picture_size");
-    if (g_logo_own_entry && size && is_own_picture(key)) {
-        uint32_t w = kStylePictureSide, h = kStylePictureSide;
-        if (key == kModPictureKey)
-            mod_picture_size(w, h);
+    if (g_logo_own_entry && size && key == kModPictureKey && mod_picture_key()) {
+        uint32_t w = 0, h = 0;
+        mod_picture_size(w, h);
         size[0] = static_cast<float>(w ? w : 256);
         size[1] = static_cast<float>(h ? h : 256);
         note_own_answer(2);
@@ -352,8 +341,6 @@ void* detour_asset_entry(uint64_t key)
 {
     const GameCallMark mark("shop hook", "detour_asset_entry");
     const HookTimer timer(Timed::Pictures);
-    if (is_style_picture_key(key) && g_logo_own_entry && style_picture_loaded(key))
-        return nullptr; // like the logo: no entry in the game's asset list, the own answers below
     if (key != kModPictureKey || !mod_picture_key()) {
         void* const entry = g_orig_asset_entry(key);
         pause_icon_research(key, entry);
@@ -450,11 +437,6 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
                          : "dev: logo asked for at the picture lookup, NO answer (store lookup or wrap failed)");
         return answer;
     }
-    if (is_style_picture_key(key) && g_logo_own_entry) {
-        void* const answer = style_picture_asset(key, context, data, place);
-        if (answer)
-            return answer;
-    }
     void* result = g_orig_asset_lookup(context, data, key, place);
     if (!developer())
         return result;
@@ -481,7 +463,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 void hook_logo_pictures(uintptr_t image_base, StyleRules& rules, HookReport& r)
 {
     // The logo: both or none (a tile must not be promised a picture that cannot be answered).
-    if (rules.settings().logo || rules.settings().style_pictures || developer()) {
+    if (rules.settings().logo || developer()) {
         const bool logo = hook_code(image_base, kAssetEntryRva, kAssetEntryCode, sizeof kAssetEntryCode,
                                     &detour_asset_entry, &g_orig_asset_entry, "picture asset list", r.details) &&
                           hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,

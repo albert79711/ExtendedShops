@@ -224,7 +224,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 const HookTimer tile_timer(Timed::MenuBindingTile);
                 const int tile =
                     mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
-                                      size, mod_picture_key());
+                                      size, mod_picture_key(), g_rules && g_rules->settings().tile_numbers);
                 static std::atomic<int> lines{0};
                 if (tile && lines.fetch_add(1) < 12)
                     g_log(tile == 1   ? "remove tile: logo set as its picture"
