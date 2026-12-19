@@ -22,6 +22,22 @@ RECT game_client_area();
 // blue, green, red, alpha (alpha 255), top row first. Any thread; a few milliseconds for a few hundred pixels square.
 bool grab_screen_area(const RECT& area, std::vector<uint8_t>& bgra);
 
+// While it lives, this thread's window sizes and screen reads are in the screen's own pixels, not scaled by the
+// Windows display scale; for a picture of the window cut out by where the game projects a point (0..1 each way).
+class ScreenPixelScope {
+public:
+    ScreenPixelScope();
+    ~ScreenPixelScope();
+    ScreenPixelScope(const ScreenPixelScope&) = delete;
+    ScreenPixelScope& operator=(const ScreenPixelScope&) = delete;
+
+private:
+    void* before_ = nullptr;
+};
+
+// The game window's dots per inch (96 = 100 % display scale; 0 when Windows cannot say).
+unsigned game_window_dpi();
+
 // A key the mod presses for the player (the tile hops). The game samples keys per frame, so the key is held and
 // released 40 ms later: call release_tick() every tick. Nothing is pressed while another program is in front.
 class SentKey {

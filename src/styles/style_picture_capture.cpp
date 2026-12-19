@@ -100,6 +100,9 @@ int32_t bone_index(const vise::Host& host, EntityHandle ped, const Bone& bone)
 // Where the style was or was not placed, for the log line of a picture not taken.
 struct Placing {
     const char* failed = "";
+    const char* by = "";        // which projection placed it
+    float x = -1.0f, y = -1.0f; // the style's middle on the window, 0..1 each way
+    long width = 0, height = 0; // the window's client area in screen pixels
 };
 
 bool bone_at(const vise::Host& host, EntityHandle ped, const Bone& bone, vise::Vec3& out, Placing& p)
@@ -199,10 +202,14 @@ bool on_screen_by_camera(const vise::Host& host, const vise::Vec3& at, float asp
 
 bool on_screen(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y, Placing& p)
 {
-    if (on_screen_by_game(host, at, x, y))
+    if (on_screen_by_game(host, at, x, y)) {
+        p.by = "game";
         return true;
-    if (on_screen_by_camera(host, at, aspect, x, y))
+    }
+    if (on_screen_by_camera(host, at, aspect, x, y)) {
+        p.by = "camera";
         return true;
+    }
     p.failed = "the style's place could not be put on the screen";
     return false;
 }
@@ -214,6 +221,8 @@ bool picture_area(const vise::Host& host, EntityHandle ped, Framing framing, REC
 {
     const RECT window = game_client_area();
     const long width = window.right - window.left, height = window.bottom - window.top;
+    p.width = width;
+    p.height = height;
     if (width <= 0 || height <= 0)
         return false;
     long cx = window.left + width / 2, cy = window.top + height / 2, half = height * 3 / 10;
@@ -224,6 +233,8 @@ bool picture_area(const vise::Host& host, EntityHandle ped, Framing framing, REC
         if (!style_spot(host, ped, framing, middle, metres, p) || !on_screen(host, middle, aspect, x, y, p) ||
             !on_screen(host, {middle.x, middle.y, middle.z + metres}, aspect, top_x, top_y, p))
             return false;
+        p.x = x;
+        p.y = y;
         half = std::lround(std::fabs(y - top_y) * height);
         if (half < 32) {
             p.failed = "the style is too small on the screen";
@@ -325,6 +336,7 @@ void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
     const Framing framing = framing_of(tile);
     RECT area{};
     Placing placing;
+    const ScreenPixelScope screen_pixels; // the window's size and the screen read in the same pixels (display scale)
     if (!picture_area(host, ped, framing, area, placing)) {
         static int lines = 0;
         if (lines++ < 30)
@@ -353,8 +365,10 @@ void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
     if (!style_picture_save(tile, scale_square(pixels, side, kStylePictureSide)))
         return;
     g_redraw = {tile, GetTickCount64()};
-    log_pictures("style pictures: picture of %08X taken (%ld x %ld pixels %s), %u this session", tile,
-                 area.right - area.left, area.bottom - area.top, how, style_pictures_taken());
+    log_pictures("style pictures: picture of %08X taken (%ld x %ld pixels %s; placed by %s at %.3f, %.3f of a "
+                 "%ld x %ld window, %u dpi), %u this session",
+                 tile, area.right - area.left, area.bottom - area.top, how, *placing.by ? placing.by : "-", placing.x,
+                 placing.y, placing.width, placing.height, game_window_dpi(), style_pictures_taken());
 }
 
 // ---- the walk through a tab -----------------------------------------------------------------------------------
@@ -444,19 +458,23 @@ void walk_tick(uint32_t tile, bool tile_waits, uint64_t now)
     send_walk_key(VK_RIGHT, now);
 }
 
-// The walk moves on anyway, and a tile the player left is drawn anew when it comes back into view.
-void redraw_when_loaded(uint32_t tile, uint64_t now)
+// One tile hop once the picture is in the store, whichever tile has the focus then: the hop redraws the row the
+// tile is in (dev.2311 round: no redraw came while the tile kept its focus, so it does not wait for the focus).
+void redraw_when_loaded(uint64_t now)
 {
     if (!g_redraw.tile)
         return;
-    if (g_walk.running || tile != g_redraw.tile || now - g_redraw.since_ms > kRedrawGiveUpMs) {
+    const uint32_t tile = g_redraw.tile;
+    if (g_walk.running || now - g_redraw.since_ms > kRedrawGiveUpMs) {
+        log_pictures("style pictures: tile %08X not drawn anew (%s)", tile,
+                     g_walk.running ? "the walk goes on"
+                                    : "its picture was not in the store, or another hop ran, for 5 s");
         g_redraw = {};
         return;
     }
-    if (!style_picture_ready(tile))
-        return;
+    if (!style_picture_ready(tile) || !menu_rehop(true))
+        return; // another hop still runs: tried again at the next poll
     g_redraw = {};
-    menu_rehop(true);
     log_pictures("style pictures: tile %08X drawn anew with its picture", tile);
 }
 
@@ -503,7 +521,7 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
         say_why_not_taken(tile, why, now);
     }
     walk_tick(tile, wait && !g_focus.done, now);
-    redraw_when_loaded(tile, now);
+    redraw_when_loaded(now);
 }
 
 } // namespace extshops

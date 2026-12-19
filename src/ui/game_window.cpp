@@ -41,12 +41,49 @@ void key_event(WORD vk, bool up)
     SendInput(1, &in, sizeof(INPUT));
 }
 
-} // namespace
-
-RECT game_client_area()
+HWND game_window()
 {
     std::pair<HWND, long> game{nullptr, 0};
     EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    return game.first;
+}
+
+// Looked up by name: both came with Windows 10 1607, and MinGW's headers hide them behind the Windows version.
+template <class Fn>
+Fn user32_function(const char* name)
+{
+    return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), name)));
+}
+
+} // namespace
+
+ScreenPixelScope::ScreenPixelScope()
+{
+    using SetContext = void*(WINAPI*)(void*);
+    static const auto set = user32_function<SetContext>("SetThreadDpiAwarenessContext");
+    if (set)
+        before_ = set(reinterpret_cast<void*>(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+}
+
+ScreenPixelScope::~ScreenPixelScope()
+{
+    using SetContext = void*(WINAPI*)(void*);
+    static const auto set = user32_function<SetContext>("SetThreadDpiAwarenessContext");
+    if (set && before_)
+        set(before_);
+}
+
+unsigned game_window_dpi()
+{
+    using GetDpi = UINT(WINAPI*)(HWND);
+    static const auto get = user32_function<GetDpi>("GetDpiForWindow");
+    const HWND window = game_window();
+    return get && window ? get(window) : 0;
+}
+
+RECT game_client_area()
+{
+    std::pair<HWND, long> game{game_window(), 0};
     RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
     if (game.first) {
         GetClientRect(game.first, &area);

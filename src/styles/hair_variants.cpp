@@ -251,13 +251,14 @@ namespace {
 int g_rehop = 0;
 uint64_t g_rehop_at = 0;
 } // namespace
-void menu_rehop(bool menu_known_open)
+bool menu_rehop(bool menu_known_open)
 {
     if (g_rehop || g_hop.stage || !(menu_known_open || shop_menu_open()))
-        return;
+        return false;
     g_rehop = 1;
     g_rehop_at = GetTickCount64();
     g_sent_key.send(VK_RIGHT);
+    return true;
 }
 
 void hair_variants_tick(const vise::Host&)
