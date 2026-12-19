@@ -105,9 +105,14 @@ when the work touches one of them.
   belongs in the commit, not in the comment.
 
 ## Versions, changelog, docs (short; full rules in docs/maintaining.md)
-- `kVersion` between releases is `X.Y.Z-dev.N`; every change that ships raises N by one (docs, CI, tools only: no).
-  Merge the newest `main` first; numbers only go up (SemVer order, `game/semver.hpp`). Releases only when the
-  maintainer says so.
+- Branches: work goes into `dev`, `main` holds only what was tested. Start from `origin/dev`; pull requests target
+  `dev` and are merged once `./build.sh`, `tests/run.sh` and `tools/format.sh` pass locally, without waiting for the
+  CI (it runs only on pull requests to `main`). `tools/promote_dev.sh` opens the one pull request `dev` -> `main`;
+  after it merges, `tools/promote_dev.sh sync` brings `main` back into `dev`. Releases are made from `main` only.
+- `kVersion` between releases is `X.Y.Z-dev.N`. A pull request into `dev` leaves it alone; the build that bundles
+  `dev` for a test round raises N by one (one number per bundle; docs, CI, tools only: no). Merge the newest `dev`
+  first; on a `kVersion` conflict keep the higher number; numbers only go up (SemVer order, `game/semver.hpp`).
+  Releases only when the maintainer says so.
 - What a player notices: an entry of a few words under `## [Unreleased]` in `docs/CHANGELOG.md`, an explanation
   folded under it where needed; related entries grouped, duplicates merged (patch-notes form, see maintaining.md). A new setting, log code, area or file
   the mod writes: its line in the guide, `docs/logging.md` or

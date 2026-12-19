@@ -15,9 +15,17 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - Order is SemVer's (`game/semver.hpp`, shared by the mod and the Setup, tested in `tests/tests.cpp`): 1.0.50 <
   1.1.0-dev.51 < 1.1.0 < 1.1.1-dev.52 < 1.1.1. The update check and the auto-update never offer a test build; the
   release workflow only takes `X.Y.Z` that equals `kVersion` and is higher than every earlier release tag.
-- Several branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one
+- Branches: `dev` is where work lands, `main` holds only tested states and is what releases are built from. Pull
+  requests target `dev`; they are merged once the local build, tests and format check pass, without waiting for the
+  CI, which runs on pull requests to `main` only (and on pushes to `main` and tags). A pull request into `dev` does not
+  touch `kVersion`: the build that bundles `dev` for a test round raises N by one, in one commit on `dev`. When a
+  state of `dev` is tested, `tools/promote_dev.sh` opens one pull request `dev` -> `main` (merged with a merge commit,
+  not squashed, so `dev` and `main` keep one history); after it merges, `tools/promote_dev.sh sync` merges `main`
+  back into `dev` (needed after a release PR or a direct fix on `main`). A pull request from outside may target
+  `main`; it is merged into `dev` first like any other.
+- Several branches run at once: merge the newest `dev` first, numbers only go up, and a build is never put over one
   with a higher number (compare by that order, not as text). On a `kVersion` merge conflict keep one line with the
-  new, higher build number.
+  higher build number and change nothing else in that file.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, written like game patch notes
   (Nico 2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
   `### Updates and Setup` (a new area only when none fits), then `### Bug Fixes` with bold area bullets and the fixes
@@ -35,7 +43,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.
   At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
   the release notes are that section.
-- A release is made only when the maintainer says so: a PR sets `kVersion` to the release number (`1.1.0-dev.N` ->
+- A release is made only when the maintainer says so, from `main` after `dev` was promoted: a PR into `main` sets `kVersion` to the release number (`1.1.0-dev.N` ->
   `1.1.0`, or a higher MINOR/MAJOR the maintainer picks) and turns `[Unreleased]` into its section, then `release.yml` (manual, a
   draft by default), the maintainer publishes it, `virustotal.yml` adds the scan results to the notes on the tag. The
   next shipped change sets `kVersion` to `X.Y.(Z+1)-dev.N+1`.

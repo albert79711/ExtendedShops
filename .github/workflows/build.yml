@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # Work lands on dev without waiting for this; it checks what goes to main.
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
