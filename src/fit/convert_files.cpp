@@ -100,6 +100,8 @@ bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
     p.current = n >= 5 && strcmp(c, "-") != 0 ? c : "";
     if (n < 7)
         p.work_done = p.work_total = 0;
+    if (p.done > p.total)
+        p.done = p.total;
     return n >= 4;
 }
 
@@ -198,6 +200,20 @@ double TimeLeft::seconds_left() const
         return -1.0;
     const double per_second = (b.done - a.done) / span;
     return (total_ - b.done) / per_second;
+}
+
+bool StallWatch::stood_still(double now, bool have, const ConvertProgress& p)
+{
+    // what moves while a run works: parts done, bytes written, state, the part under way, work done
+    const std::string line = have ? std::to_string(p.done) + " " + std::to_string(p.bytes) + " " + p.state + " " +
+                                        p.current + " " + std::to_string(p.work_done)
+                                  : std::string("-");
+    if (line != last_ || last_.empty()) {
+        last_ = line;
+        since_ = now;
+        return false;
+    }
+    return now - since_ >= kStallSeconds;
 }
 
 std::wstring time_left_text(double seconds)

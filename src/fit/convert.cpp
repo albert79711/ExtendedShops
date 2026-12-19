@@ -53,12 +53,10 @@ double g_poll = 0.0, g_since_start = 0.0;
 bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
-// 1.2.2 (Nico: guard against a hanging converter): the progress line of the run under way, when it last changed and
-// how often a run was restarted this session because it stood still
-std::string g_last_progress;
-double g_progress_since = 0.0;
+// 1.2.2 (Nico: guard against a hanging converter): whether the run under way stands still, and how often a run was
+// restarted this session because it did
+StallWatch g_stall;
 int g_hang_restarts = 0;
-constexpr double kHangSeconds = 15.0 * 60.0;
 TimeLeft g_time_left; // of the run under way, for its progress message
 constexpr const char* kProgressKey = "convert_progress";
 HANDLE g_game_mutex = nullptr;         // kGameMutex: the converter window sees that the game runs
@@ -481,7 +479,7 @@ void convert_start(bool fresh)
     // Models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
-    g_last_progress.clear();
+    g_stall.clear();
     g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
@@ -726,7 +724,7 @@ static void start_priority_run()
         return;
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
-    g_last_progress.clear();
+    g_stall.clear();
     g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
@@ -966,21 +964,17 @@ static void show_progress(bool have, const ConvertProgress& p)
 // 1.2.2 (Nico: guard against a hanging converter): a run whose progress line has not changed for 15 minutes is
 // ended and started again (it goes on where it stopped); after the second time this session it stays off with a word.
 // Returns true when the run was ended.
-static bool restart_stuck_run(const std::string& progress)
+static bool restart_stuck_run(bool have, const ConvertProgress& p)
 {
-    if (progress != g_last_progress || g_last_progress.empty()) {
-        g_last_progress = progress;
-        g_progress_since = g_since_start;
-        return false;
-    }
-    if (g_since_start - g_progress_since < kHangSeconds)
+    if (!g_stall.stood_still(g_since_start, have, p))
         return false;
     const bool short_run = g_only;
     stop_conversion();
     g_only = false;
-    g_last_progress.clear();
+    g_stall.clear();
     log_warn(LogArea::Convert, "CONV-W04", "esconvert stood still and was ended",
-             {{"minutes", std::to_string(int(kHangSeconds / 60.0))}, {"at", progress}});
+             {{"minutes", std::to_string(int(kStallSeconds / 60.0))},
+              {"at", std::to_string(p.done) + " of " + std::to_string(p.total) + " " + p.current}});
     if (++g_hang_restarts > 2) {
         notify(Notice::Problem, "convert", "Fitting styles stood still and was stopped (see the log)");
         return true;
@@ -1074,11 +1068,9 @@ void convert_tick(double dt)
     ConvertProgress p;
     const bool have = read_convert_progress(g_dir, p);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
-    if (!ended && restart_stuck_run(have ? std::to_string(p.done) + " " + std::to_string(p.bytes) + " " + p.state +
-                                               " " + p.current
-                                         : std::string()))
+    if (!ended && restart_stuck_run(have, p))
         return;
-    const unsigned done = std::min(p.done, p.total), total = p.total;
+    const unsigned done = p.done, total = p.total;
     const unsigned long long bytes = p.bytes;
     const std::string& state = p.state;
     if (!ended) {

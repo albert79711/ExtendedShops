@@ -29,6 +29,8 @@ Restart needed: yes
 - The fitting message in the game shows a spinner and the time left
 - Fitting does the quick styles first, so many styles are ready early
 - Starting the game during the fitting is fine: the game takes it over where it stopped
+- A fitting that stands still for 15 minutes is started again, also in ExtendedShops Converter and for other mods' faces
+- The fitting count never goes past its total
 - Faces another mod gave Jason or Lucia are listed there too, so their styles can be fitted before playing
 - A face from another mod: the mod asks once whether to fit the styles to it, then does it in the background;
   the new Faces page of the mod menu lists every face, its state and a start

@@ -53,6 +53,7 @@ std::string face_title_name(uint32_t head, int rig); // below, with the names
 uint64_t g_last_ms = 0;
 double g_shown = 0.0;
 TimeLeft g_time_left; // of the face run under way
+StallWatch g_stall;   // whether the face run under way stands still (a hanging converter)
 constexpr const char* kProgressKey = "face_set_progress";
 
 void log(const std::string& text)
@@ -264,14 +265,13 @@ void start_run(int rig, uint32_t head, bool only = false)
     if (head == g_head)
         use_set(rig, head); // its parts are used as they come (Nico 12-17)
     g_shown = 0.0;
+    g_stall.clear();
     log(std::string(only ? "fitting the reported style to face " : "fitting the styles to face ") + narrow(hex(head)) +
         " started");
 }
 
-void tell_progress()
+void tell_progress(bool have, const ConvertProgress& p)
 {
-    ConvertProgress p;
-    const bool have = read_convert_progress(set_dir(g_run_head), p);
     // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
     if (g_run_only) {
         overlay_busy(kProgressKey, "Fitting the reported style for " + face_title_name(g_run_head, g_run_rig),
@@ -736,6 +736,19 @@ std::string face_sets_worn_name()
 
 std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; }
 
+// 1.2.2 (Nico: guard against a hanging converter): a face run that stood still is ended and not started again this
+// session (the face's row in the mod's menu starts it again; it goes on where it stopped)
+void stop_stuck_run(const ConvertProgress& p)
+{
+    const uint32_t head = g_run_head;
+    log_warn(LogArea::Convert, "CONV-W07", "fitting styles to a face stood still and was ended",
+             {{"face", narrow(hex(head))},
+              {"minutes", std::to_string(int(kStallSeconds / 60.0))},
+              {"at", std::to_string(p.done) + " of " + std::to_string(p.total) + " " + p.current}});
+    stop_run("it stood still");
+    g_failed.insert(head);
+}
+
 void face_sets_tick(EntityHandle ped, uint32_t model)
 {
     const uint64_t now = GetTickCount64();
@@ -748,8 +761,14 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
             g_settled = false; // the face check below picks the new set
         } else if ((g_shown += 1.0) >= 1.0) {
             g_shown = 0.0;
-            tell_progress();
-            tail_live();
+            ConvertProgress p;
+            const bool have = read_convert_progress(set_dir(g_run_head), p);
+            if (g_stall.stood_still(now / 1000.0, have, p))
+                stop_stuck_run(p);
+            else {
+                tell_progress(have, p);
+                tail_live();
+            }
         }
     }
     const Lead lead = lead_of_model(model);

@@ -912,6 +912,25 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(read_convert_progress(dir, p) && p.current.empty() && p.state == "done");
     write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n"); // an older converter
     CHECK(read_convert_progress(dir, p) && p.work_total == 0 && p.current == "hairbun");
+    // a 1.2.1 converter counted a style twice (2702 of 2564): never more than "x of x"
+    write_text(dir + L"convert_progress.txt", "2702 2564 1000 converting hairbun\n");
+    CHECK(read_convert_progress(dir, p) && p.done == 2564 && p.total == 2564);
+    // a run whose progress stands still for 15 minutes is ended; one that moves is not
+    StallWatch stall;
+    p = {};
+    p.state = "converting";
+    p.done = 10;
+    CHECK(!stall.stood_still(0, true, p));
+    CHECK(!stall.stood_still(kStallSeconds - 1, true, p));
+    CHECK(stall.stood_still(kStallSeconds, true, p));
+    p.work_done = 1; // the work moves inside one big style
+    CHECK(!stall.stood_still(kStallSeconds + 1, true, p));
+    CHECK(!stall.stood_still(2 * kStallSeconds, true, p));
+    CHECK(stall.stood_still(2 * kStallSeconds + 1, true, p));
+    stall.clear(); // a new run starts the time again
+    CHECK(!stall.stood_still(3 * kStallSeconds, true, p));
+    CHECK(!stall.stood_still(3 * kStallSeconds, false, p)); // no line yet is a change too
+    CHECK(stall.stood_still(4 * kStallSeconds, false, p));  // and stands still when it never comes
     t.clear();
     p = {};
     p.state = "converting";

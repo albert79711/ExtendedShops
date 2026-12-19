@@ -48,7 +48,8 @@ struct ConvertProgress {
     unsigned work_done = 0;
     unsigned work_total = 0;
 };
-// The progress of the run in the converter folder `dir`
+// The progress of the run in the converter folder `dir`. `done` never comes back above `total` (a converter of
+// 1.2.1 wrote 2702 of 2564), so every place that shows it shows at most "x of x".
 bool read_convert_progress(const std::wstring& dir, ConvertProgress& p);
 
 // Once a run has ended: drops the lines for missing files (kit 0) and repeated models from convert_priority.txt.
@@ -84,6 +85,21 @@ private:
     std::vector<Sample> samples_;
     unsigned total_ = 0;
 };
+// A run whose progress line has not changed for kStallSeconds stands still (a hanging converter): the game and the
+// converter window end it and start it again (it goes on where it stopped), a few times at most.
+inline constexpr double kStallSeconds = 15.0 * 60.0;
+class StallWatch {
+public:
+    // true once the progress (`have` false: no line yet) has stayed the same for kStallSeconds up to `now`
+    bool stood_still(double now, bool have, const ConvertProgress& p);
+    // a new run: the time starts again
+    void clear() { last_.clear(); }
+
+private:
+    std::string last_;
+    double since_ = 0.0;
+};
+
 // "About 25 minutes left", "Less than a minute left", "About 1 h 20 min left"; empty for -1
 std::wstring time_left_text(double seconds);
 

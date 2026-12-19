@@ -101,6 +101,8 @@ bool plain_window() { return g_is_uninstaller || kIsConverterApp; }  // no pictu
 const char* const kMinVise = "0.5.0";  // the pause-menu row and key input need VISE 0.5.0
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
+// rv-8e699d7b3911
+
 std::wstring widen(const std::string& s) {
     if (s.empty()) return {};
     int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
@@ -3860,6 +3862,8 @@ struct FitRun {
     HANDLE proc = nullptr, job = nullptr, handover = nullptr;
     DWORD started = 0;
     extshops::TimeLeft time;
+    extshops::StallWatch stall;  // a run that stands still (a hanging converter) is ended and started again
+    int stall_restarts = 0;      // of this window, twice at most
     bool game_running = false;   // the mod holds kGameMutex
     bool other_running = false;  // an esconvert of the game (or of another window) holds kEsconvertMutex
 };
@@ -4076,6 +4080,7 @@ bool start_fit_run(int i) {
     g_fit.running = i;
     g_fit.started = GetTickCount();
     g_fit.time.clear();
+    g_fit.stall.clear();
     t.outcome = FitOutcome::kRunning;
     t.note.clear();
     t.progress = {};
@@ -4157,6 +4162,21 @@ void finish_fit_run(DWORD code) {
     start_next_fit();
 }
 
+// Nico (1.2.2): a hanging converter must not hold the window forever. A run whose progress stood still for
+// kStallSeconds is ended and started again (it goes on where it stopped), twice at most; then it stops with a note.
+void restart_stuck_fit(int i) {
+    FitTarget& t = g_fit.targets[i];
+    const std::wstring at = std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total);
+    end_fit_process(5000);
+    if (++g_fit.stall_restarts <= 2 && start_fit_run(i)) {
+        t.note = L"It stood still at " + at + L" and was started again";
+        return;
+    }
+    t.outcome = FitOutcome::kFailed;
+    t.note = L"It stood still at " + at + L" and was stopped. Starting again goes on where it stopped";
+    start_next_fit();
+}
+
 // Once a second: progress, the game starting, the end of the run.
 void tick_fit() {
     poll_fit_neighbours();
@@ -4172,12 +4192,15 @@ void tick_fit() {
             if (o.outcome == FitOutcome::kWaiting && o.ticked) o.note = L"Waits: the game is running";
         return;
     }
-    extshops::read_convert_progress(t.dir, t.progress);
-    if (t.progress.state == "converting") g_fit.time.add((GetTickCount() - g_fit.started) / 1000.0, t.progress);
+    const bool have = extshops::read_convert_progress(t.dir, t.progress);
+    const double seconds = (GetTickCount() - g_fit.started) / 1000.0;
+    if (t.progress.state == "converting") g_fit.time.add(seconds, t.progress);
     DWORD code = STILL_ACTIVE;
     if (WaitForSingleObject(g_fit.proc, 0) == WAIT_OBJECT_0) {
         GetExitCodeProcess(g_fit.proc, &code);
         finish_fit_run(code);
+    } else if (g_fit.stall.stood_still(seconds, have, t.progress)) {
+        restart_stuck_fit(g_fit.running);
     }
 }
 

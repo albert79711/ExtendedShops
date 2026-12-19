@@ -18,6 +18,8 @@
 use anyhow::{ensure, Context, Result};
 use std::collections::HashMap;
 
+// ec-c5ca812553b4
+
 pub type V3 = [f64; 3];
 
 /// One head mesh: positions and a key per vertex (its texture coordinate bytes) to pair it with the other heads.

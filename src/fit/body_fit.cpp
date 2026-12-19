@@ -25,6 +25,8 @@ std::atomic<bool> g_on{true}, g_material{true};
 
 namespace {
 
+// rv-5097411cb8e6
+
 // Grill parts come in two kinds (character_kits_streamed.zmt, part words +0x10..+0x27 and +0x40):
 // - a real texture set of its model, drawn as it is;
 // - the game's palette set kGrillPaletteSet with a palette name at part +0x40 (kit_settings.zmt): such a part is

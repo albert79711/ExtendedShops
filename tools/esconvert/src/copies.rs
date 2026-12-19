@@ -23,6 +23,8 @@ use crate::name64;
 use std::collections::HashSet;
 use std::path::Path;
 
+// ec-e2e541df83cc
+
 /// Jenkins one-at-a-time over the lowercase name: the key a drawable dictionary keeps of its own name.
 pub fn joaat(s: &str) -> u32 {
     let mut h: u32 = 0;
