@@ -348,6 +348,8 @@ const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+void met_characters_tick(EntityHandle player,
+                         bool loading); // kept_styles_met.cpp: the list of characters and who is met
 // kept_styles_play_as_pick.cpp: the pick of the PLAY AS page, one step per tick; its hidden ped across a hot reload.
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 void play_as_pick_hand_over(std::vector<uint64_t>& out);

@@ -56,6 +56,7 @@ struct RuleSettings {
     bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing
     bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
     bool play_as_body = true;          // playing as another character takes its body shape and height too
+    bool play_as_met_only = false;     // only characters already met can be played (preset Immersive)
     bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
     bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos

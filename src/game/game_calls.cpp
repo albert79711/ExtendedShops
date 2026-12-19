@@ -7,6 +7,7 @@
 #include "game/safe_lock.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/discovery_calls.hpp"
 #include "generated/npc_kit_categories.hpp"
 
 #include "game/game_image.hpp"
@@ -1172,6 +1173,7 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
     resolve_sites(image_base, kCharacterSites, kCharacterCallCount, g_character_handlers, details);
     resolve_sites(image_base, kInventorySites, kInventoryCallCount, g_inventory_handlers, details);
     resolve_sites(image_base, kBookingSites, kBookingCallCount, g_booking_handlers, details);
+    resolve_discovery_calls(image_base, details);
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {
         const uintptr_t at = image_base + kSites[i].rva;

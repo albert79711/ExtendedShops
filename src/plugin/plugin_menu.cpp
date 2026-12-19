@@ -202,17 +202,18 @@ const GuiPreset kPresets[] = {
     {"Immersive",
      "Everything on, NPC styles fitted to your body (converted from your game files in the background). Styles cost "
      "money "
-     "and every shop sells its own part of them, like in the game. No styles of the other character.",
-     true, true, false, true, false, true},
+     "and every shop sells its own part of them, like in the game. No styles of the other character. Play as "
+     "only characters you have met.",
+     true, true, false, true, false, true, true},
     {"Complete",
      "Everything on, NPC styles fitted to your body. Every shop sells everything and the other character's styles are "
      "in the shops too. NPC styles cost money, as much as the game's own style they are based on.",
-     true, true, true, true, true, true},
+     true, true, true, true, true, true, false},
     {"Lite",
      "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, "
      "free, "
      "the other character's styles included.",
-     true, true, true, false, true, false},
+     true, true, true, false, true, false, false},
 };
 
 } // namespace
@@ -246,8 +247,8 @@ int matching_preset()
     for (int i = 0; i < kPresetCount; ++i) {
         const GuiPreset& p = kPresets[i];
         if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
-            s.prices == p.prices && s.all_styles_everywhere == p.every && g_body_fit != 0 &&
-            (p.convert ? all_conv : no_conv))
+            s.prices == p.prices && s.all_styles_everywhere == p.every && s.play_as_met_only == p.met_only &&
+            g_body_fit != 0 && (p.convert ? all_conv : no_conv))
             return i;
     }
     return -1;
@@ -1234,6 +1235,7 @@ void apply_preset(int i)
     s.cross_character = p.cross;
     s.prices = p.prices;
     s.all_styles_everywhere = p.every;
+    s.play_as_met_only = p.met_only;
     apply_settings(s);
     if (g_body_fit != 1)
         on_body_fit(nullptr, 1);

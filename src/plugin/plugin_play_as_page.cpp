@@ -202,6 +202,16 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     body.recommended = "On";
     body.changed = !s.play_as_body;
     page.rows.push_back(std::move(body));
+    extshops::GuiRow met;
+    met.kind = extshops::GuiKind::Toggle;
+    met.id = "play_as_met_only";
+    met.label = "Only characters you have met";
+    met.help = "On: only characters you have already met in this save can be played; more come as the story goes on. "
+               "Off: every character. On in the preset Immersive.";
+    met.on = s.play_as_met_only;
+    met.recommended = "Off";
+    met.changed = s.play_as_met_only;
+    page.rows.push_back(std::move(met));
     page.rows.push_back(focus_info("Clothes, hair and styles", own + "'s",
                                    "Your inventory stays yours: clothes, hairstyle, every bought style."));
     page.rows.push_back(focus_info("Voice", own + "'s", "The voice stays your character's."));
@@ -266,6 +276,12 @@ bool play_as_page_do(const extshops::GuiInput& in)
     if (id == "play_as_body") {
         auto s = g_rules.settings();
         s.play_as_body = in.dir == 0 ? !s.play_as_body : in.dir > 0;
+        apply_settings(s);
+        return true;
+    }
+    if (id == "play_as_met_only") {
+        auto s = g_rules.settings();
+        s.play_as_met_only = in.dir == 0 ? !s.play_as_met_only : in.dir > 0;
         apply_settings(s);
         return true;
     }

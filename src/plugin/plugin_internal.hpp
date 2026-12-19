@@ -208,6 +208,7 @@ struct GuiPreset {
     const char* name;
     const char* help;
     bool locked, npc, cross, prices, every, convert;
+    bool met_only; // play as only characters already met
 };
 constexpr int kPresetCount = 3;
 constexpr int kRecommendedPreset =

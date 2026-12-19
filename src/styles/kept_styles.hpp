@@ -59,6 +59,7 @@ struct KeptStylesOptions {
     // [Developer] play_as_beside_modmee: playing as a character works although Modmee or Protagonist Swap is loaded
     // (test machines)
     bool play_as_beside_modmee = false;
+    bool play_as_met_only = false; // only characters the player has met can be played (preset Immersive)
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -369,7 +370,9 @@ bool play_as_rests();
 // That mod's name ("Modmee", "Protagonist Swap"); "" when play as does not rest.
 std::string play_as_resting_for();
 
-// A character the PLAY AS page of the mod menu lists (kept_styles_play_as_people.cpp); only a met one can be picked.
+// A character the PLAY AS page of the mod menu lists (kept_styles_met.cpp): its model, the name the game shows for it,
+// its body, and whether it can be picked now (met in this save, or play_as_met_only is off). The list is built a moment
+// after the game start and is empty before.
 struct PlayAsPerson {
     uint64_t model = 0; // 64-bit model hash
     std::string name;

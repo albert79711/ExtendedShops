@@ -109,6 +109,9 @@ constexpr Switch kSwitches[] = {
     {L"play_as_body", nullptr, &RuleSettings::play_as_body,
      "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
      ";    that body. 0: only its face and skin."},
+    {L"play_as_met_only", nullptr, &RuleSettings::play_as_met_only,
+     "1 (preset Immersive): a lead can only play as characters it has already met in this save (the game's own\n"
+     ";    list of known names); the list grows as the story goes on. 0: every character."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
      "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"
      ";    such a style while an NPC outfit with it is loaded). 0: only what face_tattoos asks."},
@@ -255,6 +258,9 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
     RuleSettings s;
     for (const Switch& sw : kSwitches)
         s.*sw.field = read_bool(ini_path, kSection, sw.key, s.*sw.field);
+    // An ini from before play_as_met_only (the key missing: 2): on when the other switches are those of the preset Immersive.
+    if (GetPrivateProfileIntW(kSection, L"play_as_met_only", 2, ini_path.c_str()) == 2)
+        s.play_as_met_only = !s.cross_character && !s.all_styles_everywhere && s.prices;
     // A developer tool (Nico 2026-12-15: "nur fuer mich als DEV, in keinen Release"): only with developer=1.
     s.compare_identical = s.compare_identical && s.developer;
     wchar_t groups[512] = {};

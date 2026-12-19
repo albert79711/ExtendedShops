@@ -93,6 +93,9 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Immersive: play only as characters you have met</summary>
+  <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch play_as_met_only.</i></sub>
+  </details>
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
   <sub><i>Pages in a bar on the left, your character in the middle with the camera held on them, help for each row
   at the bottom right, Roboto for all text. The sides are see-through. In a car the camera goes round the car; in water or
