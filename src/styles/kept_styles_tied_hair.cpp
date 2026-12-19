@@ -146,7 +146,9 @@ bool tie_zone_open()
 // The studio's menu is open: a preview came lately, or one of its tiles has the focus. Resting on one tile brings no
 // preview, and after shop_menu_open's quiet time (8 s) the hair was untied and tied again, every 8.8 s while Nico
 // looked at one tattoo (dev.144 log 18:31:15-18:31:50). On leaving, the focus key goes to 0 at once.
-bool studio_menu_open() { return shop_menu_open() || studio_tile_focused(); }
+// The shop's own ped gone after the last preview ends it at once: the focus key kept naming a tile for ~4 s after
+// standing up, and the tied hair stayed that long (Nico 2026-12-19 15:36, log 15:35:42 ped gone, 15:35:47 untied).
+bool studio_menu_open() { return !shop_closed_since_preview() && (shop_menu_open() || studio_tile_focused()); }
 
 std::atomic<uint64_t> g_switched_ms{0}; // when the player last pressed the switch
 
@@ -391,12 +393,17 @@ std::vector<uint32_t> tied_kits_configured(uint32_t model)
 uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
 {
     const uint32_t coll = request_outfit_collection();
-    if (!coll || !copy_ped_to_collection(who, coll)) {
-        if (coll)
-            release_outfit_collection(coll);
+    if (!coll)
+        return 0;
+    // Marked as the mod's own from the copy on: every kit the copy put in counted as a shop preview, and the ready
+    // looks made anew every 8 s kept the studio "open" after leaving it, so the tied hair and the beard stayed off
+    // (Nico 2026-12-19 15:27, log 15:26:54 on: "shop preview" of the player's whole look every 8 s).
+    const bool was = g_dressing.exchange(true);
+    if (!copy_ped_to_collection(who, coll)) {
+        g_dressing = was;
+        release_outfit_collection(coll);
         return 0;
     }
-    const bool was = g_dressing.exchange(true);
     for (uint32_t k : off)
         remove_collection_item(coll, k);
     for (uint32_t k : want)
@@ -516,9 +523,12 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
     const uint64_t now = GetTickCount64();
     for (int state = 0; state < 2; ++state) {
         ReadyLook& r = g_ready[state];
+        // Compared as a set: the look made before the first tile lists the same kits in another order
+        std::vector<uint32_t> want = hair[state];
+        std::sort(want.begin(), want.end());
         // Made anew now and then: a purchase or a removal in the studio changes the player's look, and an old copy
         // would put what was taken off back on the studio's ped.
-        if (r.coll && (r.model != model || r.want != hair[state] || (r.loaded && now - r.since > 8000))) {
+        if (r.coll && (r.model != model || r.want != want || (r.loaded && now - r.since > 8000))) {
             release_outfit_collection(r.coll);
             r = ReadyLook{};
         }
@@ -539,7 +549,7 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
                 out.push_back(k);
         const uint32_t coll = hair_look_of(player, hair[state], out);
         if (coll)
-            r = ReadyLook{coll, {}, false, model, now, hair[state]};
+            r = ReadyLook{coll, {}, false, model, now, want};
         return;
     }
     for (int state = 0; state < 2; ++state) {
@@ -600,6 +610,36 @@ void take_other_hair_off(EntityHandle who, const std::vector<uint32_t>& off, con
         log("tied-back hair %s: %s wore the wanted hair and other hair beside it, taken off:%s", tied ? "on" : "off",
             name, b.c_str());
     }
+}
+
+// In the studio before the first Head & Neck tile: both ready looks made from the hair and beard the player wears now,
+// so the first tile that ties the hair finds the tied look loaded. Made only from the first tile on, the studio's ped
+// showed the other hair for ~2 s there (Nico 2026-12-19 15:36, log 15:35:28 first tile, ready looks 15:35:30.5).
+void prepare_ready_looks(EntityHandle ped, uint32_t model)
+{
+    const EntityHandle other = shop_ped();
+    const std::vector<uint32_t> tied_kits = tied_kits_configured(model);
+    if (!other.valid() || other == ped || tied_kits.empty())
+        return;
+    std::vector<uint32_t> on, parts, own;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    const std::vector<uint32_t> game_beard = worn_game_beard_kits();
+    for (uint32_t k : on) {
+        if (std::find(tied_kits.begin(), tied_kits.end(), k) != tied_kits.end() ||
+            std::find(own.begin(), own.end(), k) != own.end())
+            continue;
+        AppearanceItem a{};
+        const bool beard = std::find(game_beard.begin(), game_beard.end(), k) != game_beard.end() ||
+                           (is_virtual_item(k) && describe(k, a) && a.group == StyleGroup::FacialHair);
+        if (is_hair_kit(k) || beard)
+            own.push_back(k);
+    }
+    if (own.empty())
+        return; // the player wears the tied hair already: hair_ensure knows the own hair
+    std::vector<uint32_t> hair[2] = {own, tied_kits};
+    std::vector<uint32_t> out[2] = {tied_kits, own};
+    keep_ready_looks(ped, model, hair, out);
 }
 
 void hair_ensure(EntityHandle ped, uint32_t model)
@@ -904,6 +944,10 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     }
     if (!tie_zone_open())
         g_tie_just_latched.store(false, std::memory_order_relaxed);
+    if (studio_menu_open() && current_studio() && tied_hair_item(model)) {
+        prepare_ready_looks(ped, model);
+        return;
+    }
     if (g_ready[0].coll || g_ready[1].coll)
         release_ready_look(); // the visit is over
     if (!g_tied_ms.load(std::memory_order_relaxed) || g_state != Dress::Idle)

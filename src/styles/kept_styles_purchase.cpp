@@ -798,7 +798,11 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 first_few ? "" : "dev: ", coll, filled.put_in.size(), filled.taken.size());
         filled.put_in.clear();
         filled.taken.clear();
-        untie_hair(coll, filled, g_player_model.load(std::memory_order_relaxed));
+        // The studio dresses its ped with whole copies of the player's look too: these keep the tied-back hair while
+        // Head & Neck is open (tie_hair_in_preview unties it only outside). Untied here, every tile hop put the own
+        // hair and beard back on for a moment (Nico 2026-12-19 15:25, log: every "in preview" right followed by "out
+        // of preview again (left Head & Neck)").
+        tie_hair_in_preview(coll, filled);
     }
     if (filled.whole_look)
         return;

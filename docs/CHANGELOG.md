@@ -185,8 +185,8 @@ Restart needed: yes
     </details>
 - **Tattoo studio**
   - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
-    <sub><i>Own hair popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the tied hair
-    staying on after standing up, the panel disappearing when the mod updated during a visit.</i></sub>
+    <sub><i>Own hair and beard popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the
+    tied hair and beard staying on after standing up or leaving the studio, the panel disappearing when the mod updated during a visit.</i></sub>
     </details>
   - Fixed Lucia leaving bald when a kept hairstyle was not in the save
   - Fixed Remove Mod Tattoos taking a piercing off in its preview
