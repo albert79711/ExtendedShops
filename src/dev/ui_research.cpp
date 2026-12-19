@@ -1075,32 +1075,6 @@ bool set_number_leaf(const void* element, double number)
            done == sizeof number;
 }
 
-// Swaps the contents (name, attributes, flags, hash, children or text) of two elements while each keeps its place in
-// its own tree (parent and sibling links); children are told their new parent. Every block stays the game's own and
-// is freed once.
-bool swap_elements(const void* first, const void* second)
-{
-    uint8_t a[kElementBytes], b[kElementBytes];
-    if (!first || !second || first == second || !rd(first, a, sizeof a) || !rd(second, b, sizeof b))
-        return false;
-    uint8_t new_a[kElementBytes], new_b[kElementBytes];
-    std::memcpy(new_a, b, sizeof new_a);
-    std::memcpy(new_b, a, sizeof new_b);
-    std::memcpy(new_a + 0x28, a + 0x28, 0x18); // parent, next, previous stay
-    std::memcpy(new_b + 0x28, b + 0x28, 0x18);
-    SIZE_T done = 0;
-    if (!WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(first), new_a, sizeof new_a, &done) ||
-        !WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(second), new_b, sizeof new_b, &done))
-        return false;
-    for (const auto& [element, bytes] : {std::pair{first, &new_a}, std::pair{second, &new_b}})
-        for (const void* child : children_of(*bytes)) {
-            const uintptr_t parent = reinterpret_cast<uintptr_t>(element);
-            WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(child)) + 0x28, &parent,
-                               sizeof parent, &done);
-        }
-    return true;
-}
-
 bool write_pointer(const void* element, size_t at, const void* value)
 {
     SIZE_T done = 0;
@@ -1171,9 +1145,8 @@ std::string bound_grid_height(const void* scroll, const void* holder)
     if (!height) {
         const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
         const void* const bar_height = child_called(child_called(bar_box, "LayoutParams"), "height");
-        const void* const alignment = child_called(layout, "verticalAlignment");
-        if (bar_height && alignment && swap_elements(alignment, bar_height))
-            height = alignment;
+        if (move_element(bar_height, layout))
+            height = bar_height;
     }
     const int rows = g_tile_grid_height.load() > 0 ? g_tile_grid_height.load() : kGridDefaultHeight;
     const bool raw = set_text_leaf(child_called(layout, "heightContentMode"), "CONTENT_MODE_AUTO", "CONTENT_MODE_RAW");
@@ -1354,8 +1327,9 @@ void tile_row_before_parse(void* element)
         }
         // round 9: with all parts the clothes shop showed 3 columns, but the barber's 60 tiles grew the grid upwards
         // off the screen (the row sits at the panel's bottom), taking name and price with it. The viewer gets a fixed
-        // height so it scrolls: it has no height leaf, so it swaps its verticalAlignment leaf with the scroll bar
-        // container's height leaf (game memory only) and its heightContentMode becomes CONTENT_MODE_RAW.
+        // height so it scrolls: it has no height leaf, so the scroll bar container's height leaf is moved under it
+        // and its heightContentMode becomes CONTENT_MODE_RAW. (Swapping that leaf with the viewer's verticalAlignment
+        // stopped the game at the next shop visit, reading "vert..." as a value: round 14, 1.2.2-dev.4026.)
         if (parts & kGridHeight)
             done += bound_grid_height(scroll, holder);
         if (parts & kGridUpDown)
