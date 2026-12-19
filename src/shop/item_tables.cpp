@@ -11,7 +11,6 @@
 #include <map>
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
-#include "shop/style_copies.hpp"
 #include "fit/grill_colours.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -158,23 +157,6 @@ void give_grill_its_second_line(const uint8_t* arr, size_t n, uint32_t key, UiLa
         own[i].values = &values[i];
         own[i].count = own[i].capacity = 1;
     }
-}
-
-// An NPC style whose key the game's own UI table already holds is a game item: noted for the shop lists
-// (shop/style_copies.hpp) and said once in the log.
-void log_npc_styles_the_game_has(const std::vector<uint32_t>& keys)
-{
-    note_game_items_by_key(keys);
-    if (!g_log)
-        return;
-    std::string line = "item database: " + std::to_string(keys.size()) +
-                       " NPC styles are the game's own items (its UI table holds them), left out of the NPC tabs:";
-    char key[12];
-    for (uint32_t k : keys) {
-        std::snprintf(key, sizeof key, " %08X", k);
-        line += key;
-    }
-    g_log(line);
 }
 
 // Gives the NPC styles ExtendedShops added to the UI table labels of their own instead of their template's: their own name. Memory is never freed: the game keeps reading it.
@@ -809,16 +791,10 @@ bool extend_tables_locked(uintptr_t image_base)
         // Only the styles this copy adds get our names: entries that were there before (the game's, another
         // mod's with the same key) keep their own.
         std::vector<VirtualPair> added_here;
-        std::vector<uint32_t> game_has;
         if (k == kUiTable && now && readable(now, size_t(before) * t.stride))
-            for (const VirtualPair& p : pairs) {
+            for (const VirtualPair& p : pairs)
                 if (!find_entry(now, before, t.stride, p.key))
                     added_here.push_back(p);
-                else
-                    game_has.push_back(p.key);
-            }
-        if (!game_has.empty())
-            log_npc_styles_the_game_has(game_has);
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
         if (a)

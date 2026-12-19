@@ -19,7 +19,6 @@
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -69,26 +68,14 @@ constexpr KitOfGameItem kKitsOfGameItems[] = {
     {0x9CE0FB76u, 0x013D77F8u}, // Pencil Mustache
 };
 
-SafeMutex g_game_keys_mutex;
-std::unordered_set<uint32_t> g_game_keys; // NPC styles whose key the game's UI table held before the mod added any
-
 } // namespace
-
-// Brows 00A135EF and 016ABF48 read "Subtle Natural / Part of Ultimate Edition", $40 (round 25): the game holds them
-// as items of its own (Nico 2026-12-19: "entfernen wenn es die Vanilla schon gibt").
-void note_game_items_by_key(const std::vector<uint32_t>& keys)
-{
-    std::lock_guard<SafeMutex> g(g_game_keys_mutex);
-    g_game_keys.insert(keys.begin(), keys.end());
-}
 
 uint32_t game_item_of_kit(uint32_t kit)
 {
     for (const KitOfGameItem& k : kKitsOfGameItems)
         if (k.kit == kit)
             return k.item;
-    std::lock_guard<SafeMutex> g(g_game_keys_mutex);
-    return g_game_keys.count(kit) ? kit : 0;
+    return 0;
 }
 
 bool is_proven_copy(uint32_t kit) { return proven_original(kit) != 0; }
