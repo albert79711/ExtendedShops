@@ -60,4 +60,9 @@ namespace extshops {
 // 16 panel stretched, 32 fixed height, 64 up/down to the tile below, 128 counter above the grid, 256 scroll down instead of 1, 512 more tiles made ahead, 1023 all) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
 void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_height); // px, 0 = default
 void tile_row_before_parse(void* element); // from the parser detour, before the game reads `element`
+// Research for switching list and grid while a shop is open: the layout is read only when the shop opens, so the
+// question is which game code builds the menu screen and whether it can be built anew while the shop stays. At the
+// parse that holds the tile row, ui.log gets once per shop open the outermost call's caller chain (game offsets), its
+// thread and the vtables of the parser and of what it fills.
+void tile_row_note_outer_call(void* parser, void* destination); // the parser detour's outermost call, before the game
 } // namespace extshops
