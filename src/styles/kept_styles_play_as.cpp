@@ -346,38 +346,6 @@ std::vector<float*> size_places(EntityHandle ped)
     return places;
 }
 
-// Two copies of the lead's own height factor behind the block the game sets the height from (ped +0x38 -> +0x8 ->
-// +0x158 -> +0x298 and +0x20 -> +0x358). The ped's origin stays 1 m times the lead's own factor above the ground
-// whatever the four places above hold, so a smaller character floated on tiptoe (Cal: feet 0.170 m above the ground,
-// Jason's 0.100) and a bigger one sank in. With these two at Cal's factor the feet came down to 0.097 and 0.091 m
-// (ground probe, CNF 2026-12-19, dev.3443); the model data's factor and 3401 floats nearer the ped moved nothing.
-// The way is looked up anew at every write and each value must be a height factor: the blocks are not the ped's.
-std::vector<float*> stance_places(EntityHandle ped)
-{
-    std::vector<float*> places;
-    const uint8_t* object = game_ped_object(ped);
-    const auto follow = [](const uint8_t* from, uint32_t at) -> const uint8_t* {
-        const uint8_t* to = nullptr;
-        if (!from || !readable(from + at, 8))
-            return nullptr;
-        std::memcpy(&to, from + at, sizeof to);
-        const auto v = reinterpret_cast<uintptr_t>(to);
-        return v > 0x10000 && v < 0x7FFFFFFF0000ull && (v & 7) == 0 ? to : nullptr;
-    };
-    const uint8_t* shared = follow(follow(object, 0x38), 0x8);
-    const std::pair<uint32_t, uint32_t> ways[] = {{0x158, 0x298}, {0x20, 0x358}};
-    for (const auto& [pointer, at] : ways) {
-        const uint8_t* block = follow(shared, pointer);
-        float v = 0.0f;
-        if (!block || !readable(block + at, 4, true))
-            continue;
-        std::memcpy(&v, block + at, 4);
-        if (v > 0.5f && v < 2.0f)
-            places.push_back(reinterpret_cast<float*>(const_cast<uint8_t*>(block + at)));
-    }
-    return places;
-}
-
 bool read_size(EntityHandle ped, float& size)
 {
     const std::vector<float*> places = size_places(ped);
@@ -387,16 +355,13 @@ bool read_size(EntityHandle ped, float& size)
     return size > -0.5f && size < 0.5f; // real characters are 0.94 to 1.03 times the model's height
 }
 
-void write_size(EntityHandle ped, float size)
+void write_size(EntityHandle ped, float size, const Played& p)
 {
     size_t written = 0;
     for (float* at : size_places(ped))
         written += write_game_memory(at, &size, 4) ? 1 : 0;
-    const float factor = 1.0f + size;
-    size_t stance = 0;
-    for (float* at : stance_places(ped))
-        stance += write_game_memory(at, &factor, 4) ? 1 : 0;
-    log("play as: height factor %.3f written to %zu places of the lead and %zu of its stance", factor, written, stance);
+    log("play as: height factor %.3f written to %zu places of the lead", size + 1.0f, written);
+    stance_follow(ped, 1.0f + size, {1.0f + p.own_size, 1.0f + p.size});
 }
 
 // The lead's own controls, and every control only the character set back at nothing: a body of the character has
@@ -433,7 +398,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, own_controls_back(p));
         if (p.has_size)
-            write_size(ped, p.own_size);
+            write_size(ped, p.own_size, p);
         copies_set_lead_body(0, 0);
         copies_set_lead_aliases({}, false, 0);
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
@@ -448,7 +413,7 @@ void settle_look(EntityHandle ped, uint32_t model)
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, p.own_controls);
         if (p.has_size)
-            write_size(ped, p.own_size);
+            write_size(ped, p.own_size, p);
         return;
     }
     if (!g_look_drawn)
@@ -456,7 +421,7 @@ void settle_look(EntityHandle ped, uint32_t model)
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
     if (p.has_size)
-        write_size(ped, p.size);
+        write_size(ped, p.size, p);
     if (p.big_body)
         copies_fit_clothes_for_body(ped, p.big_body, p.name);
 }
@@ -866,6 +831,24 @@ std::string play_as_name(uint32_t model)
     return p && !p->leaving ? p->name : std::string();
 }
 
+// The first moment after a load the lead stands in the world: its height and stance follow the character at once, so
+// it is not seen floating until the look is dressed some seconds later (Nico 2026-12-19). The dressing writes them
+// again; the stance places are then found already.
+void write_height_at_spawn(EntityHandle ped, uint32_t model, bool loading)
+{
+    static bool owed = true;
+    if (loading) {
+        owed = true;
+        return;
+    }
+    if (!owed || !ped.valid() || !is_lead_model(model))
+        return;
+    owed = false;
+    const Played* p = played(model);
+    if (p && !p->leaving && p->has_size && g_options.play_as_body)
+        write_size(ped, p->size, *p);
+}
+
 namespace {
 
 // The ped a clothes shop, barber or studio shows its previews on is a ped of the lead's model of its own: the looks
@@ -942,6 +925,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
             }
         }
     }
+    stance_tick(loading);
+    write_height_at_spawn(ped, model, loading);
     if (loading || !ped.valid() || !is_lead_model(model))
         return;
     static bool first = true;
