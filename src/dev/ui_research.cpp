@@ -870,8 +870,9 @@ constexpr int kGridParams = 4;
 constexpr int kGridFixedWidth = 8;
 constexpr int kGridStretch = 16;
 constexpr int kGridGraft = 32;
-std::atomic<const void*> g_grid_scroll{
-    nullptr};                                // the game's full-list grid viewer (SV_List under GRD_List_and_ScrollBar)
+// the game's full-list grid viewer (SV_List under GRD_List_and_ScrollBar) and the lists looked at to find it
+std::atomic<const void*> g_grid_scroll{nullptr};
+std::atomic<int> g_grid_lists_seen{0};
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
@@ -1095,31 +1096,6 @@ bool swap_elements(const void* first, const void* second)
     return true;
 }
 
-// The Item called `name` anywhere below `element` (at most `budget` elements are looked at).
-const void* find_item_below(const void* element, const char* name, int depth, int& budget)
-{
-    uint8_t e[kElementBytes];
-    if (!element || depth > 12 || --budget < 0 || !rd(element, e, sizeof e))
-        return nullptr;
-    for (const void* child : children_of(e)) {
-        if (row_name(child) == name)
-            return child;
-        if (const void* const found = find_item_below(child, name, depth + 1, budget))
-            return found;
-    }
-    return nullptr;
-}
-
-// Remembers the game's full-list grid viewer when its tree is read (round 8: its tree comes to the parser whole, a
-// Children list holding a grid whose own Children hold GRD_List_and_ScrollBar, so the search goes down the tree).
-void note_grid_view(const void* element)
-{
-    int budget = 800;
-    const void* const holder = find_item_below(element, "GRD_List_and_ScrollBar", 0, budget);
-    if (const void* const scroll = holder ? item_named(child_called(holder, "Children"), "SV_List") : nullptr)
-        g_grid_scroll = scroll;
-}
-
 // The type text of an element's `type` attribute.
 std::string type_of(const void* element)
 {
@@ -1147,6 +1123,38 @@ const void* panel_of(const void* scroll)
     return items.empty() ? nullptr : items.front();
 }
 
+// The game's full-list grid viewer anywhere below `element`: an SV_List under a GRD_List_and_ScrollBar whose panel
+// is a wrap panel (at most `budget` elements are looked at). Round 8b: several lists share that name and most hold a
+// stack panel, so the first one found was the wrong one.
+const void* find_grid_viewer_below(const void* element, int depth, int& budget, int& lists_seen)
+{
+    uint8_t e[kElementBytes];
+    if (!element || depth > 12 || --budget < 0 || !rd(element, e, sizeof e))
+        return nullptr;
+    for (const void* child : children_of(e)) {
+        if (row_name(child) == "GRD_List_and_ScrollBar") {
+            ++lists_seen;
+            const void* const scroll = item_named(child_called(child, "Children"), "SV_List");
+            if (scroll && type_of(panel_of(scroll)) == kWrapPanelType)
+                return scroll;
+        }
+        if (const void* const found = find_grid_viewer_below(child, depth + 1, budget, lists_seen))
+            return found;
+    }
+    return nullptr;
+}
+
+// Remembers the game's full-list grid viewer when its tree is read (its tree comes to the parser whole, so the search
+// goes down the tree).
+void note_grid_view(const void* element)
+{
+    int budget = 800;
+    int lists_seen = 0;
+    if (const void* const scroll = find_grid_viewer_below(element, 0, budget, lists_seen))
+        g_grid_scroll = scroll;
+    g_grid_lists_seen += lists_seen;
+}
+
 std::string graft_grid_view(const void* row_scroll, int width)
 {
     if (type_of(panel_of(row_scroll)) == kWrapPanelType)
@@ -1154,7 +1162,8 @@ std::string graft_grid_view(const void* row_scroll, int width)
     const void* const grid_scroll = g_grid_scroll.load();
     uint8_t probe[kElementBytes];
     if (!grid_scroll || !rd(grid_scroll, probe, sizeof probe) || type_of(panel_of(grid_scroll)) != kWrapPanelType)
-        return ", graft: grid viewer not read yet (open the shop again)";
+        return ", graft: grid viewer not read yet (" + std::to_string(g_grid_lists_seen.load()) +
+               " lists looked at; open the shop again)";
     if (!swap_elements(row_scroll, grid_scroll))
         return ", graft: swap FAILED";
     const bool named = swap_text_leaves(child_called(panel_of(row_scroll), "Name"),
