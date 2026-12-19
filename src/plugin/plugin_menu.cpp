@@ -1170,7 +1170,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     if (g_folder_popup && !setup)
         pages.push_back(game_folder_popup_page());
     pages.push_back(start_page(setup));
-    // dev.2001: PLAY AS comes after Start once playing as someone else is done (Nico 2026-12-18: hidden until then)
+    if (!setup && play_as_page_shown())
+        pages.push_back(play_as_page());
     pages.push_back(settings_page(setup));
     if (!setup)
         pages.push_back(controls_page());
@@ -1337,7 +1338,7 @@ void finish_setup()
 
 void gui_do(const extshops::GuiInput& in)
 {
-    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in)) {
+    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in) || play_as_page_do(in)) {
         g_gui_build_wait = 0.0; // show the change at once
         return;
     }
@@ -1363,7 +1364,8 @@ void gui_do(const extshops::GuiInput& in)
     if (id == "preset") {
         const int i = dir;
         if (i == 3) {
-            extshops::gui_set_page(1); // Custom: on to the settings
+            // Custom: on to the settings (behind Play as, when it is shown)
+            extshops::gui_set_page(!extshops::gui_in_setup() && play_as_page_shown() ? 2 : 1);
         } else {
             apply_preset(i);
             if (kPresets[i].convert) {

@@ -12,7 +12,8 @@
 // +0x38 block, own finding; the ped's own fields +0x5C / +0x6C are the place Modmee showed, see
 // docs/THIRD_PARTY_NOTICES.md). Clothes for a big body come from fit/copies_body.cpp. What the lead plays as is kept in
 // data\play_as.txt with the lead's own kits, so a hot reload and the way back need no memory of this copy.
-// A character is learnt from its ped (play_as_keep); the developer probe hands one over ("look_as_keep.request").
+// A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
+// developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/copies.hpp"
@@ -583,6 +584,8 @@ bool play_as_stop(uint32_t model)
     ask_for_dressing("play as: back to the lead's own look");
     return true;
 }
+
+bool play_as_rests() { return other_swap_mod_loaded(); }
 
 std::string play_as_name(uint32_t model)
 {

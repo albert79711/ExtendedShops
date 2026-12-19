@@ -103,6 +103,11 @@ bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
 extshops::GuiPage style_tools_page();
 bool style_tools_page_do(const extshops::GuiInput& in);
+// The PLAY AS page (plugin_play_as_page.cpp): the characters to play as and what changes; shown only with
+// [Developer] play_as_page=1 until the feature is released
+bool play_as_page_shown();
+extshops::GuiPage play_as_page();
+bool play_as_page_do(const extshops::GuiInput& in);
 // Closes the mod window for a tool that is used in the game (random look panel, Sort styles, Find copies): opened
 // from the game's pause menu, the pause menu is left too, and `then` runs once the game runs again; otherwise at
 // once (plugin_pause_menu.cpp). Plugin thread.

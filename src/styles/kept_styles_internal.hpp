@@ -341,6 +341,10 @@ bool play_as_takes_head_change(uint32_t model, uint32_t head);
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+// kept_styles_play_as_pick.cpp: the pick of the PLAY AS page, one step per tick; its hidden ped across a hot reload.
+void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
+void play_as_pick_hand_over(std::vector<uint64_t>& out);
+size_t play_as_pick_take_over(const std::vector<uint64_t>& in);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

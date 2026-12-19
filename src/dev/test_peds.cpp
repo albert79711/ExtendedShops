@@ -441,16 +441,22 @@ std::vector<EntityHandle> test_peds(const vise::Host& host)
     return out;
 }
 
+void remove_spawned_ped(const vise::Host& host, EntityHandle ped)
+{
+    if (!ped.valid() || !exists(host, ped))
+        return;
+    call_with_flags(host, kSetMissionEntity, ped, {true, true});
+    alignas(16) vise::NativeHandle h = native_handle(ped);
+    vise::NativeCall d;
+    d.push_u64(reinterpret_cast<uint64_t>(&h));
+    invoke_marked(host, "dev", kDeleteEntity, d);
+}
+
 void remove_test_peds(const vise::Host& host)
 {
     for (TestPed& p : g_peds) {
-        if (p.step == Step::Done && exists(host, p.ped)) {
-            call_with_flags(host, kSetMissionEntity, p.ped, {true, true});
-            alignas(16) vise::NativeHandle h = native_handle(p.ped);
-            vise::NativeCall d;
-            d.push_u64(reinterpret_cast<uint64_t>(&h));
-            invoke_marked(host, "dev", kDeleteEntity, d);
-        }
+        if (p.step == Step::Done)
+            remove_spawned_ped(host, p.ped);
         if (!p.strong)
             p = TestPed{};
     }
