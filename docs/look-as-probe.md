@@ -39,8 +39,7 @@ ped's address or one of those blocks, and each look's kit list is compared with 
 lines; 2026-12-18: no pointer links, the lead's look lists 40 of its 42 kits). For the clothing copies of a big-body character: they may
 go only into the lead's look, not into those of NPCs with the lead's body.
 
-`look_as_body.request`: `fit fb1` (or `mb1`; with `grow 1.2` the copies are made that much bigger, to see that the
-game draws them) fits the garments the lead wears to that body in the background
+`look_as_body.request`: `fit fb1` (or `mb1`) fits the garments the lead wears to that body in the background
 (esconvert `--reskin-list`, a busy notice; the copies go to `converter\converted\body\` and are listed in
 `body_copies.txt` there); `kit <hex> fb1` lets every look that lists that kit (the character's head kit on the lead) draw
 them from its next build, `off` ends that.
@@ -48,3 +47,11 @@ them from its next build, `off` ends that.
 `look_as_body.request` with `held <item> ...` says which of the named catalog items (clothes, hex hashes) the
 lead's inventory holds and wears; `wear <item> ...` also asks the game to put the held ones on (other garments to
 fit, without the wardrobe).
+
+## Handing a character to the feature
+
+`look_as_keep.request` with the character's name in it (state Dumped, the character spawned with `hidden`): the
+feature (`styles/kept_styles_play_as.cpp`) reads the character's face and body kits, body controls and height, keeps
+them in `data\play_as.txt` and puts them on with the mod's next dressing; the probe ends and deletes its character.
+From then on the look comes back at every dressing of the mod (load, character switch). `look_as_leave.request`
+gives the lead its own face and body back.

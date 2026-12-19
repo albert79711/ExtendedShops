@@ -176,6 +176,11 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
     const uint32_t head = worn_head_kit(ped);
     if (!head || head == g_look_swap.head)
         return;
+    // the mod's own dressing gave the lead the head of the character it plays as (or its own back)
+    if (play_as_takes_head_change(model, head)) {
+        g_look_swap.head = head;
+        return;
+    }
     const uint32_t before = g_look_swap.head;
     g_look_swap.head = head;
     remember_character_look(ped, model, head);

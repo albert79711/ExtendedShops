@@ -34,6 +34,8 @@ uint32_t face_sets_question();
 uint32_t face_sets_worn_unfitted();
 // The name of a face as another mod calls it (Modmee: the person picked), "" when unknown
 std::string face_sets_name(uint32_t head);
+// The mod itself gave a lead this face (playing as a character): its name, for the popup and the list
+void face_sets_teach_name(uint32_t head, const std::string& name);
 // A face the mod knows, for the list in the mod menu
 struct FaceListEntry {
     uint32_t head = 0;

@@ -169,7 +169,9 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1290; // 1.2.2-dev.2051: the progress line never passes its total; 1.2.2-dev.1993: a garment is kept outside the big body's close-up model too and takes its skin; near the body a garment takes the skin of the surface right under it and the neck of the base head counts as body (skin under the collar on a big body), a copy's name changes with every build; a garment's layers over the body keep their order and most of their distance (jeans came through the T-shirt); 1.2.2-dev.1992: a garment for another body moves with the piece of the body's surface nearest to each vertex (triangles, not vertices), lies 3 mm outside the big body at least and its vertices share their moves with their neighbours (spikes at collars and hems, single triangles of skin); 1.2.2-dev.1991: a garment for another body is moved with the body's surface from the lead's body to the big one and kept 4 mm outside it (reskin::Shift); 1.2.2-dev.1990: a garment for another body gets copies of its +hi and +lo models too (without them the game drew its own +hi model close up); 1.2.2-dev.1988: only garments are reskinned, copy names carry a letter per build, --reskin-grow; 1.2.2-dev.1986: a garment for another body takes the body's skin under every vertex; 1.2.2-dev.1965: --reskin-list writes garments with garment bones only; 1.2.2-dev.1961: reskin.rs, clothing for another body (developer --reskin-test only so far); 1.2.2-dev.1927: copies of +hi and +lo models (their files keep the model's name inside); 1.2.2-dev.1641: the logo hairstyles taken out again (no special styles, their folder removed); 1.2.2-dev.1591: the shaved logo (crew cut, ES shaved into the sides, RECIPE 9); 1.2.2-dev.1571: the logo letters as boxes of hair tufts along the strokes (RECIPE 8); special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+// Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
+// when is in the commits.
+const CONVERTER_BUILD: u32 = 1291;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() {
         Some(b'm') => RULES_M,
@@ -1003,8 +1005,9 @@ fn write_whole(path: &Path, head: &[u8], body: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// The name a drawable dictionary carries for itself ("<name>.#dr" in its virtual block).
-fn drawable_name(b: &[u8]) -> Option<String> {
+/// The name a drawable dictionary carries for itself ("<name>.#dr" in its virtual block), with whatever letters
+/// stand right before it: the bytes in front of the name are data and can read as letters too.
+fn drawable_name_run(b: &[u8]) -> Option<String> {
     let pos = b.windows(4).position(|w| w == b".#dr")?;
     let mut st = pos;
     while st > 0 && (b[st - 1].is_ascii_alphanumeric() || b[st - 1] == b'_' || b[st - 1] == b'+') {
@@ -1016,6 +1019,42 @@ fn drawable_name(b: &[u8]) -> Option<String> {
     } else {
         Some(n)
     }
+}
+
+/// The name of the drawable with hash `h`, read from its file: the end of the name run that hashes to `h` (two pencil
+/// skirts had "sD" and "A" in front of their names and were not found, 2026-12-18).
+fn drawable_name(b: &[u8], h: u64) -> Option<String> {
+    let run = drawable_name_run(b)?;
+    name_in_run(&run, h).map(str::to_string)
+}
+
+fn name_in_run(run: &str, h: u64) -> Option<&str> {
+    (0..run.len().saturating_sub(5))
+        .map(|st| &run[st..])
+        .find(|n| name64(n) == h)
+}
+
+/// A piece of the head or the face by its model name: heads, eyes, teeth, hair, brows, lashes, beards, face
+/// piercings and the hidden head poly. They are fitted to a face (--face), not to a body; a body's own nude parts
+/// have its shape already. Hats, glasses and headphones are garments.
+fn is_head_piece(name: &str) -> bool {
+    const WHOLE: [&str; 3] = ["head", "eyes", "nude"];
+    const STARTS: [&str; 9] = [
+        "hair",
+        "lashes",
+        "brows",
+        "beard",
+        "mustache",
+        "chingoatee",
+        "teeth",
+        "eyecaps",
+        "piercing",
+    ];
+    name.split('_').any(|tok| {
+        WHOLE.contains(&tok)
+            || tok.contains("hiddenpoly")
+            || STARTS.iter().any(|p| tok.starts_with(p))
+    })
 }
 
 /// Kind of a style model by its name (as in assets/convert/convert_models.txt): hair, piercings, grillz, makeup.
@@ -1303,52 +1342,6 @@ fn run() -> Result<()> {
         println!("converter build {CONVERTER_BUILD}");
         return Ok(());
     }
-    if let Some(i) = args.iter().position(|a| a == "--reskin-test") {
-        // developer: --reskin-test <garment> <body torso> <body legs> <skeleton fragment> <out>, files as --find
-        // --dump writes them (<name>.v<virtual size>.bin); prints what changed
-        let file = |k: usize| -> Result<(Vec<u8>, usize)> {
-            let p = args.get(i + k).context("--reskin-test needs 5 files")?;
-            let virt = p
-                .rsplit(".v")
-                .next()
-                .and_then(|t| t.trim_end_matches(".bin").parse().ok())
-                .context("file name without .v<size>.bin")?;
-            Ok((std::fs::read(p)?, virt))
-        };
-        let (mut g, gv) = file(1)?;
-        let (t, tv) = file(2)?;
-        let (l, lv) = file(3)?;
-        let (k, kv) = file(4)?;
-        // [<big head> <lead head>] after the lead's body: the necks count as body
-        let heads = [8, 9].map(|k| {
-            if args.len() > i + k {
-                file(k).ok()
-            } else {
-                None
-            }
-        });
-        let neck = |k: usize| heads[k].as_ref().map(|(d, v)| (d.as_slice(), *v));
-        let mut body = reskin::Body::read(&[(&t, tv), (&l, lv)], neck(0))?;
-        let bones: std::collections::HashSet<u32> = skeleton(&k, kv)?.keys().copied().collect();
-        // [<lead body torso> <lead body legs>] after the out file: the garment is moved with the body's surface first
-        if args.len() > i + 7 {
-            let (lt, ltv) = file(6)?;
-            let (ll, llv) = file(7)?;
-            let by = reskin::Shift::between(
-                reskin::Body::read(&[(&lt, ltv), (&ll, llv)], neck(1))?,
-                body,
-            )?;
-            println!(
-                "moved up to {:.1} mm",
-                reskin::shift(&mut g, gv, &by)? * 1000.0
-            );
-            body = reskin::Body::read(&[(&t, tv), (&l, lv)], neck(0))?;
-        }
-        let rep = reskin::reskin(&mut g, gv, &body, &bones, false)?;
-        println!("{rep:?}");
-        std::fs::write(args.get(i + 5).context("out file missing")?, g)?;
-        return Ok(());
-    }
     // 1.2.2 (Nico): started by hand (a double click, no arguments), esconvert opens the converter window next to it,
     // which fits the styles without the game (tools/installer, the Setup's look)
     if args.len() == 1 {
@@ -1619,7 +1612,7 @@ fn run() -> Result<()> {
                     continue;
                 }
                 let Ok(b) = a.read(&exe, e) else { continue };
-                let Some(n) = drawable_name(&b).filter(|n| name64(n) == h) else {
+                let Some(n) = drawable_name(&b, h) else {
                     continue;
                 };
                 n
@@ -2102,7 +2095,7 @@ fn run() -> Result<()> {
                 note("-", "unreadable");
                 continue;
             };
-            let Some(name) = drawable_name(&b).filter(|n| name64(n) == h) else {
+            let Some(name) = drawable_name(&b, h) else {
                 note("-", "no-name");
                 continue;
             };
@@ -2275,10 +2268,7 @@ fn run() -> Result<()> {
         let mut bodies: HashMap<String, (std::collections::HashSet<u32>, reskin::Shift)> =
             HashMap::new();
         let (mut failed, mut garments) = (0usize, 0usize);
-        // developer: more models to tell about, in reskin_extra.txt beside the list
-        let extra = std::fs::read_to_string(Path::new(&rl).with_file_name("reskin_extra.txt"))
-            .unwrap_or_default();
-        for l in std::fs::read_to_string(&rl)?.lines().chain(extra.lines()) {
+        for l in std::fs::read_to_string(&rl)?.lines() {
             let w: Vec<&str> = l.split_whitespace().collect();
             let [given, body] = w[..] else { continue };
             // the mod knows a worn model by its hash only: the name (for the copy's name) comes from its file
@@ -2288,66 +2278,19 @@ fn run() -> Result<()> {
                     let a = &arcs[f.arc];
                     a.read(&exe, &a.entries[f.entry])
                         .ok()
-                        .and_then(|b| drawable_name(&b))
+                        .and_then(|b| drawable_name(&b, h))
                 });
-                match name.clone().filter(|n| name64(n) == h) {
-                    Some(n) => n,
-                    None => {
-                        failed += 1;
-                        eprintln!("{given}: no drawable of that hash (in the game files: {}, name inside: {})", index.contains_key(&h), name.as_deref().unwrap_or("none"));
-                        if let Some(f) = index.get(&h) {
-                            let a = &arcs[f.arc];
-                            if let Ok(b) = a.read(&exe, &a.entries[f.entry]) {
-                                let mut words: Vec<String> = Vec::new();
-                                let mut cur = String::new();
-                                for &c in b.iter() {
-                                    if c.is_ascii_graphic() {
-                                        cur.push(c as char);
-                                        continue;
-                                    }
-                                    if cur.len() >= 10 && words.len() < 24 {
-                                        words.push(cur.clone());
-                                    }
-                                    cur.clear();
-                                }
-                                eprintln!(
-                                    "{given}: {} bytes, virtual {}, first {:02X?}, texts {words:?}",
-                                    b.len(),
-                                    a.entries[f.entry].virt,
-                                    &b[..b.len().min(24)]
-                                );
-                                let _ = std::fs::write(
-                                    Path::new(&rl).with_file_name(format!(
-                                        "{given}.v{}.bin",
-                                        a.entries[f.entry].virt
-                                    )),
-                                    &b,
-                                );
-                                let mut c = b.clone();
-                                match retarget_strands(
-                                    &mut c,
-                                    a.entries[f.entry].virt as usize,
-                                    &EYE,
-                                    None,
-                                ) {
-                                    Ok((p, _)) => {
-                                        let mut lo = [f64::MAX; 3];
-                                        let mut hi = [f64::MIN; 3];
-                                        for q in &p {
-                                            for k in 0..3 {
-                                                lo[k] = lo[k].min(q[k] as f64);
-                                                hi[k] = hi[k].max(q[k] as f64);
-                                            }
-                                        }
-                                        eprintln!("{given}: read as strands: {} points, from {lo:.3?} to {hi:.3?}", p.len());
-                                    }
-                                    Err(e) => eprintln!("{given}: not read as strands ({e:#})"),
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                }
+                let Some(name) = name else {
+                    // strands, cloth data and other files a kit names beside its models have no drawable
+                    failed += 1;
+                    eprintln!(
+                        "{given}: no drawable of that hash (in the game files: {})",
+                        index.contains_key(&h)
+                    );
+                    lines.push(format!("noneb {h:016X} {body}"));
+                    continue;
+                };
+                name
             } else {
                 given.to_lowercase()
             };
@@ -2398,42 +2341,31 @@ fn run() -> Result<()> {
                 let b = by.target();
                 let copy =
                     copies::body_copy_name(model, body).context("no lead body tag in the name")?;
-                // heads, eyes and the hidden head poly hang on face bones the body skeleton does not have: they
-                // would count as garment bones (round 18, 2026-12-18); bodies follow the shape already
-                const NOT_GARMENTS: [&str; 4] = ["head", "eyes", "hiddenpoly", "nude"];
-                ensure!(
-                    !NOT_GARMENTS.iter().any(|w| model.contains(w)),
-                    "not a garment"
-                );
+                ensure!(!is_head_piece(model), "a piece of the head (no body copy)");
                 // the model, then its close-up and far models (+hi, +lo: files of their own that keep the model's name
                 // inside). Without copies of those the game draws its own +hi model close up: the garment looked
                 // unchanged on the lead however its copy was made (rounds 21 and 22, 2026-12-18)
                 let mut made = Vec::new();
+                let mut cloth = false;
                 for s in ["", "+hi", "+lo"] {
                     let Ok((mut d, virt)) = read(&format!("{model}{s}")) else {
                         ensure!(!s.is_empty(), "no file of the model");
                         continue;
                     };
-                    // a garment or not is told on the model as the game has it; then it goes to the big body's surface
-                    // and takes that body's skin there
+                    // cloth or not is told on the model as the game has it. Cloth goes to the big body's surface and
+                    // takes that body's skin there. What hangs on the ped's bones alone (a bikini, a watch, a hat)
+                    // only moves with the surface and keeps its skin: a rigid piece stays rigid. Without its copy the
+                    // game draws such a piece in the lead's own shape (the bikini's straps lay in the big back, round 25
+                    // of 2026-12-19)
                     if s.is_empty() {
-                        let mut probe = d.clone();
-                        ensure!(
-                            reskin::reskin(&mut probe, virt, b, bones, false)?.moved > 0,
-                            "nothing on garment bones (not a garment)"
-                        );
+                        cloth = reskin::hangs_on_own_bones(&d, virt, bones)?;
                     }
                     let far = reskin::shift(&mut d, virt, by)?;
-                    let rep = reskin::reskin(&mut d, virt, b, bones, true)?;
-                    if let Some(f) = arg(&args, "--reskin-grow").and_then(|x| x.parse::<f64>().ok())
-                    {
-                        // developer proof that the copy is what the game draws; a factor over 100 grows T-shirts only
-                        if f < 100.0 {
-                            reskin::grow(&mut d, virt, f)?;
-                        } else if model.contains("tshirt") {
-                            reskin::grow(&mut d, virt, f - 100.0)?;
-                        }
-                    }
+                    let rep = if cloth {
+                        reskin::reskin(&mut d, virt, b, bones)?
+                    } else {
+                        reskin::Report::default()
+                    };
                     let (names, _) = copies::patch_name(&mut d, model, &copy);
                     ensure!(names > 0, "the model's own name was not found in its file");
                     let rel = format!("copies\\{body}\\{copy}{s}.zdd");
@@ -2458,8 +2390,10 @@ fn run() -> Result<()> {
                     lines.extend(x);
                 }
                 Err(e) => {
+                    // told to the mod too: it does not ask for this model again
                     failed += 1;
                     eprintln!("{model}: {e:#}");
+                    lines.push(format!("noneb {:016X} {body}", name64(model)));
                 }
             }
         }
@@ -3744,4 +3678,47 @@ fn run() -> Result<()> {
         lines.len()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_found_behind_letters_of_the_data_before_it() {
+        let name = "skirtpencil_fr1_003_regular_mw_high_full";
+        let h = name64(name);
+        assert_eq!(name_in_run(&format!("sd{name}"), h), Some(name));
+        assert_eq!(name_in_run(name, h), Some(name));
+        assert_eq!(name_in_run("someothername_fr1_000", h), None);
+    }
+
+    #[test]
+    fn head_pieces_get_no_body_copy_and_garments_do() {
+        for head in [
+            "head_fr1_pal_001_m_eyes_full",
+            "cs_raina_head_fb1_cau_000_m_eyes_full",
+            "hairbun_fr1_015_straight_l08_non_sb_p_full",
+            "lashesdoll_fr1_006_full",
+            "browsflat_fr1_000_short_m_full",
+            "teethaccsgrills_fr1_001_regular_ws00_full",
+            "eyecapsgeneric_fr1_000_regular_ws00_full",
+            "piercinginvbrowrtbar_fr1_001_regular_base_full",
+            "scextrahiddenpoly_fr1_001_regular_ws00_full",
+            "hand_fr1_000_nude_cull",
+        ] {
+            assert!(is_head_piece(head), "{head}");
+        }
+        for garment in [
+            "brabikini_fr1_014_regular_full",
+            "headphonesover_fr1_001_full",
+            "bandanaheadband_fr1_002_full",
+            "bodyhairgenitals_fr1_000_curly_thick_full",
+            "hatcapcasual_fr1_010_full",
+            "player_story000_00_jacketdenim_fr1_001_regular_o_hl_long_full",
+            "shoescourts_fr1_002_slider_hh_full",
+        ] {
+            assert!(!is_head_piece(garment), "{garment}");
+        }
+    }
 }

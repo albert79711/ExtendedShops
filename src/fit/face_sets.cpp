@@ -491,11 +491,8 @@ void read_names()
     }
 }
 
-void learn_name(uint32_t head, int rig)
+void keep_name(uint32_t head, const std::string& name, const char* from)
 {
-    std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
-    if (name.empty())
-        name = name_from_swap_mod(rig);
     if (name.empty() || g_names[head] == name)
         return;
     g_names[head] = name;
@@ -504,7 +501,15 @@ void learn_name(uint32_t head, int rig)
         std::fprintf(f, "%08X %s\n", head, name.c_str());
         std::fclose(f);
     }
-    log("face " + narrow(hex(head)) + " is " + name + " (from the other mod's file)");
+    log("face " + narrow(hex(head)) + " is " + name + " (" + from + ")");
+}
+
+void learn_name(uint32_t head, int rig)
+{
+    std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    if (name.empty())
+        name = name_from_swap_mod(rig);
+    keep_name(head, name, "from the other mod's file");
 }
 
 // "Drequan", else "the face for Jason"
@@ -623,6 +628,11 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
         }
         std::fclose(f);
     }
+}
+
+void face_sets_teach_name(uint32_t head, const std::string& name)
+{
+    keep_name(head, clean_name(name), "the character the lead plays as");
 }
 
 std::string face_sets_name(uint32_t head)

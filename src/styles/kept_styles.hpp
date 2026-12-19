@@ -55,6 +55,7 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
+    bool play_as_body = true;  // playing as another character takes its body shape and height too
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -349,5 +350,11 @@ void set_tie_hair_keys(bool on);    // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).
 bool random_look_on();
+
+// Playing as another character (kept_styles_play_as.cpp). Script thread.
+// The name of the character the lead of `model` plays as; "" when it plays as itself.
+std::string play_as_name(uint32_t model);
+// The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
+bool play_as_stop(uint32_t model);
 
 } // namespace extshops

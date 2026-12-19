@@ -99,6 +99,7 @@ Fn game_fn(Fn hooked, uint32_t rva)
 // (round 18, 2026-12-18: no pointer either way within a hop), but the lead's look lists 40 of the 42 kits it wears.
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
+std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
 
 // The look's items (u32 count at +0x350, blocks of 16 8-byte entries from +0x358; kind 4 = a kit): what the build
 // makes the kit list from, so a kit put on just now is there before the list names it (round 21: the list still held
@@ -284,44 +285,44 @@ bool show_layers_in_levels(uint8_t* part)
     return true;
 }
 
-// The big female body (fb1) has two zones the lead's body (fr1) lacks, at the upper chest left and right of the
-// breastbone: 23 where fr1 has 10, 24 where fr1 has 13, 15 and 16 (vertex pairs of hand_fr1/hand_fb1). Garments made
-// for fr1 never hide them, so under a T-shirt worn below a jacket or open shirt (its under-layer variant hides the
-// body and lies behind the big body there) two skin windows showed beside a dark strap (play-as, 2026-12-19).
+// Developer research (play-as, 2026-12-19: skin windows under the collar of the tee a big body wears below a jacket;
+// the tee's hide list leaves the body's neck ring, zones 1 and 2, open): body zones that every part hiding any of the
+// body's zones hides too in a body copy look. Zone n is bit n & 7 of byte n >> 3.
 constexpr uint32_t kBodyLayer = 0xB4D9D470;
-struct BigBodyZone {
-    uint8_t zone;
-    uint8_t lead_zones[3];
-};
-constexpr BigBodyZone kBigFemaleZones[] = {{23, {10, 10, 10}}, {24, {13, 15, 16}}};
-std::atomic<bool> g_big_body_zones{true};                           // developer research: off for a comparison
+std::atomic<uint64_t> g_extra_body_zones[4] = {};                   // 256 bits, empty = the game's lists
 std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_big_zone_lists; // game list and count -> own list (g_shown_mutex)
 
-bool is_zone_hidden(const uint8_t* bits, unsigned zone) { return (bits[zone >> 3] >> (zone & 7)) & 1; }
-
-// The big body's own zones hidden where a garment hides the lead body's zones at the same place; true when changed
+// The extra zones added to a zone set that hides some of the body; true when changed
 bool hide_big_body_zones(uint8_t* bits)
 {
+    bool any = false;
+    for (int i = 0; i < 32; ++i)
+        any = any || bits[i];
+    if (!any)
+        return false;
     bool changed = false;
-    for (const BigBodyZone& z : kBigFemaleZones) {
-        if (is_zone_hidden(bits, z.zone))
-            continue;
-        bool all = true;
-        for (uint8_t lead : z.lead_zones)
-            all = all && is_zone_hidden(bits, lead);
-        if (all) {
-            bits[z.zone >> 3] |= uint8_t(1u << (z.zone & 7));
-            changed = true;
+    for (int w = 0; w < 4; ++w) {
+        const uint64_t extra = g_extra_body_zones[w].load(std::memory_order_relaxed);
+        for (int b = 0; b < 8; ++b) {
+            const uint8_t add = uint8_t(extra >> (8 * b));
+            uint8_t& byte = bits[8 * w + b];
+            if ((byte | add) != byte) {
+                byte |= add;
+                changed = true;
+            }
         }
     }
     return changed;
 }
 
-// A part's body hides (+0x60 entries and the levels' items under +0x78) widened to the big body's own zones; true when
-// the part now points at own lists. Rig 3 (fb1) only: mb1 has the same zones as mr1.
+// A part's body hides (+0x60 entries and the levels' items under +0x78) widened by the extra zones; true when the part
+// now points at own lists.
 bool hide_big_body_zones_in_part(uint8_t* part, int rig)
 {
-    if (rig != 3 || !g_big_body_zones.load(std::memory_order_relaxed))
+    bool any_extra = false;
+    for (const auto& w : g_extra_body_zones)
+        any_extra = any_extra || w.load(std::memory_order_relaxed);
+    if (rig <= 2 || !any_extra)
         return false;
     std::lock_guard<SafeMutex> g(g_shown_mutex);
     bool done = false;
@@ -430,6 +431,9 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
         for (uint32_t i = 0; i < count; ++i) {
             const uint64_t model = model_at(i);
             const bool has_copy = list.copy_rig(model, rig) != 0;
+            // a garment of the lead not fitted to the big body yet (bought or put on since): drawn as it is for now
+            if (!has_copy && rig > 2)
+                g_body_copy_missing.store(true, std::memory_order_relaxed);
             uint64_t drawn_model = stand_in_model(model, base_rig(rig), has_copy, other_body);
             if (!drawn_model && has_copy) {
                 if (const CopyEntry* c = list.ready_model(model, rig))
@@ -1133,6 +1137,8 @@ uint32_t copies_game_kit_of(uint32_t kit)
     return 0;
 }
 
+bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }
+
 void copies_set_lead_body(uint32_t marker_kit, int body)
 {
     copies_parts::g_lead_marker.store(body ? marker_kit : 0);
@@ -1156,9 +1162,18 @@ void copies_swap_part_model(uint64_t from, uint64_t to)
     copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
 }
 
-void copies_hide_big_body_zones(bool on)
+void copies_hide_body_zones(const std::vector<int>& zones)
 {
-    copies_parts::g_big_body_zones.store(on);
+    uint64_t words[4] = {};
+    for (int z : zones)
+        if (z >= 0 && z < 256)
+            words[z >> 6] |= uint64_t(1) << (z & 63);
+    {
+        std::lock_guard<SafeMutex> g(copies_parts::g_shown_mutex);
+        copies_parts::g_big_zone_lists.clear();
+    }
+    for (int w = 0; w < 4; ++w)
+        copies_parts::g_extra_body_zones[w].store(words[w]);
     copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
 }
 

@@ -325,6 +325,22 @@ size_t skin_probe_take_over(const std::vector<uint64_t>& in);
 void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 void look_as_hand_over(std::vector<uint64_t>& out);
 size_t look_as_take_over(const std::vector<uint64_t>& in);
+// kept_styles_play_as.cpp: the lead plays as another character (its face, with play_as_body its body and height).
+// start_dressing: the character's kits the player's ped lacks go into `put_extra`, the lead's kits of their
+// categories into `take_off` (the other way round on the way back). Returns how many kits change.
+size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
+                            std::vector<uint32_t>& put_extra);
+// Lashes (1) and brows (2) the played character's kits bring: the lead's own base kits stay out of the look.
+uint8_t played_character_face_parts(uint32_t model);
+// The mod's dressing of the player is on: body controls and height follow a moment later, once.
+void play_as_note_dressed(EntityHandle ped);
+// The lead's head changed through the mod's own dressing (no swap mod gave it another look). Asked once per change.
+bool play_as_takes_head_change(uint32_t model, uint32_t head);
+// The lead takes the look of `character` (a ped in the world, its look loaded) from the next dressing on; false
+// when its kits could not be read or another mod swaps the lead's look.
+bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
+                  const std::string& name);
+void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

@@ -19,6 +19,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <set>
@@ -41,35 +42,74 @@ std::string body_dir() { return copies_dir() + "body\\"; }
 
 const char* body_name(int body) { return body == 3 ? "fb1" : body == 4 ? "mb1" : nullptr; }
 
-// body_copies.txt: every copyb line made so far (esconvert writes only the lines of its run to reskin.txt), with the
-// path from the folder of converted.txt
+// The first line of body_copies.txt. Raised when esconvert fits clothes to a body in another way: the copies made
+// before are thrown away and made anew at the next event.
+constexpr const char* kBodyFitHeader = "esconvert body fit 2";
+
+std::atomic<bool> g_fit_ended{false};
+
+// The copies of an older fit: their files go, the list starts anew.
+void drop_old_fit()
+{
+    for (const char* body : {"fb1", "mb1"}) {
+        const std::wstring dir = wide(body_dir() + "copies\\" + body + "\\");
+        WIN32_FIND_DATAW found{};
+        const HANDLE search = FindFirstFileW((dir + L"*.zdd").c_str(), &found);
+        if (search == INVALID_HANDLE_VALUE)
+            continue;
+        do
+            DeleteFileW((dir + found.cFileName).c_str());
+        while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "w")) {
+        fprintf(f, "%s\n", kBodyFitHeader);
+        fclose(f);
+    }
+    copies_log("clothes fitted to another body by an older converter are made anew");
+}
+
+// body_copies.txt: every line made so far (esconvert writes only the lines of its run to reskin.txt): "copyb" a
+// copy, with the path from the folder of converted.txt, "noneb" a model that gets none (hair, a face, strands)
 std::vector<std::string> listed_lines()
 {
     std::vector<std::string> lines;
+    bool current = false, any = false;
     if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "r")) {
         char line[512];
-        while (fgets(line, sizeof line, f))
-            if (!std::strncmp(line, "copyb ", 6))
+        while (fgets(line, sizeof line, f)) {
+            any = true;
+            if (!std::strncmp(line, kBodyFitHeader, std::strlen(kBodyFitHeader)))
+                current = true;
+            else if (!std::strncmp(line, "copyb ", 6) || !std::strncmp(line, "noneb ", 6))
                 lines.emplace_back(line);
+        }
         fclose(f);
+    }
+    if (any && !current) {
+        drop_old_fit();
+        lines.clear();
     }
     return lines;
 }
+
+int body_of_word(const char* word) { return !std::strcmp(word, "fb1") ? 3 : !std::strcmp(word, "mb1") ? 4 : 0; }
 
 void note_tried(const std::vector<std::string>& lines)
 {
     for (const std::string& line : lines) {
         unsigned long long original = 0, copy = 0;
         char body[8] = {};
-        if (sscanf(line.c_str(), "copyb %llx %llx %7s", &original, &copy, body) == 3)
-            g_tried.insert({original, !std::strcmp(body, "fb1") ? 3 : 4});
+        if (sscanf(line.c_str(), "copyb %llx %llx %7s", &original, &copy, body) == 3 ||
+            sscanf(line.c_str(), "noneb %llx %7s", &original, body) == 2)
+            g_tried.insert({original, body_of_word(body)});
     }
 }
 
 // The run ended: its reskin.txt lines, with the path from converted.txt's folder, go to body_copies.txt and the list
 void take_run_lines(DWORD code)
 {
-    std::vector<std::string> added;
+    std::vector<std::string> added, none;
     if (FILE* f = fopen((body_dir() + "reskin.txt").c_str(), "r")) {
         char line[512];
         unsigned long long original = 0, copy = 0;
@@ -79,25 +119,39 @@ void take_run_lines(DWORD code)
                 char out[420];
                 snprintf(out, sizeof out, "copyb %016llX %016llX %s body\\%s\n", original, copy, body, path);
                 added.emplace_back(out);
+            } else if (sscanf(line, "noneb %llx %7s", &original, body) == 2) {
+                char out[64];
+                snprintf(out, sizeof out, "noneb %016llX %s\n", original, body);
+                none.emplace_back(out);
             }
         fclose(f);
     }
+    const bool is_new = GetFileAttributesW(wide(body_dir() + "body_copies.txt").c_str()) == INVALID_FILE_ATTRIBUTES;
     if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "a")) {
-        for (const std::string& line : added)
-            fputs(line.c_str(), f);
+        if (is_new)
+            fprintf(f, "%s\n", kBodyFitHeader);
+        for (const std::vector<std::string>* lines : {&added, &none})
+            for (const std::string& line : *lines)
+                fputs(line.c_str(), f);
         fclose(f);
     }
+    // a run that was cut off told nothing about some models: they are asked for again at the next event
+    std::erase_if(g_tried, [&](const std::pair<uint64_t, int>& t) { return t.second == g_run.body; });
+    note_tried(added);
+    note_tried(none);
     copies_add_lines(added);
     overlay_busy_clear(kProgressKey);
     if (code != 0)
         log_warn(LogArea::Convert, "CONV-W06", "fitting the lead's clothes to another body stopped with an error",
                  {{"code", std::to_string(code)}, {"fitted", std::to_string(added.size())}});
-    copies_log(std::to_string(added.size()) + " of " + std::to_string(g_run.asked) + " garments fitted to the " +
-               body_word(g_run.body) + " body");
-    if (!added.empty())
+    copies_log(std::to_string(added.size()) + " of " + std::to_string(g_run.asked) + " garment models fitted to the " +
+               body_word(g_run.body) + " body, " + std::to_string(none.size()) + " get no copy");
+    if (!added.empty()) {
         overlay_show("Clothes fitted for " + g_run.name,
                      std::to_string(added.size()) + (added.size() == 1 ? " piece" : " pieces"), 6.0f, kProgressKey,
                      OverlayTone::Done);
+        g_fit_ended = true;
+    }
 }
 
 } // namespace
@@ -117,6 +171,7 @@ std::vector<std::string> body_copy_lines()
 {
     std::vector<std::string> lines = listed_lines();
     note_tried(lines);
+    std::erase_if(lines, [](const std::string& line) { return line.compare(0, 6, "copyb "); });
     return lines;
 }
 
@@ -125,7 +180,21 @@ std::vector<std::string> body_copy_lines()
 namespace extshops {
 using namespace copies_parts;
 
-bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name, float grow)
+int copies_big_body_of_kit(uint32_t kit)
+{
+    // hand_fb1_000_nude_cull and hand_mb1_000_nude_cull by their name hashes
+    constexpr uint64_t kBigFemaleTorso = 0xE8321B8419FD2615ull, kBigMaleTorso = 0xAA769CBB81487C0Full;
+    std::vector<uint64_t> models;
+    if (kit_models(kit, models))
+        for (uint64_t m : models)
+            if (m == kBigFemaleTorso || m == kBigMaleTorso)
+                return m == kBigFemaleTorso ? 3 : 4;
+    return 0;
+}
+
+bool copies_take_body_fit_ended() { return g_fit_ended.exchange(false); }
+
+bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name)
 {
     const char* const word = body_name(body);
     if (!word || g_run.process || !list_now())
@@ -148,14 +217,12 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
     FILE* f = fopen(list.c_str(), "w");
     if (!f)
         return false;
-    // every part model the lead wears: esconvert leaves out what has no lead body tag (hair, faces) or no garment
-    // bones, and says why in convert_errors.txt
+    // every part model the lead wears: esconvert leaves out what has no lead body tag or belongs to the head, names
+    // those in noneb lines and says why in convert_errors.txt
     for (uint64_t m : wanted)
         fprintf(f, "%016llX %s\n", static_cast<unsigned long long>(m), word);
     fclose(f);
-    std::wstring extra = L"--reskin-list \"" + wide(list) + L"\"";
-    if (grow > 0.0f)
-        extra += L" --reskin-grow " + std::to_wstring(grow);
+    const std::wstring extra = L"--reskin-list \"" + wide(list) + L"\"";
     g_run.process = convert_start_into(wide(body_dir()), extra);
     if (!g_run.process)
         return false; // another run is going: asked again at the next event

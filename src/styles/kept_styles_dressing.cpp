@@ -658,11 +658,12 @@ size_t fit_own_face_kits_to_look(uint32_t coll, uint32_t model, const std::vecto
 // dev.451 (Nico 2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
 // random look had taken them): base_face_tick put them back afterwards, only in the 12 s after a look event, every
 // 3 s and not within 30 s of a shop preview. Now the same load that takes the brow make-up off puts them on.
-size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
+// `played_face`: lashes (1) and brows (2) the kits of a character the lead plays as bring.
+size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look, uint8_t played_face)
 {
     if (!is_lead_model(model))
         return fit_own_face_kits_to_look(coll, model, look);
-    const uint8_t face = style_face_parts(look);
+    const uint8_t face = style_face_parts(look) | played_face;
     const size_t out = leave_base_face_kits_out(coll, face);
     if (out)
         log("dressing: the look has a style with its own %s: %zu base kits left out",
@@ -741,7 +742,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
-    if ((kits.empty() && !refresh && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
+    const bool players =
+        ped == EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)} &&
+        model == g_player_model.load(std::memory_order_relaxed);
+    const bool plays_as = players && !play_as_name(model).empty();
+    if ((kits.empty() && !refresh && !plays_as && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> renew;
     if (const auto it = g_renew_on_apply.find(model); it != g_renew_on_apply.end()) {
@@ -797,6 +802,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             release_outfit_collection(coll);
         return;
     }
+    // playing as another character: its face (and body) go into every look of the player the mod loads
+    const size_t played =
+        ped_read && players && !shop_menu_open() ? add_played_character(model, on_ped, take_off, put_extra) : 0;
     if (coll && ped_read && !other_char.on)
         renew_worn_kits_fitted_now(on_ped, kits, put_extra, renew);
     // only what the ped wears now can be renewed; the rest goes on like any kit
@@ -872,7 +880,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         look.insert(look.end(), put_extra.begin(), put_extra.end());
         std::erase_if(look,
                       [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
-        face_out = fit_base_face_kits_to_look(coll, model, look);
+        face_out =
+            fit_base_face_kits_to_look(coll, model, look, players && ped_read ? played_character_face_parts(model) : 0);
     }
     step("styles in, load asked");
     if (!copied)
@@ -880,7 +889,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::erase_if(renew, [](uint32_t kit) {
         return std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end();
     });
-    const bool taken = (put_on || face_out || !renew.empty() || (refresh && copied)) && load_outfit_collection(coll);
+    const bool taken =
+        (put_on || face_out || played || !renew.empty() || (refresh && copied)) && load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.
@@ -1065,6 +1075,7 @@ void poll_dressing(double dt)
         if (ok && player) {
             g_look_event_ms = GetTickCount64();
             note_player_look_event("the mod's own dressing", "the mod");
+            play_as_note_dressed(g_dress_ped);
         }
         finish_dressing();
         return;

@@ -476,6 +476,39 @@ void wear_request(uint32_t model, const std::vector<std::string>& words)
          held.empty() ? " none" : held.c_str(), worn.empty() ? " none" : worn.c_str(), asked);
 }
 
+// Developer research (the under-jacket tee inside the big body's chest): the lead's skeleton as its body controls
+// shape it, every bone with its file's local pose, its local pose now and its pose in the ped's space (rotation x y z w,
+// position x y z, size x y z each), for esconvert to fit garments to the played character's real shape.
+void write_body_pose(EntityHandle player)
+{
+    SkeletonReading r;
+    if (!ped_skeleton_pose(player, r)) {
+        tell("body: pose not read (%s)", r.failed_at);
+        return;
+    }
+    const std::wstring path = mod_file(ModPlace::Dev, L"played_body.txt");
+    std::FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return;
+    std::fprintf(f, "# played body: hash: rest (10) | now (10) | in the ped's space (10), %zu bones\n", r.bones.size());
+    size_t written = 0;
+    for (const BonePose& b : r.bones) {
+        if (!b.hash || !b.has_in_ped)
+            continue;
+        std::fprintf(f, "%08X:", b.hash);
+        for (const float* v : {b.rest, b.now, b.in_ped}) {
+            for (int i = 0; i < 10; ++i)
+                std::fprintf(f, " %.6f", v[i]);
+            if (v != b.in_ped)
+                std::fprintf(f, " |");
+        }
+        std::fprintf(f, "\n");
+        ++written;
+    }
+    std::fclose(f);
+    tell("body: %zu bones of the lead written to dev\\played_body.txt", written);
+}
+
 void body_request(EntityHandle player, uint32_t model, const std::vector<std::string>& words)
 {
     if (words[0] == "wear" || words[0] == "held") {
@@ -486,10 +519,8 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         return i < words.size() ? (words[i] == "fb1" ? 3 : words[i] == "mb1" ? 4 : 0) : 0;
     };
     if (words[0] == "fit" && body_of(1)) {
-        // "fit fb1 grow 1.2": the copies made bigger, to see that the game draws them
-        const float grow = words.size() >= 4 && words[2] == "grow" ? std::strtof(words[3].c_str(), nullptr) : 0.0f;
-        tell("body: fitting the lead's garments to %s%s: %s", words[1].c_str(), grow > 0.0f ? " (grown)" : "",
-             copies_fit_clothes_for_body(player, body_of(1), "the probe", grow) ? "started" : "nothing to fit or busy");
+        tell("body: fitting the lead's garments to %s: %s", words[1].c_str(),
+             copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
     } else if (words[0] == "kit" && words.size() >= 3 && body_of(2)) {
         const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
         copies_set_lead_body(kit, body_of(2));
@@ -504,11 +535,15 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         };
         copies_swap_part_model(hex64(1), hex64(2));
         tell("body: part model %016llX drawn as %016llX in body copy looks from their next build", hex64(1), hex64(2));
-    } else if (words[0] == "zones" && words.size() >= 2) {
-        // "zones off": the fb1 body's own chest zones only as the game's hide lists say (for a comparison)
-        copies_hide_big_body_zones(words[1] != "off");
-        tell("body: big body chest zones %s from the next build of a body copy look",
-             words[1] == "off" ? "as the game has them" : "hidden with the lead's");
+    } else if (words[0] == "pose") {
+        write_body_pose(player);
+    } else if (words[0] == "zones") {
+        // "zones 1 2": garments that hide some of the body hide the body's zones 1 and 2 too; "zones" alone ends it
+        std::vector<int> zones;
+        for (size_t i = 1; i < words.size(); ++i)
+            zones.push_back(std::atoi(words[i].c_str()));
+        copies_hide_body_zones(zones);
+        tell("body: %zu more body zones hidden under garments from the next build of a body copy look", zones.size());
     } else if (words[0] == "show") {
         // "show 85397915 ...": garments of the body copy look hide nothing of these layers; "show 0" of any layer,
         // "show" alone ends it
@@ -521,8 +556,33 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         copies_set_lead_body(0, 0);
         tell("body: no look draws body copies");
     } else {
-        tell("body: request not understood (fit fb1|mb1 [grow F], kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
+        tell("body: request not understood (fit fb1|mb1, kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
     }
+}
+
+// look_as_keep.request "<name>": the feature takes the spawned character over (play_as_keep): the lead plays as it
+// from the next dressing on, through loads and character switches, until look_as_leave.request. The probe ends and
+// its character goes.
+bool keep_request(const vise::Host& host)
+{
+    const std::vector<std::string> words = take_request(L"look_as_keep.request");
+    if (words.empty())
+        return false;
+    LookAs& p = g_look_as;
+    std::string name;
+    for (const std::string& w : words)
+        if (w != "-")
+            name += (name.empty() ? "" : " ") + w;
+    const bool kept = play_as_keep(p.ped, p.model, p.source, p.source_model, name);
+    tell("keep: %s", kept ? "the lead plays as the character from the next dressing on" : "NOT kept");
+    if (!kept)
+        return false;
+    end_size_test();
+    remove_test_peds(host);
+    if (p.saved)
+        release_outfit_collection(p.saved);
+    p = LookAs{};
+    return true;
 }
 
 } // namespace
@@ -541,6 +601,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         find_look_links(player, copies_recent_looks(), &log_line);
     if (const std::vector<std::string> body = take_request(L"look_as_body.request"); !body.empty())
         body_request(player, model, body);
+    if (!take_request(L"look_as_leave.request").empty())
+        tell("leave: %s", play_as_stop(model) ? "the lead gets its own look back" : "the lead plays as itself");
     if (p.step == Step::Idle) {
         if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open())
             start(host, player, model);
@@ -558,6 +620,8 @@ void look_as_probe_tick(const vise::Host& host, EntityHandle player, uint32_t mo
         p.load = LookLoad{};
         p.step = Step::PuttingBack;
     }
+    if (p.step == Step::Dumped && keep_request(host))
+        return;
     if (p.step == Step::Dumped) {
         const std::vector<std::string> words = take_request(L"look_as_apply.request");
         if (!words.empty())

@@ -101,6 +101,9 @@ constexpr Switch kSwitches[] = {
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,
      "1: the mod also remembers bought NPC styles itself (data\\KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
+    {L"play_as_body", nullptr, &RuleSettings::play_as_body,
+     "1: a lead that plays as another character takes its body shape and height too, and the clothes are fitted to\n"
+     ";    that body. 0: only its face and skin."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
      "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"
      ";    such a style while an NPC outfit with it is loaded). 0: only what face_tattoos asks."},

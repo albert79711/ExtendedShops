@@ -180,3 +180,27 @@ before that build.
   these bones.
 - The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
   `1FFA54DC`, Lucia `144E6EE3`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).
+
+## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2071)
+
+- The lead keeps its model, character, inventory and save; only kits change. A character's face is its eyes kit
+  (category `EA24B45E`), head kit (`F87BA513`; the leads' heads are `378AD10C`), brows and lashes; its body is the
+  hands kit (`3817131D`, torso and arms) and the feet kit (`44925BFD`, legs). With the body kits of a big character
+  the lead's skeleton grows from 617 to 934 bones: the body shape comes with the kits, the body controls refine it.
+- Big bodies: the skeleton fragment in `metapeds.zmt` (+0x10 of a model's 384-byte record, the name hash of
+  `ambient_femalebb` / `ambient_malebb`); their torso models are `hand_fb1_000_nude_cull` /
+  `hand_mb1_000_nude_cull`. A garment made for the lead's body does not follow such a body: esconvert
+  `--reskin-list` writes copies (`fit/copies_body.cpp`), drawn only in looks that hold the character's torso kit.
+  A part model without a copy is drawn as the game has it.
+- Height: the ped object holds its height factor minus one at `+0x5C` and `+0x6C`. The game does not write them
+  every frame, but sets them anew a few seconds after a teleport and at a car door, from the block at ped `+0x38`,
+  `+0x6C` and `+0x7C`, which it never writes. Writing all four once holds (four teleports, 150 s, rounds 12 to 14).
+  The model data's factor (ped `+0x20` -> `+0x1CC`) is not what a ped's height comes from. At twice the height the
+  lead sinks into the ground to the knees: only factors of real characters are used.
+- A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
+  by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
+  `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes
+  reversed.
+- Not known yet: whether the body controls stay after one write when the game builds the look anew, and what sets
+  a character's voice.
+

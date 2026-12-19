@@ -17,8 +17,8 @@ Methods, hashes and offsets were found with help from:
 
 - [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`); how a texture of one's own gets into the game's texture store and is answered as an asset (`picture_load` and the asset override in `core/src/game_ui.cpp`, `docs/ui/pictures.md`; used in `mod_picture.cpp`); how one of the game's message cards is built and posted (`docs/ui/hud.md`, the HUD part of `core/src/game_ui.cpp`; used in `hud_card.cpp`); how a script creates a ped (vise-menu "Spawn Any NPC": script task token, task pin, strong handles; used in `dev/test_peds.cpp`)
 - [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) (item and text hashes)
-- Modmee (`modmee_core.dll`): the game addresses through which a ped's body controls are found (only the
-  addresses were looked up; no code taken)
+- Modmee (`modmee_core.dll`): the game addresses through which a ped's body controls are found, and the place of a
+  ped's height factor (ped object `+0x5C` / `+0x6C`); only the addresses were looked up, no code taken
 - the game's own data files (item database, shop menus, character kits), read with the tools in `tools/`
 
 ## Anton font
