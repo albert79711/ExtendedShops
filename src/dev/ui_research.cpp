@@ -862,7 +862,7 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight (or-ed, 63 = all).
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter (or-ed, 255 = all).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -870,7 +870,9 @@ constexpr int kGridParams = 4;
 constexpr int kGridFixedWidth = 8;
 constexpr int kGridStretch = 16;
 constexpr int kGridHeight = 32;
-constexpr int kGridDefaultHeight = 472; // two rows of tiles (about 230 each with padding)
+constexpr int kGridUpDown = 64;
+constexpr int kGridCounter = 128;
+constexpr int kGridDefaultHeight = 708; // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
@@ -1110,6 +1112,29 @@ std::string bound_grid_height(const void* scroll, const void* holder)
            (raw ? " raw" : " NOT raw");
 }
 
+// Up and down moved to the next tile, not the one below: the row's navigable behaviour has only
+// NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT, the game's full-list grid NAV_FLAGS_WRAPPING_Y. The shorter text fits the
+// game's buffer; the instant scroll is given up for it.
+std::string allow_up_down(const void* scroll)
+{
+    const void* const behaviours = child_called(child_called(scroll, "BehaviorSet"), "Behaviors");
+    const void* const flags = child_called(child_called(item_named(behaviours, "navigable"), "NavData"), "Flags");
+    const bool done = set_text_leaf(flags, "NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT", "NAV_FLAGS_WRAPPING_Y");
+    return std::string(", up/down ") + (done ? "wrapping y" : "NOT changed");
+}
+
+// The counter ("9 / 239") sits at the right edge of the description grid above the row, which keeps the row's
+// full width (1432); with the grid's width it sits above the grid's right edge.
+void narrow_counter_container(const void* list, int width)
+{
+    const void* const box = item_named(list, "GRD_Description_And_Counter_Container");
+    if (!box)
+        return;
+    const bool done = set_number_leaf(child_called(child_called(box, "LayoutParams"), "width"), width);
+    log_debug(LogArea::Ui, std::string("dev: grid test, counter box width ") +
+                               (done ? std::to_string(width) : std::string("NOT changed")));
+}
+
 void write_raw_attributes(std::string& f, const uint8_t (&e)[kElementBytes], int depth)
 {
     const void* const attrs = read<const void*>(e, kAttributes);
@@ -1181,6 +1206,8 @@ void tile_row_before_parse(void* element)
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
+    if (g_tile_grid_test.load() & kGridCounter)
+        narrow_counter_container(element, g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
         return;
@@ -1256,6 +1283,8 @@ void tile_row_before_parse(void* element)
         // container's height leaf (game memory only) and its heightContentMode becomes CONTENT_MODE_RAW.
         if (parts & kGridHeight)
             done += bound_grid_height(scroll, holder);
+        if (parts & kGridUpDown)
+            done += allow_up_down(scroll);
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)

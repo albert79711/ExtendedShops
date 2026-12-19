@@ -45,7 +45,13 @@ becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, on
 one column in 1.2.2-dev.3501), `32` gives the viewer a fixed height so a long list scrolls instead of growing
 upwards off the screen (the row sits at the bottom of the product panel): the viewer has no height leaf, so its
 `verticalAlignment` leaf trades contents with the scroll bar container's `height` leaf, and `heightContentMode` becomes
-`CONTENT_MODE_RAW`. `63` does all. `[Developer] tile_grid_height` sets that height (0 = 472, two rows). With `31`
+`CONTENT_MODE_RAW`. `64` lets up and down go to the tile below: the row's navigable behaviour has only
+`NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT`, the game's grid `NAV_FLAGS_WRAPPING_Y` (written over it in place). `128` gives
+the description and counter grid above the row (`GRD_Description_And_Counter_Container`) the grid's width, so the
+counter sits above the grid's right edge instead of the row's. `255` does all. `[Developer] tile_grid_height` sets
+the height (0 = 708, three rows; 472 showed two). With `63` (1.2.2-dev.4018) the grid showed in all three shops, 3 x 2,
+but down went to the next tile and the counter stayed at the row's right edge. Up and down also switch a tile's
+variants (hair variants, the game's own variant groups), so `191` (all but `64`) is the set to test first. With `31`
 and width 712 the clothes shop showed three columns; the barber's long lists pushed tiles, name and price off the top,
 the tattoo studio's grid sat partly above the screen. (A test that swapped in the game's own full-list grid viewer
 was dropped: that tree is built anew at each shop open and freed after it is read.) The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
