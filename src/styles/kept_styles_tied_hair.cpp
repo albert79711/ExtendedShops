@@ -844,6 +844,11 @@ uint64_t g_untie_first_try = 0;
 
 } // namespace
 
+// While the studio shows its ped, and until the visit's tied hair is undone, the tied-hair step runs every tick: the
+// tick's look round runs only every 0.5 s, so the studio's ped showed the other hair up to half a second after each
+// switch and at the first tile (Nico 2026-12-19 16:02, log 16:01:36.573 switched, the ped first looked at 36.972).
+bool tied_hair_every_tick() { return studio_menu_open() || g_hair_off_player || g_ready[0].coll || g_ready[1].coll; }
+
 // Every tick, also while the mod's own dressing loads: the second ped's hair look goes on once loaded.
 void tied_hair_beside_tick()
 {

@@ -419,6 +419,7 @@ bool tied_hair_in_use();
 bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void tied_hair_beside_tick();
+bool tied_hair_every_tick(); // the studio's visit wants the tied-hair step every tick, not every 0.5 s
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);

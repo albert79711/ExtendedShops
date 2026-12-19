@@ -886,6 +886,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
         shop_ped_off_check();
     renew_own_face_after_remove(current_player_ped());
     tied_hair_beside_tick();
+    // In the studio every tick, also while a look of the mod loads; elsewhere in the look round below.
+    const bool tied_hair_now = tied_hair_every_tick();
+    if (tied_hair_now) {
+        tick_step("look: shop ped, tied hair");
+        watch_shop_ped();
+        tied_hair_tick(current_player_ped(), g_player_model.load(std::memory_order_relaxed));
+    }
     if (g_state == Dress::Loading) {
         tick_step("dressing");
         poll_dressing(dt);
@@ -976,9 +983,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
     // Before the steps that can end the tick: the studio's first Head & Neck tile waited ~1 s for the tied hair
     // while the NPC outfit step dressed the player again (Nico 2026-12-19 15:56, log 15:55:43.95 tied in the
     // previews, the tick's first look at the studio's ped only 15:55:44.98).
-    tick_step("look: shop ped, tied hair");
-    watch_shop_ped();
-    tied_hair_tick(ped, model);
+    if (!tied_hair_now) {
+        tick_step("look: shop ped, tied hair");
+        watch_shop_ped();
+        tied_hair_tick(ped, model);
+    }
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))
