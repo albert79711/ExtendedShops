@@ -690,7 +690,9 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
             dumped = true;
             // the hair and face tattoo templates, an NPC hairstyle, one real piercing per piercing category
             for (uint32_t key : {0x89A8D826u, 0x803DEA88u, 0x5A5DFD5Bu, 0x1A6C4856u, 0x02D135CBu, 0x3F900803u,
-                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u})
+                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u,
+                                 // NPC brows that show "Subtle Natural" (rounds 25-27) and an NPC make-up named right
+                                 0x00A135EFu, 0x016ABF48u, 0x00436A15u})
                 extshops::developer_dump_ui_entry(g_image_base, key);
         }
     }

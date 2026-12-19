@@ -1061,6 +1061,24 @@ const char* leaf_value_name(const void* element)
     return attribute && rd(attribute, &a, sizeof a) && safe_text(a.name) == "value" ? a.name : nullptr;
 }
 
+// What a leaf holds, for a leaf a write refused: its attribute count, and the first attribute's name, kind and raw
+// value (round 27: VirtualizationThreshold was no decimal number).
+std::string describe_leaf(const void* element)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e))
+        return "not readable";
+    const uint16_t count = read<uint16_t>(e, kAttributeCount);
+    const auto* const attribute = read<const Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!count || !attribute || !rd(attribute, &a, sizeof a))
+        return std::to_string(count) + " attributes";
+    char text[160];
+    std::snprintf(text, sizeof text, "%u attributes, first '%s' kind %u value %016llX", count,
+                  safe_text(a.name).c_str(), a.kind, static_cast<unsigned long long>(a.value));
+    return text;
+}
+
 // Sets the number of a leaf like maxWidth (one attribute `value` of kind 2).
 bool set_number_leaf(const void* element, double number)
 {
@@ -1347,7 +1365,7 @@ void tile_row_before_parse(void* element)
                 threshold = child_called(panel, "VirtualizationThreshold");
             done += std::string(", tiles made ahead ") + (set_number_leaf(threshold, kGridRealized)
                                                               ? std::to_string(static_cast<int>(kGridRealized))
-                                                          : threshold ? std::string("NOT changed (not a number leaf)")
+                                                          : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
                                                                       : std::string("NOT found"));
         }
         line += ", grid test " + std::to_string(parts) + done;
