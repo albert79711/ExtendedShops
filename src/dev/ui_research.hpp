@@ -57,7 +57,7 @@ void shop_layout_research(void* element);               // from the parser detou
 namespace extshops {
 // Research (developer): the style shops' tile row. `dump` writes its elements raw to ExtendedShops_ui_trees.txt,
 // `grid_test` ([Developer] tile_grid_test, parts or-ed: 1 side scroll off, 2 panel, 4 parameters, 8 fixed width,
-// 16 panel stretched, 32 fixed height, 63 all) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
+// 16 panel stretched, 32 fixed height, 64 up/down to the tile below, 128 counter above the grid, 255 all) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
 void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_height); // px, 0 = default
 void tile_row_before_parse(void* element); // from the parser detour, before the game reads `element`
 } // namespace extshops
