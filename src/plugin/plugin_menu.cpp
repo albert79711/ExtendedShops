@@ -153,6 +153,10 @@ const GuiSwitch kGuiSwitches[] = {
      "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game show up "
      "as extra items in the shops.",
      true},
+    {"clothes", &extshops::RuleSettings::npc_clothing, "Stores sell NPC clothing",
+     "Clothing that only NPCs wear shows up on the clothing stores' racks of its kind (thrift stores: uniforms and "
+     "work clothes). Off by itself while Wardrobe Studio is loaded.",
+     true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
      "(see Fit NPC styles).",

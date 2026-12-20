@@ -22,6 +22,8 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "shop/npc_garments.hpp"
+#include "generated/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
@@ -1192,6 +1194,65 @@ void play_as_picks_round_trip()
     CHECK(odd.size() == 1 && odd.at(0x0B19B5D5u) == 0x45AB7E764CE674A0ull);
 }
 
+// An NPC garment hangs on the racks of its kind for its body, and a store sells it when its style fits the store's
+// (or every store, with every_store); a garment and a store of the other body never meet.
+void npc_garments_go_to_the_stores_of_their_style()
+{
+    using namespace extshops;
+    const NpcGarment* thrift = nullptr;
+    for (const NpcGarment& g : kNpcGarments)
+        if (g.female && g.styles == kGarmentThrift) {
+            thrift = &g;
+            break;
+        }
+    const ClothingStockList *thrift_store = nullptr, *other_store = nullptr, *male_store = nullptr;
+    for (const ClothingStockList& l : kClothingStockLists) {
+        if (l.female && (l.styles & kGarmentThrift) && !thrift_store)
+            thrift_store = &l;
+        if (l.female && !(l.styles & kGarmentThrift) && l.styles && !other_store)
+            other_store = &l;
+        if (!l.female && !male_store)
+            male_store = &l;
+    }
+    CHECK(thrift && thrift_store && other_store && male_store);
+    if (!thrift || !thrift_store || !other_store || !male_store)
+        return;
+    CHECK(is_npc_garment(thrift->kit) && garment_template(thrift->kit) == thrift->tmpl);
+    CHECK(garment_sold_at(thrift->kit, 0x12345678u) == -1); // no clothing store's list: the game's answer stands
+    set_garment_settings({true, false});
+    CHECK(garment_sold_at(thrift->kit, other_store->list) == 0);
+    CHECK(garment_sold_at(thrift->kit, male_store->list) == 0);
+    set_garment_settings({true, true});
+    CHECK(garment_sold_at(thrift->kit, other_store->list) == 1);
+    CHECK(garment_sold_at(thrift->kit, thrift_store->list) == 1);
+    CHECK(garment_sold_at(thrift->kit, male_store->list) == 0);
+    // About half of the thrift garments in one thrift store when spread.
+    set_garment_settings({true, false});
+    size_t fitting = 0;
+    for (const NpcGarment& g : kNpcGarments)
+        fitting += g.female && (g.styles & thrift_store->styles) ? 1 : 0;
+    const size_t sold = garments_sold_in(thrift_store->list).size();
+    CHECK(sold > fitting / 3 && sold < fitting * 2 / 3);
+    // The rack of a game garment of the same kind holds it, for its body only.
+    uint32_t game_item = 0;
+    for (const GameGarment& g : kGameGarments)
+        if (g.kind == thrift->kind) {
+            game_item = g.item;
+            break;
+        }
+    const std::vector<uint32_t> rack = garments_for_rack(0x9D28EA9Cu, &game_item, 1);
+    CHECK(std::find(rack.begin(), rack.end(), thrift->kit) != rack.end());
+    const std::vector<uint32_t> male_rack = garments_for_rack(0x39C5D33Fu, &game_item, 1);
+    CHECK(std::find(male_rack.begin(), male_rack.end(), thrift->kit) == male_rack.end());
+    set_garment_settings({false, true});
+    CHECK(garments_for_rack(0x9D28EA9Cu, &game_item, 1).empty());
+    CHECK(garment_sold_at(thrift->kit, thrift_store->list) == 0);
+    const std::vector<GarmentPair>& pairs = garment_pairs();
+    CHECK(std::is_sorted(pairs.begin(), pairs.end(),
+                         [](const GarmentPair& a, const GarmentPair& b) { return a.key < b.key; }));
+    set_garment_settings({});
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -1228,6 +1289,7 @@ int main()
     played_body_comes_from_the_lead_or_the_ped();
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
+    npc_garments_go_to_the_stores_of_their_style();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

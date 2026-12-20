@@ -19,6 +19,7 @@
 #include "game/game_calls.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
+#include "shop/npc_garments.hpp"
 #include "generated/shop_item_kinds.hpp"
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
@@ -762,14 +763,57 @@ bool is_marked_extended(size_t table, const uint8_t* array)
     return std::strcmp(value, mine) == 0;
 }
 
+// Room the item tables keep free (other mods add items too, and the game's own count may grow).
+constexpr size_t kTableReserve = 256;
+
+// The NPC styles and the NPC garments, sorted by key. The garments are always in the tables (a bought garment stays
+// an item in the save even with the switch off), unless Wardrobe Studio is loaded: it brings the NPC clothing
+// itself. Should they not all fit (a table counts at most 0xFFFF entries), the garments are cut, never the styles,
+// and by the same number in every table, so a garment is in all four or in none.
+std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintptr_t image_base, size_t& cut)
+{
+    cut = 0;
+    if (find_wardrobe_studio())
+        return pairs;
+    size_t largest = 0;
+    for (const DbTable& t : kDbTables) {
+        const auto* db = *reinterpret_cast<uint8_t* const*>(image_base + t.global_rva);
+        if (db && readable(db, t.count_off + 2))
+            largest = std::max<size_t>(largest, *reinterpret_cast<const uint16_t*>(db + t.count_off));
+    }
+    const std::vector<GarmentPair>& garments = garment_pairs();
+    const size_t used = largest + pairs.size() + kTableReserve;
+    const size_t room = used < 0xFFFF ? 0xFFFF - used : 0;
+    const size_t take = std::min(room, garments.size());
+    cut = garments.size() - take;
+    std::vector<VirtualPair> out;
+    out.reserve(pairs.size() + take);
+    size_t i = 0, j = 0;
+    while (i < pairs.size() || j < take) {
+        if (j >= take || (i < pairs.size() && pairs[i].key <= garments[j].key)) {
+            if (j < take && pairs[i].key == garments[j].key)
+                ++j; // a style first
+            out.push_back(pairs[i++]);
+        } else {
+            out.push_back({garments[j].key, garments[j].tmpl});
+            ++j;
+        }
+    }
+    return out;
+}
+
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
     start_watch_note("the item tables are being extended (a saved game is loaded)", true);
     bool all_done = true;
-    const std::vector<VirtualPair> pairs = known_virtual_pairs();
+    size_t garments_cut = 0;
+    const std::vector<VirtualPair> pairs = with_npc_garments(known_virtual_pairs(), image_base, garments_cut);
     if (pairs.empty())
         return false;
+    if (garments_cut && g_log)
+        g_log("item database: " + std::to_string(garments_cut) +
+              " NPC garments left out, the item tables have no room for more");
     for (size_t k = 0; k < std::size(kDbTables); ++k) {
         const DbTable& t = kDbTables[k];
         TableState& st = g_tables[k];
@@ -817,8 +861,8 @@ bool extend_tables_locked(uintptr_t image_base)
         std::vector<VirtualPair> added_here;
         if (k == kUiTable && now && readable(now, size_t(before) * t.stride))
             for (const VirtualPair& p : pairs)
-                if (!find_entry(now, before, t.stride, p.key))
-                    added_here.push_back(p);
+                if (!is_npc_garment(p.key) && !find_entry(now, before, t.stride, p.key))
+                    added_here.push_back(p); // a garment keeps the name of the game garment it copies (for now)
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
         if (a)
