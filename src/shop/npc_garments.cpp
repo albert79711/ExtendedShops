@@ -8,6 +8,7 @@
 #include "shop/npc_garments.hpp"
 
 #include "game/safe_lock.hpp"
+#include "generated/garment_copies.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 
@@ -91,6 +92,15 @@ const std::vector<GroupSale>& group_sales()
     return sales;
 }
 
+// A garment whose data is another's (generated/garment_copies.hpp): the racks offer the look once.
+bool is_garment_copy(uint32_t kit)
+{
+    const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
+    const auto it = std::lower_bound(std::begin(kGarmentCopies), end, kit,
+                                     [](const GarmentCopy& c, uint32_t k) { return c.kit < k; });
+    return it != end && it->kit == kit;
+}
+
 uint16_t kind_of_game_item(uint32_t item)
 {
     const auto it = std::lower_bound(std::begin(kGameGarments), std::end(kGameGarments), item,
@@ -111,7 +121,7 @@ const std::vector<uint32_t>& garments_of_kind(uint16_t kind, bool female)
     static const auto index = [] {
         std::vector<std::vector<uint32_t>> v(std::size(kGarmentKindNames) * 2);
         for (const NpcGarment& g : kNpcGarments)
-            if (g.kind < std::size(kGarmentKindNames))
+            if (g.kind < std::size(kGarmentKindNames) && !is_garment_copy(g.kit))
                 v[g.kind * 2 + (g.female ? 1 : 0)].push_back(g.kit);
         return v;
     }();
