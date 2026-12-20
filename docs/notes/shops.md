@@ -233,3 +233,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   have no other use. Bindings: made +0x2A26360 (rcx manager, edx context, r8 number out, r9d type), freed
   +0x2A25F50. The developer build logs both; [Developer] grid_adjust_to_move=1 sends an untaken adjust message
   once more as a move.
+- Round 4156: no binding stays behind: at every opening the grid's vertAdjButton (61B99F0, +0x233303B) binds type
+  7A6BC5A2 (the vertical kind of F7864769 = message 63187D0) and the navigation C80B7BDC (+0x232FDBF) binds after it,
+  same context and order in openings 1 and 2; BACK frees all. Yet from opening 2 the key becomes the adjust message
+  while ShowVertAdjustableButton is off. In the original that hotkey is how up / down cycle a tile's variants
+  (SHOP_MENU / VertCycle, hint IB_ADJUST). [Developer] grid_adjust_to_move=1 (resend an untaken adjust message as a
+  move) made up / down work in every opening and category. Next: register / unregister / state of the hotkey.

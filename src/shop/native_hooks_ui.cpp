@@ -563,6 +563,26 @@ constexpr uint8_t kInputUnbindCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53
 GameCall8Fn g_orig_input_bind = nullptr;
 GameCall8Fn g_orig_input_unbind = nullptr;
 bool g_adjust_to_move = false;
+// The grid's vertical adjust hotkey (vertAdjButton, 61B99F0) binds type 7A6BC5A2 (the vertical kind of F7864769, the
+// message 63187D0) at every register (+0x2332FF0) and hands its Enabled on afterwards (+0x2323FA0 -> [ctx]+0xA8).
+// Logged: register, unregister (+0x2332F20), the state handed on, and who builds an adjust message (+0x5CDE870).
+// [Developer] grid_adjust_unbind=1 unregisters a vertical adjust hotkey that registered while off.
+constexpr uint32_t kHotkeyRegisterRva = 0x02332FF0u;
+constexpr uint8_t kHotkeyRegisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48,
+                                           0x8B, 0x79, 0x48, 0x48, 0x85, 0xFF, 0x74, 0x4B};
+constexpr uint32_t kHotkeyUnregisterRva = 0x02332F20u;
+constexpr uint8_t kHotkeyUnregisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x71, 0x48};
+constexpr uint32_t kHotkeyStateRva = 0x02323FA0u;
+constexpr uint8_t kHotkeyStateCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC,
+                                        0x30, 0x48, 0x89, 0xC8, 0x48, 0x8B, 0x49, 0x48};
+constexpr uint32_t kAdjustMessageMakerRva = 0x05CDE870u;
+constexpr uint8_t kAdjustMessageMakerCode[] = {0x48, 0x83, 0xEC, 0x28, 0xB9, 0x10, 0x00,
+                                               0x00, 0x00, 0xBA, 0x08, 0x00, 0x00, 0x00};
+GameCall8Fn g_orig_hotkey_register = nullptr;
+GameCall8Fn g_orig_hotkey_unregister = nullptr;
+GameCall8Fn g_orig_hotkey_state = nullptr;
+GameCall8Fn g_orig_adjust_message_maker = nullptr;
+bool g_adjust_unbind = false;
 thread_local bool t_message_taken = false;
 thread_local bool t_resending = false;
 std::atomic<int> g_bind_lines{0};
@@ -848,6 +868,78 @@ uint64_t detour_input_listener(void* entry, void* message, void* a3, void* a4, u
     return answer;
 }
 
+uintptr_t caller_rva(uintptr_t caller) { return caller > g_ui_image_base ? caller - g_ui_image_base : caller; }
+
+void tell_hotkey(const char* what, const uint8_t* hotkey, uintptr_t caller, const char* extra)
+{
+    if (!developer() || !g_log || !shop_menu_open_for_guard() || g_bind_lines++ >= 300)
+        return;
+    char line[300];
+    std::snprintf(line, sizeof line,
+                  "dev: grid: hotkey %s: %p vtable %X, +90 %08llX, +94 %08llX, +98 %08llX, +3C %08llX, +50 %08llX, "
+                  "+8C %02llX, +8D %02llX, %s, from %llX%s",
+                  what, static_cast<const void*>(hotkey), vtable_rva(hotkey), field<uint32_t>(hotkey, 0x90),
+                  field<uint32_t>(hotkey, 0x94), field<uint32_t>(hotkey, 0x98), field<uint32_t>(hotkey, 0x3C),
+                  field<uint32_t>(hotkey, 0x50), field<uint8_t>(hotkey, 0x8C), field<uint8_t>(hotkey, 0x8D),
+                  is_hotkey_off(hotkey) ? "off" : "on", static_cast<unsigned long long>(caller_rva(caller)), extra);
+    g_log(line);
+}
+
+// The vertical adjust hotkey: orientation +0x90 set and +0x94 bit 0 (round 4156 analysis of +0x2333060).
+bool is_vertical_adjust_hotkey(const uint8_t* hotkey)
+{
+    return vtable_rva(hotkey) == kAdjustableHotkeyVtableRva && field<uint32_t>(hotkey, 0x90) != 0 &&
+           (field<uint32_t>(hotkey, 0x94) & 1) != 0;
+}
+
+uint64_t detour_hotkey_register(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_hotkey_register");
+    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    const uint64_t answer = g_orig_hotkey_register(hotkey, a2, a3, a4, a5, a6, a7, a8);
+    const auto* h = static_cast<const uint8_t*>(hotkey);
+    const bool unbind =
+        g_adjust_unbind && shop_menu_open_for_guard() && is_vertical_adjust_hotkey(h) && is_hotkey_off(h);
+    tell_hotkey("registered", h, caller, unbind ? ", unregistered again (off)" : "");
+    if (unbind)
+        g_orig_hotkey_unregister(hotkey, nullptr, nullptr, nullptr, 0, 0, 0, 0);
+    return answer;
+}
+
+uint64_t detour_hotkey_unregister(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                  uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_hotkey_unregister");
+    tell_hotkey("unregistered", static_cast<const uint8_t*>(hotkey),
+                reinterpret_cast<uintptr_t>(__builtin_return_address(0)), "");
+    return g_orig_hotkey_unregister(hotkey, a2, a3, a4, a5, a6, a7, a8);
+}
+
+uint64_t detour_hotkey_state(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                             uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_hotkey_state");
+    tell_hotkey("state handed on", static_cast<const uint8_t*>(hotkey),
+                reinterpret_cast<uintptr_t>(__builtin_return_address(0)), "");
+    return g_orig_hotkey_state(hotkey, a2, a3, a4, a5, a6, a7, a8);
+}
+
+uint64_t detour_adjust_message_maker(void* a1, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                     uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_adjust_message_maker");
+    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    const uint64_t answer = g_orig_adjust_message_maker(a1, a2, a3, a4, a5, a6, a7, a8);
+    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: grid: adjust message made, from %llX, args %p %p",
+                      static_cast<unsigned long long>(caller_rva(caller)), a1, a2);
+        g_log(line);
+    }
+    return answer;
+}
+
 std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
 {
     char text[200] = "?";
@@ -915,6 +1007,16 @@ void hook_focus_move_research(uintptr_t image_base, HookReport& r)
                       &g_orig_input_bind, "menu input bind (developer)", r.details));
     r.count(hook_code(image_base, kInputUnbindRva, kInputUnbindCode, sizeof kInputUnbindCode, &detour_input_unbind,
                       &g_orig_input_unbind, "menu input unbind (developer)", r.details));
+    r.count(hook_code(image_base, kHotkeyRegisterRva, kHotkeyRegisterCode, sizeof kHotkeyRegisterCode,
+                      &detour_hotkey_register, &g_orig_hotkey_register, "menu hotkey register (developer)", r.details));
+    r.count(hook_code(image_base, kHotkeyUnregisterRva, kHotkeyUnregisterCode, sizeof kHotkeyUnregisterCode,
+                      &detour_hotkey_unregister, &g_orig_hotkey_unregister, "menu hotkey unregister (developer)",
+                      r.details));
+    r.count(hook_code(image_base, kHotkeyStateRva, kHotkeyStateCode, sizeof kHotkeyStateCode, &detour_hotkey_state,
+                      &g_orig_hotkey_state, "menu hotkey state (developer)", r.details));
+    r.count(hook_code(image_base, kAdjustMessageMakerRva, kAdjustMessageMakerCode, sizeof kAdjustMessageMakerCode,
+                      &detour_adjust_message_maker, &g_orig_adjust_message_maker,
+                      "menu adjust message maker (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
@@ -978,8 +1080,9 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move, bool adjust_unbind)
 {
+    g_adjust_unbind = adjust_unbind;
     g_adjust_to_move = adjust_to_move;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;

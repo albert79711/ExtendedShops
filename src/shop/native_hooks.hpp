@@ -88,8 +88,9 @@ void set_pause_research(bool on); // Pause menu list research (ui_research.cpp)
 // Developer: the grid test's wrap panel gets one column instead of none before it has measured a tile (a crash at a
 // category switch otherwise). Call before the hooks are installed.
 // `fix_tile_sizes` ([Developer] tile_grid_fix_sizes): the grid's panel also gets the real tile size before it counts.
-// `adjust_to_move` ([Developer] grid_adjust_to_move): research on the barber's lost up / down.
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move = false);
+// `adjust_to_move` / `adjust_unbind` ([Developer] grid_adjust_to_move / grid_adjust_unbind): research on the
+// barber's lost up / down (native_hooks_ui.cpp).
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move = false, bool adjust_unbind = false);
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
