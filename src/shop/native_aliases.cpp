@@ -1627,6 +1627,35 @@ void set_npc_style_prices(bool on, bool range)
     g_price_range.store(range, std::memory_order_relaxed);
 }
 
+namespace {
+// The rack's call made again. Its second argument names the look's item to put on, and a look built while the kit
+// was missing may lack it (the insert failed): a held preview made again without it showed nothing (round 4068, a
+// tab of one tile). So the kit is put into the look anew (taken out first, so it is there once). False when the
+// look took no kit (it is gone).
+bool apply_rack_preview(const HeldPreview& h, const char* why)
+{
+    const uint32_t look = low(h.args[0]), kit = low(h.args[1]);
+    remove_collection_item(look, kit);
+    const bool inserted = insert_kit(look, kit);
+    uint64_t res[4] = {};
+    NativeCallContext c{const_cast<uint64_t*>(h.args), res, h.count, 0};
+    {
+        const GameCallMark mark("shop", why);
+        g_orig[g_apply_with_overrides](&c);
+    }
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 40) {
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "rack preview: look %08X with garment %08X put on again (%s), insert %s, "
+                      "answer %llX",
+                      look, kit, why, inserted ? "ok" : "refused", static_cast<unsigned long long>(res[0]));
+        log_text_line(LogArea::Shop, line);
+    }
+    return inserted;
+}
+} // namespace
+
 bool put_on_held_garment_preview(uint32_t kit)
 {
     HeldPreview h;
@@ -1642,11 +1671,7 @@ bool put_on_held_garment_preview(uint32_t kit)
     }
     if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides] || !kit_in_store_now(kit))
         return false;
-    uint64_t res[4] = {};
-    NativeCallContext c{h.args, res, h.count, 0};
-    const GameCallMark mark("shop", "a rack tile's preview held back until its kit came");
-    g_orig[g_apply_with_overrides](&c);
-    return true;
+    return apply_rack_preview(h, "a rack tile's preview held back until its kit came");
 }
 
 bool preview_rack_garment_instead(uint32_t shown, uint32_t next)
@@ -1665,11 +1690,9 @@ bool preview_rack_garment_instead(uint32_t shown, uint32_t next)
         h.args[1] = (h.args[1] & 0xFFFFFFFF00000000ull) | next;
         keep_rack_preview(h);
     }
-    uint64_t res[4] = {};
-    NativeCallContext c{h.args, res, h.count, 0};
-    const GameCallMark mark("shop", "a rack tile's next colour previewed");
-    g_orig[g_apply_with_overrides](&c);
-    return true;
+    // The look holds the colour it was built with: out with it, the new one goes in (apply_rack_preview).
+    remove_collection_item(low(h.args[0]), shown);
+    return apply_rack_preview(h, "a rack tile's next colour previewed");
 }
 
 void forget_held_garment_previews()
