@@ -60,6 +60,9 @@ struct KeptStylesOptions {
     // Protagonist Swap; test machines)
     bool play_as_beside_modmee = false;
     bool play_as_met_only = false; // only characters the player has met can be played (preset Immersive)
+    // [Developer] makeup_mark_probe (developer only): which kept make-up the game marks worn when the mod dresses the
+    // player. 1 = the newest NPC make-up goes into the look last, 2 = first; both without marking it afterwards.
+    int makeup_mark_probe = 0;
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and

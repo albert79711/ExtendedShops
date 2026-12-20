@@ -730,6 +730,26 @@ bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const s
 }
 } // namespace
 
+namespace {
+// [Developer] makeup_mark_probe: the newest NPC make-up of the kept list (its last one) goes into the look last or
+// first, to see which make-up the game then marks worn (the tile's tick, round 32).
+void move_newest_makeup(std::vector<uint32_t>& kits, bool to_end)
+{
+    for (auto it = kits.rbegin(); it != kits.rend(); ++it) {
+        AppearanceItem a{};
+        if (!is_virtual_item(*it) || !describe(*it, a) || a.group != StyleGroup::Makeup)
+            continue;
+        const uint32_t newest = *it;
+        kits.erase(std::next(it).base());
+        if (to_end)
+            kits.push_back(newest);
+        else
+            kits.insert(kits.begin(), newest);
+        return;
+    }
+}
+} // namespace
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
 {
     const char* why = g_dress_why; // only for this dressing, and only once it really runs
@@ -852,6 +872,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             remove_collection_item(coll, kit);
             return !insert_kit(coll, kit);
         });
+        if (g_options.makeup_mark_probe)
+            move_newest_makeup(kits, g_options.makeup_mark_probe == 1);
         // dev.191: one line with all styles instead of one per style (~36 lines a dressing, ~800 in a copy check
         // run); a freeze inside the loop is named by the game call marks of the insert / remove calls.
         if (g_options.developer && g_log) {

@@ -45,7 +45,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4037";
+constexpr const char* kVersion = "1.2.2-dev.4038";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -69,7 +69,8 @@ bool g_tattoo_hair = true; // [ExtendedShops] tattoo_hair=0
 
 uint32_t g_tattoo_hair_jason = 0x1DB87671u, g_tattoo_hair_lucia = 0xBF6FF707u; // tattoo_hair_jason / _lucia (hex)
 
-bool g_applied_fix = true; // [Developer] applied_fix=0
+bool g_applied_fix = true;   // [Developer] applied_fix=0
+int g_makeup_mark_probe = 0; // [Developer] makeup_mark_probe (kept_styles.hpp)
 
 bool g_wheel_look = true; // [Developer] wheel_look=0
 
@@ -106,7 +107,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.play_as_met_only};
+            s.play_as_met_only,
+            s.developer ? g_makeup_mark_probe : 0};
 }
 
 namespace {
@@ -983,6 +985,7 @@ void read_developer_switches()
         g_tattoo_hair_lucia = hex(L"tattoo_hair_lucia", 0xBF6FF707u);
     }
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
+    g_makeup_mark_probe = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"makeup_mark_probe", 0, g_ini.c_str()));
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
     extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);

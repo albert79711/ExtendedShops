@@ -482,8 +482,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
 void mark_newest_makeup_after_own_dressing(uint32_t model)
 {
     const uint32_t inv = inventory_of_model(model);
-    if (!inv)
-        return;
+    if (!inv || g_options.makeup_mark_probe)
+        return; // the probe looks at the game's own pick
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
