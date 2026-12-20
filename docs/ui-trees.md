@@ -62,7 +62,9 @@ stopped the game (80000003) when a second category opened in the same visit (rou
 and 30 get past it, 30 shows three rows, all three stopped at the second category). The cause is the game's wrap
 panel: before it has measured a tile of the new list it counts 0 columns and divides by them (C0000094 at
 +0x2A38B55), then hits its own trap. With part `2` the mod hooks its column count (+0x2A38B70) and answers one column
-instead of none until it has measured again. `tile_grid_width`,
+instead of none until it has measured again. Its tile width is an estimate that came out a third of the real one with
+five columns (down went a page of 15 instead of a row of 5, round 4082), so for the grid's own width the hook answers
+the grid's columns (width / 236 px) and logs `dev: grid: the wrap panel counted N columns ... told M` when it differs. `tile_grid_width`,
 `tile_grid_height` and `tile_grid_ahead` are read anew at every shop open, so a round can try values without a
 restart. While the game's own full-list grid (`WRAP_Shops_Grid_View`) is read, ui.log gets
 `dev: game grid: tiles made ahead ...; viewer width ...; padding ...` (its values, for comparison). With
