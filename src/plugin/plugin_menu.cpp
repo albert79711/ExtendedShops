@@ -192,6 +192,9 @@ const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
 // The mod window's sounds: [ExtendedShops] menu_sound_volume (0 = off) per level of the menu choice.
 const char* kMenuSoundNames[] = {"Off", "Quiet", "Normal", "Loud"};
 const char* kMenuShadeNames[] = {"Light", "Normal", "Dark"};
+// [ExtendedShops] shop_grid: the shops' tiles as the game's one row or a grid of 3 or 5 columns
+const char* kShopGridNames[] = {"One row", "3 columns", "5 columns"};
+constexpr int kShopGridColumns[] = {0, 3, 5};
 constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
 
 // "report a wrong style" buttons (with R3 held) and keys
@@ -778,6 +781,13 @@ int menu_shade_level()
     return std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_shade", 1, g_ini.c_str())), 0, 2);
 }
 
+// [ExtendedShops] shop_grid as the place in kShopGridColumns (default 5 columns)
+int shop_grid_choice()
+{
+    const int columns = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 5, g_ini.c_str()));
+    return columns == 3 ? 1 : columns == 5 ? 2 : 0;
+}
+
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
 void add_message_rows(extshops::GuiPage& page)
 {
@@ -893,6 +903,10 @@ extshops::GuiPage settings_page(bool setup)
     shops.rows.push_back(section_row("Shops"));
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
+    shops.rows.push_back(choice_row("shop_grid", "Shop tiles",
+                                    "How the tiles of the barbers, tattoo studios and clothing stores are laid out: "
+                                    "a grid that scrolls down, or one row like in the game. Takes a game restart.",
+                                    kShopGridNames[shop_grid_choice()], "5 columns"));
     shops.right_from = static_cast<int>(shops.rows.size());
     add_message_rows(shops);
     add_update_rows(shops, setup);
@@ -1264,6 +1278,10 @@ void gui_do(const extshops::GuiInput& in)
     }
     if (id == "menu_sounds") {
         set_menu_sound_level((menu_sound_level() + (dir < 0 ? 3 : 1)) % 4);
+    } else if (id == "shop_grid") {
+        const int choice = (shop_grid_choice() + (dir < 0 ? 2 : 1)) % 3;
+        ini_write(L"ExtendedShops", L"shop_grid", std::to_wstring(kShopGridColumns[choice]));
+        menu_message("Shop tiles: " + std::string(kShopGridNames[choice]) + " from the next game start", "shop-grid");
     } else if (id == "menu_shade") {
         const int level = (menu_shade_level() + (dir < 0 ? 2 : 1)) % 3;
         ini_write(L"ExtendedShops", L"menu_shade", std::to_wstring(level));

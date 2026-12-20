@@ -106,3 +106,7 @@ game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all p
 way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels) sets that fixed
 width with part `8` (0 = 712, three tiles: the row holds six in 1432), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
 and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into one column.
+
+**The setting:** `[ExtendedShops] shop_grid` (5, 3 or 0, Settings > Shop tiles) runs all parts (`1022`) with width
+1200 or 712, height 708 and 30 tiles made ahead, read at the start. With `developer=1` a non-zero `tile_grid_test`
+and `tile_grid_width` / `_height` / `_ahead` still override it for research.
