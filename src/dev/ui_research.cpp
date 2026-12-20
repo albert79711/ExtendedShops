@@ -1291,6 +1291,7 @@ struct OuterParseCall {
     bool told = false;
 };
 thread_local OuterParseCall t_outer_call;
+std::atomic<unsigned> g_tile_row_builds{0};
 
 // An address as "+rva" in the game, else as an absolute one.
 std::string game_offset(uintptr_t at)
@@ -1325,6 +1326,7 @@ void tell_outer_call()
     if (c.told)
         return;
     c.told = true;
+    ++g_tile_row_builds;
     std::string line = "dev: menu with the tile row built on thread " + std::to_string(GetCurrentThreadId()) +
                        ", parser vtable" + vtable_text(c.parser) + ", destination vtable" + vtable_text(c.destination) +
                        ", callers";
@@ -1333,6 +1335,8 @@ void tell_outer_call()
     log_debug(LogArea::Ui, line);
 }
 } // namespace
+
+unsigned tile_row_builds() { return g_tile_row_builds.load(); }
 
 void tile_row_note_outer_call(void* parser, void* destination)
 {

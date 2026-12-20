@@ -76,6 +76,12 @@ tiles reads nothing), so a switch needs the menu screen built anew. To find out 
 shop, its own ped and its camera stay, the parse that holds the tile row writes one Debug line per shop open to
 `logs\ui.log`: `dev: menu with the tile row built on thread N, parser vtable ..., destination vtable ..., callers ...`
 (game offsets `+RVA`; the vtables with their first six slots). It needs `tile_grid_test` or the tile row dump on.
+Round 29 (1.2.2-dev.4034): the menu is built on a worker thread of its own (callers `+115DA8 ... +2215ECA`, thread
+start), not on the script thread. The shop menu is the UI app `SHOP_MENU` (`4CE02008`): the scripts open it and close
+it through its handle, and pick its page by shop kind. A file `shop_menu_probe.request` beside the ini, dropped
+while a style shop's menu is open (`src/dev/shop_menu_probe.cpp`), logs that handle and its vtable, closes the UI
+apps (`UIAPPS::_CLOSE_ALL_UIAPPS`) and for six seconds logs `dev: shop menu probe: ...`: whether the shop's ped
+stays, how often the menu was built again and the handle.
 
 **Crash of 1.2.2-dev.2261 and the fix:** the first test only changed the panel and stopped the game (breakpoint
 exception) inside the layout parse. The attribute records (`attrs @...`, 24 bytes: name, value, kind in the low byte

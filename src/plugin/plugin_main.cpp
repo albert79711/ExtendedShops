@@ -18,6 +18,7 @@
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
 #include "dev/item_kit_probe.hpp"
+#include "dev/shop_menu_probe.hpp"
 #include "dev/sound_probe.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
@@ -763,6 +764,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
     extshops::item_kit_probe_tick(dt);
+    extshops::shop_menu_probe_tick(vise::Host(g_host), dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
