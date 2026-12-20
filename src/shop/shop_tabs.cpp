@@ -341,6 +341,47 @@ void describe(NodeList l, int depth, std::string& out)
 
 } // namespace
 
+namespace {
+// One line per node, the whole tree: depth, key, kind, flags, switch, child count, item count, first items.
+void describe_deep(NodeList l, int depth, std::string& out)
+{
+    if (depth > kDeepest || !list_ok(l, kMostRackChildren))
+        return;
+    for (uint16_t i = 0; i < *l.count; ++i) {
+        uint8_t* node = node_at(l, i);
+        if (!node)
+            continue;
+        const uint16_t items = item_count(node);
+        char text[200];
+        std::snprintf(text, sizeof text, "%*s%08X kind %08X flags %08X switch %016llX: %u children, %u items",
+                      depth * 2, "", key_of(node), *reinterpret_cast<const uint32_t*>(node + 4),
+                      *reinterpret_cast<const uint32_t*>(node + 8),
+                      static_cast<unsigned long long>(*reinterpret_cast<const uint64_t*>(node + 0x10)),
+                      *reinterpret_cast<const uint16_t*>(node + 0x20), items);
+        out += text;
+        const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
+        if (list && items && readable_remembered(list, std::min<uint16_t>(items, 4) * sizeof(TabItem)))
+            for (uint16_t k = 0; k < items && k < 4; ++k) {
+                std::snprintf(text, sizeof text, " %08X(%X %X %X %X %X)", list[k].item, list[k].fields[0],
+                              list[k].fields[1], list[k].fields[2], list[k].fields[3], list[k].fields[4]);
+                out += text;
+            }
+        out += "\n";
+        describe_deep(children_of(node), depth + 1, out);
+    }
+}
+} // namespace
+
+std::string describe_shop_tree_deep(uintptr_t image_base, uint32_t shop_type)
+{
+    NodeList roots{};
+    bool ready = false;
+    std::string out;
+    if (roots_of(image_base, shop_type, roots, ready))
+        describe_deep(roots, 0, out);
+    return out;
+}
+
 std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type)
 {
     NodeList roots{};
