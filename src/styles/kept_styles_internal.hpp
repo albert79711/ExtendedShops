@@ -1074,6 +1074,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
 // tick) again; the dressing gave it to the make-up it put on last.
 void mark_newest_makeup_after_own_dressing(uint32_t model);
 void mark_newest_garment_after_own_dressing(uint32_t model);
+void take_tank_top_off_under_npc_top(uint32_t model); // no tank top under an NPC top (Nico 2026-12-20)
 void mark_bought_piercing_or_grill_worn(uint32_t model);
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

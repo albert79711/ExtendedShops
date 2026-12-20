@@ -78,6 +78,12 @@ bool garment_colour_place(uint32_t kit, size_t* index, size_t* count);
 uint32_t garment_in_group(uint32_t kit, int step, size_t* size = nullptr);
 // The look of a garment's group (generated/garment_groups.hpp: Casual ... Story), for the rack tabs.
 uint8_t garment_look(uint32_t kit);
+// A tank top (the game's or an NPC's): the game wears one under its own shirts ("SHOW TANK TOP"), whose models are
+// made to hide it.
+bool is_tank_top(uint32_t kit);
+// An NPC top a tank top shows through (shirts, t-shirts, sweatshirts, hoodies): NPC models are not made for one under
+// them, so none is worn there (Nico 2026-12-20).
+bool is_npc_top_without_under_top(uint32_t kit);
 
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();

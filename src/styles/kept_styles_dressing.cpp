@@ -1127,6 +1127,7 @@ void poll_dressing(double dt)
             play_as_note_dressed(g_dress_ped);
             mark_newest_makeup_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
             mark_newest_garment_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
+            take_tank_top_off_under_npc_top(g_player_model.load(std::memory_order_relaxed));
         }
         finish_dressing();
         return;

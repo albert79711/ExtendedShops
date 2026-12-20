@@ -575,6 +575,33 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 
 } // namespace
 
+// Nico 2026-12-20: under an NPC shirt, t-shirt, sweatshirt or hoodie no tank top: the game keeps the lead's tank top
+// as the layer under a top (its own shirts hide it, "SHOW TANK TOP"), but NPC models are not made for one and it
+// showed through at the neckline and shoulders. Taken off at the mod's own dressing, before the look is stored; its
+// worn mark goes too, so the next look built from the inventory leaves it out.
+void take_tank_top_off_under_npc_top(uint32_t model)
+{
+    const EntityHandle ped = current_player_ped();
+    std::vector<uint32_t> on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return;
+    const auto top = std::find_if(on.begin(), on.end(), is_npc_top_without_under_top);
+    if (top == on.end())
+        return;
+    const uint32_t inv = inventory_of_model(model);
+    for (uint32_t kit : on) {
+        if (kit == *top || !is_tank_top(kit))
+            continue;
+        const bool off = remove_kit_from_ped(ped, kit);
+        if (inv && inventory_calls_ready() && inventory_item_equipped(inv, kit) == 1) {
+            int64_t answer = -1;
+            take_off_inventory_item(inv, kit, &answer);
+        }
+        log("NPC top %08X: the tank top %08X under it %s (NPC tops are not made for one)", *top, kit,
+            off ? "is taken off" : "could not be taken off");
+    }
+}
+
 void mark_newest_garment_after_own_dressing(uint32_t model)
 {
     // The game takes the mark off a moment after the dressing, not during it (round 4140: still marked when the

@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstring>
+#include <initializer_list>
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
@@ -114,6 +116,16 @@ uint16_t kind_of_game_item(uint32_t item)
     const auto it = std::lower_bound(std::begin(kGameGarments), std::end(kGameGarments), item,
                                      [](const GameGarment& g, uint32_t k) { return g.item < k; });
     return it != std::end(kGameGarments) && it->item == item ? it->kind : 0xFFFF;
+}
+
+bool kind_starts_with(uint16_t kind, std::initializer_list<const char*> prefixes)
+{
+    if (kind >= std::size(kGarmentKindNames))
+        return false;
+    for (const char* p : prefixes)
+        if (std::strncmp(kGarmentKindNames[kind], p, std::strlen(p)) == 0)
+            return true;
+    return false;
 }
 
 const ClothingStockList* find_stock_list(uint32_t list)
@@ -373,6 +385,18 @@ void garments_tick(void (*log)(const std::string&))
     told = true;
     if (log)
         log("Wardrobe Studio is loaded: the stores sell no NPC clothing of ExtendedShops (bought pieces stay)");
+}
+
+bool is_tank_top(uint32_t kit)
+{
+    const NpcGarment* g = find_garment(kit);
+    return kind_starts_with(g ? g->kind : kind_of_game_item(kit), {"tanktop"});
+}
+
+bool is_npc_top_without_under_top(uint32_t kit)
+{
+    const NpcGarment* g = find_garment(kit);
+    return g && kind_starts_with(g->kind, {"shirt", "tshirt", "sweatshirt", "hoodie"});
 }
 
 } // namespace extshops
