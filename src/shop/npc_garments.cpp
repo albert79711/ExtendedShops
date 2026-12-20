@@ -92,8 +92,9 @@ const std::vector<GroupSale>& group_sales()
     return sales;
 }
 
-// A garment whose data is another's (generated/garment_copies.hpp): the racks offer the look once.
-bool is_garment_copy(uint32_t kit)
+// A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
+// it is a bare template that draws nothing on the lead (its colour kits are offered).
+bool is_left_out_of_racks(uint32_t kit)
 {
     const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
     const auto it = std::lower_bound(std::begin(kGarmentCopies), end, kit,
@@ -121,7 +122,7 @@ const std::vector<uint32_t>& garments_of_kind(uint16_t kind, bool female)
     static const auto index = [] {
         std::vector<std::vector<uint32_t>> v(std::size(kGarmentKindNames) * 2);
         for (const NpcGarment& g : kNpcGarments)
-            if (g.kind < std::size(kGarmentKindNames) && !is_garment_copy(g.kit))
+            if (g.kind < std::size(kGarmentKindNames) && !is_left_out_of_racks(g.kit))
                 v[g.kind * 2 + (g.female ? 1 : 0)].push_back(g.kit);
         return v;
     }();
@@ -293,8 +294,9 @@ const std::vector<std::vector<uint32_t>>& group_members()
 {
     static const auto members = [] {
         std::vector<std::vector<uint32_t>> v(kGarmentGroupCount);
-        for (const NpcGarment& g : kNpcGarments)
-            if (const GarmentGroupOf* of = find_group_of(g.kit); of && of->group < v.size())
+        for (const NpcGarment& g : kNpcGarments) // a colour step never lands on a garment the racks leave out
+            if (const GarmentGroupOf* of = find_group_of(g.kit);
+                of && of->group < v.size() && !is_left_out_of_racks(g.kit))
                 v[of->group].push_back(g.kit);
         return v;
     }();
