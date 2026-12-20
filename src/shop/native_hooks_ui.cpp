@@ -11,7 +11,10 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "dev/recorder.hpp"
+#include "dev/ui_research.hpp"
+#include <algorithm>
 #include <atomic>
+#include <cstring>
 #include <optional>
 
 namespace extshops::shop_hooks {
@@ -352,29 +355,51 @@ constexpr size_t kWrapPanelItemCount = 0x1E0;                                   
 using WrapPanelColumnsFn = uint64_t (*)(void* panel);
 WrapPanelColumnsFn g_orig_wrap_panel_columns = nullptr;
 bool g_wrap_panel_guard = false;
-std::atomic<unsigned> g_wrap_panel_saves{0};
+std::atomic<unsigned> g_wrap_panel_lines{0};
 
+// The panel's own box (x, y, width, height); the column count divides its width (+8).
+constexpr uint32_t kPanelBoxRva = 0x00591260u;
+constexpr uint8_t kPanelBoxCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x89, 0xCF};
+using PanelBoxFn = void (*)(void* panel, float* box);
+PanelBoxFn g_panel_box = nullptr;
+
+// Round 4082: with five columns, down went a page (15) instead of a row: the panel's tile width is an average it
+// estimates (the measured width over the tiles it counts as measured, +0x1C4), and it came out a third of the real
+// one. The mod's own grid knows its columns from its width, so its panel is told them; every other wrap panel keeps
+// the game's count, except none for a list that has tiles (see above).
 uint64_t detour_wrap_panel_columns(void* panel)
 {
     const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
     const uint64_t columns = g_orig_wrap_panel_columns(panel);
-    if (columns != 0)
+    const auto* at = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
+    if (!readable(at, sizeof(uint32_t)))
         return columns;
-    const auto* count = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
-    if (!readable(count, sizeof(uint32_t)) || *reinterpret_cast<const uint32_t*>(count) == 0)
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(at);
+    if (count == 0)
         return columns;
-    if (g_wrap_panel_saves++ < 3 && g_log)
-        g_log("dev: grid: the wrap panel had measured no tile yet (0 columns for " +
-              std::to_string(*reinterpret_cast<const uint32_t*>(count)) + " tiles): one column until it measures");
-    return 1;
+    float box[4]{};
+    g_panel_box(panel, box);
+    const int own = tile_grid_columns(box[2]);
+    const uint64_t answer = own > 0 ? std::min<uint64_t>(static_cast<uint64_t>(own), count) : columns ? columns : 1;
+    if (answer != columns && g_wrap_panel_lines++ < 6 && g_log)
+        g_log("dev: grid: the wrap panel counted " + std::to_string(columns) + " columns for " + std::to_string(count) +
+              " tiles in " + std::to_string(static_cast<int>(box[2])) + " px, told " + std::to_string(answer));
+    return answer;
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
 {
-    if (g_wrap_panel_guard)
-        r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
-                          &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "grid wrap panel columns (developer)",
-                          r.details));
+    if (!g_wrap_panel_guard)
+        return;
+    const auto* box = reinterpret_cast<const uint8_t*>(image_base + kPanelBoxRva);
+    if (!readable(box, sizeof kPanelBoxCode) || std::memcmp(box, kPanelBoxCode, sizeof kPanelBoxCode) != 0) {
+        r.details += "grid wrap panel columns (developer): left alone, the panel box function is not as expected\n";
+        return;
+    }
+    g_panel_box = reinterpret_cast<PanelBoxFn>(image_base + kPanelBoxRva);
+    r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
+                      &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "grid wrap panel columns (developer)",
+                      r.details));
 }
 
 } // namespace

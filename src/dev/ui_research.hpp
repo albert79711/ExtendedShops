@@ -67,7 +67,9 @@ struct TileGridSizes {
 };
 using TileGridSizesReader = TileGridSizes (*)();
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes);
-void tile_row_before_parse(void* element); // from the parser detour, before the game reads `element`
+void tile_row_before_parse(void* element);
+// The columns of the mod's grid for a wrap panel `width` px wide, 0 when that is not the grid's width (another panel).
+int tile_grid_columns(float width); // from the parser detour, before the game reads `element`
 // Research for switching list and grid while a shop is open: the layout is read only when the shop opens, so the
 // question is which game code builds the menu screen and whether it can be built anew while the shop stays. At the
 // parse that holds the tile row, ui.log gets once per shop open the outermost call's caller chain (game offsets), its

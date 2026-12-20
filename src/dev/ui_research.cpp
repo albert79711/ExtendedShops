@@ -888,6 +888,8 @@ int g_game_grid_lines = 0;
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
+// one tile with its padding across: 712 shows 3, 950 4, 1200 and 1260 5
+constexpr float kGridTileStep = 236.0f;
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
@@ -1279,6 +1281,17 @@ void write_grid_view_raw(const void* element)
     }
 }
 } // namespace
+
+int tile_grid_columns(float width)
+{
+    if (!(g_tile_grid_test.load() & kGridFixedWidth))
+        return 0;
+    const int wanted = g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth;
+    // the panel's box is the viewer's width, less the panel's padding where it has some
+    if (width < wanted - 40.0f || width > wanted + 1.0f)
+        return 0;
+    return std::max(1, static_cast<int>(width / kGridTileStep));
+}
 
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
 {
