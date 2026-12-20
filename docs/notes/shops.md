@@ -220,3 +220,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   The key is lost before the menu tries to move the focus; the developer build logs the move messages next.
   Suspect: the grid's step clamp (+0x2A35A40, slot 320, y to rows - 1) while the panel says 1 row in view (3 in the
   first category); a step that ends 0 / 0 is dropped silently by the message handler (+0x18601E0).
+- Round 4154: the gate is not it (+0x1AC and message +8 always 0; up / down never get there from the second opening
+  on, in every barber category; without the grid's up / down flag the same). Input path: +0x583F9B0 -> +0x22BEDA0
+  (top of the input scope stack [+0x60], count [+0x5C]) -> +0x22BEE30 (listener lists; another mod hooks it) ->
+  +0x22BF0F0 per listener ([entry] object, byte [entry+8] kind); the first non-zero answer keeps the message. The
+  adjustable hotkey (vtable 61B99F0, +0x2332A60) answers 1 while off (+0x2329DC0: [+0x3C] bit 0 and ([+0x50] bit 1
+  or owner +0x153)). Suspect: one stays listed after the first opening. The developer build logs the listener that
+  takes each message after an arrow key; [Developer] grid_pass_off_hotkeys=1 passes on what an off one took.

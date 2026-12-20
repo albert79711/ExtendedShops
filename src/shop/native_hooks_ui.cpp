@@ -538,6 +538,19 @@ constexpr uint8_t kMessageGateCode[] = {0x8B, 0x42, 0x08, 0x3B, 0x81, 0xAC, 0x01
                                         0x00, 0x0F, 0x84, 0x61, 0x06, 0x00, 0x00};
 constexpr uint32_t kMoveMessageVtableRva = 0x063179F0u;
 GameCall8Fn g_orig_message_gate = nullptr;
+// Round 4154: up / down never reach the gate from the second opening on, right does. The game offers a message to
+// the listeners of the top input scope in turn (+0x22BEDA0 -> +0x22BEE30 -> +0x22BF0F0 per listener); the first one
+// that answers non-zero keeps it. An adjustable hotkey (vtable 61B99F0, handler +0x2332A60) answers 1 even when it
+// is off, and after the first opening one may stay listed. Each answer is logged in the moments after an arrow key.
+constexpr uint32_t kInputScopeMessageRva = 0x022BEDA0u;
+constexpr uint8_t kInputScopeMessageCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x8B,
+                                              0x41, 0x5C, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
+constexpr uint32_t kInputListenerRva = 0x022BF0F0u;
+constexpr uint8_t kInputListenerCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
+constexpr uint32_t kAdjustableHotkeyVtableRva = 0x061B99F0u;
+GameCall8Fn g_orig_input_scope_message = nullptr;
+GameCall8Fn g_orig_input_listener = nullptr;
+bool g_pass_off_hotkeys = false;
 uintptr_t g_ui_image_base = 0;
 std::atomic<int> g_move_lines{0};
 std::atomic<uint32_t> g_move_sequence{0};
@@ -708,6 +721,68 @@ uint64_t detour_message_gate(void* component, void* message, void* a3, void* a4,
     return answer;
 }
 
+// True for a moment after an arrow key went down: the input messages of that press.
+bool arrow_key_moment()
+{
+    static uint64_t last_press = 0;
+    for (const int key : {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT})
+        if (GetAsyncKeyState(key) & 0x8000)
+            last_press = GetTickCount64();
+    return last_press && GetTickCount64() - last_press < 400;
+}
+
+uint64_t detour_input_scope_message(void* scopes, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6,
+                                    uint64_t a7, uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_input_scope_message");
+    const uint64_t answer = g_orig_input_scope_message(scopes, message, a3, a4, a5, a6, a7, a8);
+    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
+        char line[200];
+        std::snprintf(line, sizeof line, "dev: grid: input message vtable %X, +8 %08llX, +10 %08llX -> %llX",
+                      vtable_rva(message), field<uint32_t>(message, 8), field<uint32_t>(message, 0x10),
+                      static_cast<unsigned long long>(answer));
+        g_log(line);
+    }
+    return answer;
+}
+
+// The adjustable hotkey's own "on" test (+0x2329DC0): [+0x3C] bit 0 and ([+0x50] bit 1 or its owner's +0x153).
+bool is_hotkey_off(const uint8_t* hotkey)
+{
+    const auto* owner = reinterpret_cast<const uint8_t*>(field<uint64_t>(hotkey, 0x30));
+    const bool owner_on = readable(owner + 0x153, 1) && owner[0x153] != 0;
+    return !((field<uint32_t>(hotkey, 0x3C) & 1) && ((field<uint32_t>(hotkey, 0x50) & 2) || owner_on));
+}
+
+uint64_t detour_input_listener(void* entry, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                               uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_input_listener");
+    uint64_t answer = g_orig_input_listener(entry, message, a3, a4, a5, a6, a7, a8);
+    if (static_cast<uint32_t>(answer) == 0)
+        return answer;
+    const auto* listener = reinterpret_cast<const uint8_t*>(field<uint64_t>(entry, 0));
+    const bool off_hotkey = vtable_rva(listener) == kAdjustableHotkeyVtableRva && is_hotkey_off(listener);
+    const bool passed = off_hotkey && g_pass_off_hotkeys && static_cast<uint32_t>(answer) == 1;
+    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
+        const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+        char line[300];
+        std::snprintf(line, sizeof line,
+                      "dev: grid: listener %p vtable %X kind %llu took message vtable %X: +3C %08llX, +50 %08llX, "
+                      "+90 %08llX, +94 %08llX, +98 %08llX%s, from %llX -> %llX%s",
+                      static_cast<const void*>(listener), vtable_rva(listener), field<uint8_t>(entry, 8),
+                      vtable_rva(message), field<uint32_t>(listener, 0x3C), field<uint32_t>(listener, 0x50),
+                      field<uint32_t>(listener, 0x90), field<uint32_t>(listener, 0x94), field<uint32_t>(listener, 0x98),
+                      off_hotkey ? " (hotkey off)" : "",
+                      static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller),
+                      static_cast<unsigned long long>(answer), passed ? ", passed on" : "");
+        g_log(line);
+    }
+    if (passed)
+        answer &= ~0xFFFFFFFFull;
+    return answer;
+}
+
 std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
 {
     char text[200] = "?";
@@ -766,6 +841,11 @@ void hook_focus_move_research(uintptr_t image_base, HookReport& r)
                       &detour_grid_step_clamp, &g_orig_grid_step_clamp, "shop grid step clamp (developer)", r.details));
     r.count(hook_code(image_base, kMessageGateRva, kMessageGateCode, sizeof kMessageGateCode, &detour_message_gate,
                       &g_orig_message_gate, "menu message gate (developer)", r.details));
+    r.count(hook_code(image_base, kInputScopeMessageRva, kInputScopeMessageCode, sizeof kInputScopeMessageCode,
+                      &detour_input_scope_message, &g_orig_input_scope_message, "menu input message (developer)",
+                      r.details));
+    r.count(hook_code(image_base, kInputListenerRva, kInputListenerCode, sizeof kInputListenerCode,
+                      &detour_input_listener, &g_orig_input_listener, "menu input listener (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
@@ -829,8 +909,9 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool pass_off_hotkeys)
 {
+    g_pass_off_hotkeys = pass_off_hotkeys;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }
