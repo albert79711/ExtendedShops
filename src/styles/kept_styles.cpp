@@ -478,7 +478,7 @@ void kept_styles_note_garment_bought(uint32_t kit)
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_wear_mark.kit == kit)
         return; // the purchase looks it up more than once
-    g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true};
+    g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
 }
 
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
@@ -540,7 +540,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     }
     if (AppearanceItem a{};
         npc && !rolled && describe_layer(kit, a) && (a.group == StyleGroup::Piercings || a.group == StyleGroup::Grills))
-        g_wear_mark = {kit, model, GetTickCount64() + 1000, 0};
+        g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, false, false, {}};
     // dev.90: a purchase's replaced NPC styles leave this save's inventory as a replaced game tattoo does (count 0,
     // take_off_replaced_styles); they leave the kept list now so no dressing puts them back meanwhile, and come back
     // onto it once used up, for the saves that still hold them.

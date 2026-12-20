@@ -602,6 +602,8 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
 constexpr size_t kMostGarmentHolders = 8; // the focused tile and the ones ahead of it
 constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
+constexpr uint32_t kNoJump = 0xFFFFFFFFu;
+
 struct GarmentHold {
     uint64_t model = 0;
     uint32_t kit = 0;     // the garment last wanted of this model
@@ -614,27 +616,68 @@ struct GarmentHold {
     int asks = 0;
     uint64_t asked_ms = 0;
     uint64_t wanted_ms = 0;
-    bool models_told = false; // the research line below was written for this outfit
+    bool models_told = false;   // the line below was written for this outfit
+    bool found = false;         // the outfit held brought the garment (or every one was tried)
+    uint32_t tried = 0;         // outfits tried after the first
+    uint32_t jump_to = kNoJump; // another garment of the model is wanted: its outfit, asked for next
 };
 
 SafeMutex g_garment_mutex;
 std::vector<GarmentHold> g_garment_holds; // under g_garment_mutex; requests made and given back on the script thread
 
-// Research (round 4071: 088D71FE, 36A40AF1, 074D7686 stayed naked on their tiles for 10 s with the kit in the store at
-// outfit 1 of 40): whether a kit record in the store comes with its models, or an outfit streams only its own. Once per
-// held outfit, 3 s after it was asked for. Removed once answered.
-void tell_whether_garment_models_came(GarmentHold& h, void (*log)(const std::string&))
+// Round 4102: 074D7686 and 088D71FE had their kit record in the store at outfit 1 of 40 of their holder, but not their
+// models, and stayed naked: the kit file brings every kit of an NPC model, an outfit streams only its own models. So an
+// outfit counts as the right one once the garment's models are loaded (copies_kit_models_loaded). That check is
+// trusted only after it said "loaded" once this session (else, were the game's model data map read wrongly, every
+// garment would be held back): until then the kit record decides, as before.
+std::atomic<bool> g_models_check_proven{false};
+// The outfit that brought a garment's models, per garment: a tile looked at again asks for it at once.
+std::vector<std::pair<uint32_t, uint32_t>> g_outfit_of_garment; // under g_garment_mutex
+
+bool garment_came(uint32_t kit)
+{
+    if (!kit_in_store_now(kit))
+        return false;
+    if (copies_kit_models_loaded(kit)) {
+        g_models_check_proven.store(true, std::memory_order_relaxed);
+        return true;
+    }
+    return !g_models_check_proven.load(std::memory_order_relaxed);
+}
+
+// Once per held outfit, 1.5 s after it was taken: whether it brought the garment.
+void tell_whether_garment_came(GarmentHold& h, bool came, void (*log)(const std::string&))
 {
     h.models_told = true;
     if (!log)
         return;
     char line[200];
-    std::snprintf(line, sizeof line,
-                  "dev: NPC garment %08X, outfit %u of %u of model %016llX held 3 s: kit %s, models %s", h.kit,
-                  h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
-                  kit_in_store_now(h.kit) ? "in the store" : "not in the store",
-                  copies_kit_models_loaded(h.kit) ? "loaded" : "NOT loaded");
+    std::snprintf(
+        line, sizeof line, "dev: NPC garment %08X, outfit %u of %u of model %016llX held 1.5 s: kit %s, models %s%s",
+        h.kit, h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
+        kit_in_store_now(h.kit) ? "in the store" : "not in the store",
+        copies_kit_models_loaded(h.kit) ? "loaded" : "NOT loaded", came ? "" : ", the next outfit is asked for");
     log(line);
+}
+
+// The outfit that brought the garment before, else the first.
+uint32_t outfit_of(uint32_t kit)
+{
+    for (const auto& e : g_outfit_of_garment)
+        if (e.first == kit)
+            return e.second;
+    return 0;
+}
+
+void remember_outfit_of(const GarmentHold& h)
+{
+    for (auto& e : g_outfit_of_garment)
+        if (e.first == h.kit) {
+            e.second = h.outfit;
+            return;
+        }
+    if (g_outfit_of_garment.size() < 2048)
+        g_outfit_of_garment.emplace_back(h.kit, h.outfit);
 }
 
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
@@ -658,17 +701,34 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
         it = holds.erase(it);
     }
     for (GarmentHold& h : holds) {
-        // The garment's kit is not in every outfit of a model: one held for 3 s without it is given back and the
-        // model's next outfit asked for, until the kit came or every outfit was tried.
-        if (h.held && h.kit && !h.models_told && now_ms - h.held_ms > 3000)
-            tell_whether_garment_models_came(h, dev_log);
-        if (h.held && h.kit && now_ms - h.held_ms > 3000 && !kit_in_store_now(h.kit) && h.outfit + 1 < h.outfits &&
-            h.outfit < 15) {
-            release_request(h.request);
-            h.held = false;
-            ++h.outfit;
-            h.asks = 0;
-            h.models_told = false;
+        // The garment is not in every outfit of a model: one held for 1.5 s without it is given back and the model's
+        // next outfit asked for, until the garment came or every outfit was tried; then the first one again.
+        if (h.jump_to != kNoJump) {
+            if (h.held && h.jump_to != h.outfit && !garment_came(h.kit)) {
+                release_request(h.request);
+                h.held = false;
+                h.outfit = h.jump_to;
+                h.asks = 0;
+            }
+            h.jump_to = kNoJump;
+        }
+        if (h.held && h.kit && !h.found && now_ms - h.held_ms > 1500) {
+            const bool came = garment_came(h.kit);
+            if (!h.models_told)
+                tell_whether_garment_came(h, came, dev_log);
+            if (came) {
+                h.found = true;
+                remember_outfit_of(h);
+            } else if (h.outfit + 1 < h.outfits && h.tried < h.outfits) {
+                release_request(h.request);
+                h.held = false;
+                h.outfit = (h.outfit + 1) % h.outfits;
+                ++h.tried;
+                h.asks = 0;
+                h.models_told = false;
+            } else {
+                h.found = true; // none brought it: the outfit held last stays
+            }
         }
         if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
             continue;
@@ -727,13 +787,20 @@ void npc_garment_holder_wanted(uint64_t model, uint32_t kit, bool for_session)
         if (h.model == model) {
             h.wanted_ms = now;
             h.for_session = h.for_session || for_session;
-            if (kit)
+            if (kit && kit != h.kit) {
+                // another garment of the same model: looked for anew, from the outfit that brought it before
                 h.kit = kit;
+                h.found = false;
+                h.tried = 0;
+                h.models_told = false;
+                h.jump_to = outfit_of(kit);
+            }
             return;
         }
     GarmentHold h;
     h.model = model;
     h.kit = kit;
+    h.outfit = outfit_of(kit);
     h.wanted_ms = now;
     h.for_session = for_session;
     g_garment_holds.push_back(h);
