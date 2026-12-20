@@ -15,6 +15,7 @@
 #include "shop/item_texts.hpp"
 #include "shop/mod_picture.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/tile_numbers.hpp"
 #include "shop/virtual_items.hpp"
 
@@ -366,8 +367,12 @@ std::unordered_map<uint32_t, uint32_t> g_places; // the mod's items: place in th
 
 uint32_t place_of(uint32_t key)
 {
+    // A colour stepped in a rack tile has the tile's number (Nico 2026-12-20 14:01: the logo changed while stepping:
+    // the colour had no place and got the plain logo instead of the numbered one).
     std::lock_guard<SafeMutex> g(g_places_mutex);
-    const auto it = g_places.find(key);
+    auto it = g_places.find(key);
+    if (it == g_places.end())
+        it = g_places.find(rack_tile_of(key));
     return it != g_places.end() ? it->second : 0;
 }
 

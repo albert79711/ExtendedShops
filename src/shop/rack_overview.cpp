@@ -350,6 +350,12 @@ const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index)
     return nullptr;
 }
 
+uint32_t rack_tile_of(uint32_t kit)
+{
+    const auto t = g_tile_of_colour.find(kit);
+    return t == g_tile_of_colour.end() ? kit : t->second;
+}
+
 bool is_look_tab(uint32_t node) { return is_tab_key(node) && (node & 0xF) != kOwnLook; }
 
 const char* rack_tab_title(uint32_t label)

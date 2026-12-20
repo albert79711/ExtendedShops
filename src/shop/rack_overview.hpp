@@ -71,6 +71,9 @@ const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile);
 
 // The title of a look tab (label = the tab's node key), nullptr for any other label. Any thread.
 const char* rack_tab_title(uint32_t label);
+// The tile item a colour of a cut is stepped in (the item itself when it is no such colour). Any thread: the table is
+// written once, when the racks are prepared at the first menu, before a rack tile is drawn.
+uint32_t rack_tile_of(uint32_t kit);
 // A look tab of a rack (not its first tab "All"): its garments stand in "All" too. Any thread.
 bool is_look_tab(uint32_t node);
 
