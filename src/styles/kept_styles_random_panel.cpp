@@ -150,7 +150,7 @@ void keyboard_keys(WORD pad_now)
     if (!on && hair_variant_keys() && (edge(up) || edge(down_key)))
         hair_variant_pad(edge(up) ? +1 : -1);
     else if (!on && (edge(13) || edge(14)))
-        rack_colour_key(edge(13) ? +1 : -1); // a clothing rack's tile with colours (nothing elsewhere)
+        rack_colour_key(edge(14) ? +1 : -1); // a clothing rack's tile with colours: Page Down = next, as down a list
     if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);

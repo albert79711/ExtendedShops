@@ -305,10 +305,10 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             texts.push_back({mix(g.key), std::move(garment), {}});
         size_t index = 0, count = 0;
         if (garment_colours && garment_colour_place(g.key, &index, &count))
-            texts.push_back({colour_line_label(g.key),
-                             "Color " + std::to_string(index + 1) + " of " + std::to_string(count) +
-                                 "  \xC2\xB7  Page Up / Page Down",
-                             {}});
+            texts.push_back(
+                {colour_line_label(g.key),
+                 "Color " + std::to_string(index + 1) + "/" + std::to_string(count) + "  \xC2\xB7  PgUp / PgDn",
+                 {}});
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);

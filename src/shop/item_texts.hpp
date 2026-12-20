@@ -42,8 +42,8 @@ void item_texts_add(uint32_t label, const std::string& words);
 void item_texts_set_vtable(const void* plain_text_vtable); // from the hook installer, once the game code is checked
 
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
-// The label of an NPC garment's colour line ("Color 3 of 12 · Page Up / Page Down"); its text exists only with the
-// colours in one tile (is_own_text_label tells).
+// The label of an NPC garment's colour line ("Color 3/12 · PgUp / PgDn", short: the tile counter stands beside it);
+// its text exists only with the colours in one tile (is_own_text_label tells).
 uint32_t colour_line_label(uint32_t garment);
 // A rack tile bound to garment `bound` shows garment `shown` now (a colour step without moving the focus): the
 // lookups of `bound`'s name and colour line answer with `shown`'s. 0, 0 ends it. Any thread.
