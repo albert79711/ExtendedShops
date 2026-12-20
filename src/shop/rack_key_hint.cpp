@@ -147,7 +147,18 @@ void rack_key_hint_tick(bool menu_open, uint32_t kit)
     // colour line's label goes in its place, the UI reads it through the mod's text hook.
     const size_t at = held == g_text && g_label ? label_place(held, g_label) : label_place(held, 0);
     if (at == kNoPlace) {
-        say("dev: rack key hint: no wear label in the store's text %llX", static_cast<unsigned long long>(held));
+        static uint64_t dumped = 0; // research (round 4137: no label in the first 0x40 bytes): the text's words once
+        if (held != dumped && held && !(held & 7) && readable(reinterpret_cast<const void*>(held), 0x80)) {
+            dumped = held;
+            std::string words;
+            for (uint64_t at = 0; at < 0x80; at += 8) {
+                char word[24];
+                std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(u64_at(held + at)));
+                words += word;
+            }
+            say("dev: rack key hint: no wear label in the store's text %llX, its 8-byte words:%s",
+                static_cast<unsigned long long>(held), words.c_str());
+        }
         return;
     }
     std::memcpy(reinterpret_cast<void*>(held + at), &label, 4);

@@ -18,6 +18,7 @@
 #include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
+#include "shop/npc_garments.hpp"
 
 namespace extshops {
 
@@ -214,7 +215,12 @@ bool describe(uint32_t kit, AppearanceItem& out)
         out = {kit, StyleGroup::Hair, 0};
         return true;
     }
-    if (const AppearanceItem* a = find_in(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits), kit)) {
+    // 27 NPC garments are in the style table as piercings too (the white tank top 0E00FD4D): kept as a style, the
+    // mod's own dressing put it on again and the game took the worn mark off a garment bought over it (round 4137:
+    // the bought crop top lost its mark 20 s after the purchase, the save put the tank top back). A garment is a
+    // garment.
+    if (const AppearanceItem* a = find_in(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits), kit);
+        a && !is_npc_garment(kit)) {
         out = *a;
         return true;
     }
