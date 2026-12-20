@@ -966,6 +966,13 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     // Nico 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
     extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
                                       &log_shop);
+    if (s.developer) {
+        // Research: the game's own key symbols in a text (the colour line), tried without a new build.
+        wchar_t keys[120] = {};
+        GetPrivateProfileStringW(L"Developer", L"colour_keys", L"", keys, static_cast<DWORD>(std::size(keys)),
+                                 g_ini.c_str());
+        extshops::item_texts_set_colour_keys(extshops::narrow(keys));
+    }
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
                                    extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical,

@@ -122,6 +122,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - `HUD::_CREATE_LOCALIZED_TEXT` takes three arguments (0, label, a pointer into script memory); a call with two
   crashed (rounds 4135/4136). The text the field points at is freed once the prompt hides (round 4138: the memory
   held tile data): writing a label there would damage the store's data. The key-bar colour hint was dropped for now.
+- The wear prompt's key symbol is an argument of `_CREATE_LOCALIZED_TEXT(0, label, args)` (shared.cs func_75DB3A: args =
+  the key's symbol hash from func_5E2F89, the style number, the count). With `developer=1` the log names the words of
+  game texts with markup (`dev: marked-up game text`), and `[Developer] colour_keys` replaces "PgUp / PgDn" in the
+  colour line (read at the start), to try a key symbol inside a text.
 
 - The female store tree (`9D28EA9C`) is one root `44C6B5A1` with 254 racks as its children: the racks are the tabs of
   a row whose header the rack menu does not show. A rack opens straight at its node, and the menu asks

@@ -151,6 +151,8 @@ OwnText g_late_texts[kMostLateTexts];
 std::atomic<size_t> g_late_count{0};
 SafeMutex g_late_mutex;
 
+std::string g_colour_keys = "PgUp / PgDn"; // set before item_texts_configure, on the script thread
+
 OwnText* late_text(uint32_t label)
 {
     const size_t n = g_late_count.load(std::memory_order_acquire);
@@ -306,7 +308,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         if (garment_colours && garment_colour_place(g.key, &index, &count))
             texts.push_back(
                 {colour_line_label(g.key),
-                 "Color " + std::to_string(index + 1) + "/" + std::to_string(count) + "  \xC2\xB7  PgUp / PgDn",
+                 "Color " + std::to_string(index + 1) + "/" + std::to_string(count) + "  \xC2\xB7  " + g_colour_keys,
                  {}});
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
@@ -349,6 +351,12 @@ void item_texts_add(uint32_t label, const std::string& words)
     g_late_texts[n].label = label;
     g_late_texts[n].words = words;
     g_late_count.store(n + 1, std::memory_order_release);
+}
+
+void item_texts_set_colour_keys(const std::string& keys)
+{
+    if (!keys.empty() && !g_ready.load())
+        g_colour_keys = keys;
 }
 
 void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_text_vtable; }

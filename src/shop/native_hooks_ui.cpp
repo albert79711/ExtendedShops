@@ -39,6 +39,39 @@ constexpr uint32_t kRemoveMakeupLabel = 0xF8C0D865u; // "Remove Makeup"
 
 constexpr uint32_t kRemovePolishLabel = 0xEF364213u; // "Remove Polish"
 
+// Developer research (Nico 2026-12-20: the colour keys with the game's own key symbol): the words of the game's
+// texts that carry markup (the racks' wear prompt "SHOW TANK TOP (1/2)" gets its key symbol from an argument), each
+// label once, so the symbol's syntax can be read from the log.
+void note_marked_up_text(uint32_t label, const TextEntry* e)
+{
+    constexpr uint32_t kWearPromptLabels[] = {0xDE0AEB07u, 0x1F0A02D6u, 0xA6082603u, 0x1C9F5A83u};
+    static std::atomic<uint32_t> seen[64];
+    static std::atomic<int> count{0};
+    if (count.load(std::memory_order_relaxed) >= 64)
+        return;
+    for (const auto& s : seen)
+        if (s.load(std::memory_order_relaxed) == label)
+            return;
+    char words[97] = {};
+    SIZE_T got = 0;
+    if (!e->words || !ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got))
+        return;
+    const bool wear =
+        std::find(std::begin(kWearPromptLabels), std::end(kWearPromptLabels), label) != std::end(kWearPromptLabels);
+    if (!wear && !std::strpbrk(words, "~<{[$%"))
+        return;
+    const int at = count.fetch_add(1);
+    if (at >= 64)
+        return;
+    seen[at].store(label);
+    for (char& ch : words)
+        if (ch && (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) > 0x7E))
+            ch = '?';
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: marked-up game text %08X: \"%s\"", label, words);
+    g_log(line);
+}
+
 using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
 
 TextLookupFn g_orig_text_lookup = nullptr;
@@ -75,6 +108,8 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         }
         before[at.fetch_add(1) % 4].store(label);
     }
+    if (developer() && e)
+        note_marked_up_text(label, e);
     if (uint32_t watched = 0; developer() && item_calls_watched(&watched)) {
         // The texts the menu fetches while a watched style is highlighted (its price line, "sold out" ...).
         static std::atomic<int> lines{0};
