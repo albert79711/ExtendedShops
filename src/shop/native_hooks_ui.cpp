@@ -501,522 +501,75 @@ uint64_t detour_wrap_panel_columns(void* panel)
     return answer;
 }
 
-// ---- research: the barber's up / down dead in a second category (Nico 2026-12-20) --------------------------------
-// Round 4151: after the switch to the second category a step right reaches the wrap panel's focus step (+0x2A39790),
-// up / down never do; the index the focus context remembers is right. So the key is lost before it. Read from the
-// image: a move message goes to Move(component, dx, dy) (+0x2A29B60 and its twin +0x232FFC0; 2 moved, 1 same
-// target, 0 nothing), which first hands the step to the focused child (children: word +0x60 / +0x68) and then takes
-// it itself; a leaf with [+0x198] / [+0x1A8] set hands it to the panel (+0x2A2B090, then panel slot 308). Each call
-// while a shop menu is open is logged on its return, with its depth, so the component that swallows up / down shows.
-constexpr uint32_t kPanelFocusStepRva = 0x02A39790u;
-constexpr uint8_t kPanelFocusStepCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54};
-constexpr uint32_t kFocusMoveRva = 0x02A29B60u;
-constexpr uint8_t kFocusMoveCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x66, 0x83, 0x79, 0x60, 0x00};
-constexpr uint32_t kFocusMoveTwinRva = 0x0232FFC0u;
-constexpr uint8_t kFocusMoveTwinCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x66, 0x83, 0x79, 0x68, 0x00};
-constexpr uint32_t kPanelStepHandOverRva = 0x02A2B090u;
-constexpr uint8_t kPanelStepHandOverCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
-                                              0x38, 0x48, 0x89, 0xCB, 0x48, 0x89, 0xD1};
-using GameCall8Fn = uint64_t (*)(void*, void*, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t);
-GameCall8Fn g_orig_panel_focus_step = nullptr;
-GameCall8Fn g_orig_focus_move = nullptr;
-GameCall8Fn g_orig_focus_move_twin = nullptr;
-GameCall8Fn g_orig_panel_step_hand_over = nullptr;
-constexpr uint32_t kFocusMessageRva = 0x02A29A20u;
-constexpr uint32_t kFocusMessageTwinRva = 0x0232FE90u;
-constexpr uint8_t kFocusMessageCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0x48, 0x8B, 0x02};
-GameCall8Fn g_orig_focus_message = nullptr;
-GameCall8Fn g_orig_focus_message_twin = nullptr;
-constexpr uint32_t kGridStepClampRva = 0x02A35A40u;
-constexpr uint8_t kGridStepClampCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
-                                          0x28, 0x48, 0x8B, 0x01, 0x4C, 0x89, 0xC6};
-GameCall8Fn g_orig_grid_step_clamp = nullptr;
-// The component's message gate (vtable 61B9F10 +0xA8): [msg+8] == [component+0x1AC], else 0 without a word, then
-// on to the move message. Round 4153: up / down die from the second opening of a category in one visit on.
-constexpr uint32_t kMessageGateRva = 0x0232F820u;
-constexpr uint8_t kMessageGateCode[] = {0x8B, 0x42, 0x08, 0x3B, 0x81, 0xAC, 0x01, 0x00,
-                                        0x00, 0x0F, 0x84, 0x61, 0x06, 0x00, 0x00};
-constexpr uint32_t kMoveMessageVtableRva = 0x063179F0u;
-GameCall8Fn g_orig_message_gate = nullptr;
-// Round 4154: up / down never reach the gate from the second opening on, right does. The game offers a message to
-// the listeners of the top input scope in turn (+0x22BEDA0 -> +0x22BEE30 -> +0x22BF0F0 per listener); the first one
-// that answers non-zero keeps it. An adjustable hotkey (vtable 61B99F0, handler +0x2332A60) answers 1 even when it
-// is off, and after the first opening one may stay listed. Each answer is logged in the moments after an arrow key.
-constexpr uint32_t kInputScopeMessageRva = 0x022BEDA0u;
-constexpr uint8_t kInputScopeMessageCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x8B,
-                                              0x41, 0x5C, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
-constexpr uint32_t kInputListenerRva = 0x022BF0F0u;
-constexpr uint8_t kInputListenerCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
-constexpr uint32_t kAdjustableHotkeyVtableRva = 0x061B99F0u;
-GameCall8Fn g_orig_input_scope_message = nullptr;
-GameCall8Fn g_orig_input_listener = nullptr;
-// Round 4155: from the second opening on the arrow key arrives as an adjust message (vtable 63187D0, type F7864769,
-// byte +8 = 1 down / -1 up: what the shop's vertical adjust hotkey 61B99F0 binds) instead of the move message
-// (63179F0, type C80B7BDC), and no listener takes it. Both bind the same key; which binding wins changes after a
-// BACK. The bindings made (+0x2A26360) and freed (+0x2A25F50) are logged to see the order.
-constexpr uint32_t kAdjustMessageVtableRva = 0x063187D0u;
-constexpr uint32_t kInputBindRva = 0x02A26360u;
-constexpr uint8_t kInputBindCode[] = {0x48, 0x83, 0xEC, 0x28, 0x89, 0xD0, 0x4C, 0x8D, 0x54,
-                                      0x24, 0x24, 0x4C, 0x89, 0xC2, 0x45, 0x89, 0x0A};
-constexpr uint32_t kInputUnbindRva = 0x02A25F50u;
-constexpr uint8_t kInputUnbindCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20};
-GameCall8Fn g_orig_input_bind = nullptr;
-GameCall8Fn g_orig_input_unbind = nullptr;
-bool g_adjust_to_move = false;
-// The grid's vertical adjust hotkey (vertAdjButton, 61B99F0) binds type 7A6BC5A2 (the vertical kind of F7864769, the
-// message 63187D0) at every register (+0x2332FF0) and hands its Enabled on afterwards (+0x2323FA0 -> [ctx]+0xA8).
-// Logged: register, unregister (+0x2332F20), the state handed on, and who builds an adjust message (+0x5CDE870).
-// [Developer] grid_adjust_unbind=1 unregisters a vertical adjust hotkey that registered while off.
+// ---- up / down in the grid from the second opening of a category on (Nico 2026-12-20) -----------------------------
+// The shop menu's vertical adjust hotkey (vertAdjButton, class vtable 61B99F0: how the original cycles a tile's
+// variants with up / down, on only with ShowVertAdjustableButton) binds up / down at every register (+0x2332FF0) and
+// hands its Enabled on afterwards. At the first opening of a category it registers on and is switched off at once; from
+// the second opening in a visit it registers off, the off never takes, and its binding swallows up / down before the
+// grid's navigation (rounds 4151-4157, docs/notes/shops.md). In the game's one-row list up / down had no other use. A
+// vertical adjust hotkey that registers off is unregistered again (+0x2332F20); one that is on stays.
 constexpr uint32_t kHotkeyRegisterRva = 0x02332FF0u;
 constexpr uint8_t kHotkeyRegisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48,
                                            0x8B, 0x79, 0x48, 0x48, 0x85, 0xFF, 0x74, 0x4B};
 constexpr uint32_t kHotkeyUnregisterRva = 0x02332F20u;
 constexpr uint8_t kHotkeyUnregisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x71, 0x48};
-constexpr uint32_t kHotkeyStateRva = 0x02323FA0u;
-constexpr uint8_t kHotkeyStateCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC,
-                                        0x30, 0x48, 0x89, 0xC8, 0x48, 0x8B, 0x49, 0x48};
-constexpr uint32_t kAdjustMessageMakerRva = 0x05CDE870u;
-constexpr uint8_t kAdjustMessageMakerCode[] = {0x48, 0x83, 0xEC, 0x28, 0xB9, 0x10, 0x00,
-                                               0x00, 0x00, 0xBA, 0x08, 0x00, 0x00, 0x00};
-GameCall8Fn g_orig_hotkey_register = nullptr;
-GameCall8Fn g_orig_hotkey_unregister = nullptr;
-GameCall8Fn g_orig_hotkey_state = nullptr;
-GameCall8Fn g_orig_adjust_message_maker = nullptr;
-bool g_adjust_unbind = false;
-thread_local bool t_message_taken = false;
-thread_local bool t_resending = false;
-std::atomic<int> g_bind_lines{0};
+constexpr uint32_t kAdjustableHotkeyVtableRva = 0x061B99F0u;
+using HotkeyRegisterFn = uint64_t (*)(void*, void*, void*, void*);
+using HotkeyUnregisterFn = uint64_t (*)(void*);
+HotkeyRegisterFn g_orig_hotkey_register = nullptr;
+HotkeyUnregisterFn g_hotkey_unregister = nullptr;
 uintptr_t g_ui_image_base = 0;
-std::atomic<int> g_move_lines{0};
-std::atomic<uint32_t> g_move_sequence{0};
-thread_local int t_move_depth = 0;
-
-bool move_lines_wanted() { return developer() && g_log && g_move_lines.load() < 400 && shop_menu_open_for_guard(); }
-
-uint32_t vtable_rva(const void* object)
-{
-    if (!readable(object, 8))
-        return 0;
-    const uintptr_t table = *static_cast<const uintptr_t*>(object);
-    return table > g_ui_image_base ? static_cast<uint32_t>(table - g_ui_image_base) : 0;
-}
+std::atomic<int> g_hotkey_lines{0};
 
 template <typename T>
-unsigned long long field(const void* object, size_t at)
+T field(const void* object, size_t at)
 {
     const auto* p = static_cast<const uint8_t*>(object) + at;
-    return readable(p, sizeof(T)) ? *reinterpret_cast<const T*>(p) : 0xEEEEu;
+    return readable(p, sizeof(T)) ? *reinterpret_cast<const T*>(p) : T{};
 }
 
-void tell_move(const char* which, uint32_t sequence, int depth, const void* component, uint64_t dx, uint64_t dy,
-               size_t children_at, size_t leaf_at, size_t flags_at, uint64_t answer)
-{
-    if (g_move_lines++ >= 400)
-        return;
-    char line[260];
-    std::snprintf(line, sizeof line,
-                  "dev: grid: %*s%s #%u depth %d: component %p vtable %X, step %d %d, children %llu, leaf %llX, "
-                  "flags %04llX -> %llu",
-                  depth * 2, "", which, sequence, depth, component, vtable_rva(component), static_cast<int32_t>(dx),
-                  static_cast<int32_t>(dy), field<uint16_t>(component, children_at),
-                  field<uint32_t>(component, leaf_at), field<uint16_t>(component, flags_at),
-                  static_cast<unsigned long long>(answer));
-    g_log(line);
-}
-
-uint64_t detour_focus_move(void* component, void* dx, void* dy, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                           uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_focus_move");
-    const uint32_t sequence = g_move_sequence++;
-    const int depth = t_move_depth++;
-    const uint64_t answer = g_orig_focus_move(component, dx, dy, a4, a5, a6, a7, a8);
-    --t_move_depth;
-    if (move_lines_wanted())
-        tell_move("move", sequence, depth, component, reinterpret_cast<uint64_t>(dx), reinterpret_cast<uint64_t>(dy),
-                  0x60, 0x198, 0x150, answer);
-    return answer;
-}
-
-uint64_t detour_focus_move_twin(void* component, void* dx, void* dy, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_focus_move_twin");
-    const uint32_t sequence = g_move_sequence++;
-    const int depth = t_move_depth++;
-    const uint64_t answer = g_orig_focus_move_twin(component, dx, dy, a4, a5, a6, a7, a8);
-    --t_move_depth;
-    if (move_lines_wanted())
-        tell_move("move twin", sequence, depth, component, reinterpret_cast<uint64_t>(dx),
-                  reinterpret_cast<uint64_t>(dy), 0x68, 0x1A8, 0x158, answer);
-    return answer;
-}
-
-uint64_t detour_panel_step_hand_over(void* panel, void* result, void* request, void* a4, uint64_t a5, uint64_t a6,
-                                     uint64_t a7, uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_panel_step_hand_over");
-    const uint32_t sequence = g_move_sequence++;
-    const int depth = t_move_depth;
-    const uint64_t answer = g_orig_panel_step_hand_over(panel, result, request, a4, a5, a6, a7, a8);
-    if (!move_lines_wanted() || g_move_lines++ >= 400)
-        return answer;
-    char line[260];
-    std::snprintf(line, sizeof line,
-                  "dev: grid: %*shand over #%u depth %d: panel %p vtable %X, step %d %d, +148 %08llX, +153 %llu, "
-                  "+155 %llu, result %llX -> %llX",
-                  depth * 2, "", sequence, depth, panel, vtable_rva(panel),
-                  static_cast<int32_t>(field<uint32_t>(request, 0x0C)),
-                  static_cast<int32_t>(field<uint32_t>(request, 0x10)), field<uint32_t>(panel, 0x148),
-                  field<uint8_t>(panel, 0x153), field<uint8_t>(panel, 0x155), field<uint32_t>(result, 0),
-                  static_cast<unsigned long long>(answer));
-    g_log(line);
-    return answer;
-}
-
-// Round 4152: in the second category up / down reach no Move at all, so the messages before it are logged: the
-// component, the message's vtable and its first 0x20 bytes (type and step live there), and the answer.
-void tell_message(const char* which, const void* component, const void* message, uint64_t answer)
-{
-    if (g_move_lines++ >= 400)
-        return;
-    char line[300];
-    int at = std::snprintf(line, sizeof line,
-                           "dev: grid: %*s%s: component %p vtable %X, message vtable %X:", t_move_depth * 2, "", which,
-                           component, vtable_rva(component), vtable_rva(message));
-    const auto* bytes = static_cast<const uint8_t*>(message);
-    for (size_t i = 8; i < 0x28 && readable(bytes + i, 4) && at < 260; i += 4)
-        at += std::snprintf(line + at, sizeof line - at, " %08X", *reinterpret_cast<const uint32_t*>(bytes + i));
-    std::snprintf(line + at, sizeof line - at, " -> %llX", static_cast<unsigned long long>(answer));
-    g_log(line);
-}
-
-uint64_t detour_focus_message(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                              uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_focus_message");
-    const uint64_t answer = g_orig_focus_message(component, message, a3, a4, a5, a6, a7, a8);
-    if (move_lines_wanted())
-        tell_message("message", component, message, answer);
-    return answer;
-}
-
-uint64_t detour_focus_message_twin(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6,
-                                   uint64_t a7, uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_focus_message_twin");
-    const uint64_t answer = g_orig_focus_message_twin(component, message, a3, a4, a5, a6, a7, a8);
-    if (move_lines_wanted())
-        tell_message("message twin", component, message, answer);
-    return answer;
-}
-
-// The grid's own clamp of a step (+0x2A35A40, panel slot 320: x to columns - 1, y to rows - 1). Round 4153: not
-// called on the lost keys (nor on the working ones), so it is not the cause; kept until the cause is found.
-int read_int(const void* at) { return readable(at, 4) ? *static_cast<const int32_t*>(at) : -9999; }
-
-uint64_t detour_grid_step_clamp(void* panel, void* x, void* y, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_grid_step_clamp");
-    const int x_before = read_int(x), y_before = read_int(y);
-    const uint64_t answer = g_orig_grid_step_clamp(panel, x, y, a4, a5, a6, a7, a8);
-    if (!move_lines_wanted() || g_move_lines++ >= 400)
-        return answer;
-    const auto* p = static_cast<const uint8_t*>(panel);
-    char line[300];
-    std::snprintf(line, sizeof line,
-                  "dev: grid: clamp on panel %p vtable %X: %d %d -> %d %d, made %d of %d, +1C4 %d, +200 %d, +204 %d, "
-                  "tiles in last row %d, answered %llX",
-                  panel, vtable_rva(panel), x_before, y_before, read_int(x), read_int(y), read_int(p + 0x16C),
-                  read_int(p + 0x1E0), read_int(p + 0x1C4), read_int(p + 0x200), read_int(p + 0x204),
-                  read_int(p + 0x208), static_cast<unsigned long long>(answer));
-    g_log(line);
-    return answer;
-}
-
-uint64_t detour_message_gate(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                             uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_message_gate");
-    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    const uint64_t answer = g_orig_message_gate(component, message, a3, a4, a5, a6, a7, a8);
-    if (vtable_rva(message) != kMoveMessageVtableRva || !move_lines_wanted() || g_move_lines++ >= 400)
-        return answer;
-    char line[260];
-    std::snprintf(line, sizeof line,
-                  "dev: grid: gate: component %p vtable %X, +1AC %08llX, message +8 %08llX, step %d %d, from %llX -> "
-                  "%llX",
-                  component, vtable_rva(component), field<uint32_t>(component, 0x1AC), field<uint32_t>(message, 8),
-                  static_cast<int8_t>(field<uint8_t>(message, 0x10)),
-                  static_cast<int8_t>(field<uint8_t>(message, 0x11)),
-                  static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller),
-                  static_cast<unsigned long long>(answer));
-    g_log(line);
-    return answer;
-}
-
-// True for a moment after an arrow key went down: the input messages of that press.
-bool arrow_key_moment()
-{
-    static uint64_t last_press = 0;
-    for (const int key : {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT})
-        if (GetAsyncKeyState(key) & 0x8000)
-            last_press = GetTickCount64();
-    return last_press && GetTickCount64() - last_press < 400;
-}
-
-// [Developer] grid_adjust_to_move: an adjust message nobody took while a shop menu is open goes out once more as
-// the move message the first opening made of the same key (built as +0x2A4F570 builds it: 0x18 bytes, x +0x10,
-// y +0x11).
-uint64_t resend_as_move(void* scopes, const void* adjust, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                        uint64_t a8)
-{
-    alignas(16) uint8_t move[0x18]{};
-    *reinterpret_cast<uintptr_t*>(move) = g_ui_image_base + kMoveMessageVtableRva;
-    move[0x11] = static_cast<uint8_t>(field<uint8_t>(adjust, 8));
-    t_resending = true;
-    const uint64_t answer = g_orig_input_scope_message(scopes, move, a3, a4, a5, a6, a7, a8);
-    t_resending = false;
-    return answer;
-}
-
-uint64_t detour_input_scope_message(void* scopes, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6,
-                                    uint64_t a7, uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_input_scope_message");
-    t_message_taken = false;
-    uint64_t answer = g_orig_input_scope_message(scopes, message, a3, a4, a5, a6, a7, a8);
-    const bool resend = g_adjust_to_move && !t_resending && !t_message_taken &&
-                        vtable_rva(message) == kAdjustMessageVtableRva && shop_menu_open_for_guard();
-    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
-        char line[200];
-        std::snprintf(line, sizeof line, "dev: grid: input message vtable %X, +8 %08llX, %s%s", vtable_rva(message),
-                      field<uint32_t>(message, 8), t_message_taken ? "taken" : "not taken",
-                      resend ? ", sent again as a move" : "");
-        g_log(line);
-    }
-    if (resend)
-        answer = resend_as_move(scopes, message, a3, a4, a5, a6, a7, a8);
-    return answer;
-}
-
-void tell_binding(const char* what, uint64_t context, uint64_t number, uint64_t type, uintptr_t caller)
-{
-    if (!developer() || !g_log || !shop_menu_open_for_guard() || g_bind_lines++ >= 300)
-        return;
-    char line[200];
-    std::snprintf(line, sizeof line, "dev: grid: input %s: context %08llX, number %08llX, type %08llX, from %llX", what,
-                  static_cast<unsigned long long>(context), static_cast<unsigned long long>(number),
-                  static_cast<unsigned long long>(type),
-                  static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller));
-    g_log(line);
-}
-
-uint64_t detour_input_bind(void* bindings, void* context, void* number, void* type, uint64_t a5, uint64_t a6,
-                           uint64_t a7, uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_input_bind");
-    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    const uint64_t answer = g_orig_input_bind(bindings, context, number, type, a5, a6, a7, a8);
-    tell_binding("bound", reinterpret_cast<uintptr_t>(context) & 0xFFFFFFFFu, field<uint32_t>(number, 0),
-                 reinterpret_cast<uintptr_t>(type) & 0xFFFFFFFFu, caller);
-    return answer;
-}
-
-uint64_t detour_input_unbind(void* bindings, void* context, void* number, void* a4, uint64_t a5, uint64_t a6,
-                             uint64_t a7, uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_input_unbind");
-    tell_binding("freed", reinterpret_cast<uintptr_t>(context) & 0xFFFFFFFFu, field<uint32_t>(number, 0), 0,
-                 reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
-    return g_orig_input_unbind(bindings, context, number, a4, a5, a6, a7, a8);
-}
-
-// The adjustable hotkey's own "on" test (+0x2329DC0): [+0x3C] bit 0 and ([+0x50] bit 1 or its owner's +0x153).
+// The hotkey's own "on" test (+0x2329DC0): [+0x3C] bit 0 and ([+0x50] bit 1 or its owner's +0x153).
 bool is_hotkey_off(const uint8_t* hotkey)
 {
-    const auto* owner = reinterpret_cast<const uint8_t*>(field<uint64_t>(hotkey, 0x30));
-    const bool owner_on = readable(owner + 0x153, 1) && owner[0x153] != 0;
+    const auto* owner = field<const uint8_t*>(hotkey, 0x30);
+    const bool owner_on = owner && readable(owner + 0x153, 1) && owner[0x153] != 0;
     return !((field<uint32_t>(hotkey, 0x3C) & 1) && ((field<uint32_t>(hotkey, 0x50) & 2) || owner_on));
 }
 
-uint64_t detour_input_listener(void* entry, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                               uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_input_listener");
-    const uint64_t answer = g_orig_input_listener(entry, message, a3, a4, a5, a6, a7, a8);
-    if (static_cast<uint32_t>(answer) == 0)
-        return answer;
-    t_message_taken = true;
-    const auto* listener = reinterpret_cast<const uint8_t*>(field<uint64_t>(entry, 0));
-    const bool off_hotkey = vtable_rva(listener) == kAdjustableHotkeyVtableRva && is_hotkey_off(listener);
-    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
-        const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-        char line[300];
-        std::snprintf(line, sizeof line,
-                      "dev: grid: listener %p vtable %X kind %llu took message vtable %X: +3C %08llX, +50 %08llX, "
-                      "+90 %08llX, +94 %08llX, +98 %08llX%s, from %llX -> %llX",
-                      static_cast<const void*>(listener), vtable_rva(listener), field<uint8_t>(entry, 8),
-                      vtable_rva(message), field<uint32_t>(listener, 0x3C), field<uint32_t>(listener, 0x50),
-                      field<uint32_t>(listener, 0x90), field<uint32_t>(listener, 0x94), field<uint32_t>(listener, 0x98),
-                      off_hotkey ? " (hotkey off)" : "",
-                      static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller),
-                      static_cast<unsigned long long>(answer));
-        g_log(line);
-    }
-    return answer;
-}
-
-uintptr_t caller_rva(uintptr_t caller) { return caller > g_ui_image_base ? caller - g_ui_image_base : caller; }
-
-void tell_hotkey(const char* what, const uint8_t* hotkey, uintptr_t caller, const char* extra)
-{
-    if (!developer() || !g_log || !shop_menu_open_for_guard() || g_bind_lines++ >= 300)
-        return;
-    char line[300];
-    std::snprintf(line, sizeof line,
-                  "dev: grid: hotkey %s: %p vtable %X, +90 %08llX, +94 %08llX, +98 %08llX, +3C %08llX, +50 %08llX, "
-                  "+8C %02llX, +8D %02llX, %s, from %llX%s",
-                  what, static_cast<const void*>(hotkey), vtable_rva(hotkey), field<uint32_t>(hotkey, 0x90),
-                  field<uint32_t>(hotkey, 0x94), field<uint32_t>(hotkey, 0x98), field<uint32_t>(hotkey, 0x3C),
-                  field<uint32_t>(hotkey, 0x50), field<uint8_t>(hotkey, 0x8C), field<uint8_t>(hotkey, 0x8D),
-                  is_hotkey_off(hotkey) ? "off" : "on", static_cast<unsigned long long>(caller_rva(caller)), extra);
-    g_log(line);
-}
-
-// The vertical adjust hotkey: orientation +0x90 set and +0x94 bit 0 (round 4156 analysis of +0x2333060).
+// An adjust hotkey of up / down: orientation +0x90 set and +0x94 bit 0 (its message type, read in +0x2333060).
 bool is_vertical_adjust_hotkey(const uint8_t* hotkey)
 {
-    return vtable_rva(hotkey) == kAdjustableHotkeyVtableRva && field<uint32_t>(hotkey, 0x90) != 0 &&
+    const uintptr_t table = field<uintptr_t>(hotkey, 0);
+    return table == g_ui_image_base + kAdjustableHotkeyVtableRva && field<uint32_t>(hotkey, 0x90) != 0 &&
            (field<uint32_t>(hotkey, 0x94) & 1) != 0;
 }
 
-uint64_t detour_hotkey_register(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                uint64_t a8)
+uint64_t detour_hotkey_register(void* hotkey, void* a2, void* a3, void* a4)
 {
     const GameCallMark mark("shop hook", "detour_hotkey_register");
-    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    const uint64_t answer = g_orig_hotkey_register(hotkey, a2, a3, a4, a5, a6, a7, a8);
+    const uint64_t answer = g_orig_hotkey_register(hotkey, a2, a3, a4);
     const auto* h = static_cast<const uint8_t*>(hotkey);
-    const bool unbind =
-        g_adjust_unbind && shop_menu_open_for_guard() && is_vertical_adjust_hotkey(h) && is_hotkey_off(h);
-    tell_hotkey("registered", h, caller, unbind ? ", unregistered again (off)" : "");
-    if (unbind)
-        g_orig_hotkey_unregister(hotkey, nullptr, nullptr, nullptr, 0, 0, 0, 0);
+    if (!is_vertical_adjust_hotkey(h) || !is_hotkey_off(h) || !shop_menu_open_for_guard())
+        return answer;
+    g_hotkey_unregister(hotkey);
+    if (g_log && g_hotkey_lines++ < 3)
+        g_log("shop grid: the menu's vertical adjust key registered while off, unregistered (up / down stay the "
+              "grid's)");
     return answer;
 }
 
-uint64_t detour_hotkey_unregister(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                  uint64_t a8)
+void hook_grid_up_down(uintptr_t image_base, HookReport& r)
 {
-    const GameCallMark mark("shop hook", "detour_hotkey_unregister");
-    tell_hotkey("unregistered", static_cast<const uint8_t*>(hotkey),
-                reinterpret_cast<uintptr_t>(__builtin_return_address(0)), "");
-    return g_orig_hotkey_unregister(hotkey, a2, a3, a4, a5, a6, a7, a8);
-}
-
-uint64_t detour_hotkey_state(void* hotkey, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                             uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_hotkey_state");
-    tell_hotkey("state handed on", static_cast<const uint8_t*>(hotkey),
-                reinterpret_cast<uintptr_t>(__builtin_return_address(0)), "");
-    return g_orig_hotkey_state(hotkey, a2, a3, a4, a5, a6, a7, a8);
-}
-
-uint64_t detour_adjust_message_maker(void* a1, void* a2, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                     uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_adjust_message_maker");
-    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    const uint64_t answer = g_orig_adjust_message_maker(a1, a2, a3, a4, a5, a6, a7, a8);
-    if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
-        char line[160];
-        std::snprintf(line, sizeof line, "dev: grid: adjust message made, from %llX, args %p %p",
-                      static_cast<unsigned long long>(caller_rva(caller)), a1, a2);
-        g_log(line);
+    const auto* unregister = reinterpret_cast<const uint8_t*>(image_base + kHotkeyUnregisterRva);
+    if (!readable(unregister, sizeof kHotkeyUnregisterCode) ||
+        std::memcmp(unregister, kHotkeyUnregisterCode, sizeof kHotkeyUnregisterCode) != 0) {
+        r.details += "shop grid up / down: left alone, the hotkey unregister function is not as expected\n";
+        return;
     }
-    return answer;
-}
-
-std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
-{
-    char text[200] = "?";
-    const uint8_t* const context = readable(request, 0x20) ? *reinterpret_cast<uint8_t* const*>(request) : nullptr;
-    if (!readable(panel + 0x16C, 4) || !readable(panel + 0x208, 4) || !context || !readable(context + 0xD8, 8))
-        return text;
-    std::snprintf(text, sizeof text, "index %d tile %d, made %u of %u, tiles in last row %u, step %08X %08X mode %08X",
-                  *reinterpret_cast<const int32_t*>(context + 0xD8), *reinterpret_cast<const int32_t*>(context + 0xDC),
-                  *reinterpret_cast<const uint32_t*>(panel + 0x16C), *reinterpret_cast<const uint32_t*>(panel + 0x1E0),
-                  *reinterpret_cast<const uint32_t*>(panel + 0x208), *reinterpret_cast<const uint32_t*>(request + 0x0C),
-                  *reinterpret_cast<const uint32_t*>(request + 0x10),
-                  *reinterpret_cast<const uint32_t*>(request + 0x1C));
-    return text;
-}
-
-uint64_t detour_panel_focus_step(void* panel, void* a2, void* request, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
-                                 uint64_t a8)
-{
-    const GameCallMark mark("shop hook", "detour_panel_focus_step");
-    const auto* p = static_cast<const uint8_t*>(panel);
-    const auto* req = static_cast<const uint8_t*>(request);
-    const bool tell = move_lines_wanted();
-    std::string before;
-    if (tell)
-        before = focus_step_state(p, req);
-    const uint64_t answer = g_orig_panel_focus_step(panel, a2, request, a4, a5, a6, a7, a8);
-    if (tell && g_move_lines++ < 400) {
-        char head[96];
-        std::snprintf(head, sizeof head,
-                      "dev: grid: %*sfocus step on panel %p vtable %X answered %llX: ", t_move_depth * 2, "", panel,
-                      vtable_rva(panel), static_cast<unsigned long long>(answer));
-        g_log(head + before + " -> " + focus_step_state(p, req));
-    }
-    return answer;
-}
-
-void hook_focus_move_research(uintptr_t image_base, HookReport& r)
-{
     g_ui_image_base = image_base;
-    r.count(hook_code(image_base, kPanelFocusStepRva, kPanelFocusStepCode, sizeof kPanelFocusStepCode,
-                      &detour_panel_focus_step, &g_orig_panel_focus_step, "shop grid focus step (developer)",
-                      r.details));
-    r.count(hook_code(image_base, kFocusMoveRva, kFocusMoveCode, sizeof kFocusMoveCode, &detour_focus_move,
-                      &g_orig_focus_move, "menu focus move (developer)", r.details));
-    r.count(hook_code(image_base, kFocusMoveTwinRva, kFocusMoveTwinCode, sizeof kFocusMoveTwinCode,
-                      &detour_focus_move_twin, &g_orig_focus_move_twin, "menu focus move twin (developer)", r.details));
-    r.count(hook_code(image_base, kPanelStepHandOverRva, kPanelStepHandOverCode, sizeof kPanelStepHandOverCode,
-                      &detour_panel_step_hand_over, &g_orig_panel_step_hand_over,
-                      "menu panel step hand-over (developer)", r.details));
-    r.count(hook_code(image_base, kFocusMessageRva, kFocusMessageCode, sizeof kFocusMessageCode, &detour_focus_message,
-                      &g_orig_focus_message, "menu focus message (developer)", r.details));
-    r.count(hook_code(image_base, kFocusMessageTwinRva, kFocusMessageCode, sizeof kFocusMessageCode,
-                      &detour_focus_message_twin, &g_orig_focus_message_twin, "menu focus message twin (developer)",
-                      r.details));
-    r.count(hook_code(image_base, kGridStepClampRva, kGridStepClampCode, sizeof kGridStepClampCode,
-                      &detour_grid_step_clamp, &g_orig_grid_step_clamp, "shop grid step clamp (developer)", r.details));
-    r.count(hook_code(image_base, kMessageGateRva, kMessageGateCode, sizeof kMessageGateCode, &detour_message_gate,
-                      &g_orig_message_gate, "menu message gate (developer)", r.details));
-    r.count(hook_code(image_base, kInputScopeMessageRva, kInputScopeMessageCode, sizeof kInputScopeMessageCode,
-                      &detour_input_scope_message, &g_orig_input_scope_message, "menu input message (developer)",
-                      r.details));
-    r.count(hook_code(image_base, kInputListenerRva, kInputListenerCode, sizeof kInputListenerCode,
-                      &detour_input_listener, &g_orig_input_listener, "menu input listener (developer)", r.details));
-    r.count(hook_code(image_base, kInputBindRva, kInputBindCode, sizeof kInputBindCode, &detour_input_bind,
-                      &g_orig_input_bind, "menu input bind (developer)", r.details));
-    r.count(hook_code(image_base, kInputUnbindRva, kInputUnbindCode, sizeof kInputUnbindCode, &detour_input_unbind,
-                      &g_orig_input_unbind, "menu input unbind (developer)", r.details));
+    g_hotkey_unregister = reinterpret_cast<HotkeyUnregisterFn>(image_base + kHotkeyUnregisterRva);
     r.count(hook_code(image_base, kHotkeyRegisterRva, kHotkeyRegisterCode, sizeof kHotkeyRegisterCode,
-                      &detour_hotkey_register, &g_orig_hotkey_register, "menu hotkey register (developer)", r.details));
-    r.count(hook_code(image_base, kHotkeyUnregisterRva, kHotkeyUnregisterCode, sizeof kHotkeyUnregisterCode,
-                      &detour_hotkey_unregister, &g_orig_hotkey_unregister, "menu hotkey unregister (developer)",
-                      r.details));
-    r.count(hook_code(image_base, kHotkeyStateRva, kHotkeyStateCode, sizeof kHotkeyStateCode, &detour_hotkey_state,
-                      &g_orig_hotkey_state, "menu hotkey state (developer)", r.details));
-    r.count(hook_code(image_base, kAdjustMessageMakerRva, kAdjustMessageMakerCode, sizeof kAdjustMessageMakerCode,
-                      &detour_adjust_message_maker, &g_orig_adjust_message_maker,
-                      "menu adjust message maker (developer)", r.details));
+                      &detour_hotkey_register, &g_orig_hotkey_register, "shop grid up / down (adjust key)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
@@ -1032,8 +585,7 @@ void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
     r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
                       &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "shop grid wrap panel columns",
                       r.details));
-    if (developer())
-        hook_focus_move_research(image_base, r);
+    hook_grid_up_down(image_base, r);
 }
 
 } // namespace
@@ -1080,10 +632,8 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move, bool adjust_unbind)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
 {
-    g_adjust_unbind = adjust_unbind;
-    g_adjust_to_move = adjust_to_move;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }

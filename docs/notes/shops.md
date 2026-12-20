@@ -199,43 +199,20 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   ready option (prompt shown) do not set it off: it stays not active and the menu stays closed (dev.4082, barber and
   studio). Next: `shop_trigger_probe.request` (docs/shop-trigger-probe.md) looks for the code that does.
 
-## Grid focus: up / down in a second barber category (2026-12-20, 1.2.2-dev.4151)
-- The tile grid is a wrap panel (`rage__fwuiVirtualizingWrapPanel`, columns at +0x2A38B70). Its focus step
-  (+0x2A39790, vtable slot 308; request: [0] focus context, +0x0C step x, +0x10 step y, +0x1C mode) moves across
-  from the focused widget and up / down from the index the context remembers ([ctx+0xD8], tile [ctx+0xDC]); panel
-  +0x16C made children, +0x1E0 tiles, +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row (setter +0x2A3A2B0).
-- Round 4151: in the first category opened up / down reach that step and work. After a switch to the second category
-  only a step right reaches it; up / down never do, and the remembered index is right. Working it out anew
-  (+0x230B610) changed nothing. The key is lost before the panel.
-- Round 4153: not the category: the FIRST opening of any category in a visit works, every further opening in the
-  same visit loses up / down (right / left work) until the shop is left. The grid's tree is parsed once per visit
-  and reused. No adjust / variants key hint shows. The developer build logs the component message gate +0x232F820
-  (vtable 61B9F10 +0xA8: [msg+8] == [component+0x1AC]) with its caller.
-- Way there (read from the image): a move message (+0x2A29A20 / twin +0x232FE90) calls Move(component, dx, dy)
-  (+0x2A29B60 / +0x232FFC0; 2 moved, 1 same target, 0 nothing), which hands the step first to the focused child
-  (children: word +0x60 / +0x68) and then takes it itself; a leaf with [+0x198] / [+0x1A8] set goes through
-  +0x2A2B090 (only when [panel+0x148] bit 10 is off and bytes +0x153 / +0x155 are 1) to slot 308. In +0x23303F0 bits 2
-  (x) and 4 (y) of [+0x158] answer 2 even without a target. The developer build logs these calls by depth.
-- Round 4152: in the second category up / down reach no Move call at all (right does), not even as the first key.
-  The key is lost before the menu tries to move the focus; the developer build logs the move messages next.
-  Suspect: the grid's step clamp (+0x2A35A40, slot 320, y to rows - 1) while the panel says 1 row in view (3 in the
-  first category); a step that ends 0 / 0 is dropped silently by the message handler (+0x18601E0).
-- Round 4154: the gate is not it (+0x1AC and message +8 always 0; up / down never get there from the second opening
-  on, in every barber category; without the grid's up / down flag the same). Input path: +0x583F9B0 -> +0x22BEDA0
-  (top of the input scope stack [+0x60], count [+0x5C]) -> +0x22BEE30 (listener lists; another mod hooks it) ->
-  +0x22BF0F0 per listener ([entry] object, byte [entry+8] kind); the first non-zero answer keeps the message. The
-  adjustable hotkey (vtable 61B99F0, +0x2332A60) answers 1 while off (+0x2329DC0: [+0x3C] bit 0 and ([+0x50] bit 1
-  or owner +0x153)). Suspect: one stays listed after the first opening.
-- Round 4155: not a listener: from the second opening the arrow key arrives as an ADJUST message (vtable 63187D0,
-  type F7864769, ctor +0x2A4FC40, byte +8 = 1 down / -1 up), the binding of the shop's vertical adjust hotkey
-  (61B99F0, made at every register +0x2332FF0 without looking at Enabled), instead of the move message (63179F0,
-  type C80B7BDC: 0x18 bytes, x +0x10, y +0x11); no listener takes it. Vanilla's barber is one row, where up / down
-  have no other use. Bindings: made +0x2A26360 (rcx manager, edx context, r8 number out, r9d type), freed
-  +0x2A25F50. The developer build logs both; [Developer] grid_adjust_to_move=1 sends an untaken adjust message
-  once more as a move.
-- Round 4156: no binding stays behind: at every opening the grid's vertAdjButton (61B99F0, +0x233303B) binds type
-  7A6BC5A2 (the vertical kind of F7864769 = message 63187D0) and the navigation C80B7BDC (+0x232FDBF) binds after it,
-  same context and order in openings 1 and 2; BACK frees all. Yet from opening 2 the key becomes the adjust message
-  while ShowVertAdjustableButton is off. In the original that hotkey is how up / down cycle a tile's variants
-  (SHOP_MENU / VertCycle, hint IB_ADJUST). [Developer] grid_adjust_to_move=1 (resend an untaken adjust message as a
-  move) made up / down work in every opening and category. Next: register / unregister / state of the hotkey.
+## Grid: up / down dead from the second opening of a category (2026-12-20, 1.2.2-dev.4151 to 4157)
+- From the second opening of any category in one shop visit, up / down did nothing in the grid (left / right worked)
+  until the shop was left. The key never reached the grid: it arrived as the ADJUST message (vtable 63187D0, byte +8
+  = 1 down / -1 up) of the shop menu's vertical adjust hotkey (vertAdjButton, class 61B99F0, SHOP_MENU / VertCycle,
+  hint IB_ADJUST, Enabled = shop_controller_menu.ShowVertAdjustableButton: how the original cycles a tile's variants
+  with up / down) instead of the move message (63179F0), and nobody took it. In the game's one-row list up / down
+  have no other use, so the original never shows it.
+- Cause (round 4157): the hotkey binds up / down at every register (+0x2332FF0, binding type 7A6BC5A2 through
+  +0x2A26360) and hands its Enabled on afterwards (+0x2323FA0 -> [ctx]+0xA8). At the first opening it registers ON
+  and is switched off 26-40 ms later: the binding takes the off. From the second opening it registers already OFF;
+  that off does not reach the fresh binding, which swallows the keys.
+- Fix: a vertical adjust hotkey (+0x90 set, +0x94 bit 0) that registers off while a shop menu is open is unregistered
+  again (+0x2332F20). Tested: up / down in openings 1-3 of barber categories, held keys, racks, tattoo studio.
+- Input path learned: +0x583F9B0 -> +0x22BEDA0 (top input scope) -> +0x22BEE30 (listener lists; another mod hooks it)
+  -> +0x22BF0F0 per listener; the first non-zero answer keeps a message. Move(component, dx, dy) +0x232FFC0 /
+  +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
+  wrap panel +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row.

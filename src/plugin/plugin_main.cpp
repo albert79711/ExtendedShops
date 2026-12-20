@@ -1119,9 +1119,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
                     : nullptr);
     extshops::set_wrap_panel_guard( // part 2: the row becomes a wrap panel
         (tile_grid_test(s) & 2) != 0,
-        s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_fix_sizes", 0, g_ini.c_str()) != 0,
-        s.developer && GetPrivateProfileIntW(L"Developer", L"grid_adjust_to_move", 0, g_ini.c_str()) != 0,
-        s.developer && GetPrivateProfileIntW(L"Developer", L"grid_adjust_unbind", 0, g_ini.c_str()) != 0);
+        s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_fix_sizes", 0, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
