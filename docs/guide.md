@@ -475,8 +475,8 @@ Changes in the ini are read at the next game start.
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `npc_clothing` | 1 | Clothing only NPCs wear on the clothing stores' racks of its kind, for the lead whose body it fits (uniforms and work clothes at the thrift stores). With `all_styles_everywhere` `0` a store sells the pieces that fit its style. Off by itself while Wardrobe Studio is loaded |
-| `clothing_colour_groups` | 1 | A rack shows one tile per cut of the NPC clothing; up and down step through its colors and prints (at most 48 per tile). `0`: one tile per piece. Takes a game restart |
-| `clothing_look_tabs` | 1 | A rack with NPC clothing gets tabs: Store (the store's own pieces), then Casual, Sport, Swim, Going Out, Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart |
+| `clothing_colour_groups` | 0 | A rack shows one tile per cut of the NPC clothing; up and down step through its colors and prints (at most 48 per tile). `0`: one tile per piece. Takes a game restart |
+| `clothing_look_tabs` | 0 | A rack with NPC clothing gets tabs: Store (the store's own pieces), then Casual, Sport, Swim, Going Out, Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart |
 | `npc_tab` | 1 | NPC hairstyles (barber: Short, Medium, Long, Dreads) and NPC nails (nail salon) get tabs of their own; `0` puts them into *Special* and the salon's own tabs |
 | `hair_variant_tiles` | 1 | NPC hairstyles with the same 3D model are one tile; D-pad up / down (arrow keys) step through its variants. `0`: every hairstyle a tile of its own. Needs a game restart |
 | `hair_variant_native` | 1 | With `hair_variant_tiles`: the variant tiles use the game's own variant groups, as in the tattoo studio |

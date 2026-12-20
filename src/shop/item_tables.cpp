@@ -182,9 +182,24 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
         for (uint16_t i = 0; i < count; ++i)
             has_title = has_title || own[i].type == kUiTitle;
         if (is_npc_garment(p.key)) {
-            // A garment: the name line gets its own name, the template's other lines (its colour) are emptied.
+            static int told = 0;
+            if (g_log && told++ < 3) { // which lines a garment's template has (1.2.2-dev.4049: empty rack names)
+                char line[200];
+                int at = std::snprintf(line, sizeof line, "garment UI lines of %08X:", p.key);
+                for (uint16_t i = 0; i < count && at > 0 && at < static_cast<int>(sizeof line) - 24; ++i) {
+                    const bool has = own[i].values && own[i].count && readable(own[i].values, 4);
+                    at += std::snprintf(line + at, sizeof line - at, " %08X=%08X", own[i].type,
+                                        has ? own[i].values[0] : 0u);
+                }
+                g_log(line);
+            }
+            // A garment: its title (the template's kind of piece, "Long Sleeve Crop Top"; without a title the name
+            // lines) gets its own name, the template's other lines (its colour) are emptied. 1.2.2-dev.4049: with the
+            // name on the line only, the rack tiles' name field was empty (it shows the title).
             for (uint16_t i = 0; i < count; ++i) {
-                values[i] = own[i].type == kUiLine ? name_label_of(p.key) : kEmptyPromptLabel;
+                const bool named =
+                    has_title ? own[i].type == kUiTitle : own[i].type == kUiLine || own[i].type == kUiName;
+                values[i] = named ? name_label_of(p.key) : kEmptyPromptLabel;
                 own[i].values = &values[i];
                 own[i].count = own[i].capacity = 1;
             }

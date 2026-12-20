@@ -143,6 +143,8 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
 
 // For the log: the shop's tree down to the tabs, "key(child count, item count)" per node.
 std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type);
+// For the developer log: the whole tree, one line per node with kind, flags, switch, counts and its first items.
+std::string describe_shop_tree_deep(uintptr_t image_base, uint32_t shop_type);
 
 // 1.2.2 (Nico 2026-12-20): the clothing store racks. Every node of a shop type that holds items, with the key of the
 // node above it and its number of child nodes. A clothing tree can have more nodes in one list than a barber's, so
