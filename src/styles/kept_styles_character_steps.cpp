@@ -519,6 +519,18 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
 // the player had taken off. In passes 0.7 s apart the mark is asked for again until the inventory shows it.
 namespace {
 
+std::string worn_garments_text(uint32_t inv, EntityHandle ped)
+{
+    std::string text;
+    for (uint32_t item : all_garment_items())
+        if (inventory_item_equipped(inv, item) == 1) {
+            char part[24];
+            std::snprintf(part, sizeof part, " %08X%s", item, style_on_ped(ped, item) ? "" : "(not on)");
+            text += part;
+        }
+    return text.empty() ? " none" : text;
+}
+
 // The game keeps one worn garment per body place: a garment marked worn beside the one worn before lost its mark again,
 // and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The places
 // are not the kit categories (round 4071: polo 0013BAB1, category B7174333, lost its mark to tank top 0E00FD4D,
@@ -578,6 +590,10 @@ void read_what_the_bought_garment_replaced(uint32_t model)
     }
     log("bought NPC garment %08X: marked worn but left out of the bought look:%s", kit,
         names.empty() ? " none" : names.c_str());
+    if (g_options.developer)
+        log("dev: bought NPC garment %08X read on ped %016llX%016llX (%s); marked worn:%s", kit,
+            static_cast<unsigned long long>(ped.hi), static_cast<unsigned long long>(ped.lo),
+            ped == current_player_ped() ? "the lead" : "the store's ped", worn_garments_text(inv, ped).c_str());
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_wear_mark.kit == kit) {
         g_wear_mark.replaced = std::move(replaced);
@@ -585,10 +601,44 @@ void read_what_the_bought_garment_replaced(uint32_t model)
     }
 }
 
+// Research (round 4134: bought NPC garments were on after leaving, not after a restart): 10 s and 60 s after the
+// last pass, the bought garment's marks and every garment the inventory marks worn.
+struct WearFollowUp {
+    uint32_t kit = 0, model = 0;
+    uint64_t due[2] = {};
+};
+WearFollowUp g_follow_up;
+
+void follow_up_bought_garment(uint32_t model)
+{
+    WearFollowUp& f = g_follow_up;
+    if (!f.kit || f.model != model)
+        return;
+    const uint64_t now = GetTickCount64();
+    int which = -1;
+    for (int i = 0; i < 2; ++i)
+        if (f.due[i] && now >= f.due[i])
+            which = i;
+    if (which < 0)
+        return;
+    f.due[which] = 0;
+    const uint32_t inv = inventory_of_model(model);
+    if (inv && inventory_calls_ready()) {
+        const EntityHandle ped = current_player_ped();
+        log("dev: bought NPC garment %08X %d s later: equipped bit %d, worn %d, on the lead %d; marked worn:%s", f.kit,
+            which == 0 ? 10 : 60, inventory_item_equipped(inv, f.kit), inventory_item_worn(inv, f.kit) ? 1 : 0,
+            style_on_ped(ped, f.kit) ? 1 : 0, worn_garments_text(inv, ped).c_str());
+    }
+    if (!f.due[0] && !f.due[1])
+        f = {};
+}
+
 } // namespace
 
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
+    if (g_options.developer)
+        follow_up_bought_garment(model);
     WearMark job;
     bool reading = false;
     {
@@ -629,12 +679,18 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             inv, job.kit,
             job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, current_player_ped()));
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
-    if (asked || job.pass == 1 || job.pass >= 8)
+    if (asked || job.pass == 1 || job.pass >= 8 || (job.only_if_on_ped && g_options.developer))
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
             job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
             worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
             asked ? ", asked to be worn" : "", static_cast<long long>(answer));
     if (worn || !count || !on_ped || job.pass >= 8) {
+        if (job.only_if_on_ped && g_options.developer) {
+            const uint64_t now = GetTickCount64();
+            g_follow_up = {job.kit, model, {now + 10000, now + 60000}};
+            log("dev: bought NPC garment %08X done at pass %d; marked worn:%s", job.kit, job.pass,
+                worn_garments_text(inv, current_player_ped()).c_str());
+        }
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit == job.kit)
             g_wear_mark = {};

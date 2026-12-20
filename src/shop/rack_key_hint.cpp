@@ -19,7 +19,7 @@ namespace {
 
 constexpr uint32_t kPromptMark = 0xB21FB560u; // 20 bytes before the text field
 constexpr uint64_t kMarkToText = 20;
-constexpr uint64_t kShownByte = 12, kHiddenByte = 13; // from the mark (text -8, -7): 1/0 shown, 0/1 hidden
+constexpr uint64_t kShownByte = 12, kHiddenByte = 13; // from the mark (text -8, -7): both 1 shown, both 0 hidden
 
 std::atomic<uint64_t> g_mark{0}; // the prompt object's mark field, 0: not seen in this menu
 uint64_t g_text = 0;             // the text the mod put in, while it is there
@@ -40,15 +40,15 @@ bool looks_like_prompt(uint64_t mark)
     uint32_t hash = 0;
     std::memcpy(&hash, reinterpret_cast<const void*>(mark), 4);
     const auto* bytes = reinterpret_cast<const uint8_t*>(mark);
-    return hash == kPromptMark && bytes[kShownByte] <= 1 && bytes[kHiddenByte] <= 1 &&
-           bytes[kShownByte] != bytes[kHiddenByte];
+    // Both bytes on or both off, as the barber's remove prompt (round 4134: 1/1 and 0/0 in every notice).
+    return hash == kPromptMark && bytes[kShownByte] <= 1 && bytes[kShownByte] == bytes[kHiddenByte];
 }
 
 void set_shown(uint64_t mark, bool shown)
 {
     auto* bytes = reinterpret_cast<uint8_t*>(mark);
     bytes[kShownByte] = shown ? 1 : 0;
-    bytes[kHiddenByte] = shown ? 0 : 1;
+    bytes[kHiddenByte] = shown ? 1 : 0;
     notify_ui_field_changed(mark + kHiddenByte);
     notify_ui_field_changed(mark + kShownByte);
 }
