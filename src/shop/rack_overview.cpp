@@ -292,6 +292,23 @@ const std::vector<TabItem>* rack_list_asked_last()
     return it == g_answers.end() ? nullptr : &it->second;
 }
 
+std::vector<uint32_t> rack_tab_first_items(size_t per_tab)
+{
+    std::vector<uint32_t> out;
+    const auto node = static_cast<uint32_t>(g_last_asked);
+    if ((node & 0xFFF00000u) != kTabKeyBase)
+        return out; // a rack without tabs
+    const uint64_t rack = g_last_asked & ~uint64_t{0xF};
+    for (uint32_t look = 0; look <= kOwnLook; ++look) {
+        const auto it = g_answers.find(rack | look);
+        if (it == g_answers.end())
+            continue;
+        for (size_t i = 0; i < it->second.size() && i < per_tab; ++i)
+            out.push_back(it->second[i].item);
+    }
+    return out;
+}
+
 bool is_rack_answer_memory(uintptr_t address)
 {
     for (const auto& [key, list] : g_answers) {

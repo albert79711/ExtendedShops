@@ -66,13 +66,13 @@ uint32_t shown_cash_price(uint32_t item);
 uint32_t last_camera_tattoo(uint64_t* at_ms);
 // The kit (or item) whose kit properties any script read last, and when (GetTickCount64 ms).
 uint32_t last_kit_property_read(uint64_t* at_ms);
-// A clothing rack's preview of an NPC garment held back while its kit was missing: made now that the kit is there
-// (game script thread). False when none was held for this kit.
-bool put_on_held_garment_preview(uint32_t kit);
-// A rack tile switched from garment `shown` to `next` (its colours in one tile): the rack's last preview of `shown`
-// is made again with `next`, so the menu's focus need not move (game script thread). False when the rack made no
-// preview of `shown` lately or the kit of `next` is not in the store.
-bool preview_rack_garment_instead(uint32_t shown, uint32_t next);
+// A clothing rack's preview of an NPC garment held back while its kit was missing: forgotten now that the kit is
+// there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
+// round 4069). Game script thread.
+bool take_held_garment_preview(uint32_t kit);
+// For `ms` (or until it comes), only a rack preview of `kit` is put on: a hop off the tile and back previews the
+// neighbour on the way.
+void show_only_rack_preview_of(uint32_t kit, uint64_t ms);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
 

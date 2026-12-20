@@ -365,14 +365,20 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
                 static_cast<unsigned long long>(garment_holder_model(focused)),
                 there ? "in the store" : "not in the store yet");
     }
-    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): made now. Asked on every
-    // tick, not only after the focus moved: in a tab of one tile the focus never moves (Nico 2026-12-20: the garment
-    // did not show after loading), and a tab opened again names the same tile as before.
+    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the tile is shown anew
+    // by a hop off and back (the rack previews only at a focus change). Asked on every tick, not only after the focus
+    // moved: a tab opened again names the same tile as before. A tab of one tile has nowhere to hop: its first
+    // garments are asked for when the rack opens (rack_colours.cpp).
     if (there) {
-        const bool made = put_on_held_garment_preview(focused);
-        if (made || waits)
+        const bool held = take_held_garment_preview(focused);
+        const bool hop = held && menu_rehop(true, 60);
+        if (hop)
+            show_only_rack_preview_of(focused, 520);
+        if (held || waits)
             log("rack tile %08X: its kit came, %s", focused,
-                made ? "the held preview is put on now" : "no preview was held for it");
+                hop    ? "the tile is shown anew"
+                : held ? "no hop now"
+                       : "no preview was held for it");
         waits = false;
     }
     last = focused;

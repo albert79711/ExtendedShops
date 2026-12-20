@@ -59,6 +59,10 @@ uint32_t rack_list_asks();
 // The list a rack of the mod asked for last (nullptr: none yet), and whether an address lies in one of the mod's
 // answered lists. Script thread.
 const std::vector<TabItem>* rack_list_asked_last();
+// The first `per_tab` items of every tab of the rack whose list was asked last (the rack the player opened): their
+// kits are asked for at once, so the first tile of a tab shows its garment when the tab opens (a tab of one tile has
+// no neighbour to hop to once a late kit came).
+std::vector<uint32_t> rack_tab_first_items(size_t per_tab);
 bool is_rack_answer_memory(uintptr_t address);
 
 // With the colours in one tile: all colours of the cut `kit` belongs to (the tile's item first) and the tile's item.
