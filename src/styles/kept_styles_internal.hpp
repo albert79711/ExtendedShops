@@ -626,7 +626,7 @@ constexpr RandomTag kRandomTags[kRandomTagCount] = {
     {"Piercings", "piercings", 0},
     {"Grillz", "grillz", 0},
 };
-constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagZoneFirst = 5, kTagZoneLast = 15;
+constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagMakeup = 4, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i);
 
 // 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character, the female
@@ -643,6 +643,7 @@ constexpr const char* kHairColourNames[] = {"Any",      "Blonde",        "Brown"
                                             "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
 constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
 extern std::atomic<int> g_lucia_beard_change;
+extern std::atomic<int> g_male_makeup_change;
 extern std::unordered_map<uint32_t, int> g_sit_out;
 
 // The styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
@@ -978,6 +979,7 @@ std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, boug
 bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
+extern bool g_mark_only;
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
@@ -1059,6 +1061,9 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model);
 void clear_styles_the_shop_used_up(EntityHandle ped);
 void take_off_unbought_previews(EntityHandle ped, uint32_t model);
 void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
+// After the mod's own dressing of the player: the make-up bought last gets the inventory's one worn mark (the tile's
+// tick) again; the dressing gave it to the make-up it put on last.
+void mark_newest_makeup_after_own_dressing(uint32_t model);
 void mark_bought_piercing_or_grill_worn(uint32_t model);
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

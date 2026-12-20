@@ -394,12 +394,14 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
 {
     uint32_t mark = 0;
     int pass = 0;
+    bool mark_only = false;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_mark_kit && GetTickCount64() >= g_mark_ms) {
             if (g_mark_model == model) {
                 mark = g_mark_kit;
                 pass = ++g_mark_pass;
+                mark_only = g_mark_only;
                 g_mark_ms = GetTickCount64() + 700;
             } else {
                 g_mark_kit = 0;
@@ -414,7 +416,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         // up with the game's own call. NPC make-ups only replace one of their own category, NPC nails only fingernails
         // or toenails: the others stay owned and worn (Nico 2026-12-15: make-ups of all categories at once; 2026-12-16:
         // fingernails and toenails at once).
-        if (use_up_ready() && pass == 1) {
+        if (use_up_ready() && pass == 1 && !mark_only) {
             int gone = 0, kept_owned = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
                 // Count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
@@ -442,7 +444,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
             }
         // Off the player too: every other NPC style of the kind the ped itself wears (several were seen at once,
         // Nico 2026-12-11 22:13), whether the kept list knows it or not.
-        if (std::vector<uint32_t> on, parts; pass == 1 && ped_worn_kits(ped, on, parts)) {
+        if (std::vector<uint32_t> on, parts; pass == 1 && !mark_only && ped_worn_kits(ped, on, parts)) {
             int taken = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
                 if (replaces_style(a, other) && other.hash != mark &&
@@ -470,6 +472,41 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
             if (g_mark_kit == mark)
                 g_mark_kit = 0;
         }
+    }
+}
+
+// The inventory has one worn mark for all make-ups (one slot, also in the game), and a dressing gives it to the make-up
+// it puts on last: after a load the tick sat on another kept make-up than the one bought last (round 29, 2026-12-20).
+// Nico 2026-12-20: the tick at least always on the newest purchase. Kept lists keep purchase order, so the last NPC
+// make-up on it that this save holds is the newest.
+void mark_newest_makeup_after_own_dressing(uint32_t model)
+{
+    const uint32_t inv = inventory_of_model(model);
+    if (!inv || g_options.makeup_mark_probe)
+        return; // the probe looks at the game's own pick
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_mark_kit)
+            return; // a purchase is being marked already
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    for (auto it = kits.rbegin(); it != kits.rend(); ++it) {
+        AppearanceItem a{};
+        if (!is_virtual_item(*it) || !describe(*it, a) || a.group != StyleGroup::Makeup ||
+            inventory_item_count(inv, *it) == 0)
+            continue;
+        if (inventory_item_worn(inv, *it))
+            return;
+        std::lock_guard<SafeMutex> g(g_mutex);
+        g_mark_kit = *it;
+        g_mark_model = model;
+        g_mark_ms = GetTickCount64() + 700;
+        g_mark_pass = 0;
+        g_mark_only = true;
+        log("NPC make-up %08X bought last gets the worn mark back after the mod's dressing", *it);
+        return;
     }
 }
 

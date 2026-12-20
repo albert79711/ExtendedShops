@@ -47,7 +47,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4030";
+constexpr const char* kVersion = "1.2.2-dev.4040";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -71,7 +71,8 @@ bool g_tattoo_hair = true; // [ExtendedShops] tattoo_hair=0
 
 uint32_t g_tattoo_hair_jason = 0x1DB87671u, g_tattoo_hair_lucia = 0xBF6FF707u; // tattoo_hair_jason / _lucia (hex)
 
-bool g_applied_fix = true; // [Developer] applied_fix=0
+bool g_applied_fix = true;   // [Developer] applied_fix=0
+int g_makeup_mark_probe = 0; // [Developer] makeup_mark_probe (kept_styles.hpp)
 
 bool g_wheel_look = true; // [Developer] wheel_look=0
 
@@ -108,7 +109,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.play_as_met_only};
+            s.play_as_met_only,
+            s.developer ? g_makeup_mark_probe : 0};
 }
 
 namespace {
@@ -286,6 +288,8 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
         WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
+    if (const int mm = extshops::kept_styles_take_male_makeup_change(); mm >= 0)
+        WritePrivateProfileStringW(L"Random", L"male_makeup", std::to_wstring(mm).c_str(), g_ini.c_str());
     if (const std::string ss = extshops::kept_styles_take_style_settings_change(); !ss.empty())
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());
@@ -694,7 +698,9 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
             dumped = true;
             // the hair and face tattoo templates, an NPC hairstyle, one real piercing per piercing category
             for (uint32_t key : {0x89A8D826u, 0x803DEA88u, 0x5A5DFD5Bu, 0x1A6C4856u, 0x02D135CBu, 0x3F900803u,
-                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u})
+                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u,
+                                 // NPC brows that show "Subtle Natural" (rounds 25-27) and an NPC make-up named right
+                                 0x00A135EFu, 0x016ABF48u, 0x00436A15u})
                 extshops::developer_dump_ui_entry(g_image_base, key);
         }
     }
@@ -891,7 +897,7 @@ std::string barber_hair_tile_text()
 int tile_grid_test(const extshops::RuleSettings& s)
 {
     return s.developer
-               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 511)
+               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 1023)
                : 0;
 }
 
@@ -985,6 +991,7 @@ void read_developer_switches()
         g_tattoo_hair_lucia = hex(L"tattoo_hair_lucia", 0xBF6FF707u);
     }
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
+    g_makeup_mark_probe = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"makeup_mark_probe", 0, g_ini.c_str()));
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
     extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);

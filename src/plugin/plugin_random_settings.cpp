@@ -278,6 +278,7 @@ void load_random_options(const extshops::RuleSettings& s)
             WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
         }
         g_random.lucia_beard = static_cast<uint32_t>(num(L"lucia_beard", 0, 0, 3));
+        g_random.male_makeup = static_cast<uint32_t>(num(L"male_makeup", 0, 0, 1));
         g_random.tags = bits;
         extshops::kept_styles_tags_loaded();
         write_tags_off();
