@@ -561,7 +561,12 @@ void read_what_the_bought_garment_replaced(uint32_t model)
     const uint32_t inv = inventory_of_model(model);
     if (!inv || !inventory_calls_ready())
         return;
-    const EntityHandle ped = current_player_ped();
+    // The ped the rack shows is the store's own (the lead only gets a hidden apply and keeps the garments it
+    // replaced: round 4133, "left out: none", the old tank top kept its mark and the save put it on again).
+    EntityHandle ped;
+    store_look_shown(&ped.lo, &ped.hi);
+    if (!ped.valid())
+        ped = current_player_ped();
     if (!style_on_ped(ped, kit))
         return; // not shown (yet): read on a later tick
     std::vector<uint32_t> replaced = garments_the_bought_look_left_out(inv, kit, ped);

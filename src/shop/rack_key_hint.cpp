@@ -77,6 +77,17 @@ void hide_own(uint64_t mark)
 
 void rack_key_hint_field_notified(uint64_t field)
 {
+    // Developer research (round 4133: the object was never found): the fields holding the mark, with the bytes read.
+    if (log_wants(LogLevel::Debug, LogArea::Shop) && (field & 3) == 0 && field >= 0x10000 &&
+        readable(reinterpret_cast<const void*>(field), kMarkToText + 8)) {
+        uint32_t hash = 0;
+        std::memcpy(&hash, reinterpret_cast<const void*>(field), 4);
+        const auto* bytes = reinterpret_cast<const uint8_t*>(field);
+        if (hash == kPromptMark)
+            say("dev: rack key hint: mark field %llX notified, bytes +12 %u +13 %u, text %llX",
+                static_cast<unsigned long long>(field), bytes[kShownByte], bytes[kHiddenByte],
+                static_cast<unsigned long long>(u64_at(field + kMarkToText)));
+    }
     if (g_mark.load(std::memory_order_relaxed) != field && looks_like_prompt(field)) {
         g_mark.store(field, std::memory_order_relaxed);
         say("dev: rack key hint: prompt object found, mark at %llX", static_cast<unsigned long long>(field));
