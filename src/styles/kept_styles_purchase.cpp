@@ -1006,8 +1006,12 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             const bool by_kind = left_out || same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
                                  ((preview_face & 2) && is_base_brow_kit(kept));
             kind_out += by_kind && !left_out ? 1 : 0;
-            const bool replaced =
-                by_kind || (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
+            // A top looked at replaces a worn top where one of them is an NPC's: NPC tops have places of their own,
+            // so the game left the worn one in (round 4164: the Retiree Blouse shown over the Alpha Gas Shirt)
+            const bool top_over_top = is_main_top(kit) && is_main_top(kept) &&
+                                      (is_npc_top_without_under_top(kit) || is_npc_top_without_under_top(kept));
+            const bool replaced = by_kind || top_over_top ||
+                                  (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
             const auto in_look = std::find(filled.kept_in.begin(), filled.kept_in.end(), kept);
             // A kept style the mod already put last stays where it is when the game adds a kit that is no style
             // (clothes, body parts): taking it out and in again after every such kit doubled the inserts of a look
