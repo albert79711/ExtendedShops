@@ -44,9 +44,9 @@ constexpr const char* kBusyKey = "rack colours";
 // After a hop the focus key holds the tile again a moment later; a key read during the hop names the neighbour
 // (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
 constexpr uint64_t kAfterHopMs = 150;
-// Between the hop's two keys: a key is held 40 ms (SentKey), the store reads the focus per frame. Shorter than the
-// 120 ms of 1.2.2-dev.4068, where the neighbour tile was seen (Nico 2026-12-20).
-constexpr uint64_t kHopGapMs = 60;
+// A hop waits this long for the focus to reach the neighbour (then the other way, then it gives up), and as long for
+// it to come back.
+constexpr uint64_t kHopWaitMs = 250;
 // A colour whose kit is not in the game's kit store yet would be previewed without it: its holder's outfit
 // is asked for and the step waits for it this long at most.
 constexpr uint64_t kKitWaitMs = 4000;
@@ -139,10 +139,56 @@ void write_step(const Step& s, const std::vector<uintptr_t>& places, const char*
     log_text_line(LogArea::Shop, line);
     std::vector<uintptr_t>& mine = g_copies.places[s.tile];
     mine = places;
-    // The store shows the focused tile anew when the focus comes back to it; the neighbour's preview on the way is
-    // not put on. A preview made again by the mod in place showed nothing (round 4069), so the focus moves.
-    if (written && menu_rehop(true, kHopGapMs))
-        show_only_rack_preview_of(s.next, 2 * kHopGapMs + 400);
+    if (written)
+        rack_hop(s.shown, s.next);
+}
+
+// --- the hop ---
+//
+// The store previews a tile only when the focus comes to it, and a preview the mod makes itself puts nothing on
+// (round 4069). So the focus goes to the neighbour and back, driven by what the store's focus key says: the key back
+// goes the tick the store names the neighbour, so the neighbour holds the focus a frame or two, not a fixed 60 ms
+// (Nico 2026-12-20: no visible hop). On the last tile the right key moves nothing: then left, then right back.
+struct Hop {
+    int stage = 0;       // 0 none, 1 out (waiting for the neighbour), 2 back (waiting for the tile)
+    bool right = true;   // the way out
+    uint32_t from = 0;   // the item the focus key names before the hop
+    uint32_t target = 0; // the item it names after it
+    uint64_t at = 0;     // when the last key went
+};
+Hop g_hop_state;
+
+void end_hop()
+{
+    g_hop_state = {};
+    menu_hop_end();
+}
+
+void hop_tick(const vise::Host& host)
+{
+    Hop& h = g_hop_state;
+    if (!h.stage)
+        return;
+    const uint32_t focused = focused_item(host);
+    const bool late = GetTickCount64() - h.at >= kHopWaitMs;
+    if (h.stage == 1 && focused && focused != h.from) {
+        if (menu_hop_key(!h.right)) {
+            h.stage = 2;
+            h.at = GetTickCount64();
+        } else {
+            end_hop();
+        }
+    } else if (h.stage == 1 && late) {
+        // The focus did not move (the last tile, or a tab of one): the other way, else nothing to hop to.
+        if (h.right && menu_hop_key(false)) {
+            h.right = false;
+            h.at = GetTickCount64();
+        } else {
+            end_hop();
+        }
+    } else if (h.stage == 2 && (focused == h.target || late)) {
+        end_hop();
+    }
 }
 
 // --- the walk over the script's memory ---
@@ -421,8 +467,18 @@ void waiting_tick()
 
 void rack_colour_key(int step) { g_keys.fetch_add(step); }
 
+bool rack_hop(uint32_t from, uint32_t target)
+{
+    if (g_hop_state.stage || !menu_hop_key(true))
+        return false;
+    g_hop_state = {1, true, from, target, GetTickCount64()};
+    show_only_rack_preview_of(target, 2000);
+    return true;
+}
+
 void rack_colours_tick(const vise::Host& host)
 {
+    hop_tick(host);
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();

@@ -25,5 +25,9 @@ namespace extshops {
 
 void rack_colour_key(int step);              // any thread: +1 next colour, -1 the one before
 void rack_colours_tick(const vise::Host& h); // script thread, every tick
+// The focused rack tile is shown anew (the store previews a tile only when the focus comes to it): a hop to the
+// neighbour and back, the key back as soon as the store's focus key leaves `from`; only `target`'s preview is put on
+// meanwhile. False while a hop runs. Script thread.
+bool rack_hop(uint32_t from, uint32_t target);
 
 } // namespace extshops

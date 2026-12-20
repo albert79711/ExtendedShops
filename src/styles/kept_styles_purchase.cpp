@@ -13,6 +13,7 @@
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -371,10 +372,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // garments are asked for when the rack opens (rack_colours.cpp).
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        const bool hop = held && menu_rehop(true, 60);
-        if (hop)
-            show_only_rack_preview_of(focused, 520);
-        else if (held) // a hop is running (round 4071: polo 0013BAB1 showed the tank top before it): the next tick
+        const bool hop = held && rack_hop(focused, focused);
+        if (held && !hop) // a hop is running (round 4071: polo 0013BAB1 showed the tank top before it): the next tick
             hold_garment_preview_again(focused);
         static uint32_t told_no_hop = 0; // retried every tick while a hop runs: told once
         if ((held && (hop || told_no_hop != focused)) || waits)
