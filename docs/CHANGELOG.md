@@ -86,6 +86,9 @@ Restart needed: yes
   </details>
 - Pencil Mustache, Half Horseshoe Mustache and Horseshoe & Growth no longer also offered as NPC beards
 - Worn NPC make-up, nails, brows and lashes show "Applied" on their tile
+- Random Look: no make-up on men and no beard on women unless switched on
+- NPC brows show their own name and price instead of "Subtle Natural"
+- After loading, the make-up tick sits on the NPC make-up bought last
 - <details><summary>Piercing Sets tab lists each set once</summary>
   <sub><i>79 sets were copies of six others.</i></sub>
   </details>

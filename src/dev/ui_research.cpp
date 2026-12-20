@@ -866,7 +866,7 @@ namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
 // kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
-// kGridDownScroll (or-ed, 511 = all; kGridDownScroll does kGridSideScroll its own way).
+// kGridDownScroll, kGridRealizeMore (or-ed, 1023 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -877,6 +877,10 @@ constexpr int kGridHeight = 32;
 constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
 constexpr int kGridDownScroll = 256;
+constexpr int kGridRealizeMore = 512;
+// Tiles the virtualizing panel keeps made ahead (the row has 6). 60 skipped tiles 18-28 and crashed (80000003) when a
+// second category opened in one visit (round 29); two rows of five next.
+constexpr int kGridRealized = 10;
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
@@ -1057,6 +1061,43 @@ const char* leaf_value_name(const void* element)
     Attribute a{};
     const auto* const attribute = read<const Attribute*>(e, kAttributes);
     return attribute && rd(attribute, &a, sizeof a) && safe_text(a.name) == "value" ? a.name : nullptr;
+}
+
+// What a leaf holds, for a leaf a write refused: its attribute count, and the first attribute's name, kind and raw
+// value (round 27: VirtualizationThreshold was no decimal number).
+std::string describe_leaf(const void* element)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e))
+        return "not readable";
+    const uint16_t count = read<uint16_t>(e, kAttributeCount);
+    const auto* const attribute = read<const Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!count || !attribute || !rd(attribute, &a, sizeof a))
+        return std::to_string(count) + " attributes";
+    char text[160];
+    std::snprintf(text, sizeof text, "%u attributes, first '%s' kind %u value %016llX", count,
+                  safe_text(a.name).c_str(), a.kind, static_cast<unsigned long long>(a.value));
+    return text;
+}
+
+// Sets the whole number of a leaf like VirtualizationThreshold (one attribute `value` of kind 1, the number in the
+// attribute itself: round 28 read "kind 1 value 0000000000000006").
+constexpr uint8_t kWholeNumberValue = 1;
+bool set_whole_number_leaf(const void* element, int number)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || read<uint16_t>(e, kAttributeCount) != 1)
+        return false;
+    auto* const attribute = read<Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!attribute || !rd(attribute, &a, sizeof a) || a.kind != kWholeNumberValue)
+        return false;
+    const uint64_t value = static_cast<uint64_t>(number);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attribute) + 8, &value, sizeof value,
+                              &done) &&
+           done == sizeof value;
 }
 
 // Sets the number of a leaf like maxWidth (one attribute `value` of kind 2).
@@ -1401,6 +1442,20 @@ void tile_row_before_parse(void* element)
             done += bound_grid_height(scroll, holder);
         if (parts & kGridUpDown)
             done += allow_up_down(scroll);
+        // round 15: five columns stopped at tile 18 of 91 while three scrolled to 46: the row's panel keeps only
+        // VirtualizationThreshold 6 tiles made ahead, which suspectedly runs out first with wider rows.
+        if (parts & kGridRealizeMore) {
+            const void* threshold = nullptr;
+            for (const char* holder_name : {"SpecializedLayoutParams", "LayoutParams"})
+                if (!threshold)
+                    threshold = child_called(child_called(panel, holder_name), "VirtualizationThreshold");
+            if (!threshold)
+                threshold = child_called(panel, "VirtualizationThreshold");
+            done += std::string(", tiles made ahead ") + (set_whole_number_leaf(threshold, kGridRealized)
+                                                              ? std::to_string(kGridRealized)
+                                                          : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
+                                                                      : std::string("NOT found"));
+        }
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)
