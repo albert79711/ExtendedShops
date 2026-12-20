@@ -146,6 +146,18 @@ int garment_sold_at(uint32_t kit, uint32_t list)
     return mix(kit, list) % 100 < kSpreadShare ? 1 : 0;
 }
 
+int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place)
+{
+    if (!is_clothing_shop_type(list))
+        return garment_sold_at(kit, list);
+    const NpcGarment* g = find_garment(kit);
+    if (!g || !npc_clothing_on() || g->female != (list == kClothingFemale))
+        return 0;
+    if (g_every_store.load(std::memory_order_relaxed))
+        return 1;
+    return mix(kit, place) % 100 < kSpreadShare ? 1 : 0;
+}
+
 std::vector<uint32_t> garments_sold_in(uint32_t list)
 {
     std::vector<uint32_t> out;

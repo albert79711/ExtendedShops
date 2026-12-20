@@ -132,8 +132,10 @@ void detour_source_list(NativeCallContext* c)
         return;
     if (developer() && is_npc_garment(arg_u32(c, 0)))
         note_garment_list_query(arg_u32(c, 1), answer(c));
-    // A clothing store's stock list: the NPC garments of the store's style (or every store's, all_styles_everywhere).
-    if (const int sold = is_npc_garment(arg_u32(c, 0)) ? garment_sold_at(arg_u32(c, 0), arg_u32(c, 1)) : -1;
+    // A clothing rack asks whether its shop type sells an item (the list is the shop type itself, seen 12-20), a
+    // store's stock list may be asked too: the NPC garments of the store (or every store, all_styles_everywhere).
+    if (const int sold =
+            is_npc_garment(arg_u32(c, 0)) ? garment_sold_here(arg_u32(c, 0), arg_u32(c, 1), current_shop_place()) : -1;
         sold >= 0) {
         c->result[0] = sold;
         return;

@@ -973,6 +973,8 @@ void note_list_places(NativeCallContext* c)
 
 } // namespace
 
+uint32_t current_shop_place() { return shop_location(); }
+
 void detour_set_entries(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", "detour_set_entries");
