@@ -96,7 +96,7 @@ void note_loading_change(bool loading)
         note_item_record_type(0);
         g_use_type_search = TypeSearch{};
         forget_styles_left_off();
-        forget_garments_read();
+        open_garments_read();
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts

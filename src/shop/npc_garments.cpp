@@ -339,10 +339,9 @@ bool note_garment_read(uint32_t key)
     return true;
 }
 
-void forget_garments_read()
+void open_garments_read()
 {
     std::lock_guard<SafeMutex> g(g_read_mutex);
-    g_read.clear();
     g_read_open = true;
 }
 
