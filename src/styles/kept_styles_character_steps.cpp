@@ -535,16 +535,42 @@ struct GarmentRecheck {
 };
 GarmentRecheck g_garment_recheck;
 
+// An NPC garment the lead owned already and wears again (WEAR at a rack or in the wardrobe: no purchase, so no
+// worn mark was asked for; round 4143 lost it at the next load) becomes the one kept on, as a purchase does.
+void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
+{
+    std::vector<uint32_t> owned;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit)
+            return; // a purchase is being marked
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t kit : it->second)
+                if (is_npc_garment(kit))
+                    owned.push_back(kit);
+    }
+    const EntityHandle ped = current_player_ped();
+    for (uint32_t kit : owned) {
+        if (!inventory_item_count(inv, kit) || !style_on_ped(ped, kit))
+            continue;
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit)
+            return;
+        g_wear_mark = {kit, model, GetTickCount64(), 0, true, true, {}};
+        log("NPC garment %08X the lead owned is worn again (a rack or the wardrobe): it is kept on", kit);
+        return;
+    }
+}
+
 } // namespace
 
 void mark_newest_garment_after_own_dressing(uint32_t model)
 {
     // The game takes the mark off a moment after the dressing, not during it (round 4140: still marked when the
-    // dressing ended, gone 1.2 s later in 4139): looked at 1 s and 3 s after it.
-    if (worn_garment_of(model)) {
-        const uint64_t now = GetTickCount64();
-        g_garment_recheck = {model, {now + 1000, now + 3000}};
-    }
+    // dressing ended, gone 1.2 s later in 4139): looked at 1 s and 3 s after it. Also when none is kept: the dressing
+    // follows a rack or the wardrobe, where an owned garment may have been put on again.
+    const uint64_t now = GetTickCount64();
+    g_garment_recheck = {model, {now + 1000, now + 3000}};
 }
 
 void recheck_newest_garment(uint32_t model)
@@ -563,9 +589,13 @@ void recheck_newest_garment(uint32_t model)
     if (!r.due[0] && !r.due[1])
         r = {};
     const uint32_t kit = worn_garment_of(model);
-    const uint32_t inv = kit ? inventory_of_model(model) : 0;
+    const uint32_t inv = inventory_of_model(model);
     if (!inv || !inventory_calls_ready())
         return;
+    if (!kit) {
+        keep_owned_garment_the_lead_wears(model, inv);
+        return;
+    }
     if (inventory_item_count(inv, kit) == 0) {
         log("NPC garment %08X bought last is no longer in the inventory: no worn mark kept for it", kit);
         forget_worn_garment(model);
@@ -577,6 +607,7 @@ void recheck_newest_garment(uint32_t model)
         // The player put something else on in its place (a shop, the wardrobe): it is no longer put on again.
         log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", kit);
         forget_worn_garment(model);
+        keep_owned_garment_the_lead_wears(model, inv);
         return;
     }
     std::lock_guard<SafeMutex> g(g_mutex);
