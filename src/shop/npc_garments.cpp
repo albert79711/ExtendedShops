@@ -323,35 +323,4 @@ void garments_tick(void (*log)(const std::string&))
         log("Wardrobe Studio is loaded: the stores sell no NPC clothing of ExtendedShops (bought pieces stay)");
 }
 
-namespace {
-SafeMutex g_read_mutex;
-std::vector<uint32_t> g_read;     // garments the game looked up since the last loading screen began
-bool g_read_open = true;          // closed once the dressing after the load took them
-constexpr size_t kMostRead = 512; // a save holds what the player bought; the racks never run while it loads
-} // namespace
-
-bool note_garment_read(uint32_t key)
-{
-    std::lock_guard<SafeMutex> g(g_read_mutex);
-    if (!g_read_open || g_read.size() >= kMostRead || std::find(g_read.begin(), g_read.end(), key) != g_read.end())
-        return false;
-    g_read.push_back(key);
-    return true;
-}
-
-void open_garments_read()
-{
-    std::lock_guard<SafeMutex> g(g_read_mutex);
-    g_read_open = true;
-}
-
-std::vector<uint32_t> take_garments_read()
-{
-    std::lock_guard<SafeMutex> g(g_read_mutex);
-    g_read_open = false;
-    std::vector<uint32_t> out;
-    out.swap(g_read);
-    return out;
-}
-
 } // namespace extshops
