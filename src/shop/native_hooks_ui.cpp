@@ -410,6 +410,7 @@ constexpr size_t kWrapPanelTileWidth = 0x1D8; // float
 constexpr size_t kWrapPanelTileHeight = 0x1DC;
 constexpr size_t kWrapPanelMeasured = 0x1C4; // u32
 bool g_fix_tile_sizes = false;
+bool g_clear_pending = false; // [Developer] grid_clear_pending: research, see research_dead_panel
 std::atomic<int> g_tile_size_lines{0};
 std::atomic<uint64_t> g_tile_size_told{0};
 
@@ -468,6 +469,13 @@ void research_dead_panel(const void* panel, uint64_t columns)
         step = 2;
         due = GetTickCount64() + 3000;
         dump_wrap_panel(panel, "measured again");
+        // Rounds 4147/4148: after 3 s the dead panel still differs from a working one at +0x1A8..+0x1B7 (2, 1, an
+        // address, 1; zeros in a working panel). Tried: cleared.
+        auto* const p = static_cast<uint8_t*>(const_cast<void*>(panel));
+        if (g_clear_pending && readable(p + 0x1A8, 16, true)) {
+            std::memset(p + 0x1A8, 0, 16);
+            g_log("dev: grid: wrap panel +1A8..+1B7 cleared");
+        }
     } else if (panel == dead && step == 2 && GetTickCount64() >= due) {
         step = 3;
         dump_wrap_panel(panel, "3 s later");
@@ -477,41 +485,14 @@ void research_dead_panel(const void* panel, uint64_t columns)
     }
 }
 
-// Round 4147: in the second category of a barber visit up / down did nothing. The panel had counted its rows in view
-// (+0x208, 3 in a panel that works: 708 px over a 232 px tile) while it had measured no tile (tile height 0), got 1
-// and kept it after it measured again. The grid's panel gets them from its box and the measured tile once it has one.
-constexpr size_t kWrapPanelRowsInView = 0x208; // u32
-std::atomic<int> g_rows_in_view_lines{0};
-
-void fix_rows_in_view(void* panel, float box_height)
-{
-    auto* const p = static_cast<uint8_t*>(panel);
-    if (!readable(p + kWrapPanelMeasured, 0x48, true))
-        return;
-    const float tile_height = *reinterpret_cast<const float*>(p + kWrapPanelTileHeight);
-    const uint32_t measured = *reinterpret_cast<const uint32_t*>(p + kWrapPanelMeasured);
-    auto* const rows = reinterpret_cast<uint32_t*>(p + kWrapPanelRowsInView);
-    if (!measured || !(tile_height > 1.0f) || !(box_height > tile_height))
-        return;
-    const auto wanted = static_cast<uint32_t>(box_height / tile_height);
-    if (*rows >= wanted || *rows > 16)
-        return;
-    if (g_rows_in_view_lines++ < 6 && g_log)
-        g_log("grid: the wrap panel counted " + std::to_string(*rows) +
-              " rows in view while it had measured no tile, " + "set to " + std::to_string(wanted));
-    *rows = wanted;
-}
-
 uint64_t detour_wrap_panel_columns(void* panel)
 {
     const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
     float box[4]{};
     g_panel_box(panel, box);
     const int own = tile_grid_columns(box[2]);
-    if (own > 0) {
+    if (own > 0)
         tell_and_fix_tile_size(panel, box[2], own);
-        fix_rows_in_view(panel, box[3]);
-    }
     const uint64_t columns = g_orig_wrap_panel_columns(panel);
     const auto* at = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
     if (!readable(at, sizeof(uint32_t)))
@@ -586,8 +567,9 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool clear_pending)
 {
+    g_clear_pending = clear_pending;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }
