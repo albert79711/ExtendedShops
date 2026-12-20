@@ -244,7 +244,6 @@ size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_apply_with_overrides = SIZE_MAX; // MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED
-size_t g_apply_plain = SIZE_MAX;          // MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
 
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
@@ -291,11 +290,10 @@ constexpr size_t kHeldPreviewsKept = 64;
 std::atomic<uint32_t> g_hop_target{0};
 std::atomic<uint64_t> g_hop_until{0};
 
-// Both of the store's preview calls (shared.cs func_75FA62: with overrides, or plain when the tile has none; round
-// 4070: a game garment neighbour flashed through the plain one). The second argument is the look's item to put on.
 bool skip_neighbour_preview(NativeCallContext* c)
 {
-    if (!g_hop_until.load(std::memory_order_relaxed) || c->arg_count < 2 || !c->args)
+    if (!g_hop_until.load(std::memory_order_relaxed) || c->arg_count < 2 || !c->args ||
+        (c->args[1] >> 32) != kKitRefTag)
         return false;
     if (GetTickCount64() >= g_hop_until.load(std::memory_order_relaxed) ||
         low(c->args[1]) == g_hop_target.load(std::memory_order_relaxed)) {
@@ -1407,9 +1405,7 @@ bool is_own_code(const void* address)
         if (by && std::strncmp(kAliasSites[I].name, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0)
             before_other_mod_look(c->args, c->arg_count, by);
     }
-    if ((I == g_apply_with_overrides || I == g_apply_plain) && skip_neighbour_preview(c))
-        return;
-    if (I == g_apply_with_overrides && hold_garment_preview_without_kit(c))
+    if (I == g_apply_with_overrides && (skip_neighbour_preview(c) || hold_garment_preview_without_kit(c)))
         return;
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
@@ -1492,8 +1488,6 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_insert_outfit_item = i;
         else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED") == 0)
             g_apply_with_overrides = i;
-        else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED") == 0)
-            g_apply_plain = i;
         else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
