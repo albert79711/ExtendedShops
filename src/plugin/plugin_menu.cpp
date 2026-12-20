@@ -157,13 +157,11 @@ const GuiSwitch kGuiSwitches[] = {
      "Clothing that only NPCs wear shows up on the clothing stores' racks of its kind (thrift stores: uniforms and "
      "work clothes). Off by itself while Wardrobe Studio is loaded.",
      true},
-    {"colours", &extshops::RuleSettings::clothing_colour_groups, "Clothing colors as variants",
-     "A clothing rack shows one tile per cut of the NPC clothing; up and down step through its colors and prints. "
-     "Takes a game restart.",
-     false},
+    {"cuts", &extshops::RuleSettings::clothing_sort_by_cut, "Clothing colors side by side",
+     "On a clothing rack the colors and prints of one cut of the NPC clothing stand next to each other.", true},
     {"looks", &extshops::RuleSettings::clothing_look_tabs, "Clothing racks with tabs",
-     "A rack with NPC clothing gets tabs: Store first, then Casual, Sport, Swim, Going Out, Work, Street and Story. "
-     "Takes a game restart.",
+     "The racks with the most NPC clothing get tabs: Store first, then Casual, Sport, Swim, Going Out, Work, Street "
+     "and Story. Takes a game restart.",
      false},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
