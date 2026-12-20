@@ -86,11 +86,16 @@ def read_tsv(path):
 
 
 # Kinds no store of that lead sells go on the rack of the nearest kind there is (same body part).
-FAMILIES = [("helmet", ("hat",)), ("headphones", ("hat",)), ("goggles", ("shades", "specs")),
-            ("specs", ("specs", "shades")), ("shades", ("shades",)), ("gloves", ("bracelet", "watch")),
-            ("watch", ("watch", "bracelet")), ("socks", ("shoes",)), ("gilet", ("jacket",)), ("vest", ("jacket",)),
-            ("armortorso", ("jacket",)), ("coat", ("jacket",)), ("apron", ("jacket",)), ("bra", ("bra", "swimsuit")),
-            ("undies", ("undies", "shorts")), ("fullbody", ("dress", "pants")), ("hat", ("hat",)), ("mask", ("wrap",))]
+# Garment types no store sells, and the racks they go on instead: the first sold type of the list that this rig has
+# (a whole name), else the first sold type starting with a family name. Hats of any kind, helmets and headphones go
+# on the cap racks (the most common hat rack), socks with the sneakers, work vests and armour with the jackets.
+FAMILIES = [("helmet", ("hatcapcasual", "hat")), ("headphones", ("hatcapcasual", "hat")),
+            ("hat", ("hatcapcasual", "hat")), ("goggles", ("shades", "specs")), ("specs", ("specs", "shades")),
+            ("shades", ("shades",)), ("gloves", ("bracelet", "watch")), ("watch", ("watch", "bracelet")),
+            ("socks", ("shoessneakers", "shoes")), ("gilet", ("jacketbomber", "jacket")),
+            ("vest", ("jacketbomber", "jacket")), ("armortorso", ("jacketbomber", "jacket")),
+            ("coat", ("jacketbomber", "jacket")), ("apron", ("jacketbomber", "jacket")), ("bra", ("bra", "swimsuit")),
+            ("undies", ("undies", "shorts")), ("fullbody", ("dress", "pants")), ("mask", ("wrap",))]
 
 
 def kind_of_story_type(kind):
@@ -111,6 +116,8 @@ def rack_kind(kind, rig, sold_types):
     for start, families in FAMILIES:
         if plain.startswith(start):
             for family in families:
+                if (family, rig) in sold_types:
+                    return family
                 fits = sorted(t for (t, r) in sold_types if r == rig and t.startswith(family))
                 if fits:
                     return fits[0]
