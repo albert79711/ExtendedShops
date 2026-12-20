@@ -898,12 +898,23 @@ std::string barber_hair_tile_text()
     return extshops::load_text(g_ini, L"remove_tile", kText);
 }
 
-// [Developer] tile_grid_test: the parts of the shop grid test (dev/ui_research.hpp), only with developer=1
+// [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 or 5 columns that scrolls down, or 0 for the game's
+// one row (Nico 12-20: 3 x 5). Read at the start: the menu's layout is changed for the whole session.
+int shop_grid_columns()
+{
+    const int columns = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 5, g_ini.c_str()));
+    return columns == 3 || columns == 5 ? columns : 0;
+}
+
+// The parts of the grid (dev/ui_research.hpp): all with the setting on; [Developer] tile_grid_test (developer=1) picks
+// single parts for research.
 int tile_grid_test(const extshops::RuleSettings& s)
 {
-    return s.developer
-               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 1023)
-               : 0;
+    if (s.developer)
+        if (const int parts =
+                static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str())))
+            return parts & 1023;
+    return shop_grid_columns() ? 1022 : 0;
 }
 
 // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
@@ -1054,13 +1065,25 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
     }
 }
 
-// [Developer] tile_grid_width / _height / _ahead, read at every shop open (a test round changes them between visits)
+std::atomic<bool> g_grid_developer_sizes{false}; // developer=1: [Developer] tile_grid_* may set the sizes
+
+// The grid's sizes, read at every shop open: from the setting's columns, or [Developer] tile_grid_width / _height /
+// _ahead where set (a test round changes them between visits)
 extshops::TileGridSizes read_tile_grid_sizes()
 {
     extshops::TileGridSizes sizes;
-    sizes.width = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str()));
-    sizes.height = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str()));
-    sizes.ahead = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_ahead", 0, g_ini.c_str()));
+    sizes.width = shop_grid_columns() == 3 ? 712 : 1200; // three or five tiles of about 236 px
+    sizes.height = 708;                                  // three rows
+    sizes.ahead = 30;                                    // tiles made ahead: 6 stopped five columns at tile 18
+    if (g_grid_developer_sizes.load()) {
+        const auto developer = [](const wchar_t* key, int value) {
+            const int set = static_cast<int>(GetPrivateProfileIntW(L"Developer", key, 0, g_ini.c_str()));
+            return set > 0 ? set : value;
+        };
+        sizes.width = developer(L"tile_grid_width", sizes.width);
+        sizes.height = developer(L"tile_grid_height", sizes.height);
+        sizes.ahead = developer(L"tile_grid_ahead", sizes.ahead);
+    }
     return sizes;
 }
 
@@ -1078,6 +1101,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
     // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
+    g_grid_developer_sizes = s.developer;
     extshops::tile_row_configure(trees, tile_grid_test(s), &read_tile_grid_sizes);
     extshops::log_watch_game_traps(s.developer);
     extshops::set_wrap_panel_guard((tile_grid_test(s) & 2) != 0); // part 2: the row becomes a wrap panel

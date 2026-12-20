@@ -393,12 +393,12 @@ void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
         return;
     const auto* box = reinterpret_cast<const uint8_t*>(image_base + kPanelBoxRva);
     if (!readable(box, sizeof kPanelBoxCode) || std::memcmp(box, kPanelBoxCode, sizeof kPanelBoxCode) != 0) {
-        r.details += "grid wrap panel columns (developer): left alone, the panel box function is not as expected\n";
+        r.details += "shop grid wrap panel columns: left alone, the panel box function is not as expected\n";
         return;
     }
     g_panel_box = reinterpret_cast<PanelBoxFn>(image_base + kPanelBoxRva);
     r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
-                      &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "grid wrap panel columns (developer)",
+                      &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "shop grid wrap panel columns",
                       r.details));
 }
 

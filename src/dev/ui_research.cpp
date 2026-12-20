@@ -1491,6 +1491,12 @@ void tile_row_before_parse(void* element)
                 child_called(child_called(panel, "LayoutParams"), "horizontalAlignment"),
                 child_called(child_called(bar_box, "LayoutParams"), "horizontalAlignment"), "HALIGN_STRETCH");
             done += std::string(", panel ") + (stretched ? "stretched" : "NOT stretched");
+            // round 4102: down went 16 -> 30 and did nothing in other categories, the third row showed two tiles:
+            // the row's panel sits at its viewer's bottom (VALIGN_BOTTOM), the game's own grid panel at the top, and
+            // the wrap panel makes and finds its tiles from the top
+            const bool top = set_text_leaf(child_called(child_called(panel, "LayoutParams"), "verticalAlignment"),
+                                           "VALIGN_BOTTOM", "VALIGN_TOP");
+            done += top ? " at the top" : " NOT at the top";
         }
         // round 9: with all parts the clothes shop showed 3 columns, but the barber's 60 tiles grew the grid upwards
         // off the screen (the row sits at the panel's bottom), taking name and price with it. The viewer gets a fixed
