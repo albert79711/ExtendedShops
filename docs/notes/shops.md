@@ -131,4 +131,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - The shop script writes the focused tile's item into the player's blackboard key `CC31EF4A`
   (`PED::_SET_PED_BLACKBOARD_HASH`, seen at a rack too). `rack_colour.request` (developer=1) writes the next garment
   of the focused NPC garment's 3D model group into that key (`dev: rack colour: ...`), to see whether the preview and
-  a purchase follow it.
+  a purchase follow it. Answer (dev.4052): they don't.
+- The store script copies a rack's list into an array of its own when the rack opens (shared.cs `func_6444CB`,
+  `p1->f_20`, 24-byte entries as `GET_ITEM_SET_ENTRIES` hands them out) and reads the focused tile's item from it.
+  `rack_tiles.request` (developer=1) searches the script's private memory for that copy (the focused garment with its
+  list neighbours), writes the next colour of its cut into the tile and hops the focus (`dev: rack tiles: ...`): if
+  the preview and the purchase follow, a rack can show one tile per cut and step its colours in place.

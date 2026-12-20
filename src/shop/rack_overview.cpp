@@ -226,6 +226,17 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
     return it == g_answers.end() ? nullptr : &it->second;
 }
 
+const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index)
+{
+    for (const auto& [key, list] : g_answers)
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].item == item) {
+                *index = i;
+                return &list;
+            }
+    return nullptr;
+}
+
 const char* rack_tab_title(uint32_t label)
 {
     if (!is_tab_key(label))
