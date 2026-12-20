@@ -261,6 +261,17 @@ std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead)
 
 bool is_game_garment(uint32_t item) { return kind_of_game_item(item) != 0xFFFF; }
 
+std::vector<uint32_t> all_garment_items()
+{
+    std::vector<uint32_t> out;
+    out.reserve(std::size(kGameGarments) + garment_pairs().size());
+    for (const GameGarment& g : kGameGarments)
+        out.push_back(g.item);
+    for (const GarmentPair& p : garment_pairs())
+        out.push_back(p.key);
+    return out;
+}
+
 uint16_t garment_group(uint32_t kit)
 {
     const GarmentGroupOf* of = find_group_of(kit);

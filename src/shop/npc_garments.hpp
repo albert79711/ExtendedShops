@@ -62,6 +62,8 @@ int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place);
 std::vector<uint32_t> garments_sold_in(uint32_t list);
 // A garment the game's stores sell (developer diagnostics).
 bool is_game_garment(uint32_t item);
+// Every garment item known: the game's own that its stores sell, then the NPC garments. Any thread.
+std::vector<uint32_t> all_garment_items();
 // Whether a stock list is a clothing store's.
 bool is_clothing_stock_list(uint32_t list);
 

@@ -517,6 +517,29 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
 // mark off again (round 7, 2026-12-18 09:59:13 piercing 03E5BAAB, 10:02:49 grill F7B9C418): the tile then read
 // "Owned / EQUIP", the next remove tile's dressing left the piercing out and the studio check took the grill for one
 // the player had taken off. In passes 0.7 s apart the mark is asked for again until the inventory shows it.
+namespace {
+
+// The game keeps one worn garment per kit category: a garment marked worn beside the one worn before lost its mark
+// again, and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The
+// other worn garments of the bought one's category lose their mark first, as the game's own equip does.
+void take_off_garments_of_same_category(uint32_t inv, uint32_t kit)
+{
+    const uint32_t category = kit_category(kit);
+    if (!category)
+        return;
+    for (uint32_t item : all_garment_items()) {
+        if (item == kit || inventory_item_equipped(inv, item) != 1 || kit_category(item) != category)
+            continue;
+        int64_t answer = -1;
+        const TakeOff done = take_off_inventory_item(inv, item, &answer);
+        log("bought NPC garment %08X: the garment %08X worn in its category %08X %s (the game answered %lld)", kit,
+            item, category, done == TakeOff::Asked ? "is taken off" : "could not be taken off",
+            static_cast<long long>(answer));
+    }
+}
+
+} // namespace
+
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
     WearMark job;
@@ -546,6 +569,8 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
     // A garment bought without wearing it (the rack's plain buy) gets no mark: the lead does not wear it.
     const bool on_ped = !job.only_if_on_ped || style_on_ped(current_player_ped(), job.kit);
     int64_t answer = -1;
+    if (count && !worn && on_ped && job.only_if_on_ped)
+        take_off_garments_of_same_category(inv, job.kit);
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8)
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
