@@ -731,9 +731,9 @@ bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const s
 } // namespace
 
 namespace {
-// [Developer] makeup_mark_probe: the newest NPC make-up of the kept list (its last one) goes into the look last or
-// first, to see which make-up the game then marks worn (the tile's tick, round 32).
-void move_newest_makeup(std::vector<uint32_t>& kits, bool to_end)
+// The newest NPC make-up of the kept list (its last one) goes into the look last ([Developer] makeup_mark_probe=2:
+// first, to see the game's pick). Returns it, 0 when the list holds no NPC make-up.
+uint32_t move_newest_makeup(std::vector<uint32_t>& kits, bool to_end)
 {
     for (auto it = kits.rbegin(); it != kits.rend(); ++it) {
         AppearanceItem a{};
@@ -745,8 +745,25 @@ void move_newest_makeup(std::vector<uint32_t>& kits, bool to_end)
             kits.push_back(newest);
         else
             kits.insert(kits.begin(), newest);
-        return;
+        return newest;
     }
+    return 0;
+}
+
+// A dressing gives the one make-up worn mark to the last make-up of the look that was not marked yet: one that has
+// it already is passed over and loses it (round 33, 2026-12-20: with the newest last the mark went back and forth
+// between it and the one before it at every dressing). So the newest goes in last with its mark taken off first;
+// if the game works that request off too late, mark_newest_makeup_after_own_dressing gives it back afterwards.
+void free_newest_makeup_mark(std::vector<uint32_t>& kits, uint32_t model, bool players)
+{
+    const uint32_t newest = move_newest_makeup(kits, g_options.makeup_mark_probe != 2);
+    const uint32_t inv = players && !g_options.makeup_mark_probe ? inventory_of_model(model) : 0;
+    if (!newest || !inv || !inventory_item_worn(inv, newest))
+        return;
+    const TakeOff t = take_off_inventory_item(inv, newest);
+    log("NPC make-up %08X bought last goes into the look last, its worn mark taken off first (%s) so the game gives "
+        "it back",
+        newest, t == TakeOff::Asked ? "asked" : "not asked");
 }
 } // namespace
 
@@ -872,8 +889,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             remove_collection_item(coll, kit);
             return !insert_kit(coll, kit);
         });
-        if (g_options.makeup_mark_probe)
-            move_newest_makeup(kits, g_options.makeup_mark_probe == 1);
+        free_newest_makeup_mark(kits, model, players);
         // dev.191: one line with all styles instead of one per style (~36 lines a dressing, ~800 in a copy check
         // run); a freeze inside the loop is named by the game call marks of the insert / remove calls.
         if (g_options.developer && g_log) {
