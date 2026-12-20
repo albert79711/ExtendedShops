@@ -144,4 +144,29 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
 // For the log: the shop's tree down to the tabs, "key(child count, item count)" per node.
 std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type);
 
+// 1.2.2 (Nico 2026-12-20): the clothing store racks. Every node of a shop type that holds items, with the key of the
+// node above it and its number of child nodes. A clothing tree can have more nodes in one list than a barber's, so
+// this walk allows longer lists than the others. False while the catalog is not loaded or the type is not there.
+struct ItemNode {
+    uint32_t key;
+    uint32_t parent; // 0 = a root node
+    uint16_t children;
+    uint32_t first_child; // its key, 0 = none
+    std::vector<TabItem> items;
+};
+bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out);
+// A node to add below another: its key, kind, child nodes; `takes_items` moves the parent's items into it (the
+// first tab of a list made a row of tabs).
+struct NewNode {
+    uint32_t key;
+    uint32_t kind;
+    bool takes_items = false;
+    std::vector<NewNode> children;
+};
+constexpr uint32_t kTabNodeKind = 0x70734FA0u; // the kind (+4) of the tabs of a row, in every shop
+// Gives the node `parent` (that has no child nodes yet) these nodes, with theirs. Returns how many nodes were added,
+// 0 when the parent has children already (an earlier load of the mod gave them), -1 when it is not found. A tab copies
+// kind, flags and switch of a tab of the shop if it has one. Script thread; never freed.
+int add_node_tree(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<NewNode>& nodes);
+
 } // namespace extshops

@@ -30,6 +30,7 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
@@ -47,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4048";
+constexpr const char* kVersion = "1.2.2-dev.4049";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -746,6 +747,7 @@ void VISE_CALL on_tick(void*, double dt)
     run_npc_outfits(s, npc_styles, dt);
     extshops::tick_step("NPC garments");
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
+    extshops::set_rack_settings({s.clothing_colour_groups, s.clothing_look_tabs});
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");

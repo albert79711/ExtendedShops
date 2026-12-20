@@ -47,6 +47,12 @@ constexpr Switch kSwitches[] = {
     {L"npc_clothing", nullptr, &RuleSettings::npc_clothing,
      "1: clothing only NPCs wear (no store sells it) on the clothing stores' racks of its kind, for the lead\n"
      ";    whose body it is made for. Off by itself while Wardrobe Studio is loaded."},
+    {L"clothing_colour_groups", nullptr, &RuleSettings::clothing_colour_groups,
+     "1: a rack shows one tile per cut of the NPC clothing; its colours and prints are the tile's variants (up and\n"
+     ";    down, like the game's own variants). 0: one tile per piece. Takes a game restart."},
+    {L"clothing_look_tabs", nullptr, &RuleSettings::clothing_look_tabs,
+     "1: a rack with NPC clothing gets tabs: Store (the store's own), then Casual, Sport, Swim, Going Out, Work,\n"
+     ";    Street and Story, after the NPCs that wear the pieces. Takes a game restart."},
     {L"all_styles_everywhere", nullptr, &RuleSettings::all_styles_everywhere,
      "0: like in the game itself, every shop has its own range: a fixed part of the styles the mod adds, the\n"
      ";    same in every game session. 1: every shop offers all of them. The game's own styles are not changed."},
