@@ -803,6 +803,8 @@ std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintp
     cut = 0;
     if (find_wardrobe_studio())
         return pairs;
+    // Once a table is extended its count holds the garments already: measured only before the first.
+    static size_t take_once = SIZE_MAX;
     size_t largest = 0;
     for (const DbTable& t : kDbTables) {
         const auto* db = *reinterpret_cast<uint8_t* const*>(image_base + t.global_rva);
@@ -812,8 +814,11 @@ std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintp
     const std::vector<GarmentPair>& garments = garment_pairs();
     const size_t used = largest + pairs.size() + kTableReserve;
     const size_t room = used < 0xFFFF ? 0xFFFF - used : 0;
-    const size_t take = std::min(room, garments.size());
-    cut = garments.size() - take;
+    if (take_once == SIZE_MAX && !g_tables[0].db) {
+        take_once = std::min(room, garments.size());
+        cut = garments.size() - take_once;
+    }
+    const size_t take = std::min(take_once, garments.size());
     std::vector<VirtualPair> out;
     out.reserve(pairs.size() + take);
     size_t i = 0, j = 0;
@@ -839,7 +844,9 @@ bool extend_tables_locked(uintptr_t image_base)
     const std::vector<VirtualPair> pairs = with_npc_garments(known_virtual_pairs(), image_base, garments_cut);
     if (pairs.empty())
         return false;
-    if (garments_cut && g_log)
+    // Only a copy that extends the tables itself counts: after a hot reload they hold the garments already.
+    if (garments_cut && g_log && !g_tables[0].db &&
+        GetEnvironmentVariableA(extended_marker_name(0).c_str(), nullptr, 0) == 0)
         g_log("item database: " + std::to_string(garments_cut) +
               " NPC garments left out, the item tables have no room for more");
     for (size_t k = 0; k < std::size(kDbTables); ++k) {

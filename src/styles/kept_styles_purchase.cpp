@@ -328,10 +328,52 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
 }
 
+// A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
+// the preview (the racks put a garment on the preview without the outfit collection the style shops use).
+constexpr size_t kGarmentsAhead = 4;
+
+void want_focused_garment(const vise::Host& host, EntityHandle player)
+{
+    static uint32_t last = 0;
+    if (!shop_menu_open() || !player.valid()) {
+        if (last)
+            forget_held_garment_previews();
+        last = 0;
+        return;
+    }
+    static bool waits = false; // the focused garment's kit was not there when the tile was looked at
+    const uint32_t focused = focused_tile(host, player);
+    // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
+    if (focused && focused != last)
+        for (uint32_t ahead : garments_near(focused, kGarmentsAhead))
+            npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
+    if (!focused || !is_npc_garment(focused)) {
+        last = focused;
+        return;
+    }
+    npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
+    const bool there = kit_in_store_now(focused);
+    if (focused != last) {
+        waits = !there;
+        if (g_options.developer)
+            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
+                static_cast<unsigned long long>(garment_holder_model(focused)),
+                there ? "in the store" : "not in the store yet");
+    } else if (waits && there) {
+        // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): made now.
+        waits = false;
+        const bool made = put_on_held_garment_preview(focused);
+        log("rack tile %08X: its kit came, %s", focused,
+            made ? "the held preview is put on now" : "no preview was held for it");
+    }
+    last = focused;
+}
+
 // A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
 // the kit is in the store, that look goes on its ped again.
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
 {
+    want_focused_garment(host, player);
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
@@ -612,8 +654,11 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (k != std::end(kShopItemKinds) && k->item == kit && k->kind == PriceKind::Grillz)
             g_grill_previewed = true;
     }
-    if (kit && is_npc_garment(kit))
-        npc_garment_holder_wanted(garment_holder_model(kit), false); // a garment on a clothing store's rack
+    if (kit && is_npc_garment(kit)) {
+        // The racks preview without an outfit collection: a garment here is one the player wears (bought), whose
+        // kit must stay for the session.
+        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+    }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
         if (coll && in_style_shop())

@@ -239,6 +239,8 @@ void detour_set_entries(NativeCallContext* c);
 
 // ---- native_hooks.cpp ------------------------------------------------------------------------------------------------
 bool developer();
+// The place (150 m cell) the shop lists are made for now, held while a shop asks (native_hooks_lists.cpp).
+uint32_t current_shop_place();
 
 // ---- native_hooks_ui.cpp ---------------------------------------------------------------------------------------------
 void hook_text_lookup(uintptr_t image_base, HookReport& r);

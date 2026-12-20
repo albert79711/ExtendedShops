@@ -15,7 +15,9 @@
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
+#include "styles/npc_outfits.hpp"
 
 namespace extshops {
 
@@ -661,11 +663,76 @@ bool dress_companion_when_due(const vise::Host& host)
     return false;
 }
 
+namespace {
+
+// After a load, the NPC garments the save's inventory marks worn: the game dressed the lead before their holders'
+// outfits (and so their kits) were loaded, so they were not drawn. Their outfits are asked for (for the session) and
+// the dressing after the load waits up to kWornGarmentWaitSeconds for their kits, then puts them on with the rest.
+constexpr double kWornGarmentWaitSeconds = 10.0;
+std::vector<uint32_t> g_worn_garments;
+bool g_worn_garments_asked = false;
+
+std::vector<uint32_t> worn_garments_of_save(uint32_t model)
+{
+    std::vector<uint32_t> worn;
+    const uint32_t inv = inventory_of_model(model);
+    for (uint32_t kit : take_garments_read())
+        if (inv && inventory_item_count(inv, kit) > 0 && inventory_item_worn(inv, kit))
+            worn.push_back(kit);
+    return worn;
+}
+
+// True while the dressing after the load waits for the kits of worn NPC garments.
+bool wait_for_worn_garments(uint32_t model)
+{
+    if (!g_worn_garments_asked) {
+        g_worn_garments_asked = true;
+        g_worn_garments = worn_garments_of_save(model);
+        for (uint32_t kit : g_worn_garments)
+            npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+        if (!g_worn_garments.empty())
+            log("after the load: %zu NPC garments the inventory wears, their outfits asked for",
+                g_worn_garments.size());
+    }
+    const bool all_in =
+        std::all_of(g_worn_garments.begin(), g_worn_garments.end(), [](uint32_t kit) { return kit_in_store_now(kit); });
+    return !all_in && g_waited < kSettleSeconds + kWornGarmentWaitSeconds;
+}
+
+// The worn NPC garments go on with the dressing after the load (those whose kit came).
+void put_worn_garments_on_with_dressing()
+{
+    size_t missing = 0;
+    for (uint32_t kit : g_worn_garments) {
+        if (!kit_in_store_now(kit)) {
+            ++missing;
+            continue;
+        }
+        if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end())
+            g_put_on_extra.push_back(kit);
+    }
+    if (missing) {
+        char line[160];
+        std::snprintf(line, sizeof line,
+                      "after the load: %zu worn NPC garments not put on, their kits did not come within %.0f s",
+                      missing, kWornGarmentWaitSeconds);
+        log_warn(LogArea::Styles, "STYL-W17", line);
+    }
+    g_worn_garments.clear();
+    g_worn_garments_asked = false;
+}
+
+} // namespace
+
 bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
 {
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
         g_waited = kSettleSeconds - kAfterDressSeconds; // still in a shop: wait until it is quiet
+    if (g_state == Dress::Settling && g_waited >= kSettleSeconds && g_after_load && wait_for_worn_garments(model))
+        return false;
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds) {
+        if (g_after_load)
+            put_worn_garments_on_with_dressing();
         // After a load the save's own NPC styles are in the inventory, but the game dressed the player before
         // their kits were streamed in (hair colours, face tattoos): have the look loaded again.
         g_state = Dress::Idle;

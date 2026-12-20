@@ -7,6 +7,7 @@
 // ExtendedShops - NPC clothing on the clothing store racks (see npc_garments.hpp).
 #include "shop/npc_garments.hpp"
 
+#include "game/safe_lock.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 
@@ -16,6 +17,8 @@
 #include <array>
 #include <atomic>
 #include <iterator>
+#include <mutex>
+#include <unordered_map>
 
 namespace extshops {
 namespace {
@@ -205,6 +208,18 @@ int garment_sold_at(uint32_t kit, uint32_t list)
     return mix(roll, list) % 100 < kSpreadShare ? 1 : 0;
 }
 
+int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place)
+{
+    if (!is_clothing_shop_type(list))
+        return garment_sold_at(kit, list);
+    const NpcGarment* g = find_garment(kit);
+    if (!g || !npc_clothing_on() || g->female != (list == kClothingFemale))
+        return 0;
+    if (g_every_store.load(std::memory_order_relaxed))
+        return 1;
+    return mix(kit, place) % 100 < kSpreadShare ? 1 : 0;
+}
+
 std::vector<uint32_t> garments_sold_in(uint32_t list)
 {
     std::vector<uint32_t> out;
@@ -215,6 +230,36 @@ std::vector<uint32_t> garments_sold_in(uint32_t list)
             out.push_back(g.kit);
     return out;
 }
+
+namespace {
+SafeMutex g_racks_mutex;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_racks; // rack node -> items in tile order
+} // namespace
+
+void note_rack_list(uint32_t node, std::vector<uint32_t> items)
+{
+    std::lock_guard<SafeMutex> g(g_racks_mutex);
+    g_racks[node] = std::move(items);
+}
+
+std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead)
+{
+    std::vector<uint32_t> out;
+    std::lock_guard<SafeMutex> g(g_racks_mutex);
+    for (const auto& [node, items] : g_racks) {
+        const auto it = std::find(items.begin(), items.end(), focused);
+        if (it == items.end())
+            continue;
+        const size_t at = static_cast<size_t>(it - items.begin());
+        for (size_t i = at ? at - 1 : 0; i < items.size() && i <= at + ahead; ++i)
+            if (i != at && is_npc_garment(items[i]))
+                out.push_back(items[i]);
+        break;
+    }
+    return out;
+}
+
+bool is_game_garment(uint32_t item) { return kind_of_game_item(item) != 0xFFFF; }
 
 uint16_t garment_group(uint32_t kit)
 {
@@ -276,6 +321,37 @@ void garments_tick(void (*log)(const std::string&))
     told = true;
     if (log)
         log("Wardrobe Studio is loaded: the stores sell no NPC clothing of ExtendedShops (bought pieces stay)");
+}
+
+namespace {
+SafeMutex g_read_mutex;
+std::vector<uint32_t> g_read;     // garments the game looked up since the last loading screen began
+bool g_read_open = true;          // closed once the dressing after the load took them
+constexpr size_t kMostRead = 512; // a save holds what the player bought; the racks never run while it loads
+} // namespace
+
+bool note_garment_read(uint32_t key)
+{
+    std::lock_guard<SafeMutex> g(g_read_mutex);
+    if (!g_read_open || g_read.size() >= kMostRead || std::find(g_read.begin(), g_read.end(), key) != g_read.end())
+        return false;
+    g_read.push_back(key);
+    return true;
+}
+
+void open_garments_read()
+{
+    std::lock_guard<SafeMutex> g(g_read_mutex);
+    g_read_open = true;
+}
+
+std::vector<uint32_t> take_garments_read()
+{
+    std::lock_guard<SafeMutex> g(g_read_mutex);
+    g_read_open = false;
+    std::vector<uint32_t> out;
+    out.swap(g_read);
+    return out;
 }
 
 } // namespace extshops

@@ -55,8 +55,13 @@ std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, si
 // no clothing store's (the game's answer stands), else 0 / 1.
 int garment_sold_at(uint32_t kit, uint32_t list);
 
+// The same for the question the racks ask: `list` is a clothing shop type or a stock list, `place` the 150 m cell
+// of the store (the stores' style is not known from the shop type: in spread mode a share per place for now).
+int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place);
 // Every NPC garment a store's stock list sells (empty for a list that is no clothing store's), in table order.
 std::vector<uint32_t> garments_sold_in(uint32_t list);
+// A garment the game's stores sell (developer diagnostics).
+bool is_game_garment(uint32_t item);
 // Whether a stock list is a clothing store's.
 bool is_clothing_stock_list(uint32_t list);
 
@@ -71,6 +76,21 @@ uint8_t garment_look(uint32_t kit);
 
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();
+
+// The racks' lists as the mod answered them (rack node -> items in tile order), and the NPC garments on the next
+// `ahead` tiles after `focused` (and the one before) in the list that holds it: a rack builds a tile's preview
+// once, so their holder outfits are asked for before the player gets there. Any thread.
+void note_rack_list(uint32_t node, std::vector<uint32_t> items);
+std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead);
+
+// The NPC garments a saved game's inventory holds: the game looks them up while it reads the save, before their
+// holders' outfits are loaded, so a worn one is not drawn after the load. Noted from the definition lookup until the
+// dressing after the load takes them (`take_garments_read`), again from a loading screen's start
+// (`open_garments_read`; not cleared there: at the game start the save is read before the mod sees the loading
+// screen). Any thread.
+bool note_garment_read(uint32_t key); // true when it is noted now (the first time)
+void open_garments_read();
+std::vector<uint32_t> take_garments_read();
 
 // The garments' tick: every few seconds until it is found, whether Wardrobe Studio is loaded.
 void garments_tick(void (*log)(const std::string&));

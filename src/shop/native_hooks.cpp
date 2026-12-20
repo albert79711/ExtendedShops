@@ -83,6 +83,45 @@ uint32_t arg_u32(const NativeCallContext* c, int i) { return static_cast<uint32_
 
 namespace {
 
+// Which lists the game asks about NPC garments (developer=1): one line per list, to find the stores' filter.
+void note_garment_list_query(uint32_t list, bool game_answer)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> lists;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (lists.size() >= 64 || !lists.insert(list).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line,
+                  "dev: NPC garments asked for in source list %08X (game: %s, clothing store list: %s)", list,
+                  game_answer ? "yes" : "no", is_clothing_stock_list(list) ? "yes" : "no");
+    g_log(line);
+}
+
+// Source lists that hold game garments (developer=1): one line per list, to find the stores' own lists.
+void note_garment_list(uint32_t list, const ListEntry* entries, uint32_t count)
+{
+    uint32_t garments = 0;
+    for (uint32_t i = 0; i < count && i < 4096; ++i)
+        garments += is_game_garment(static_cast<uint32_t>(entries[i])) ? 1 : 0;
+    if (!garments)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> lists;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (lists.size() >= 200 || !lists.insert(list).second)
+            return;
+    }
+    char line[180];
+    std::snprintf(line, sizeof line,
+                  "dev: source list %08X holds %u game garments of %u items (clothing store list: %s)", list, garments,
+                  count, is_clothing_stock_list(list) ? "yes" : "no");
+    g_log(line);
+}
+
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
@@ -91,8 +130,12 @@ void detour_source_list(NativeCallContext* c)
     g_orig_source_list(c);
     if (c->arg_count < 2)
         return;
-    // A clothing store's stock list: the NPC garments of the store's style (or every store's, all_styles_everywhere).
-    if (const int sold = is_npc_garment(arg_u32(c, 0)) ? garment_sold_at(arg_u32(c, 0), arg_u32(c, 1)) : -1;
+    if (developer() && is_npc_garment(arg_u32(c, 0)))
+        note_garment_list_query(arg_u32(c, 1), answer(c));
+    // A clothing rack asks whether its shop type sells an item (the list is the shop type itself, seen 12-20), a
+    // store's stock list may be asked too: the NPC garments of the store (or every store, all_styles_everywhere).
+    if (const int sold =
+            is_npc_garment(arg_u32(c, 0)) ? garment_sold_here(arg_u32(c, 0), arg_u32(c, 1), current_shop_place()) : -1;
         sold >= 0) {
         c->result[0] = sold;
         return;
@@ -160,6 +203,8 @@ void detour_get_list(NativeCallContext* c)
     if (out->stride != sizeof(ListEntry) || !out->entries)
         return;
     const uint32_t list = arg_u32(c, 0);
+    if (developer())
+        note_garment_list(list, out->entries, out->count);
     if (const std::vector<ListEntry>* with = clothing_stock_list(list, out->entries, out->count)) {
         out->entries = with->data();
         out->count = static_cast<uint32_t>(with->size());
@@ -174,7 +219,14 @@ void detour_get_list(NativeCallContext* c)
 // UNLOCK_IS_UNLOCKED / UNLOCK_IS_VISIBLE(u32 unlock_id, u32) -> bool. For an item, the unlock id is its key.
 void force_unlock(NativeCallContext* c)
 {
-    if (c->arg_count >= 1 && g_rules->on_unlock_query(arg_u32(c, 0), answer(c)))
+    if (c->arg_count < 1)
+        return;
+    // An NPC garment carries the lock flags of the game garment it copies: on the racks it is always for sale.
+    if (!answer(c) && is_npc_garment(arg_u32(c, 0)) && npc_clothing_on()) {
+        c->result[0] = 1;
+        return;
+    }
+    if (g_rules->on_unlock_query(arg_u32(c, 0), answer(c)))
         c->result[0] = 1;
 }
 
@@ -349,6 +401,9 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     const bool ok = g_orig_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;
+    // An NPC garment carries the lock flags of the game garment it copies (an edition item, for one): it is for sale.
+    if (is_npc_garment(id) && npc_clothing_on())
+        return true;
     const RuleSettings& s = g_rules->settings();
     if (!s.enabled || !s.unlock_locked_styles)
         return ok;
@@ -379,6 +434,12 @@ bool detour_unlock_flag_test(const void* set, uint32_t id, uint8_t flags)
     const GameCallMark mark("shop hook", "detour_unlock_flag_test");
     const HookTimer timer(Timed::UnlockTests);
     const bool ok = g_orig_unlock_flag_test(set, id, flags);
+    if (!ok && is_npc_garment(id) && npc_clothing_on()) {
+        if (developer())
+            log_once("unlock flag test of NPC garment", id, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                     "refused, passed");
+        return true;
+    }
     if (ok || !g_rules || !is_virtual_item(id))
         return ok;
     const RuleSettings& s = g_rules->settings();
@@ -439,7 +500,7 @@ const void* detour_item_lookup(const void* db, uint32_t key)
         on_purchase_item_lookup(key);
     else if (is_npc_garment(key) &&
              reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
-        npc_garment_holder_wanted(garment_holder_model(key), true); // bought: its kit stays for the session
+        npc_garment_holder_wanted(garment_holder_model(key), key, true); // bought: its kit stays for the session
     else if (record && key && is_hidden_kit_of_worn_game_item(key)) {
         if (developer())
             log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
@@ -486,6 +547,10 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
             log_once("definition lookup of NPC style (after extending)", key,
                      reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
     }
+    // A garment of the save being read: a worn one is put on again by the dressing after the load (the game dressed
+    // the lead before its holder's outfit, and so its kit, was there).
+    if (entry && is_npc_garment(key))
+        note_garment_read(key);
     // Who looks NPC garments up (a save being read, the racks, the wardrobe): the holder of a worn garment must be
     // loaded after a save is read, and the reader is to be told from the racks.
     if (developer() && is_npc_garment(key))
