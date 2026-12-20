@@ -151,11 +151,13 @@ unsigned g_trail_n = 0;
 
 std::atomic<unsigned long long> g_mod_key_at{0};        // the mod's own synthetic menu key sent last
 std::atomic<unsigned long long> g_focus_click_at{0};    // the left click that brought the game window back
-std::atomic<unsigned long long> g_player_confirm_at{0}; // pad A, Enter, Space or a left click of the player
+std::atomic<unsigned long long> g_player_confirm_at{0}; // a buy key or a left click of the player
 
+// The keys a shop buys with: confirm (pad A, Enter, Space, a click) and buy and wear (Shift, pad X / Y). Round 4071:
+// a buy and wear with Shift right after a colour step (the mod's own arrow hop) was refused twice, Shift was not read.
 bool is_player_confirm(const char* name)
 {
-    static const char* const kConfirms[] = {"pad A", "Enter", "Space", "mouse L"};
+    static const char* const kConfirms[] = {"pad A", "pad X", "pad Y", "Enter", "Space", "Shift", "mouse L"};
     for (const char* c : kConfirms)
         if (std::strncmp(name, c, std::strlen(c)) == 0)
             return std::strstr(name, "focus click") == nullptr;
@@ -238,6 +240,7 @@ void trail_tick()
         const char* name;
     } kKeys[] = {{VK_RETURN, "Enter"},
                  {VK_SPACE, "Space"},
+                 {VK_SHIFT, "Shift"},
                  {VK_BACK, "Backspace"},
                  {VK_ESCAPE, "Esc"},
                  {VK_LEFT, "Left"},
@@ -290,6 +293,7 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
         const char* name;
     } kNames[] = {{VK_RETURN, "Enter (game window)"},
                   {VK_SPACE, "Space (game window)"},
+                  {VK_SHIFT, "Shift (game window)"},
                   {VK_BACK, "Backspace"},
                   {VK_ESCAPE, "Esc"},
                   {VK_LEFT, "Left"},
@@ -306,7 +310,7 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
     for (const auto& k : kNames)
         if (k.vk == vk) {
             // the mod's own synthetic keys (arrows, Insert) arrive here too: note_press marks them "mod key time"
-            if (vk == VK_RETURN || vk == VK_SPACE) {
+            if (vk == VK_RETURN || vk == VK_SPACE || vk == VK_SHIFT) {
                 note_press(k.name);
             }
             return;

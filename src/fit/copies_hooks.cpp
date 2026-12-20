@@ -1344,6 +1344,19 @@ std::string hook_counts_text()
 } // namespace extshops::copies_parts
 
 namespace extshops {
+
+bool copies_kit_models_loaded(uint32_t kit)
+{
+    if (!copies_parts::g_base) // the game's code was not what the copies were made for: only the kit is known
+        return kit_in_store_now(kit);
+    std::vector<uint64_t> models;
+    if (!copies_parts::kit_models(kit, models))
+        return false;
+    for (uint64_t model : models)
+        if (copies_parts::model_data_of(model))
+            return true;
+    return false;
+}
 using namespace copies_parts;
 
 HookTally copies_hook(uintptr_t image_base, std::string& details)

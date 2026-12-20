@@ -10,6 +10,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
+#include "fit/copies.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_actions.hpp"
 #include "generated/npc_kit_models.hpp"
@@ -613,14 +614,33 @@ struct GarmentHold {
     int asks = 0;
     uint64_t asked_ms = 0;
     uint64_t wanted_ms = 0;
+    bool models_told = false; // the research line below was written for this outfit
 };
 
 SafeMutex g_garment_mutex;
 std::vector<GarmentHold> g_garment_holds; // under g_garment_mutex; requests made and given back on the script thread
 
+// Research (round 4071: 088D71FE, 36A40AF1, 074D7686 stayed naked on their tiles for 10 s with the kit in the store at
+// outfit 1 of 40): whether a kit record in the store comes with its models, or an outfit streams only its own. Once per
+// held outfit, 3 s after it was asked for. Removed once answered.
+void tell_whether_garment_models_came(GarmentHold& h, void (*log)(const std::string&))
+{
+    h.models_told = true;
+    if (!log)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "dev: NPC garment %08X, outfit %u of %u of model %016llX held 3 s: kit %s, models %s", h.kit,
+                  h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
+                  kit_in_store_now(h.kit) ? "in the store" : "not in the store",
+                  copies_kit_models_loaded(h.kit) ? "loaded" : "NOT loaded");
+    log(line);
+}
+
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
 // asks for the others until the game takes them.
-void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*log)(const std::string&))
+void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const std::string&),
+                          void (*log)(const std::string&))
 {
     std::lock_guard<SafeMutex> g(g_garment_mutex);
     auto& holds = g_garment_holds;
@@ -640,12 +660,15 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*log)(const std
     for (GarmentHold& h : holds) {
         // The garment's kit is not in every outfit of a model: one held for 3 s without it is given back and the
         // model's next outfit asked for, until the kit came or every outfit was tried.
+        if (h.held && h.kit && !h.models_told && now_ms - h.held_ms > 3000)
+            tell_whether_garment_models_came(h, dev_log);
         if (h.held && h.kit && now_ms - h.held_ms > 3000 && !kit_in_store_now(h.kit) && h.outfit + 1 < h.outfits &&
             h.outfit < 15) {
             release_request(h.request);
             h.held = false;
             ++h.outfit;
             h.asks = 0;
+            h.models_told = false;
         }
         if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
             continue;
@@ -783,7 +806,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     const uint64_t now_ms = GetTickCount64();
     ask_for_held_characters(base, now_ms, log);
-    hold_garment_outfits(base, now_ms, log);
+    hold_garment_outfits(base, now_ms, wishes.developer ? log : nullptr, log);
     if (!wishes.all && !wishes.face_tattoos)
         return;
     clock += dt;

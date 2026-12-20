@@ -519,21 +519,21 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
 // the player had taken off. In passes 0.7 s apart the mark is asked for again until the inventory shows it.
 namespace {
 
-// The game keeps one worn garment per kit category: a garment marked worn beside the one worn before lost its mark
-// again, and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The
-// other worn garments of the bought one's category lose their mark first, as the game's own equip does.
-void take_off_garments_of_same_category(uint32_t inv, uint32_t kit)
+// The game keeps one worn garment per body place: a garment marked worn beside the one worn before lost its mark again,
+// and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The places
+// are not the kit categories (round 4071: polo 0013BAB1, category B7174333, lost its mark to tank top 0E00FD4D,
+// category 3F50F104). The lead is already dressed in the bought garment, so the garments marked worn that the lead no
+// longer wears are the ones it replaced: they lose their mark first, as the game's own equip does.
+void take_off_garments_no_longer_on_ped(uint32_t inv, uint32_t kit, EntityHandle ped)
 {
-    const uint32_t category = kit_category(kit);
-    if (!category)
-        return;
     for (uint32_t item : all_garment_items()) {
-        if (item == kit || inventory_item_equipped(inv, item) != 1 || kit_category(item) != category)
+        if (item == kit || inventory_item_equipped(inv, item) != 1 || style_on_ped(ped, item))
             continue;
         int64_t answer = -1;
         const TakeOff done = take_off_inventory_item(inv, item, &answer);
-        log("bought NPC garment %08X: the garment %08X worn in its category %08X %s (the game answered %lld)", kit,
-            item, category, done == TakeOff::Asked ? "is taken off" : "could not be taken off",
+        log("bought NPC garment %08X: the garment %08X marked worn but no longer on the lead %s (the game answered "
+            "%lld)",
+            kit, item, done == TakeOff::Asked ? "is taken off" : "could not be taken off",
             static_cast<long long>(answer));
     }
 }
@@ -570,7 +570,7 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
     const bool on_ped = !job.only_if_on_ped || style_on_ped(current_player_ped(), job.kit);
     int64_t answer = -1;
     if (count && !worn && on_ped && job.only_if_on_ped)
-        take_off_garments_of_same_category(inv, job.kit);
+        take_off_garments_no_longer_on_ped(inv, job.kit, current_player_ped());
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8)
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
