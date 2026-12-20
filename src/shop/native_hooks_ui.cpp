@@ -410,7 +410,6 @@ constexpr size_t kWrapPanelTileWidth = 0x1D8; // float
 constexpr size_t kWrapPanelTileHeight = 0x1DC;
 constexpr size_t kWrapPanelMeasured = 0x1C4; // u32
 bool g_fix_tile_sizes = false;
-bool g_clear_pending = false; // [Developer] grid_clear_pending: research, see research_dead_panel
 std::atomic<int> g_tile_size_lines{0};
 std::atomic<uint64_t> g_tile_size_told{0};
 
@@ -469,13 +468,6 @@ void research_dead_panel(const void* panel, uint64_t columns)
         step = 2;
         due = GetTickCount64() + 3000;
         dump_wrap_panel(panel, "measured again");
-        // Rounds 4147/4148: after 3 s the dead panel still differs from a working one at +0x1A8..+0x1B7 (2, 1, an
-        // address, 1; zeros in a working panel). Tried: cleared.
-        auto* const p = static_cast<uint8_t*>(const_cast<void*>(panel));
-        if (g_clear_pending && readable(p + 0x1A8, 16, true)) {
-            std::memset(p + 0x1A8, 0, 16);
-            g_log("dev: grid: wrap panel +1A8..+1B7 cleared");
-        }
     } else if (panel == dead && step == 2 && GetTickCount64() >= due) {
         step = 3;
         dump_wrap_panel(panel, "3 s later");
@@ -508,6 +500,87 @@ uint64_t detour_wrap_panel_columns(void* panel)
     return answer;
 }
 
+// ---- research: the wrap panel's focus step (barber up / down dead in a second category, Nico 2026-12-20) ----------
+// Read from the image (round 4150): +0x2A39790 takes a focus request (r8: [0] the focus context, +0x0C step x, +0x10
+// step y, +0x1C mode). A step across goes from the focused widget; a step up / down (+0x2A39130) starts at the index
+// the context remembers ([ctx+0xD8]) and searches the panel's made children (+0x16C count, +0x170 list) by place.
+// Suspected: that index is stale after a category switch. Each request is logged before and after; with [Developer]
+// grid_nav_refresh the context's index is first worked out anew from the focus (+0x230B610, as the panel itself does
+// when it scrolls).
+constexpr uint32_t kPanelFocusStepRva = 0x02A39790u;
+constexpr uint8_t kPanelFocusStepCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54};
+constexpr uint32_t kFocusIndexRefreshRva = 0x0230B610u;
+constexpr uint8_t kFocusIndexRefreshCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCE};
+constexpr uint32_t kPanelFocusScopeRva = 0x0076BF70u;
+using PanelFocusStepFn = uint64_t (*)(void*, void*, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t);
+using FocusIndexRefreshFn = void (*)(void* context, void* scope);
+using PanelFocusScopeFn = void* (*)(void* panel);
+PanelFocusStepFn g_orig_panel_focus_step = nullptr;
+FocusIndexRefreshFn g_focus_index_refresh = nullptr;
+PanelFocusScopeFn g_panel_focus_scope = nullptr;
+bool g_nav_refresh = false;
+std::atomic<int> g_focus_step_lines{0};
+
+std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
+{
+    char text[200] = "?";
+    const uint8_t* const context = readable(request, 0x20) ? *reinterpret_cast<uint8_t* const*>(request) : nullptr;
+    if (!readable(panel + 0x16C, 4) || !readable(panel + 0x208, 4) || !context || !readable(context + 0xD8, 8))
+        return text;
+    std::snprintf(text, sizeof text, "index %d tile %d, made %u of %u, rows in view %u, step %08X %08X mode %08X",
+                  *reinterpret_cast<const int32_t*>(context + 0xD8), *reinterpret_cast<const int32_t*>(context + 0xDC),
+                  *reinterpret_cast<const uint32_t*>(panel + 0x16C), *reinterpret_cast<const uint32_t*>(panel + 0x1E0),
+                  *reinterpret_cast<const uint32_t*>(panel + 0x208), *reinterpret_cast<const uint32_t*>(request + 0x0C),
+                  *reinterpret_cast<const uint32_t*>(request + 0x10),
+                  *reinterpret_cast<const uint32_t*>(request + 0x1C));
+    return text;
+}
+
+uint64_t detour_panel_focus_step(void* panel, void* a2, void* request, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                 uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_panel_focus_step");
+    const bool own = g_panel_box && [&] {
+        float box[4]{};
+        g_panel_box(panel, box);
+        return tile_grid_columns(box[2]) > 0;
+    }();
+    const auto* p = static_cast<const uint8_t*>(panel);
+    const auto* req = static_cast<const uint8_t*>(request);
+    const bool tell = own && developer() && g_log && g_focus_step_lines.load() < 60;
+    std::string before;
+    if (tell)
+        before = focus_step_state(p, req);
+    if (own && g_nav_refresh && g_focus_index_refresh && g_panel_focus_scope && readable(req, 8)) {
+        if (void* const context = *reinterpret_cast<void* const*>(req))
+            g_focus_index_refresh(context, g_panel_focus_scope(panel));
+    }
+    const uint64_t answer = g_orig_panel_focus_step(panel, a2, request, a4, a5, a6, a7, a8);
+    if (tell && g_focus_step_lines++ < 60) {
+        char head[64];
+        std::snprintf(head, sizeof head, "dev: grid: focus step on panel %p answered %llX: ", panel,
+                      static_cast<unsigned long long>(answer));
+        g_log(head + before + (g_nav_refresh ? " (index worked out anew first)" : "") + " -> " +
+              focus_step_state(p, req));
+    }
+    return answer;
+}
+
+void hook_panel_focus_step(uintptr_t image_base, HookReport& r)
+{
+    const auto* refresh = reinterpret_cast<const uint8_t*>(image_base + kFocusIndexRefreshRva);
+    if (readable(refresh, sizeof kFocusIndexRefreshCode) &&
+        std::memcmp(refresh, kFocusIndexRefreshCode, sizeof kFocusIndexRefreshCode) == 0) {
+        g_focus_index_refresh = reinterpret_cast<FocusIndexRefreshFn>(image_base + kFocusIndexRefreshRva);
+        g_panel_focus_scope = reinterpret_cast<PanelFocusScopeFn>(image_base + kPanelFocusScopeRva);
+    } else {
+        r.details += "shop grid focus index refresh: not as expected, not used\n";
+    }
+    r.count(hook_code(image_base, kPanelFocusStepRva, kPanelFocusStepCode, sizeof kPanelFocusStepCode,
+                      &detour_panel_focus_step, &g_orig_panel_focus_step, "shop grid focus step (developer)",
+                      r.details));
+}
+
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
 {
     if (!g_wrap_panel_guard)
@@ -521,6 +594,8 @@ void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
     r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
                       &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "shop grid wrap panel columns",
                       r.details));
+    if (developer())
+        hook_panel_focus_step(image_base, r);
 }
 
 } // namespace
@@ -567,9 +642,9 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool clear_pending)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool nav_refresh)
 {
-    g_clear_pending = clear_pending;
+    g_nav_refresh = nav_refresh;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }
