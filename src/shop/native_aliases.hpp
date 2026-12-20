@@ -70,6 +70,8 @@ uint32_t last_kit_property_read(uint64_t* at_ms);
 // there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
 // round 4069). Game script thread.
 bool take_held_garment_preview(uint32_t kit);
+// Held again: the hop that was to show it could not start (another hop was running). Game script thread.
+void hold_garment_preview_again(uint32_t kit);
 // For `ms` (or until it comes), only a rack preview of `kit` is put on: a hop off the tile and back previews the
 // neighbour on the way.
 void show_only_rack_preview_of(uint32_t kit, uint64_t ms);
