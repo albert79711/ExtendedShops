@@ -186,6 +186,7 @@ const char* style_kind_name(StyleGroup group, uint8_t sub_page)
 }
 
 uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
+uint32_t colour_line_label(uint32_t garment) { return mix(garment ^ 0x434F4C52u); } // "COLR"
 uint32_t mod_name_label() { return kModNameLabel; }
 uint32_t badge_label() { return kBadgeLabel; }
 uint32_t part_of_label() { return kPartOfLabel; }
@@ -295,14 +296,19 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             texts.push_back({mix(v.hash), name + identical_suffix(identical, v.hash), {}});
         }
     // NPC garments: a name of their own instead of the game garment they copy (item_tables.cpp gives them the label).
-    // With a cut's colours in one tile the name says which colour is shown and how many there are.
-    for (const GarmentPair& g : garment_pairs())
-        if (std::string garment = generated_name(g.key); !garment.empty()) {
-            size_t index = 0, count = 0;
-            if (garment_colours && garment_colour_place(g.key, &index, &count))
-                garment += "  " + std::to_string(index + 1) + "/" + std::to_string(count);
+    // With a cut's colours in one tile the line under the name says which colour is shown, how many there are and
+    // the keys (Nico 2026-12-20: always visible, near the game's own look; a bare "3/12" after the name was read as
+    // the tile counter).
+    for (const GarmentPair& g : garment_pairs()) {
+        if (std::string garment = generated_name(g.key); !garment.empty())
             texts.push_back({mix(g.key), std::move(garment), {}});
-        }
+        size_t index = 0, count = 0;
+        if (garment_colours && garment_colour_place(g.key, &index, &count))
+            texts.push_back({colour_line_label(g.key),
+                             "Color " + std::to_string(index + 1) + " of " + std::to_string(count) +
+                                 "  \xC2\xB7  Page Up / Page Down",
+                             {}});
+    }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);
     // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.

@@ -404,8 +404,15 @@ bool developer_tile_research() { return g_tile_research.load(std::memory_order_r
 
 void log_switch_tile(uint32_t key, const uint8_t* model)
 {
-    static std::atomic<int> lines{0};
-    if (!g_tile_log || !readable(model, 0x60) || lines.fetch_add(1) >= 20)
+    // Each item once: 20 lines were gone on other tiles before the first rack (1.2.2-dev.4066).
+    static SafeMutex m;
+    static std::unordered_map<uint32_t, bool> seen;
+    {
+        std::lock_guard<SafeMutex> g(m);
+        if (!g_tile_log || seen.size() >= 200 || !seen.emplace(key, true).second)
+            return;
+    }
+    if (!readable(model, 0x60))
         return;
     std::string line = "dev: tile with a switch group, item ";
     char word[16];
