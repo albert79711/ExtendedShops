@@ -75,6 +75,8 @@ void hold_garment_preview_again(uint32_t kit);
 // For `ms` (or until it comes), only a rack preview of `kit` is put on: a hop off the tile and back previews the
 // neighbour on the way.
 void show_only_rack_preview_of(uint32_t kit, uint64_t ms);
+// The ped the last rack preview went on (the two cells after the look and item), 0, 0 before any.
+void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
 
