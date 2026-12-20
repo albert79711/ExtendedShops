@@ -58,7 +58,15 @@ namespace extshops {
 // Research (developer): the style shops' tile row. `dump` writes its elements raw to ExtendedShops_ui_trees.txt,
 // `grid_test` ([Developer] tile_grid_test, parts or-ed: 1 side scroll off, 2 panel, 4 parameters, 8 fixed width,
 // 16 panel stretched, 32 fixed height, 64 up/down to the tile below, 128 counter above the grid, 256 scroll down instead of 1, 512 more tiles made ahead, 1023 all) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
-void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_height); // px, 0 = default
+// The grid's sizes, read anew at every shop open so a test round can try values without a restart: width and height
+// in px (0 = default), `ahead` the tiles the panel keeps made ahead with part 512 (0 = default).
+struct TileGridSizes {
+    int width = 0;
+    int height = 0;
+    int ahead = 0;
+};
+using TileGridSizesReader = TileGridSizes (*)();
+void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes);
 void tile_row_before_parse(void* element); // from the parser detour, before the game reads `element`
 // Research for switching list and grid while a shop is open: the layout is read only when the shop opens, so the
 // question is which game code builds the menu screen and whether it can be built anew while the shop stays. At the

@@ -1054,6 +1054,16 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
     }
 }
 
+// [Developer] tile_grid_width / _height / _ahead, read at every shop open (a test round changes them between visits)
+extshops::TileGridSizes read_tile_grid_sizes()
+{
+    extshops::TileGridSizes sizes;
+    sizes.width = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str()));
+    sizes.height = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str()));
+    sizes.ahead = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_ahead", 0, g_ini.c_str()));
+    return sizes;
+}
+
 // Research into the menus' layout and colours: files only, nothing in the game is changed.
 void configure_layout_research(const extshops::RuleSettings& s)
 {
@@ -1068,10 +1078,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
     // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
-    extshops::tile_row_configure(
-        trees, tile_grid_test(s),
-        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())),
-        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str())));
+    extshops::tile_row_configure(trees, tile_grid_test(s), &read_tile_grid_sizes);
+    extshops::log_watch_game_traps(s.developer);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
