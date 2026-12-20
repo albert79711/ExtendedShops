@@ -1306,58 +1306,6 @@ void tile_row_note_outer_call(void* parser, void* destination)
     c.told = false;
 }
 
-namespace {
-std::atomic<bool> g_tile_counter_visible{false};
-std::atomic<int> g_tile_counter_lines{0};
-
-// Sets a yes/no leaf (one attribute `value` of kind 3) to yes.
-bool set_bool_leaf_on(const void* element)
-{
-    uint8_t e[kElementBytes];
-    if (!element || !rd(element, e, sizeof e) || read<uint16_t>(e, kAttributeCount) != 1)
-        return false;
-    auto* const attribute = read<Attribute*>(e, kAttributes);
-    Attribute a{};
-    if (!attribute || !rd(attribute, &a, sizeof a) || a.kind != kBoolValue)
-        return false;
-    const uint64_t on = 1;
-    SIZE_T done = 0;
-    return a.value == on ||
-           (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attribute) + 8, &on, sizeof on, &done) &&
-            done == sizeof on);
-}
-} // namespace
-
-void tile_counter_configure(bool visible) { g_tile_counter_visible = visible; }
-
-void tile_counter_before_parse(void* element)
-{
-    if (!element || !g_tile_counter_visible.load(std::memory_order_relaxed))
-        return;
-    // The counter is a child of the tile panel PAN_Tile; the parser may hand over the panel's list or its own.
-    const void* counter = item_named(element, "PRE_AmmoCounter");
-    if (!counter)
-        counter = item_named(child_called(item_named(element, "PAN_Tile"), "Children"), "PRE_AmmoCounter");
-    if (!counter)
-        return;
-    const void* const visible = child_called(counter, "Visible");
-    uint8_t e[kElementBytes]{};
-    Attribute a{};
-    const bool readable = visible && rd(visible, e, sizeof e);
-    const auto* const attribute = readable ? read<const Attribute*>(e, kAttributes) : nullptr;
-    const bool attribute_read = attribute && rd(attribute, &a, sizeof a);
-    const bool done = set_bool_leaf_on(visible);
-    if (g_tile_counter_lines++ < 20) {
-        char line[200];
-        std::snprintf(line, sizeof line,
-                      "dev: tile counter found, Visible leaf %s (attributes %u, kind %d, value %llu) -> %s",
-                      visible ? "there" : "MISSING", readable ? read<uint16_t>(e, kAttributeCount) : 0u,
-                      attribute_read ? a.kind : -1, attribute_read ? static_cast<unsigned long long>(a.value) : 0ull,
-                      done ? "shown" : "NOT changed");
-        log_debug(LogArea::Ui, line);
-    }
-}
-
 void tile_row_before_parse(void* element)
 {
     if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))

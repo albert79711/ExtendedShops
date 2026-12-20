@@ -55,6 +55,8 @@ inline constexpr LogCode kLogCodes[] = {
      "shop/native_aliases.cpp"},
     {"SHOP-W06", "no longer written (up to 1.2.2-dev.4030: style pictures, the game's window read as one colour)",
      "kept so the code is never used again", "-"},
+    {"SHOP-W08", "tile numbers: a numbered logo could not be put into the game's picture store",
+     "the game's texture code or memory", "shop/tile_numbers.cpp"},
     {"SHOP-W07", "no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store)",
      "kept so the code is never used again", "-"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",
