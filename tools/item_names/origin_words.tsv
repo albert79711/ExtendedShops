@@ -1,0 +1,265 @@
+# Which word goes in front of an NPC item's name, from the NPCs that wear it. Read by tools/gen_item_names.py.
+# The NPC model names carry a group: a_<sex>_<age>_<area>_<group>_<style>_... (people in the street),
+# s_<sex>_<age>_<area>_<job>_... (staff, police, workers), g_<sex>_<age>_<gang>_... (gangs).
+# Each line: kind (a, s or g), a piece of the group word, the word. The first line whose piece is in the group word
+# wins; a group no line knows gives no word. Story characters (cs_<name>, u_..._<name>) give their name ("Raul's");
+# kind cs names the ones whose first word is no name or is spelt otherwise (whole word; word - = no name, no word).
+# A person in the street whose group no line knows gets the word of the style in the name (kind style, whole word).
+# kind	piece	word
+cs	amb	-
+cs	aussie	-
+cs	bar	-
+cs	beefslap	-
+cs	beelzebub	-
+cs	big	-
+cs	bj	-
+cs	bjj	-
+cs	boobie	-
+cs	buck	-
+cs	bud	-
+cs	buddy	-
+cs	catfish	-
+cs	cellerica	Cellerica
+cs	chart	-
+cs	club	-
+cs	construction	-
+cs	cordite	-
+cs	cryptonut	-
+cs	cuban	-
+cs	dealergoon	Street
+cs	delights	-
+cs	deputy	Police
+cs	dimensional	-
+cs	dirtycop	Police
+cs	dodo	-
+cs	dook	-
+cs	douche	-
+cs	dr	-
+cs	dunk	-
+cs	dwnply	-
+cs	ej	EJ's
+cs	farmer	Farmhand
+cs	felixtheten	-
+cs	fire	Firefighter
+cs	firewitch	-
+cs	ghost	-
+cs	hammerlady	-
+cs	hitman	-
+cs	hollow	-
+cs	homeowner	-
+cs	hotel	-
+cs	hotelwoman	-
+cs	influencer	-
+cs	kd	-
+cs	keys	-
+cs	lc	-
+cs	liquid	-
+cs	little	-
+cs	loz	-
+cs	lucias	Lucia's
+cs	lucky	-
+cs	mam	-
+cs	mangrove	-
+cs	manuels	Manuel's
+cs	merman	-
+cs	mister	-
+cs	mo	-
+cs	mommy	-
+cs	mx	-
+cs	nastydimez	Nasty Dimez'
+cs	out	-
+cs	papa	-
+cs	parole	-
+cs	party	-
+cs	pianist	-
+cs	pilot	Pilot
+cs	pisswasser	-
+cs	pooch	-
+cs	pool	-
+cs	porn	-
+cs	president	-
+cs	puzzbw	-
+cs	rosebud	-
+cs	runthagauntlet	-
+cs	s4s	San4San
+cs	savon	-
+cs	skinny	-
+cs	sparky	Sparky's
+cs	sprunk	-
+cs	statewide	-
+cs	swamp	Swamp
+cs	the	-
+cs	theimmigrator	-
+cs	tr1	-
+cs	trailer	-
+cs	tub	-
+cs	valentinabodyguard	Valentina's
+cs	viper	-
+cs	vypertec	-
+cs	watchdealer	-
+cs	wax	-
+cs	y	-
+cs	zeek	-
+g	kingfishers	Kingfishers
+g	koltandassoc	Kolt
+g	san4san	San4San
+g	finalchapter	Final Chapter
+g	guardia	Guardia
+g	m7mara	M7 Mara
+g	polillanegra	Polilla Negra
+g	cashcity	Cash City
+g	italian	Mafia
+g	fap	Gang
+g	cmp	Gang
+g		Gang
+s	tattoo	Parlour
+s	police	Police
+s	dirtycops	Police
+s	firefighter	Firefighter
+s	farmworker	Farmhand
+s	migrantworker	Worker
+s	dockworker	Dock
+s	warehouse	Warehouse
+s	factory	Factory
+s	construction	Construction
+s	contractor	Construction
+s	landscaper	Gardener
+s	sanitation	Sanitation
+s	municipal	Municipal
+s	cleaner	Cleaner
+s	bartender	Bar
+s	barstaff	Bar
+s	barhipster	Bar
+s	barista	Barista
+s	stripclub	Club Dancer
+s	dancer	Club Dancer
+s	clubdj	DJ
+s	dj	DJ
+s	officeworker	Office
+s	bankteller	Bank
+s	shopkeeperclothing	Boutique
+s	clothingshop	Boutique
+s	shopkeeperjewelry	Jeweler
+s	jewelry	Jeweler
+s	shopkeeper	Shop
+s	shopliquor	Shop
+s	gasstation	Gas Station
+s	ammunation	Ammu-Nation
+s	shootingrange	Shooting Range
+s	deli	Diner
+s	restaurant	Restaurant
+s	kitchen	Kitchen
+s	waitstaff	Waiter
+s	burgershot	Burger Shot
+s	foodtruck	Food Truck
+s	fastfood	Fast Food
+s	concession	Concession
+s	cafe	Cafe
+s	marina	Marina
+s	boat	Marina
+s	zookeeper	Zookeeper
+s	oceanarium	Aquarium
+s	museum	Museum
+s	attraction	Park Staff
+s	parkranger	Ranger
+s	speedway	Speedway
+s	medical	Medic
+s	hotel	Hotel
+s	gym	Gym
+s	mech	Mechanic
+s	scrapyard	Scrapyard
+s	pawnshop	Pawn Shop
+s	cattle	Ranch
+s	rancher	Ranch
+s	winery	Winery
+s	psychic	Psychic
+s	salon	Salon
+s	clipfade	Barber
+s	carwash	Car Wash
+s	tactical	Tactical
+s	parking	Valet
+s	tollbooth	Toll Booth
+s	delivery	Courier
+s	truck	Trucker
+s	airboat	Airboat
+a	activeweartennis	Tennis
+a	activewear	Gym
+a	fitness	Gym
+a	yoga	Yoga
+a	golfer	Golf
+a	cyclist	Cycling
+a	mountainbiker	Cycling
+a	basketball	Basketball
+a	sportsfan	Sports Fan
+a	hiker	Hiking
+a	scuba	Scuba
+a	watersports	Water Sports
+a	fishing	Fishing
+a	hunters	Hunting
+a	shootinglodge	Hunting
+a	motocross	Motocross
+a	motorcycle	Biker
+a	mudpark	Mud Park
+a	speedway	Speedway
+a	tourist	Tourist
+a	snowbird	Tourist
+a	beachpop	Beach
+a	beachbum	Beach
+a	beach	Beach
+a	nudist	Nudist
+a	retiree	Retiree
+a	corporate	Office
+a	executive	Office
+a	cellerica	Cellerica
+a	sugardaddy	Sugar Daddy
+a	sugarbaby	Sugar Baby
+a	bigshot	Big Shot
+a	wealthy	Rich
+a	countryclub	Country Club
+a	yacht	Yacht
+a	boatowner	Yacht
+a	plasticsurgery	Glam
+a	glam	Glam
+a	artbuyer	Art Scene
+a	hipster	Hipster
+a	streetartist	Street Art
+a	entrepreneur	Bohemian
+a	newager	Bohemian
+a	hippie	Hippie
+a	hiphop	Hip-Hop
+a	hypebeast	Streetwear
+a	streetwear	Streetwear
+a	skatewear	Skater
+a	altfashion	Alt
+a	raver	Raver
+a	nightclub	Club
+a	clubgay	Club
+a	nightlife	Nightlife
+a	promoter	Promo
+a	criminal	Street
+a	tweaker	Street
+a	junkie	Street
+a	homeless	Street
+a	vagrant	Street
+a	unstable	Street
+a	redneck	Country
+a	rural	Country
+a	trailerpark	Trailer Park
+a	camperrvpark	Camper
+a	swampfolk	Swamp
+a	gladesmen	Swamp
+a	griffithranch	Ranch
+a	patriots	Patriot
+a	rydeme	Driver
+a	pilot	Pilot
+a	shopping	Shopper
+a	househusbands	Suburban
+a	vicecityphony	Vice City
+style	casual	Casual
+style	swim	Swim
+style	beach	Beach
+style	sport	Sport
+style	sports	Sport
+style	nightlife	Nightlife
+style	formal	Formal
+style	sexy	Party

@@ -63,6 +63,11 @@ Restart needed: yes
   sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
   of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded.</i></sub>
   </details>
+- <details><summary>NPC styles and clothes have real names</summary>
+  <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly
+  Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a number. NPC clothes
+  no longer carry the name of the game piece they copy.</i></sub>
+  </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
   <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
   The logo now fills the whole tile.</i></sub>

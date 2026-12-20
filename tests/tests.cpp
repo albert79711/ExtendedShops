@@ -24,6 +24,7 @@
 #include "ui/markdown.hpp"
 #include "shop/npc_garments.hpp"
 #include "generated/npc_garments.hpp"
+#include "generated/item_names.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
@@ -48,6 +49,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 using namespace extshops;
 
@@ -1196,6 +1198,33 @@ void play_as_picks_round_trip()
 
 // An NPC garment hangs on the racks of its kind for its body, and a store sells it when its style fits the store's
 // (or every store, with every_store); a garment and a store of the other body never meet.
+// Every NPC garment has a name, the table is sorted, and no two items share a full name (base and number), but for
+// the hairstyles of one 3D model (one tile with variants).
+void item_names_are_sorted_and_unique()
+{
+    using namespace extshops;
+    bool sorted = true, bases_ok = true;
+    for (size_t i = 1; i < std::size(kItemNames); ++i)
+        sorted = sorted && kItemNames[i - 1].kit < kItemNames[i].kit;
+    std::vector<uint32_t> full;
+    for (const ItemName& n : kItemNames) {
+        bases_ok = bases_ok && n.base < std::size(kItemNameBases);
+        if (!std::binary_search(std::begin(kVirtualHairKits), std::end(kVirtualHairKits), n.kit))
+            full.push_back(uint32_t(n.base) << 16 | n.number);
+    }
+    std::sort(full.begin(), full.end());
+    CHECK(sorted);
+    CHECK(bases_ok);
+    CHECK(std::adjacent_find(full.begin(), full.end()) == full.end());
+    size_t named = 0;
+    for (const NpcGarment& g : kNpcGarments) {
+        const auto it = std::lower_bound(std::begin(kItemNames), std::end(kItemNames), g.kit,
+                                         [](const ItemName& n, uint32_t k) { return n.kit < k; });
+        named += it != std::end(kItemNames) && it->kit == g.kit ? 1 : 0;
+    }
+    CHECK(named == std::size(kNpcGarments));
+}
+
 void npc_garments_go_to_the_stores_of_their_style()
 {
     using namespace extshops;
@@ -1290,6 +1319,7 @@ int main()
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
     npc_garments_go_to_the_stores_of_their_style();
+    item_names_are_sorted_and_unique();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

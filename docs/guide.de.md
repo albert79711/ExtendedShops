@@ -269,7 +269,7 @@ Kacheln sehen aus wie die des Spiels.
 - **Tab für Varianten:** NPC-Frisuren, die das 3D-Modell einer Frisur aus dem Shop nutzen, stehen in einem Tab
   **Variants** hinter den Tabs nach Haarart, so zeigen diese die Frisuren, die nur der Mod bringt
 - **Gang-Gesichtstattoos:** die Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals
-- **Namen, Logo und Badge:** NPC-Styles bekommen lesbare Namen ("NPC Hairstyle 12"), das ExtendedShops-Logo auf der
+- **Namen, Logo und Badge:** NPC-Styles bekommen lesbare Namen ("Wavy Lob", "Tourist Lipstick"), das ExtendedShops-Logo auf der
   Kachel statt eines leeren Bildes und den Mod-Namen dort, wo das Spiel einen Pack-Namen zeigt, so erkennst du sie
   immer. NPC-Piercings, die das Spiel ohne Metall lässt (das Studio zeigt sie schwarz), sind silbern wie die meisten
   Piercings aus dem Studio
@@ -938,7 +938,7 @@ Artefakt hoch.
 
 Andere Mods können ein laufendes ExtendedShops nach seinen Styles fragen. Ein Look-Editor, ein Trainer oder ein
 Outfit-Speicher bekommt Name und Art jedes NPC-Styles, den ExtendedShops in die Shops bringt, erkennt, ob ein Kit
-einer davon ist, und sieht, welche Styles eine Figur gekauft hat. So kann er "NPC Hairstyle 17" anzeigen und
+einer davon ist, und sieht, welche Styles eine Figur gekauft hat. So kann er "Wavy Lob" anzeigen und
 speichern statt eines unbekannten Kits, und einen gekauften Style anlassen, statt sein eigenes Teil darüberzulegen.
 
 - **Liest.** Die API ruft nichts im Spiel auf und hookt nichts. Das Einzige, was sie ändert, ist ein Platz, den der
@@ -988,7 +988,7 @@ std::string name_of_kit(uint32_t kit, const std::string& fallback)
         return fallback;
     ES_StyleInfo info = {};
     info.size = sizeof info;                   // vor jedem Aufruf setzen, der es füllt
-    return api->find_style(kit, &info) ? info.name : fallback;   // "NPC Hairstyle 17"
+    return api->find_style(kit, &info) ? info.name : fallback;   // "Wavy Lob"
 }
 ```
 
@@ -1066,7 +1066,7 @@ die eigene Liste dieses Modells; sie ist leer, bis mit diesem Modell etwas gekau
 | `page` | Die Style-Seite innerhalb der Art, unten. |
 | `flags` | Was sonst für den Style gilt, unten. |
 | `same_as` | Ein anderes Kit, siehe Flags; 0 = keins. |
-| `name` | Der Name, den die Shops zeigen, UTF-8, höchstens 95 Bytes: `NPC Hairstyle 17`, `NPC Beard 4`, `White Panels`, `ExtendedShops Logo`. |
+| `name` | Der Name, den die Shops zeigen, UTF-8, höchstens 95 Bytes: `Wavy Lob`, `Curly Goatee 3`, `White Panels`, `ExtendedShops Logo`. |
 | `kind_name` | Die Art als Wort, UTF-8: `NPC Hairstyle`, `NPC Hair Color`, `NPC Beard`, `NPC Moustache`, `NPC Beard Color`, `NPC Brows`, `NPC Makeup`, `NPC Nails`, `NPC Face Tattoo`, `NPC Tattoo`, `NPC Grillz`, `NPC Piercing`. |
 
 **Arten** (`enum ES_Kind`):
