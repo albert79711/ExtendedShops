@@ -522,8 +522,8 @@ uint32_t worn_garment_of(uint32_t model)
     const auto it = g_worn_garment.find(model);
     if (it == g_worn_garment.end())
         return 0;
-    if (is_virtual_item(it->second)) {
-        // 1.2.2-dev.4145 took an NPC piercing for a garment worn again: such a line is dropped.
+    if (is_virtual_item(it->second) || !garment_holder_model(it->second)) {
+        // 1.2.2-dev.4145 / 4147 took an NPC piercing or part for a garment worn again: such a line is dropped.
         g_worn_garment.erase(it);
         g_dirty = true;
         return 0;
@@ -557,8 +557,10 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
     if (!ped_worn_kits(current_player_ped(), on, parts))
         return;
     for (uint32_t kit : on) {
-        // An NPC piercing in the garment table (0E00FD4D, round 4145) is a style the mod keeps itself.
-        if (!is_npc_garment(kit) || is_virtual_item(kit) || !inventory_item_count(inv, kit))
+        // Only what a rack sells (an NPC outfit holds it): the garment table also lists piercings and other parts
+        // with no holder (0E00FD4D in round 4145, 906A3109 in 4147), which the lead wears beside the garment.
+        if (!is_npc_garment(kit) || !garment_holder_model(kit) || is_virtual_item(kit) ||
+            !inventory_item_count(inv, kit))
             continue;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit)
