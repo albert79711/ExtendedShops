@@ -522,6 +522,15 @@ GameCall8Fn g_orig_panel_focus_step = nullptr;
 GameCall8Fn g_orig_focus_move = nullptr;
 GameCall8Fn g_orig_focus_move_twin = nullptr;
 GameCall8Fn g_orig_panel_step_hand_over = nullptr;
+constexpr uint32_t kFocusMessageRva = 0x02A29A20u;
+constexpr uint32_t kFocusMessageTwinRva = 0x0232FE90u;
+constexpr uint8_t kFocusMessageCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0x48, 0x8B, 0x02};
+GameCall8Fn g_orig_focus_message = nullptr;
+GameCall8Fn g_orig_focus_message_twin = nullptr;
+constexpr uint32_t kGridStepClampRva = 0x02A35A40u;
+constexpr uint8_t kGridStepClampCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                          0x28, 0x48, 0x8B, 0x01, 0x4C, 0x89, 0xC6};
+GameCall8Fn g_orig_grid_step_clamp = nullptr;
 uintptr_t g_ui_image_base = 0;
 std::atomic<int> g_move_lines{0};
 std::atomic<uint32_t> g_move_sequence{0};
@@ -610,6 +619,68 @@ uint64_t detour_panel_step_hand_over(void* panel, void* result, void* request, v
     return answer;
 }
 
+// Round 4152: in the second category up / down reach no Move at all, so the messages before it are logged: the
+// component, the message's vtable and its first 0x20 bytes (type and step live there), and the answer.
+void tell_message(const char* which, const void* component, const void* message, uint64_t answer)
+{
+    if (g_move_lines++ >= 400)
+        return;
+    char line[300];
+    int at = std::snprintf(line, sizeof line,
+                           "dev: grid: %*s%s: component %p vtable %X, message vtable %X:", t_move_depth * 2, "", which,
+                           component, vtable_rva(component), vtable_rva(message));
+    const auto* bytes = static_cast<const uint8_t*>(message);
+    for (size_t i = 8; i < 0x28 && readable(bytes + i, 4) && at < 260; i += 4)
+        at += std::snprintf(line + at, sizeof line - at, " %08X", *reinterpret_cast<const uint32_t*>(bytes + i));
+    std::snprintf(line + at, sizeof line - at, " -> %llX", static_cast<unsigned long long>(answer));
+    g_log(line);
+}
+
+uint64_t detour_focus_message(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                              uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_focus_message");
+    const uint64_t answer = g_orig_focus_message(component, message, a3, a4, a5, a6, a7, a8);
+    if (move_lines_wanted())
+        tell_message("message", component, message, answer);
+    return answer;
+}
+
+uint64_t detour_focus_message_twin(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6,
+                                   uint64_t a7, uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_focus_message_twin");
+    const uint64_t answer = g_orig_focus_message_twin(component, message, a3, a4, a5, a6, a7, a8);
+    if (move_lines_wanted())
+        tell_message("message twin", component, message, answer);
+    return answer;
+}
+
+// Round 4152 also showed "rows in view 1" for the second category (3 in the first). The grid's own clamp of a step
+// (+0x2A35A40, panel slot 320: x to columns - 1, y to rows - 1) can turn a step down into 0 / 0, and the message
+// handler then drops it without a word. Logged with the panel fields it may read.
+int read_int(const void* at) { return readable(at, 4) ? *static_cast<const int32_t*>(at) : -9999; }
+
+uint64_t detour_grid_step_clamp(void* panel, void* x, void* y, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_grid_step_clamp");
+    const int x_before = read_int(x), y_before = read_int(y);
+    const uint64_t answer = g_orig_grid_step_clamp(panel, x, y, a4, a5, a6, a7, a8);
+    if (!move_lines_wanted() || g_move_lines++ >= 400)
+        return answer;
+    const auto* p = static_cast<const uint8_t*>(panel);
+    char line[300];
+    std::snprintf(line, sizeof line,
+                  "dev: grid: clamp on panel %p vtable %X: %d %d -> %d %d, made %d of %d, +1C4 %d, +200 %d, +204 %d, "
+                  "rows in view %d, answered %llX",
+                  panel, vtable_rva(panel), x_before, y_before, read_int(x), read_int(y), read_int(p + 0x16C),
+                  read_int(p + 0x1E0), read_int(p + 0x1C4), read_int(p + 0x200), read_int(p + 0x204),
+                  read_int(p + 0x208), static_cast<unsigned long long>(answer));
+    g_log(line);
+    return answer;
+}
+
 std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
 {
     char text[200] = "?";
@@ -659,6 +730,13 @@ void hook_focus_move_research(uintptr_t image_base, HookReport& r)
     r.count(hook_code(image_base, kPanelStepHandOverRva, kPanelStepHandOverCode, sizeof kPanelStepHandOverCode,
                       &detour_panel_step_hand_over, &g_orig_panel_step_hand_over,
                       "menu panel step hand-over (developer)", r.details));
+    r.count(hook_code(image_base, kFocusMessageRva, kFocusMessageCode, sizeof kFocusMessageCode, &detour_focus_message,
+                      &g_orig_focus_message, "menu focus message (developer)", r.details));
+    r.count(hook_code(image_base, kFocusMessageTwinRva, kFocusMessageCode, sizeof kFocusMessageCode,
+                      &detour_focus_message_twin, &g_orig_focus_message_twin, "menu focus message twin (developer)",
+                      r.details));
+    r.count(hook_code(image_base, kGridStepClampRva, kGridStepClampCode, sizeof kGridStepClampCode,
+                      &detour_grid_step_clamp, &g_orig_grid_step_clamp, "shop grid step clamp (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)

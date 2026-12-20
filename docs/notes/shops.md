@@ -212,3 +212,7 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   (children: word +0x60 / +0x68) and then takes it itself; a leaf with [+0x198] / [+0x1A8] set goes through
   +0x2A2B090 (only when [panel+0x148] bit 10 is off and bytes +0x153 / +0x155 are 1) to slot 308. In +0x23303F0 bits 2
   (x) and 4 (y) of [+0x158] answer 2 even without a target. The developer build logs these calls by depth.
+- Round 4152: in the second category up / down reach no Move call at all (right does), not even as the first key.
+  The key is lost before the menu tries to move the focus; the developer build logs the move messages next.
+  Suspect: the grid's step clamp (+0x2A35A40, slot 320, y to rows - 1) while the panel says 1 row in view (3 in the
+  first category); a step that ends 0 / 0 is dropped silently by the message handler (+0x18601E0).
