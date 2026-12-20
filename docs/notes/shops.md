@@ -198,3 +198,17 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - `_GRANT_INTERACTION`, `_HOLD_INTERACTION` (+ `_HOLD_INTERACTION_CLEAR`) and `_GRANT_INTERACTION_GROUP` on the shop's
   ready option (prompt shown) do not set it off: it stays not active and the menu stays closed (dev.4082, barber and
   studio). Next: `shop_trigger_probe.request` (docs/shop-trigger-probe.md) looks for the code that does.
+
+## Grid focus: up / down in a second barber category (2026-12-20, 1.2.2-dev.4151)
+- The tile grid is a wrap panel (`rage__fwuiVirtualizingWrapPanel`, columns at +0x2A38B70). Its focus step
+  (+0x2A39790, vtable slot 308; request: [0] focus context, +0x0C step x, +0x10 step y, +0x1C mode) moves across
+  from the focused widget and up / down from the index the context remembers ([ctx+0xD8], tile [ctx+0xDC]); panel
+  +0x16C made children, +0x1E0 tiles, +0x208 rows in view.
+- Round 4151: in the first category opened up / down reach that step and work. After a switch to the second category
+  only a step right reaches it; up / down never do, and the remembered index is right. Working it out anew
+  (+0x230B610) changed nothing. The key is lost before the panel.
+- Way there (read from the image): a move message (+0x2A29A20 / twin +0x232FE90) calls Move(component, dx, dy)
+  (+0x2A29B60 / +0x232FFC0; 2 moved, 1 same target, 0 nothing), which hands the step first to the focused child
+  (children: word +0x60 / +0x68) and then takes it itself; a leaf with [+0x198] / [+0x1A8] set goes through
+  +0x2A2B090 (only when [panel+0x148] bit 10 is off and bytes +0x153 / +0x155 are 1) to slot 308. In +0x23303F0 bits 2
+  (x) and 4 (y) of [+0x158] answer 2 even without a target. The developer build logs these calls by depth.

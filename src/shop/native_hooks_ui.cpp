@@ -12,6 +12,7 @@
 #include "game/game_image.hpp"
 #include "dev/recorder.hpp"
 #include "dev/ui_research.hpp"
+#include "styles/kept_styles.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -500,26 +501,114 @@ uint64_t detour_wrap_panel_columns(void* panel)
     return answer;
 }
 
-// ---- research: the wrap panel's focus step (barber up / down dead in a second category, Nico 2026-12-20) ----------
-// Read from the image (round 4150): +0x2A39790 takes a focus request (r8: [0] the focus context, +0x0C step x, +0x10
-// step y, +0x1C mode). A step across goes from the focused widget; a step up / down (+0x2A39130) starts at the index
-// the context remembers ([ctx+0xD8]) and searches the panel's made children (+0x16C count, +0x170 list) by place.
-// Suspected: that index is stale after a category switch. Each request is logged before and after; with [Developer]
-// grid_nav_refresh the context's index is first worked out anew from the focus (+0x230B610, as the panel itself does
-// when it scrolls).
+// ---- research: the barber's up / down dead in a second category (Nico 2026-12-20) --------------------------------
+// Round 4151: after the switch to the second category a step right reaches the wrap panel's focus step (+0x2A39790),
+// up / down never do; the index the focus context remembers is right. So the key is lost before it. Read from the
+// image: a move message goes to Move(component, dx, dy) (+0x2A29B60 and its twin +0x232FFC0; 2 moved, 1 same
+// target, 0 nothing), which first hands the step to the focused child (children: word +0x60 / +0x68) and then takes
+// it itself; a leaf with [+0x198] / [+0x1A8] set hands it to the panel (+0x2A2B090, then panel slot 308). Each call
+// while a shop menu is open is logged on its return, with its depth, so the component that swallows up / down shows.
 constexpr uint32_t kPanelFocusStepRva = 0x02A39790u;
 constexpr uint8_t kPanelFocusStepCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54};
-constexpr uint32_t kFocusIndexRefreshRva = 0x0230B610u;
-constexpr uint8_t kFocusIndexRefreshCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCE};
-constexpr uint32_t kPanelFocusScopeRva = 0x0076BF70u;
-using PanelFocusStepFn = uint64_t (*)(void*, void*, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t);
-using FocusIndexRefreshFn = void (*)(void* context, void* scope);
-using PanelFocusScopeFn = void* (*)(void* panel);
-PanelFocusStepFn g_orig_panel_focus_step = nullptr;
-FocusIndexRefreshFn g_focus_index_refresh = nullptr;
-PanelFocusScopeFn g_panel_focus_scope = nullptr;
-bool g_nav_refresh = false;
-std::atomic<int> g_focus_step_lines{0};
+constexpr uint32_t kFocusMoveRva = 0x02A29B60u;
+constexpr uint8_t kFocusMoveCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x66, 0x83, 0x79, 0x60, 0x00};
+constexpr uint32_t kFocusMoveTwinRva = 0x0232FFC0u;
+constexpr uint8_t kFocusMoveTwinCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x66, 0x83, 0x79, 0x68, 0x00};
+constexpr uint32_t kPanelStepHandOverRva = 0x02A2B090u;
+constexpr uint8_t kPanelStepHandOverCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                              0x38, 0x48, 0x89, 0xCB, 0x48, 0x89, 0xD1};
+using GameCall8Fn = uint64_t (*)(void*, void*, void*, void*, uint64_t, uint64_t, uint64_t, uint64_t);
+GameCall8Fn g_orig_panel_focus_step = nullptr;
+GameCall8Fn g_orig_focus_move = nullptr;
+GameCall8Fn g_orig_focus_move_twin = nullptr;
+GameCall8Fn g_orig_panel_step_hand_over = nullptr;
+uintptr_t g_ui_image_base = 0;
+std::atomic<int> g_move_lines{0};
+std::atomic<uint32_t> g_move_sequence{0};
+thread_local int t_move_depth = 0;
+
+bool move_lines_wanted() { return developer() && g_log && g_move_lines.load() < 400 && shop_menu_open_for_guard(); }
+
+uint32_t vtable_rva(const void* object)
+{
+    if (!readable(object, 8))
+        return 0;
+    const uintptr_t table = *static_cast<const uintptr_t*>(object);
+    return table > g_ui_image_base ? static_cast<uint32_t>(table - g_ui_image_base) : 0;
+}
+
+template <typename T>
+unsigned long long field(const void* object, size_t at)
+{
+    const auto* p = static_cast<const uint8_t*>(object) + at;
+    return readable(p, sizeof(T)) ? *reinterpret_cast<const T*>(p) : 0xEEEEu;
+}
+
+void tell_move(const char* which, uint32_t sequence, int depth, const void* component, uint64_t dx, uint64_t dy,
+               size_t children_at, size_t leaf_at, size_t flags_at, uint64_t answer)
+{
+    if (g_move_lines++ >= 400)
+        return;
+    char line[260];
+    std::snprintf(line, sizeof line,
+                  "dev: grid: %*s%s #%u depth %d: component %p vtable %X, step %d %d, children %llu, leaf %llX, "
+                  "flags %04llX -> %llu",
+                  depth * 2, "", which, sequence, depth, component, vtable_rva(component), static_cast<int32_t>(dx),
+                  static_cast<int32_t>(dy), field<uint16_t>(component, children_at),
+                  field<uint32_t>(component, leaf_at), field<uint16_t>(component, flags_at),
+                  static_cast<unsigned long long>(answer));
+    g_log(line);
+}
+
+uint64_t detour_focus_move(void* component, void* dx, void* dy, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                           uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_focus_move");
+    const uint32_t sequence = g_move_sequence++;
+    const int depth = t_move_depth++;
+    const uint64_t answer = g_orig_focus_move(component, dx, dy, a4, a5, a6, a7, a8);
+    --t_move_depth;
+    if (move_lines_wanted())
+        tell_move("move", sequence, depth, component, reinterpret_cast<uint64_t>(dx), reinterpret_cast<uint64_t>(dy),
+                  0x60, 0x198, 0x150, answer);
+    return answer;
+}
+
+uint64_t detour_focus_move_twin(void* component, void* dx, void* dy, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                                uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_focus_move_twin");
+    const uint32_t sequence = g_move_sequence++;
+    const int depth = t_move_depth++;
+    const uint64_t answer = g_orig_focus_move_twin(component, dx, dy, a4, a5, a6, a7, a8);
+    --t_move_depth;
+    if (move_lines_wanted())
+        tell_move("move twin", sequence, depth, component, reinterpret_cast<uint64_t>(dx),
+                  reinterpret_cast<uint64_t>(dy), 0x68, 0x1A8, 0x158, answer);
+    return answer;
+}
+
+uint64_t detour_panel_step_hand_over(void* panel, void* result, void* request, void* a4, uint64_t a5, uint64_t a6,
+                                     uint64_t a7, uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_panel_step_hand_over");
+    const uint32_t sequence = g_move_sequence++;
+    const int depth = t_move_depth;
+    const uint64_t answer = g_orig_panel_step_hand_over(panel, result, request, a4, a5, a6, a7, a8);
+    if (!move_lines_wanted() || g_move_lines++ >= 400)
+        return answer;
+    char line[260];
+    std::snprintf(line, sizeof line,
+                  "dev: grid: %*shand over #%u depth %d: panel %p vtable %X, step %d %d, +148 %08llX, +153 %llu, "
+                  "+155 %llu, result %llX -> %llX",
+                  depth * 2, "", sequence, depth, panel, vtable_rva(panel),
+                  static_cast<int32_t>(field<uint32_t>(request, 0x0C)),
+                  static_cast<int32_t>(field<uint32_t>(request, 0x10)), field<uint32_t>(panel, 0x148),
+                  field<uint8_t>(panel, 0x153), field<uint8_t>(panel, 0x155), field<uint32_t>(result, 0),
+                  static_cast<unsigned long long>(answer));
+    g_log(line);
+    return answer;
+}
 
 std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
 {
@@ -540,45 +629,36 @@ uint64_t detour_panel_focus_step(void* panel, void* a2, void* request, void* a4,
                                  uint64_t a8)
 {
     const GameCallMark mark("shop hook", "detour_panel_focus_step");
-    const bool own = g_panel_box && [&] {
-        float box[4]{};
-        g_panel_box(panel, box);
-        return tile_grid_columns(box[2]) > 0;
-    }();
     const auto* p = static_cast<const uint8_t*>(panel);
     const auto* req = static_cast<const uint8_t*>(request);
-    const bool tell = own && developer() && g_log && g_focus_step_lines.load() < 60;
+    const bool tell = move_lines_wanted();
     std::string before;
     if (tell)
         before = focus_step_state(p, req);
-    if (own && g_nav_refresh && g_focus_index_refresh && g_panel_focus_scope && readable(req, 8)) {
-        if (void* const context = *reinterpret_cast<void* const*>(req))
-            g_focus_index_refresh(context, g_panel_focus_scope(panel));
-    }
     const uint64_t answer = g_orig_panel_focus_step(panel, a2, request, a4, a5, a6, a7, a8);
-    if (tell && g_focus_step_lines++ < 60) {
-        char head[64];
-        std::snprintf(head, sizeof head, "dev: grid: focus step on panel %p answered %llX: ", panel,
-                      static_cast<unsigned long long>(answer));
-        g_log(head + before + (g_nav_refresh ? " (index worked out anew first)" : "") + " -> " +
-              focus_step_state(p, req));
+    if (tell && g_move_lines++ < 400) {
+        char head[96];
+        std::snprintf(head, sizeof head,
+                      "dev: grid: %*sfocus step on panel %p vtable %X answered %llX: ", t_move_depth * 2, "", panel,
+                      vtable_rva(panel), static_cast<unsigned long long>(answer));
+        g_log(head + before + " -> " + focus_step_state(p, req));
     }
     return answer;
 }
 
-void hook_panel_focus_step(uintptr_t image_base, HookReport& r)
+void hook_focus_move_research(uintptr_t image_base, HookReport& r)
 {
-    const auto* refresh = reinterpret_cast<const uint8_t*>(image_base + kFocusIndexRefreshRva);
-    if (readable(refresh, sizeof kFocusIndexRefreshCode) &&
-        std::memcmp(refresh, kFocusIndexRefreshCode, sizeof kFocusIndexRefreshCode) == 0) {
-        g_focus_index_refresh = reinterpret_cast<FocusIndexRefreshFn>(image_base + kFocusIndexRefreshRva);
-        g_panel_focus_scope = reinterpret_cast<PanelFocusScopeFn>(image_base + kPanelFocusScopeRva);
-    } else {
-        r.details += "shop grid focus index refresh: not as expected, not used\n";
-    }
+    g_ui_image_base = image_base;
     r.count(hook_code(image_base, kPanelFocusStepRva, kPanelFocusStepCode, sizeof kPanelFocusStepCode,
                       &detour_panel_focus_step, &g_orig_panel_focus_step, "shop grid focus step (developer)",
                       r.details));
+    r.count(hook_code(image_base, kFocusMoveRva, kFocusMoveCode, sizeof kFocusMoveCode, &detour_focus_move,
+                      &g_orig_focus_move, "menu focus move (developer)", r.details));
+    r.count(hook_code(image_base, kFocusMoveTwinRva, kFocusMoveTwinCode, sizeof kFocusMoveTwinCode,
+                      &detour_focus_move_twin, &g_orig_focus_move_twin, "menu focus move twin (developer)", r.details));
+    r.count(hook_code(image_base, kPanelStepHandOverRva, kPanelStepHandOverCode, sizeof kPanelStepHandOverCode,
+                      &detour_panel_step_hand_over, &g_orig_panel_step_hand_over,
+                      "menu panel step hand-over (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
@@ -595,7 +675,7 @@ void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
                       &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "shop grid wrap panel columns",
                       r.details));
     if (developer())
-        hook_panel_focus_step(image_base, r);
+        hook_focus_move_research(image_base, r);
 }
 
 } // namespace
@@ -642,9 +722,8 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool nav_refresh)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
 {
-    g_nav_refresh = nav_refresh;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }
