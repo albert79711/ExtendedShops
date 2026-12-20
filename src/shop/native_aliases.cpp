@@ -955,6 +955,16 @@ bool is_own_code(const void* address)
     }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) != kKitRefTag &&
+        is_npc_garment(low(c->args[1])) && g_dev_log) {
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 10) {
+            char line[140];
+            std::snprintf(line, sizeof line, "dev: NPC garment %08X put into look %08X with tag %08X", low(c->args[1]),
+                          low(c->args[0]), static_cast<unsigned>(c->args[1] >> 32));
+            g_dev_log(line);
+        }
+    }
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));

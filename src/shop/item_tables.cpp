@@ -816,7 +816,9 @@ bool extend_tables_locked(uintptr_t image_base)
     const std::vector<VirtualPair> pairs = with_npc_garments(known_virtual_pairs(), image_base, garments_cut);
     if (pairs.empty())
         return false;
-    if (garments_cut && g_log)
+    // Only a copy that extends the tables itself counts: after a hot reload they hold the garments already.
+    if (garments_cut && g_log && !g_tables[0].db &&
+        GetEnvironmentVariableA(extended_marker_name(0).c_str(), nullptr, 0) == 0)
         g_log("item database: " + std::to_string(garments_cut) +
               " NPC garments left out, the item tables have no room for more");
     for (size_t k = 0; k < std::size(kDbTables); ++k) {
