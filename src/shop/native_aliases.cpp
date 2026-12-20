@@ -10,6 +10,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
+#include "dev/wear_prompt_probe.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
@@ -982,14 +983,17 @@ bool is_own_code(const void* address)
         if (c->arg_count >= 1 && c->args) {
             remove_prompt_on_field_notified(c->args[0]);
             rack_colours_field_notified(c->args[0]);
+            wear_prompt_probe_field_notified(c->args[0]);
         }
         g_orig[I](c);
         return;
     }
     if (I == g_create_text) {
         g_orig[I](c);
-        if (c->arg_count >= 2 && c->args && c->result)
+        if (c->arg_count >= 2 && c->args && c->result) {
             remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
+            wear_prompt_probe_text_made(low(c->args[1]), c->result[0]);
+        }
         return;
     }
     const HookTimer timer(Timed::ItemNatives);
