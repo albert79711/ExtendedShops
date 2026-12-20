@@ -470,6 +470,17 @@ uint64_t g_use_up_ms = 0;
 } // namespace kept_styles_parts
 
 // A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
+void kept_styles_note_garment_bought(uint32_t kit)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!kit || !model)
+        return;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_wear_mark.kit == kit)
+        return; // the purchase looks it up more than once
+    g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true};
+}
+
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
 {
     const uint64_t slot = slot_of(kit);

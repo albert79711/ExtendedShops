@@ -499,9 +499,10 @@ const void* detour_item_lookup(const void* db, uint32_t key)
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         on_purchase_item_lookup(key);
     else if (is_npc_garment(key) &&
-             reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
+             reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller) {
         npc_garment_holder_wanted(garment_holder_model(key), key, true); // bought: its kit stays for the session
-    else if (record && key && is_hidden_kit_of_worn_game_item(key)) {
+        kept_styles_note_garment_bought(key);
+    } else if (record && key && is_hidden_kit_of_worn_game_item(key)) {
         if (developer())
             log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                      "the kit of a worn game item while the game dresses from a look: no item");

@@ -986,6 +986,7 @@ struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
     int pass = 0;
+    bool only_if_on_ped = false; // a garment: bought to wear only when the lead wears it after the purchase
 };
 extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;
