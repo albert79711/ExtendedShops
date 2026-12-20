@@ -142,6 +142,8 @@ bool is_bought_look_style(uint32_t kit)
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
+
+bool mark_own_collection_calls(bool on) { return g_dressing.exchange(on); }
 namespace kept_styles_parts {
 
 std::atomic<bool> g_other_char_dressing{

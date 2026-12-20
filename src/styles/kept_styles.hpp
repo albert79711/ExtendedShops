@@ -271,6 +271,9 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
 void before_other_mod_look(const uint64_t* args, int count, const char* by);
 // An item went into an outfit collection outside a style shop: what another mod chose for its look.
 void note_other_look_item(uint32_t collection, uint32_t item);
+// The mod's own collection calls run from here until it is called with false (the preview observer ignores them,
+// else every kit of a copied look counted as a shop preview). Returns the state before.
+bool mark_own_collection_calls(bool on);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
