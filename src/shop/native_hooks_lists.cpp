@@ -590,7 +590,10 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         span->entries = mine->empty() ? nullptr : reinterpret_cast<const SetEntry*>(mine->data());
         span->count = fitting_rack_count(node, static_cast<uint32_t>(mine->size()));
         span->stride = sizeof(SetEntry);
-        note_tile_places(span->entries, span->count, sizeof(SetEntry)); // the garments' numbers on their tiles
+        // The garments' numbers on their tiles: one number per garment, its place in the rack's "All" (a look tab
+        // asked after it gave the same garments their place in the tab, round 4124: 106 and 107 read 29 and 30).
+        if (!is_look_tab(node))
+            note_tile_places(span->entries, span->count, sizeof(SetEntry));
         if (developer() && g_log) { // which of the mod's rack lists a store asks for, and when (research)
             static ULONGLONG told = 0;
             static uint32_t last_node = 0;

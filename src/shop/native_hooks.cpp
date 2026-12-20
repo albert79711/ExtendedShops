@@ -8,6 +8,7 @@
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 #include "fit/copies.hpp"
 
 #include <cstring>
@@ -122,6 +123,26 @@ void note_garment_list(uint32_t list, const ListEntry* entries, uint32_t count)
     g_log(line);
 }
 
+// Research (developer=1): a rack's first tab hands out the store's own garments first, yet the store shows none of
+// them there (round 4124: CROP TOPS 176 handed out, 107 shown = the NPC ones). What the store asks about its own
+// garments after a rack list was handed out, 40 lines per rack opening.
+void note_rack_game_garment_query(uint32_t item, uint32_t list, bool game_answer)
+{
+    static uint32_t asks = 0;
+    static int lines = 0;
+    if (asks != rack_list_asks()) {
+        asks = rack_list_asks();
+        lines = 0;
+    }
+    if (!asks || lines >= 40 || !is_game_garment(item))
+        return;
+    ++lines;
+    char line[160];
+    std::snprintf(line, sizeof line, "dev: rack game garment %08X asked in source list %08X, the game says %s", item,
+                  list, game_answer ? "yes" : "no");
+    g_log(line);
+}
+
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
@@ -132,6 +153,8 @@ void detour_source_list(NativeCallContext* c)
         return;
     if (developer() && is_npc_garment(arg_u32(c, 0)))
         note_garment_list_query(arg_u32(c, 1), answer(c));
+    if (developer() && g_log)
+        note_rack_game_garment_query(arg_u32(c, 0), arg_u32(c, 1), answer(c));
     // A clothing rack asks whether its shop type sells an item (the list is the shop type itself, seen 12-20), a
     // store's stock list may be asked too: the NPC garments of the store (or every store, all_styles_everywhere).
     if (const int sold =

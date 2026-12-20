@@ -280,18 +280,15 @@ uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 // A clothing rack builds each tile's preview with _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(look,
 // 44E21C90'kit, ped ...) and keeps what it got: a garment whose kit was not in the store then stayed empty for the
 // rest of the visit (round 2026-12-20, tile 4 at Slinger; it showed after the rack was opened again). Such a call is
-// held back until the kit came (its holder outfit is asked for at once); then the tile is shown anew by a hop
-// (kept_styles_purchase.cpp: the call made again by the mod itself showed nothing, round 4069).
+// held back until the kit came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
+// place (kept_styles_purchase.cpp, rack_colours.cpp: the call made again by the mod itself showed nothing, round 4069).
 SafeMutex g_held_previews_mutex;
 std::vector<uint32_t> g_held_previews; // kits
 constexpr size_t kHeldPreviewsKept = 64;
 
-// While the mod hops the focus off a rack tile and back (rack_colours.cpp, a kit that came late), the neighbour's
-// preview is not put on: only the tile's own shows (Nico 2026-12-20: no other garment flashing between).
-std::atomic<uint32_t> g_hop_target{0};
-std::atomic<uint64_t> g_hop_until{0};
-
 std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
+// The garment the last rack preview that went through put on (a held one leaves the one before on the ped).
+std::atomic<uint32_t> g_rack_shown_kit{0};
 
 void note_rack_preview_ped(const NativeCallContext* c)
 {
@@ -299,21 +296,6 @@ void note_rack_preview_ped(const NativeCallContext* c)
         return;
     g_rack_ped_lo.store(c->args[2], std::memory_order_relaxed);
     g_rack_ped_hi.store(c->args[3], std::memory_order_relaxed);
-}
-
-bool skip_neighbour_preview(NativeCallContext* c)
-{
-    if (!g_hop_until.load(std::memory_order_relaxed) || c->arg_count < 2 || !c->args ||
-        (c->args[1] >> 32) != kKitRefTag)
-        return false;
-    if (GetTickCount64() >= g_hop_until.load(std::memory_order_relaxed) ||
-        low(c->args[1]) == g_hop_target.load(std::memory_order_relaxed)) {
-        g_hop_until.store(0, std::memory_order_relaxed);
-        return false;
-    }
-    if (c->result)
-        c->result[0] = 1;
-    return true;
 }
 
 bool hold_garment_preview_without_kit(NativeCallContext* c)
@@ -1420,8 +1402,10 @@ bool is_own_code(const void* address)
     }
     if (I == g_apply_with_overrides) {
         note_rack_preview_ped(c);
-        if (skip_neighbour_preview(c) || hold_garment_preview_without_kit(c))
+        if (hold_garment_preview_without_kit(c))
             return;
+        if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+            g_rack_shown_kit.store(low(c->args[1]), std::memory_order_relaxed);
     }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
@@ -1641,11 +1625,9 @@ void hold_garment_preview_again(uint32_t kit)
     held.push_back(kit);
 }
 
-void show_only_rack_preview_of(uint32_t kit, uint64_t ms)
-{
-    g_hop_target.store(kit, std::memory_order_relaxed);
-    g_hop_until.store(GetTickCount64() + ms, std::memory_order_relaxed);
-}
+uint32_t last_rack_preview_kit() { return g_rack_shown_kit.load(std::memory_order_relaxed); }
+
+void note_rack_preview_kit(uint32_t kit) { g_rack_shown_kit.store(kit, std::memory_order_relaxed); }
 
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
 {

@@ -65,9 +65,5 @@ void hair_variant_pad(int step); // +1 up (next), -1 down (previous)
 bool menu_rehop(bool menu_known_open = false, uint64_t gap_ms = 400);
 // A hop (menu_rehop or a variant step) is under way: the focus stands on a neighbour tile for a moment.
 bool menu_hop_running();
-// A hop driven step by step by its caller (rack_colours.cpp): one arrow key now (right or left); it counts as a running
-// hop until menu_hop_end() or 2 s. False while another hop runs or no shop menu is open.
-bool menu_hop_key(bool right);
-void menu_hop_end();
 
 } // namespace extshops

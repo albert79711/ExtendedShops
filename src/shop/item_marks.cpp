@@ -20,6 +20,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <cstdio>
@@ -384,12 +385,16 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
     last_count = count;
     const auto* at = static_cast<const uint8_t*>(entries);
     uint32_t highest = 0;
+    uint32_t garments = 0;
     for (uint32_t i = 0; i < count; ++i, at += stride) {
         uint32_t item;
         std::memcpy(&item, at, 4);
+        // NPC garments count among themselves: the store leaves out the game garments it does not stock, so a place
+        // in the list skipped numbers (round 4124, denim shirts: tile 5 read 8).
+        const uint32_t number = is_npc_garment(item) ? ++garments : i + 1;
         if (is_virtual_item(item) || is_npc_garment(item)) {
-            g_places[item] = i + 1;
-            highest = i + 1;
+            g_places[item] = number;
+            highest = std::max(highest, number);
         }
     }
     tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open

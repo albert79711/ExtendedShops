@@ -350,6 +350,8 @@ const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index)
     return nullptr;
 }
 
+bool is_look_tab(uint32_t node) { return is_tab_key(node) && (node & 0xF) != kOwnLook; }
+
 const char* rack_tab_title(uint32_t label)
 {
     if (!is_tab_key(label))

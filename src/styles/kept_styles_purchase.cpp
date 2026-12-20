@@ -332,7 +332,7 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
 // the preview (the racks put a garment on the preview without the outfit collection the style shops use).
 constexpr size_t kGarmentsAhead = 4;
-constexpr uint64_t kStayBeforeHopMs = 400; // a late kit's tile is shown anew only once the player stays on it
+constexpr uint64_t kStayBeforeShowMs = 400; // a late kit's garment is put on only once the player stays on the tile
 
 void want_focused_garment(const vise::Host& host, EntityHandle player)
 {
@@ -370,25 +370,23 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
                 static_cast<unsigned long long>(garment_holder_model(focused)),
                 there ? "in the store" : "not in the store yet");
     }
-    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the tile is shown anew
-    // by a hop off and back (the rack previews only at a focus change). Asked on every tick, not only after the focus
-    // moved: a tab opened again names the same tile as before. A tab of one tile has nowhere to hop: its first
-    // garments are asked for when the rack opens (rack_colours.cpp).
+    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the mod puts the garment
+    // on the preview ped itself, the focus stays (Nico 2026-12-20 13:50: no hop off the tile and back, ever). Asked on
+    // every tick, not only after the focus moved: a tab opened again names the same tile as before.
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        // Only once the player stays on the tile: a hop while they browse swallowed their presses (round 4102: 20
-        // presses right ended 5 tiles short). The next tile previews itself anyway.
-        const bool stays = GetTickCount64() - focused_since >= kStayBeforeHopMs;
-        const bool hop = held && stays && rack_hop(focused, focused);
-        if (held && !hop) // a hop is running (round 4071: polo 0013BAB1 showed the tank top before it): the next tick
+        // Only once the player stays on the tile: the next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs;
+        const bool shown = held && stays && rack_show_in_place(focused);
+        if (held && !shown) // too early, or another garment is being put on: the next tick
             hold_garment_preview_again(focused);
-        static uint32_t told_no_hop = 0; // retried every tick while a hop runs: told once
-        if ((held && stays && (hop || told_no_hop != focused)) || waits)
+        static uint32_t told_later = 0; // retried every tick: told once
+        if ((held && stays && (shown || told_later != focused)) || waits)
             log("rack tile %08X: its kit came, %s", focused,
-                hop    ? "the tile is shown anew"
-                : held ? "no hop now, tried again after the running one"
+                shown  ? "it is put on the preview in place"
+                : held ? "put on once the one being put on is done"
                        : "no preview was held for it");
-        told_no_hop = held && stays && !hop ? focused : 0;
+        told_later = held && stays && !shown ? focused : 0;
         waits = false;
     }
     last = focused;

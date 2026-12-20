@@ -70,11 +70,12 @@ uint32_t last_kit_property_read(uint64_t* at_ms);
 // there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
 // round 4069). Game script thread.
 bool take_held_garment_preview(uint32_t kit);
-// Held again: the hop that was to show it could not start (another hop was running). Game script thread.
+// Held again: it could not be put on in place yet (another colour is being put on). Game script thread.
 void hold_garment_preview_again(uint32_t kit);
-// For `ms` (or until it comes), only a rack preview of `kit` is put on: a hop off the tile and back previews the
-// neighbour on the way.
-void show_only_rack_preview_of(uint32_t kit, uint64_t ms);
+// The NPC garment the last rack preview put on the preview ped (a held one left it there), 0 before any; the mod's
+// own dressing of that ped notes what it put on.
+uint32_t last_rack_preview_kit();
+void note_rack_preview_kit(uint32_t kit);
 // The ped the last rack preview went on (the two cells after the look and item), 0, 0 before any.
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).

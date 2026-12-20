@@ -269,24 +269,6 @@ bool menu_rehop(bool menu_known_open, uint64_t gap_ms)
 
 bool menu_hop_running() { return g_rehop != 0 || g_hop.stage != 0; }
 
-constexpr int kDrivenHop = 3; // g_rehop: a hop its caller drives (menu_hop_key)
-
-bool menu_hop_key(bool right)
-{
-    if ((g_rehop && g_rehop != kDrivenHop) || g_hop.stage || !shop_menu_open())
-        return false;
-    g_rehop = kDrivenHop;
-    g_rehop_at = GetTickCount64();
-    g_sent_key.send(right ? VK_RIGHT : VK_LEFT);
-    return true;
-}
-
-void menu_hop_end()
-{
-    if (g_rehop == kDrivenHop)
-        g_rehop = 0;
-}
-
 void hair_variants_tick(const vise::Host&)
 {
     g_sent_key.release_tick();
@@ -296,8 +278,6 @@ void hair_variants_tick(const vise::Host&)
         g_sent_key.send(VK_LEFT);
     } else if (g_rehop == 2 && GetTickCount64() - g_rehop_at >= g_rehop_gap) {
         g_rehop = 0;
-    } else if (g_rehop == kDrivenHop && GetTickCount64() - g_rehop_at >= 2000) {
-        g_rehop = 0; // its caller stopped driving it
     }
     if (!g_on || g_native)
         return;

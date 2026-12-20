@@ -151,6 +151,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - Look tabs (dev.4054, budget 400 tab nodes): opening the crop top rack stopped the game in the script allocator
   (+0x690555 from +0x51A437C, A6A8h bytes asked; 4049: 14FA8h) - the store script's memory runs out with long lists.
 
+- Colour step without a hop (1.2.2-dev.4123/4125): the mod dresses the rack's preview ped itself (look copied from
+  the ped, old garment out, new kit in, `load_outfit_collection`, then the request applied once loaded: asked for
+  before the load it never came) and writes the new colour's labels into the store's UI fields that hold the
+  garment's name and colour line (noted from `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, then notified). 40-140 ms, the
+  focus stays. A preview held back for a late kit is put on the same way. No focus hop is left at the racks.
+
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new
   objects, then 176 pages of 64 KB (0x5B53D90). Globals: 0xABCE178 start, 0xABCE180 page count, 0xABCE188 bytes

@@ -45,12 +45,6 @@ constexpr uintptr_t kChunk = uintptr_t{1} << 18; // 256 KB: one fits a tick
 constexpr int64_t kBudgetMicroseconds = 2000;
 constexpr size_t kMostCopies = 16; // 8 were found at a rack (1.2.2-dev.4055), 7 with look tabs (4062)
 constexpr const char* kBusyKey = "rack colours";
-// After a hop the focus key holds the tile again a moment later; a key read during the hop names the neighbour
-// (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
-constexpr uint64_t kAfterHopMs = 150;
-// A hop waits this long for the focus to reach the neighbour (then the other way, then it gives up), and as long for
-// it to come back.
-constexpr uint64_t kHopWaitMs = 250;
 // A colour whose kit is not in the game's kit store yet would be previewed without it: its holder's outfit
 // is asked for and the step waits for it this long at most.
 constexpr uint64_t kKitWaitMs = 4000;
@@ -145,13 +139,17 @@ InPlace g_in_place;
 
 struct Dress {
     bool active = false;
-    uint32_t coll = 0, kit = 0, was = 0; // `was`: the colour it replaces (the hop goes from it when the dress fails)
+    bool step = false; // a colour step (undone in the copies and texts when it cannot be put on)
+    int tries = 0;
+    uint32_t coll = 0, kit = 0, was = 0, tile = 0; // `was`: the garment it replaces on the ped
+    uint32_t focus = 0; // what the store's focus key names meanwhile (else the ped shows another tile by now)
     EntityHandle ped;
     OutfitRequest request; // asked for once the game took the look (empty until then)
     uint64_t since = 0;
 };
 Dress g_dress;
 constexpr uint64_t kDressWaitMs = 3000;
+constexpr int kDressTries = 2;
 
 // UI fields the store filled with one of the mod's text labels (a garment's name and colour line), newest last.
 struct LabelField {
@@ -185,21 +183,22 @@ int relabel_fields(uint32_t from, uint32_t to)
     return static_cast<int>(told.size());
 }
 
-// The preview ped's look with the shown colour out and the next one in, handed to the game's own load like the
-// mod's dressing of the leads (hair_look_of): asked for before that load, the request never came in (round 4122:
-// every colour "did not load" after 3 s).
-uint32_t look_with_next_colour(const Step& s, EntityHandle ped)
+// The preview ped's look with `was` out and `kit` in, handed to the game's own load like the mod's dressing of the
+// leads (hair_look_of): asked for before that load, the request never came in (round 4122: every colour "did not
+// load" after 3 s).
+uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit)
 {
     const uint32_t coll = request_outfit_collection();
     if (!coll)
         return 0;
-    const bool was = mark_own_collection_calls(true);
+    const bool marked = mark_own_collection_calls(true);
     bool ok = copy_ped_to_collection(ped, coll);
     if (ok) {
-        remove_collection_item(coll, s.shown);
-        ok = insert_kit(coll, s.next) && load_outfit_collection(coll);
+        if (was && was != kit)
+            remove_collection_item(coll, was);
+        ok = insert_kit(coll, kit) && load_outfit_collection(coll);
     }
-    mark_own_collection_calls(was);
+    mark_own_collection_calls(marked);
     if (!ok) {
         release_outfit_collection(coll);
         return 0;
@@ -207,19 +206,46 @@ uint32_t look_with_next_colour(const Step& s, EntityHandle ped)
     return coll;
 }
 
-bool start_dress(const Step& s)
+bool start_dress(Dress d)
 {
     if (g_dress.active)
         return false;
-    EntityHandle ped;
-    last_rack_preview_ped(&ped.lo, &ped.hi);
-    if (!ped.valid() || !kit_in_store_now(s.next))
+    last_rack_preview_ped(&d.ped.lo, &d.ped.hi);
+    if (!d.ped.valid() || !kit_in_store_now(d.kit))
         return false;
-    const uint32_t coll = look_with_next_colour(s, ped);
-    if (!coll)
+    d.coll = look_with(d.ped, d.was, d.kit);
+    if (!d.coll)
         return false;
-    g_dress = {true, coll, s.next, s.shown, ped, OutfitRequest{}, GetTickCount64()};
+    d.active = true;
+    d.request = {};
+    d.since = GetTickCount64();
+    g_dress = d;
     return true;
+}
+
+// A colour step that could not be put on is taken back: the copies and the texts name the colour on the ped again.
+void undo_step(const Dress& d)
+{
+    size_t back = 0;
+    for (uintptr_t at : g_copies.places[d.tile])
+        if (readable(reinterpret_cast<const void*>(at), 4, true) && u32_at(at) == d.kit) {
+            *reinterpret_cast<uint32_t*>(at) = d.was;
+            ++back;
+        }
+    relabel_fields(d.kit, d.was);
+    g_in_place.shown = d.was;
+    if (g_in_place.shown == g_in_place.bound)
+        g_in_place = {};
+    char line[160];
+    std::snprintf(line, sizeof line, "rack colours: colour %08X taken back to %08X in %zu copies", d.kit, d.was, back);
+    log_text_line(LogArea::Shop, line);
+    notify(Notice::Problem, "rack colour loading", "This color is still loading: press again in a moment.");
+}
+
+void drop_dress()
+{
+    release_outfit_collection(g_dress.coll);
+    g_dress = {};
 }
 
 bool has_request(const OutfitRequest& r) { return r.lo != 0 || r.hi != 0; }
@@ -236,25 +262,36 @@ void dress_tick()
         return;
     const bool on = loaded && apply_outfit_request(d.ped, d.request);
     release_outfit_collection(d.coll);
-    char line[160];
-    std::snprintf(line, sizeof line, "rack colours: colour %08X put on the preview in place after %llu ms%s", d.kit,
+    char line[180];
+    std::snprintf(line, sizeof line, "rack colours: %08X put on the preview in place after %llu ms%s", d.kit,
                   static_cast<unsigned long long>(GetTickCount64() - d.since),
                   on       ? ""
-                  : loaded ? " (the game refused it, the tile is shown anew)"
-                           : " (its look did not load, the tile is shown anew)");
+                  : loaded ? " (the game refused it)"
+                           : " (its look did not load)");
     log_text_line(LogArea::Shop, line);
-    const Dress failed = d;
+    Dress done = d;
     d = {};
-    if (!on) {
-        // The copies already hold the new colour: the store shows it when the focus comes back.
-        g_in_place = {};
-        rack_hop(failed.was, failed.kit);
+    if (on) {
+        note_rack_preview_kit(done.kit);
+        return;
     }
+    // Never a hop instead (Nico 2026-12-20 13:50: the tile must not switch back and forth at all): once more, then
+    // the step is taken back.
+    if (++done.tries < kDressTries && start_dress(done))
+        return;
+    if (done.step)
+        undo_step(done);
 }
 
 bool show_in_place(const Step& s)
 {
-    if (!start_dress(s))
+    Dress d;
+    d.step = true;
+    d.focus = s.bound;
+    d.kit = s.next;
+    d.was = s.shown;
+    d.tile = s.tile;
+    if (!start_dress(d))
         return false;
     const int fields = relabel_fields(s.shown, s.next);
     g_in_place = {s.bound, s.next};
@@ -270,6 +307,13 @@ bool show_in_place(const Step& s)
 
 void write_step(const Step& s, const std::vector<uintptr_t>& places, const char* how)
 {
+    std::vector<uintptr_t>& mine = g_copies.places[s.tile];
+    mine = places;
+    // The ped is dressed first: a step that cannot be put on changes nothing (no hop, the tile keeps its colour).
+    if (!show_in_place(s)) {
+        log_text_line(LogArea::Shop, "rack colours: the preview ped cannot be dressed now, the tile keeps its colour");
+        return;
+    }
     size_t written = 0;
     for (uintptr_t at : places)
         if (readable(reinterpret_cast<const void*>(at), 4, true) && u32_at(at) == s.shown) {
@@ -280,60 +324,6 @@ void write_step(const Step& s, const std::vector<uintptr_t>& places, const char*
     std::snprintf(line, sizeof line, "rack colours: tile %08X now shows %08X instead of %08X, %zu of %zu copies%s",
                   s.tile, s.next, s.shown, written, places.size(), how);
     log_text_line(LogArea::Shop, line);
-    std::vector<uintptr_t>& mine = g_copies.places[s.tile];
-    mine = places;
-    if (written && !show_in_place(s)) {
-        g_in_place = {}; // the hop makes the store read the copy anew
-        rack_hop(s.shown, s.next);
-    }
-}
-
-// --- the hop ---
-//
-// The store previews a tile only when the focus comes to it, and a preview the mod makes itself puts nothing on
-// (round 4069). So the focus goes to the neighbour and back, driven by what the store's focus key says: the key back
-// goes the tick the store names the neighbour, so the neighbour holds the focus a frame or two, not a fixed 60 ms
-// (Nico 2026-12-20: no visible hop). On the last tile the right key moves nothing: then left, then right back.
-struct Hop {
-    int stage = 0;       // 0 none, 1 out (waiting for the neighbour), 2 back (waiting for the tile)
-    bool right = true;   // the way out
-    uint32_t from = 0;   // the item the focus key names before the hop
-    uint32_t target = 0; // the item it names after it
-    uint64_t at = 0;     // when the last key went
-};
-Hop g_hop_state;
-
-void end_hop()
-{
-    g_hop_state = {};
-    menu_hop_end();
-}
-
-void hop_tick(const vise::Host& host)
-{
-    Hop& h = g_hop_state;
-    if (!h.stage)
-        return;
-    const uint32_t focused = focused_item(host);
-    const bool late = GetTickCount64() - h.at >= kHopWaitMs;
-    if (h.stage == 1 && focused && focused != h.from) {
-        if (menu_hop_key(!h.right)) {
-            h.stage = 2;
-            h.at = GetTickCount64();
-        } else {
-            end_hop();
-        }
-    } else if (h.stage == 1 && late) {
-        // The focus did not move (the last tile, or a tab of one): the other way, else nothing to hop to.
-        if (h.right && menu_hop_key(false)) {
-            h.right = false;
-            h.at = GetTickCount64();
-        } else {
-            end_hop();
-        }
-    } else if (h.stage == 2 && (focused == h.target || late)) {
-        end_hop();
-    }
 }
 
 // --- the walk over the script's memory ---
@@ -630,24 +620,27 @@ void rack_colours_field_notified(uint64_t field)
     g_label_fields[g_label_fields_next++ % kLabelFieldsKept] = {static_cast<uintptr_t>(field), label};
 }
 
-bool rack_hop(uint32_t from, uint32_t target)
+bool rack_show_in_place(uint32_t kit)
 {
-    // A colour put on in place, or being put on, is the tile's preview: a hop now (a late kit of the bound colour,
-    // round 4122) brought the store's old preview back over it and two hops at once left the focus on the last tile.
-    if (g_dress.active || g_in_place.bound)
+    Dress d;
+    d.focus = kit;
+    d.kit = kit;
+    d.was = last_rack_preview_kit();
+    if (!start_dress(d))
         return false;
-    if (g_hop_state.stage || !menu_hop_key(true))
-        return false;
-    g_hop_state = {1, true, from, target, GetTickCount64()};
-    show_only_rack_preview_of(target, 2000);
+    char line[120];
+    std::snprintf(line, sizeof line, "rack colours: %08X put on the preview ped in place of %08X", kit, d.was);
+    log_text_line(LogArea::Shop, line);
     return true;
 }
 
 void rack_colours_tick(const vise::Host& host)
 {
-    hop_tick(host);
+    const uint32_t focused = focused_item(host);
+    if (g_dress.active && focused != g_dress.focus)
+        drop_dress(); // the player moved on: the store previews the new tile itself
     dress_tick();
-    if (g_in_place.bound && focused_item(host) != g_in_place.bound)
+    if (g_in_place.bound && focused != g_in_place.bound)
         g_in_place = {}; // the focus moved: the store read the tile's copy anew
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
@@ -667,14 +660,6 @@ void rack_colours_tick(const vise::Host& host)
             waiting_tick();
         return;
     }
-    // Keys wait while a hop runs and a moment after it: the focus key names the neighbour tile then.
-    static uint64_t hop_seen = 0;
-    if (menu_hop_running()) {
-        hop_seen = GetTickCount64();
-        return;
-    }
-    if (GetTickCount64() - hop_seen < kAfterHopMs)
-        return;
     if (g_dress.active)
         return; // presses wait for the colour being put on: the next one steps from it
     const int keys = g_keys.exchange(0);

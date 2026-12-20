@@ -71,5 +71,7 @@ const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile);
 
 // The title of a look tab (label = the tab's node key), nullptr for any other label. Any thread.
 const char* rack_tab_title(uint32_t label);
+// A look tab of a rack (not its first tab "All"): its garments stand in "All" too. Any thread.
+bool is_look_tab(uint32_t node);
 
 } // namespace extshops
