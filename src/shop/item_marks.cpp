@@ -389,7 +389,7 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
     last_entries = entries;
     last_count = count;
     const auto* at = static_cast<const uint8_t*>(entries);
-    uint32_t highest = 0;
+    uint32_t highest = 0, highest_wheel = 0;
     uint32_t garments = 0;
     for (uint32_t i = 0; i < count; ++i, at += stride) {
         uint32_t item;
@@ -400,9 +400,12 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
         if (is_virtual_item(item) || is_npc_garment(item)) {
             g_places[item] = number;
             highest = std::max(highest, number);
+            if (rack_tile_has_colours(item))
+                highest_wheel = std::max(highest_wheel, number);
         }
     }
     tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open
+    tile_wheels_want(highest_wheel);
 }
 
 namespace {
@@ -479,7 +482,11 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     if (number && !tile) {
-        const uint64_t numbered = tile_number_picture(place_of(key));
+        // A garment tile with colours to step shows the colour wheel too (Nico 2026-12-20 14:05).
+        const bool wheel = garment && rack_tile_has_colours(key);
+        uint64_t numbered = tile_number_picture(place_of(key), wheel);
+        if (!numbered && wheel)
+            numbered = tile_number_picture(place_of(key)); // its wheel picture is not made yet
         if (numbered) {
             picture = numbered;
             ++g_tiles_numbered;

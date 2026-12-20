@@ -356,6 +356,12 @@ uint32_t rack_tile_of(uint32_t kit)
     return t == g_tile_of_colour.end() ? kit : t->second;
 }
 
+bool rack_tile_has_colours(uint32_t kit)
+{
+    const auto c = g_cut_colours.find(rack_tile_of(kit));
+    return c != g_cut_colours.end() && c->second.size() > 1;
+}
+
 bool is_look_tab(uint32_t node) { return is_tab_key(node) && (node & 0xF) != kOwnLook; }
 
 const char* rack_tab_title(uint32_t label)

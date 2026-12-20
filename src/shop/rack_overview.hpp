@@ -74,6 +74,8 @@ const char* rack_tab_title(uint32_t label);
 // The tile item a colour of a cut is stepped in (the item itself when it is no such colour). Any thread: the table is
 // written once, when the racks are prepared at the first menu, before a rack tile is drawn.
 uint32_t rack_tile_of(uint32_t kit);
+// A rack tile (or one of its colours) whose cut has more than one colour to step. Any thread, as rack_tile_of.
+bool rack_tile_has_colours(uint32_t kit);
 // A look tab of a rack (not its first tab "All"): its garments stand in "All" too. Any thread.
 bool is_look_tab(uint32_t node);
 

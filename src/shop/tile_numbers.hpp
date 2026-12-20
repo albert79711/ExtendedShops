@@ -31,13 +31,16 @@ void tile_numbers_configure(bool on, const std::wstring& logo_file, const std::w
 // Any thread, cheap: a key of the numbered logos (none of the game's keys starts like it).
 inline bool is_tile_number_key(uint64_t key) { return (key >> 32) == 0xE57D5B00u; }
 
-// Any thread: a list holds `count` items, so numbers up to it are wanted.
+// Any thread: a list holds `count` items, so numbers up to it are wanted; the same for the numbers with the colour
+// wheel (a rack tile whose colours are stepped with Page Up / Down).
 void tile_numbers_want(uint32_t count);
+void tile_wheels_want(uint32_t count);
 // Script thread, every tick: makes a few missing pictures while `may_make` (no shop menu, no loading screen).
 void tile_numbers_tick(bool may_make);
 
-// Menu thread (a tile is bound): the key of the logo numbered `place` once it is in the texture store, else 0.
-uint64_t tile_number_picture(uint32_t place);
+// Menu thread (a tile is bound): the key of the logo numbered `place` (with the colour wheel when `wheel`) once it is
+// in the texture store, else 0.
+uint64_t tile_number_picture(uint32_t place, bool wheel = false);
 
 // The hooks' answers for a numbered logo's key; false / null for a key not in the store.
 bool tile_number_loaded(uint64_t key);
