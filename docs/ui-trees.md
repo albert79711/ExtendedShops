@@ -93,3 +93,11 @@ game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all p
 way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels) sets that fixed
 width with part `8` (0 = 712, three tiles: the row holds six in 1432), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
 and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into one column.
+
+## The tile counter (test)
+
+Each shop tile (`shops/controls/tile_store_square`) has a counter in its bottom right corner, `PRE_AmmoCounter >
+TXT_Counter`, whose text and visibility are bound to the tile model's `Quantity`. `tile_numbers` writes the tile's
+place there; in rounds 29 and 31 the values were written and bound but no number was seen. With `developer=1`,
+`[Developer] tile_counter_visible` (default 1) sets the counter's own `Visible` leaf to yes before the game reads
+the tile's layout, and `logs\ui.log` gets `dev: tile counter found, Visible leaf ...` with what the leaf held.
