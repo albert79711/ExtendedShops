@@ -254,13 +254,15 @@ void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 namespace {
 int g_rehop = 0;
 uint64_t g_rehop_at = 0;
+uint64_t g_rehop_gap = 400;
 } // namespace
-bool menu_rehop(bool menu_known_open)
+bool menu_rehop(bool menu_known_open, uint64_t gap_ms)
 {
     if (g_rehop || g_hop.stage || !(menu_known_open || shop_menu_open()))
         return false;
     g_rehop = 1;
     g_rehop_at = GetTickCount64();
+    g_rehop_gap = gap_ms;
     g_sent_key.send(VK_RIGHT);
     return true;
 }
@@ -270,11 +272,11 @@ bool menu_hop_running() { return g_rehop != 0 || g_hop.stage != 0; }
 void hair_variants_tick(const vise::Host&)
 {
     g_sent_key.release_tick();
-    if (g_rehop == 1 && GetTickCount64() - g_rehop_at >= 400) {
+    if (g_rehop == 1 && GetTickCount64() - g_rehop_at >= g_rehop_gap) {
         g_rehop = 2;
         g_rehop_at = GetTickCount64();
         g_sent_key.send(VK_LEFT);
-    } else if (g_rehop == 2 && GetTickCount64() - g_rehop_at >= 400) {
+    } else if (g_rehop == 2 && GetTickCount64() - g_rehop_at >= g_rehop_gap) {
         g_rehop = 0;
     }
     if (!g_on || g_native)

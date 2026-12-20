@@ -38,6 +38,7 @@ constexpr const char* kBusyKey = "rack colours";
 // After a hop the focus key holds the tile again a moment later; a key read during the hop names the neighbour
 // (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
 constexpr uint64_t kAfterHopMs = 150;
+constexpr uint64_t kHopGapMs = 120; // between the hop's two keys
 // A colour whose kit is not in the game's kit store yet is previewed as the store's own garment: its holder's outfit
 // is asked for and the step waits for it this long at most.
 constexpr uint64_t kKitWaitMs = 4000;
@@ -121,7 +122,7 @@ void write_step(const Step& s, const std::vector<uintptr_t>& bases, const char* 
                   s.next, s.shown, written, bases.size(), how);
     log_text_line(LogArea::Shop, line);
     if (written)
-        menu_rehop(true); // the store shows the focused tile anew
+        menu_rehop(true, kHopGapMs); // the store shows the focused tile anew
 }
 
 // --- the walk over the script's memory ---

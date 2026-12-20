@@ -60,7 +60,9 @@ bool hair_variant_page_keys();   // the variants step with Page Up / Down, not u
 void hair_variant_pad(int step); // +1 up (next), -1 down (previous)
 // Right + left in the shop menu, the shop previews the tile again. `menu_known_open`: the caller knows the menu is
 // open although nothing was previewed for a while (a hot reload, 1.0.48). False when another hop still runs.
-bool menu_rehop(bool menu_known_open = false);
+// `gap_ms`: between the two keys and after the second (a rack shows a written colour at once: 1.2.2-dev.4062 felt
+// slow with 400).
+bool menu_rehop(bool menu_known_open = false, uint64_t gap_ms = 400);
 // A hop (menu_rehop or a variant step) is under way: the focus stands on a neighbour tile for a moment.
 bool menu_hop_running();
 

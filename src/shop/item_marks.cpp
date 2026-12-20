@@ -14,6 +14,7 @@
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/mod_picture.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/tile_numbers.hpp"
 #include "shop/virtual_items.hpp"
 
@@ -386,7 +387,7 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
     for (uint32_t i = 0; i < count; ++i, at += stride) {
         uint32_t item;
         std::memcpy(&item, at, 4);
-        if (is_virtual_item(item)) {
+        if (is_virtual_item(item) || is_npc_garment(item)) {
             g_places[item] = i + 1;
             highest = i + 1;
         }
@@ -412,7 +413,9 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&key, model, 4);
     std::memcpy(&second, model + 4, 4);
     std::memcpy(&current, model + kPictureAfterKey, 8);
-    if (!is_virtual_item(key))
+    // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
+    const bool garment = is_npc_garment(key);
+    if (!is_virtual_item(key) && !garment)
         return 0;
     const bool tile = is_reset_item(key);
     if (!tile) {
@@ -420,7 +423,7 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
         if (g_tile_styles.emplace(key, true).second)
             g_new_tile_styles.push_back(key);
     }
-    if (!tile)
+    if (!tile && !garment)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
@@ -449,7 +452,7 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
         ++g_tiles_logo_set;
     // A remove tile stands in for a game item and can come with that item's picture: it gets the logo anyway
     // (it showed the logo only now and then).
-    if (second != 0 || (current != 0 && current != picture && !tile) || model[kSwitchAfterKey] > 1)
+    if (second != 0 || (current != 0 && current != picture && !tile && !garment) || model[kSwitchAfterKey] > 1)
         return tile ? 3 : 0;
     const bool replaced = current != 0 && current != picture;
     std::memcpy(model + kPictureAfterKey, &picture, 8);

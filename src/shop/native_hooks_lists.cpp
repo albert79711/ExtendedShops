@@ -541,6 +541,7 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         span->entries = mine->empty() ? nullptr : reinterpret_cast<const SetEntry*>(mine->data());
         span->count = static_cast<uint32_t>(mine->size());
         span->stride = sizeof(SetEntry);
+        note_tile_places(span->entries, span->count, sizeof(SetEntry)); // the garments' numbers on their tiles
         return;
     }
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
