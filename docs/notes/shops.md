@@ -109,3 +109,21 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   the UI with `_EVENTS_UI_NOTIFY_FIELD_CHANGED` on its own address).
 - After a remove the item-changed callback (reason `518E5C1C`) sets the prompt off by itself; a purchase (reasons
   `C2BB4AFA`, `05A6C39D`) sets it on.
+
+## Clothing store racks (2026-12-20, 1.2.2-dev.4049)
+
+- The female store tree (`9D28EA9C`) is one root `44C6B5A1` with 254 racks as its children: the racks are the tabs of
+  a row whose header the rack menu does not show. A rack opens straight at its node, and the menu asks
+  `GET_ITEM_SET_ENTRIES` for that node.
+- The tree has no variant group nodes (kind `2587FED1`). Group nodes the mod put below a rack were not drawn: the rack
+  showed only its own items. Up / down move between the rack's rows of tiles; Page Up / Down do nothing there.
+- The game has one rack with tabs: `E03EC1CD`, kind `89BA4F9A` (a category), no items, two children of kind
+  `70734FA0` with the items (36 and 29).
+- Tabs below every rack (1.2.2-dev.4049: ~5 per rack, 249 racks) stopped the game when a store was entered: the store
+  script makes an array with one 64-byte entry per node (1342 entries, 85,928 bytes) and its allocator gave up
+  (breakpoint at the game image +0x690555, called from +0x51A437C). About 254 entries are fine; where the limit lies
+  is not known.
+- Research probe `rack_probe.request` (developer=1, `src/dev/rack_probe.cpp`): each file cycles how the racks' NPC
+  garments are answered (0 as always, 1 every second one left out, 2 the first two swapped), and every
+  `GET_ITEM_SET_ENTRIES` call of a clothing store is logged once a second per node (`dev: rack asked: ...`). It tells
+  whether a rack reads its list again while the store is open or at a reopen, and whether a tile takes another item.
