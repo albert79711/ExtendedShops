@@ -3,7 +3,7 @@
 //
 // The racks' wear prompt is one UI object of the store script (shared.cs func_75DB3A): its text field holds a
 // _CREATE_LOCALIZED_TEXT result, the byte 8 before it is 1 while the prompt shows and the byte after that the
-// opposite, and 0x20 before the text sits the hash B21FB560 (round 4130, docs/notes/shops.md). The store sets it at
+// opposite, and 20 bytes before the text sits the hash B21FB560 (round 4130, docs/notes/shops.md). The store sets it at
 // every tile it focuses: shown on a tile with wear styles, hidden on the others. On a hidden one whose tile has
 // colours the mod puts its colour line there and tells the UI; a tile with wear styles keeps the game's prompt (the
 // line under the tile's name says the colour there).
