@@ -28,7 +28,7 @@ constexpr uint32_t kMostRacks = 0x10000;
 constexpr size_t kMostAddedTabs = 400;
 constexpr const char* kLookTitles[kGarmentLookCount] = {"Casual", "Sport",  "Swim", "Going Out",
                                                         "Work",   "Street", "Story"};
-constexpr const char* kOwnTabTitle = "Store";
+constexpr const char* kOwnTabTitle = "All";
 
 std::atomic<bool> g_cuts_together{true};
 std::atomic<bool> g_colours_in_tile{true};
@@ -61,7 +61,7 @@ TabItem item_like(const TabItem& model, uint32_t kit)
 struct Rack {
     uint32_t key = 0;
     uint32_t number = 0;        // its place among the type's racks by key: its tab keys
-    std::vector<TabItem> items; // the store's own (also when an earlier load moved them into the Store tab)
+    std::vector<TabItem> items; // the store's own (also when an earlier load moved them into the first tab)
     std::vector<uint32_t> by_look[kGarmentLookCount];
     size_t garments = 0;
 };
@@ -101,7 +101,7 @@ void keep_one_per_cut(std::vector<uint32_t>& kits)
     kits = std::move(tiles);
 }
 
-// The racks of a store type: nodes with items that are not the mod's, and the Store tabs an earlier load made (their
+// The racks of a store type: nodes with items that are not the mod's, and the first tabs an earlier load made (their
 // rack is the node above).
 std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
 {
@@ -170,16 +170,20 @@ void answer_in_one_list(uint32_t type, const Rack& rack)
             answer.push_back(item_like(rack.items.front(), kit));
 }
 
-// The Store tab takes the rack's items (as the game's own rack with tabs, E03EC1CD: a category of kind 89BA4F9A
+// The first tab ("All") takes the rack's items (as the game's own rack with tabs, E03EC1CD: a category of kind 89BA4F9A
 // without items, its tabs of kind 70734FA0 hold them); a tab per look holds its garments. Empty tabs are never made.
 std::vector<NewNode> tabs_of(uint32_t type, const Rack& rack)
 {
     std::vector<NewNode> nodes;
     g_answers[answer_key(type, rack.key)] = {};
-    // The Store tab holds the store's own items only (1.2.2-dev.4062: unanswered, the game's path put every garment
-    // of the rack's kinds into it, 2,310 tiles).
+    // The first tab holds everything: the store's own items, then every cut (1.2.2-dev.4066: with the store's items
+    // alone the tab was not shown; unanswered, 4062, it listed every colour of the rack's kinds).
     const uint32_t own_key = kTabKeyBase | rack.number << 4 | kOwnLook;
-    g_answers[answer_key(type, own_key)] = rack.items;
+    std::vector<TabItem>& all = g_answers[answer_key(type, own_key)];
+    all = rack.items;
+    for (const std::vector<uint32_t>& kits : rack.by_look)
+        for (uint32_t kit : kits)
+            all.push_back(item_like(rack.items.front(), kit));
     nodes.push_back({own_key, kTabNodeKind, true, {}});
     for (uint32_t look = 0; look < kGarmentLookCount; ++look) {
         if (rack.by_look[look].empty())

@@ -54,7 +54,8 @@ constexpr Switch kSwitches[] = {
      "1: one tile per cut of the NPC clothing on a rack; Page Up / Page Down step through its colours and prints.\n"
      ";    0: every colour is a tile of its own (see clothing_sort_by_cut)."},
     {L"clothing_look_tabs", nullptr, &RuleSettings::clothing_look_tabs,
-     "1: the racks with the most NPC clothing get tabs: Store (the store's own), then Casual, Sport, Swim, Going Out,\n"
+     "1: the racks with the most NPC clothing get tabs: All (the store's own pieces, then every cut), then Casual, "
+     "Sport, Swim, Going Out,\n"
      ";    Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart."},
     {L"all_styles_everywhere", nullptr, &RuleSettings::all_styles_everywhere,
      "0: like in the game itself, every shop has its own range: a fixed part of the styles the mod adds, the\n"

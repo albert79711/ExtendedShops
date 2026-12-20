@@ -8,6 +8,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
+#include "game/script_heap.hpp"
 #include "game/log.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
@@ -93,6 +94,7 @@ struct Search {
     uintptr_t at = 0, region_base = 0, region_end = 0;
     uint64_t started = 0, scanned = 0;
     std::vector<uintptr_t> found;
+    bool in_script_memory = false; // the first part: the game's script memory
 };
 Search g_search;
 
@@ -186,7 +188,8 @@ void check_hit(uintptr_t p)
     if (std::find(s.found.begin(), s.found.end(), p) != s.found.end())
         return;
     s.found.push_back(p);
-    remember_region(s.region_base);
+    if (!s.in_script_memory) // the script memory is walked first anyway; its whole region can be a GB
+        remember_region(s.region_base);
 }
 
 // Copies a chunk through ReadProcessMemory (fails, never faults, when the script freed the region since it was
@@ -267,6 +270,13 @@ void search_tick()
     // budget spent before the first chunk never moved on, 1.2.2-dev.4064).
     bool scanned_one = false;
     while (!scanned_one || now_microseconds() < until) {
+        if (s.at >= s.region_end && s.in_script_memory) {
+            s.in_script_memory = false;
+            if (!s.found.empty()) {
+                finish_search();
+                return;
+            }
+        }
         if (s.at >= s.region_end && (s.found.size() >= kMostCopies || !enter_region())) {
             finish_search();
             return;
@@ -288,6 +298,15 @@ void start_search(const Step& step)
     s.active = true;
     s.step = step;
     s.known = g_copies.regions;
+    // Every script array lives in the game's script memory: walked first, alone when the copies are there
+    // (1.2.2-dev.4066: the whole address space took 19.5 s at 2 ms a tick).
+    static const uintptr_t image = find_game_image();
+    ScriptHeap heap;
+    if (read_script_heap(image, heap)) {
+        s.at = s.region_base = heap.begin;
+        s.region_end = heap.end;
+        s.in_script_memory = true;
+    }
     s.started = GetTickCount64();
     g_search = std::move(s);
     if (step.write)

@@ -11,7 +11,7 @@
 // opens and draws no variant groups (1.2.2-dev.4049 / 4051). With ini clothing_colours_in_tile a cut is one tile
 // and Page Up / Down write its other colours into the store script's copy of the tile (rack_colours.hpp); else a
 // cut's colours stand side by side (ini clothing_sort_by_cut). With ini clothing_look_tabs the racks with the most garments become a category with tabs,
-// as the game's own rack E03EC1CD: the store's own items first ("Store"), then one tab per look of the NPCs that wear
+// as the game's own rack E03EC1CD: "All" (the store's own items, then every cut), then one tab per look of the NPCs that wear
 // the garments (Casual, Sport, Swim, Going Out, Work, Street, Story). The store script makes an array entry per tab
 // node when a store is entered and stopped the game with tabs on all 249 racks, so the tabs have a budget.
 //

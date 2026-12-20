@@ -11,6 +11,8 @@
 #include "fit/grill_colours.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/script_heap.hpp"
+#include "ui/notify.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
 #include "shop/list_coverage.hpp"
@@ -529,6 +531,53 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 
 namespace {
 
+// The store script copies a rack's list into arrays of its own (2 to 8 were found, 1.2.2-dev.4055/4062) from the
+// game's script memory, and the game stops when that memory has no free page (int3 in its allocator, look tabs of
+// 4049/4054). A list is handed out only as long as those copies fit with room to spare: in the rare case the memory
+// is that full, the rack shows its first tiles and says so, instead of stopping the game.
+constexpr size_t kScriptCopiesOfAList = 8;
+constexpr size_t kScriptPagesToSpare = 8;    // 512 KB for everything else the scripts make meanwhile
+constexpr size_t kSmallScriptArray = 0xF800; // up to this an array comes from shared 1 KB pieces of a page
+
+uint32_t fitting_rack_count(uint32_t node, uint32_t count)
+{
+    ScriptHeap heap;
+    if (!read_script_heap(g_game_base, heap))
+        return count; // another game build: no guard, as before
+    const auto pages_for = [](size_t entries) {
+        const size_t bytes = entries * sizeof(SetEntry) + 0x40;
+        return bytes <= kSmallScriptArray ? size_t{1} : (bytes + kScriptHeapPage - 1) / kScriptHeapPage;
+    };
+    const auto fits = [&](size_t entries) {
+        const size_t one = pages_for(entries);
+        return one <= heap.largest_free_run && one * kScriptCopiesOfAList + kScriptPagesToSpare <= heap.free_pages;
+    };
+    static ULONGLONG told = 0;
+    const bool tell = GetTickCount64() - told >= 1000;
+    if (fits(count)) {
+        if (tell && g_log) {
+            told = GetTickCount64();
+            char line[160];
+            std::snprintf(line, sizeof line,
+                          "clothing rack %08X: %u tiles; script memory %zu of %zu pages free (largest run %zu)", node,
+                          count, heap.free_pages, heap.pages, heap.largest_free_run);
+            g_log(line);
+        }
+        return count;
+    }
+    uint32_t fitting = count;
+    while (fitting > 0 && !fits(fitting))
+        fitting = fitting > 64 ? fitting - fitting / 8 : fitting - 1;
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "clothing rack %08X: the game's script memory is nearly full (%zu of %zu pages free), %u of %u tiles "
+                  "shown",
+                  node, heap.free_pages, heap.pages, fitting, count);
+    log_warn(LogArea::Shop, "SHOP-W10", line);
+    notify(Notice::Problem, "rack memory", "This rack shows fewer pieces: the game's script memory is nearly full.");
+    return fitting;
+}
+
 // A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
 // The store's stock list decides which of them this store sells. Made again when the game hands another list.
 void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
@@ -539,10 +588,10 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
     if (const std::vector<TabItem>* mine = rack_answer(type, node)) {
         static_assert(sizeof(TabItem) == sizeof(SetEntry), "a tree item is a set entry");
         span->entries = mine->empty() ? nullptr : reinterpret_cast<const SetEntry*>(mine->data());
-        span->count = static_cast<uint32_t>(mine->size());
+        span->count = fitting_rack_count(node, static_cast<uint32_t>(mine->size()));
         span->stride = sizeof(SetEntry);
         note_tile_places(span->entries, span->count, sizeof(SetEntry)); // the garments' numbers on their tiles
-        if (developer() && g_log) { // which of the mod's rack lists a store asks for, and when (Store tab research)
+        if (developer() && g_log) { // which of the mod's rack lists a store asks for, and when (research)
             static ULONGLONG told = 0;
             static uint32_t last_node = 0;
             if (node != last_node || GetTickCount64() - told >= 1000) {

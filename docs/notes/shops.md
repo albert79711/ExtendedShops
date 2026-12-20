@@ -150,3 +150,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   tick (GetTickCount64 too coarse for a 3 ms budget).
 - Look tabs (dev.4054, budget 400 tab nodes): opening the crop top rack stopped the game in the script allocator
   (+0x690555 from +0x51A437C, A6A8h bytes asked; 4049: 14FA8h) - the store script's memory runs out with long lists.
+
+## The game's script memory (2026-12-20, 1.2.2-dev.4066)
+- One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new
+  objects, then 176 pages of 64 KB (0x5B53D90). Globals: 0xABCE178 start, 0xABCE180 page count, 0xABCE188 bytes
+  handed out, 0xABCE198 offset of the pages, 0xABCE1B8 page table (one byte a page, 0 = free). Normal use ~5.6 MB.
+- Allocator 0x68F130: up to 0x2000 bytes from size classes on 16 KB pieces of pages (0x1C34E0), larger through
+  0x3E20C70 (below 0xF801 from 1 KB pieces of a page, above from free pages in a row, 0x209E230). With no free page
+  after a cleanup (0x3E20780) it stops the game: int3 at 0x690555 (the look tabs' crashes, 0x14FA8 and 0xA6A8 bytes).
+- 0x3E20F10 keeps references to new objects only for 16 MB from [0xABCE1E8]: a bigger block is unsafe.
+- `game/script_heap` reads the table (never writes it): rack lists are handed out only while the store script's copies
+  fit (SHOP-W10 otherwise), and the rack colour search walks this block first.
