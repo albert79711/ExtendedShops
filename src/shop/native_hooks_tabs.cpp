@@ -8,6 +8,7 @@
 // entry) and the answers for them.
 #include "shop/native_hooks_internal.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/rack_overview.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -559,6 +560,10 @@ void prepare_shop_trees()
     times.run("NPC nails tab", add_npc_nails_tab); // before the entry that stands behind it
     times.run("remove entry", add_reset_entry);
     times.run("logo", load_logo_now);
+    times.run("clothing racks", [] {
+        if (prepare_racks(g_game_base, g_log) && g_log && developer())
+            g_log("dev: clothing store trees:\n" + describe_clothing_trees(g_game_base));
+    });
     if (g_log && times.total_ms() >= 5.0)
         g_log("dev: shop trees prepared at a menu's tabs in " + times.text());
 }
