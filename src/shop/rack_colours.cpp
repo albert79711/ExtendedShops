@@ -137,10 +137,14 @@ struct InPlace {
 };
 InPlace g_in_place;
 
-// How the look goes on the preview ped. Round 4125: the inventory apply showed the garment but stayed on the lead
-// after the menu closed; round 4126: the store's preview call made again after the load showed nothing. Developer
-// [Developer] rack_dress_way picks one to compare (read at every dress); the store's own order is the default.
-enum class DressWay { AfterLoad = 0, PlainAfterLoad = 1, LikeTheStore = 2, Inventory = 3 };
+// How the look goes on the preview. The ped the player sees at a rack is the store's own (made at every opening): the
+// store puts its tile look on it with _ADD_INVENTORY_ITEM_TO_PED and the lead only gets a hidden
+// _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED (round 4127: replaying that one, in any order, showed
+// nothing; the inventory apply on the lead showed only because the store then copied the lead, and stayed on her after
+// the menu closed, round 4125). So the default changes the store's own look of the tile (old colour out, new in) and
+// puts it on the store's ped again, as the mod does for a barber tile whose kit came late. Developer
+// [Developer] rack_dress_way picks another way to compare (read at every dress).
+enum class DressWay { AfterLoad = 0, PlainAfterLoad = 1, LikeTheStore = 2, Inventory = 3, StoreLook = 4 };
 int (*g_read_dress_way)() = nullptr;
 
 struct Dress {
@@ -152,7 +156,8 @@ struct Dress {
     EntityHandle ped;
     OutfitRequest request; // asked for once the game took the look (empty until then)
     uint64_t since = 0;
-    DressWay way = DressWay::LikeTheStore;
+    DressWay way = DressWay::StoreLook;
+    bool own_look = true; // the mod's own collection (let go afterwards), else the store's look of the tile
 };
 Dress g_dress;
 constexpr uint64_t kDressWaitMs = 3000;
@@ -216,7 +221,7 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load)
 DressWay dress_way()
 {
     const int way = g_read_dress_way ? g_read_dress_way() : -1;
-    return way >= 0 && way <= 3 ? static_cast<DressWay>(way) : DressWay::LikeTheStore;
+    return way >= 0 && way <= 4 ? static_cast<DressWay>(way) : DressWay::StoreLook;
 }
 
 // The store builds its look and calls the preview at once, then lets the look go (shared.cs func_75FA62).
@@ -237,6 +242,27 @@ bool dress_like_the_store(const Dress& d)
     return called;
 }
 
+// The store's look of the focused tile, on the store's ped: the old garment out, `d.kit` in (the store shows it again
+// whenever the player comes back to the tile, so it keeps the colour the copies name).
+bool change_store_look(Dress& d)
+{
+    EntityHandle shop;
+    const uint32_t coll = store_look_shown(&shop.lo, &shop.hi);
+    if (!coll || !shop.valid() || shop == d.ped)
+        return false; // no look of the store's own ped noted (it dressed only the lead)
+    const bool marked = mark_own_collection_calls(true);
+    if (d.was && d.was != d.kit)
+        remove_collection_item(coll, d.was);
+    const bool in = insert_kit(coll, d.kit);
+    mark_own_collection_calls(marked);
+    if (!in)
+        return false;
+    d.coll = coll;
+    d.ped = shop;
+    d.own_look = false;
+    return true;
+}
+
 bool start_dress(Dress d)
 {
     if (g_dress.active)
@@ -247,9 +273,15 @@ bool start_dress(Dress d)
     d.way = dress_way();
     if (d.way == DressWay::LikeTheStore)
         return dress_like_the_store(d);
-    d.coll = look_with(d.ped, d.was, d.kit, true);
-    if (!d.coll)
-        return false;
+    if (d.way == DressWay::StoreLook) {
+        if (!change_store_look(d))
+            return false;
+    } else {
+        d.own_look = true;
+        d.coll = look_with(d.ped, d.was, d.kit, true);
+        if (!d.coll)
+            return false;
+    }
     d.active = true;
     d.request = {};
     d.since = GetTickCount64();
@@ -267,6 +299,12 @@ void undo_step(const Dress& d)
             ++back;
         }
     relabel_fields(d.kit, d.was);
+    if (!d.own_look && d.coll) { // the store's look of the tile gets its colour back too
+        const bool marked = mark_own_collection_calls(true);
+        remove_collection_item(d.coll, d.kit);
+        insert_kit(d.coll, d.was);
+        mark_own_collection_calls(marked);
+    }
     g_in_place.shown = d.was;
     if (g_in_place.shown == g_in_place.bound)
         g_in_place = {};
@@ -278,7 +316,8 @@ void undo_step(const Dress& d)
 
 void drop_dress()
 {
-    release_outfit_collection(g_dress.coll);
+    if (g_dress.own_look)
+        release_outfit_collection(g_dress.coll);
     g_dress = {};
 }
 
@@ -296,10 +335,16 @@ void dress_tick()
         return;
     // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED stayed on Lucia after the menu closed (round 4125): developer only.
     uint64_t answer = 0;
-    const bool on = loaded && (d.way == DressWay::Inventory
-                                   ? apply_outfit_request(d.ped, d.request)
-                                   : put_rack_look_on(d.coll, d.kit, d.way == DressWay::PlainAfterLoad, &answer));
-    release_outfit_collection(d.coll);
+    bool on = false;
+    if (loaded && (d.way == DressWay::Inventory || d.way == DressWay::StoreLook)) {
+        const bool marked = mark_own_collection_calls(true);
+        on = apply_outfit_request(d.ped, d.request); // on the store's own ped (StoreLook): gone with it at the close
+        mark_own_collection_calls(marked);
+    } else if (loaded) {
+        on = put_rack_look_on(d.coll, d.kit, d.way == DressWay::PlainAfterLoad, &answer);
+    }
+    if (d.own_look)
+        release_outfit_collection(d.coll);
     char line[200];
     std::snprintf(line, sizeof line,
                   "rack colours: %08X put on the preview in place (way %d, answer %llu) after %llu ms%s", d.kit,

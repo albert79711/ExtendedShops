@@ -6,10 +6,14 @@ can be changed in the ini while the game runs.
 
 | Value | What the mod does |
 |---|---|
-| 2 (default) | the store's own order: the preview ped's look copied, old garment out, new kit in, the store's last `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` call made again with that look at once, the look let go |
+| 4 (default) | the store's own look of the tile (the one it put on its own preview ped with `_ADD_INVENTORY_ITEM_TO_PED`): old garment out, new kit in, its outfit request applied to the store's ped once loaded (that ped is gone when the menu closes) |
+| 2 | the store's own order: the preview ped's look copied, old garment out, new kit in, the store's last `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` call made again with that look at once, the look let go |
 | 0 | the same look handed to the game's collection load first, the call made once its outfit request has loaded |
 | 1 | as 0, with `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED` (no overrides) |
 | 3 | as 0, with `INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED` (shows the garment but it stays on the lead after the menu closes: comparison only) |
 
 Lines in `logs\shop.log`: `rack colours: X put on the preview the store's way, called (answer N)` for 2,
 `rack colours: X put on the preview in place (way W, answer N) after T ms` for the others.
+
+The ped the player sees at a rack is the store's own, made at every opening; the lead gets only a hidden
+`_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` (round 4127: ways 0, 1 and 2 changed nothing on screen).

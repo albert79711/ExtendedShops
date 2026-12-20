@@ -1108,7 +1108,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
     extshops::log_watch_game_traps(s.developer);
     // Developer: how a rack colour goes on the preview ped ([Developer] rack_dress_way, read at every dress)
     extshops::rack_colours_read_dress_way(
-        s.developer ? +[]() { return static_cast<int>(GetPrivateProfileIntW(L"Developer", L"rack_dress_way", 2, g_ini.c_str())); }
+        s.developer ? +[]() { return static_cast<int>(GetPrivateProfileIntW(L"Developer", L"rack_dress_way", 4, g_ini.c_str())); }
                     : nullptr);
     extshops::set_wrap_panel_guard( // part 2: the row becomes a wrap panel
         (tile_grid_test(s) & 2) != 0,

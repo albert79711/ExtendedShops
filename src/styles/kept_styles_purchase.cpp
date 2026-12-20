@@ -319,6 +319,14 @@ void note_waiting_tile(const TileWithoutKit& t, uint32_t focused)
 
 } // namespace
 
+uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi)
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    *ped_lo = g_shown_ped.lo;
+    *ped_hi = g_shown_ped.hi;
+    return g_shown_coll;
+}
+
 // The game puts a look on a ped: the look of the tile the menu shows now
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
