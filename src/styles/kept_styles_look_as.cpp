@@ -523,7 +523,7 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
              copies_fit_clothes_for_body(player, body_of(1), "the probe") ? "started" : "nothing to fit or busy");
     } else if (words[0] == "kit" && words.size() >= 3 && body_of(2)) {
         const uint32_t kit = static_cast<uint32_t>(std::strtoul(words[1].c_str(), nullptr, 16));
-        copies_set_lead_body(kit, body_of(2));
+        copies_set_lead_body(is_lucia_model(model) ? 1 : 2, kit, body_of(2));
         tell("body: looks listing kit %08X draw the %s copies from their next build", kit, words[2].c_str());
     } else if (words[0] == "empty" && words.size() >= 2) {
         copies_empty_part_lists(std::atoi(words[1].c_str()));
@@ -553,7 +553,8 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         copies_show_layers(layers);
         tell("body: %zu layers are hidden by no garment of a body copy look from its next build", layers.size());
     } else if (words[0] == "off") {
-        copies_set_lead_body(0, 0);
+        copies_set_lead_body(1, 0, 0);
+        copies_set_lead_body(2, 0, 0);
         tell("body: no look draws body copies");
     } else {
         tell("body: request not understood (fit fb1|mb1, kit <hex> fb1|mb1, off, wear|held <item hex> ...)");
