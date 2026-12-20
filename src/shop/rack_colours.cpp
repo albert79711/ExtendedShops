@@ -760,9 +760,13 @@ void rack_colours_field_notified(uint64_t field)
 
 bool rack_show_in_place(uint32_t kit)
 {
+    // The tile's colour step is being put on: it is the newer one (round 4132: the tile's own colour put on again
+    // dropped the step, the name changed but the garment stayed).
+    if (g_dress.active && g_dress.focus == kit)
+        return true;
     Dress d;
     d.focus = kit;
-    d.kit = kit;
+    d.kit = g_in_place.bound == kit ? g_in_place.shown : kit; // a colour shown in place stays
     d.was = last_rack_preview_kit();
     if (!start_dress(d))
         return false;

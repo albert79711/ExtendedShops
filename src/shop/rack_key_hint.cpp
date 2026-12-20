@@ -3,10 +3,13 @@
 
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "game/text.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/native_aliases.hpp"
 
 #include <atomic>
+#include <cstdarg>
+#include <string>
 #include <cstdio>
 #include <cstring>
 
@@ -58,12 +61,26 @@ void hide_own(uint64_t mark)
     g_label = 0;
 }
 
+[[gnu::format(gnu_printf, 1, 2)]] void say(const char* fmt, ...)
+{
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) >= 40)
+        return;
+    va_list args;
+    va_start(args, fmt);
+    const std::string line = format_line(fmt, args);
+    va_end(args);
+    log_debug(LogArea::Shop, line);
+}
+
 } // namespace
 
 void rack_key_hint_field_notified(uint64_t field)
 {
-    if (g_mark.load(std::memory_order_relaxed) != field && looks_like_prompt(field))
+    if (g_mark.load(std::memory_order_relaxed) != field && looks_like_prompt(field)) {
         g_mark.store(field, std::memory_order_relaxed);
+        say("dev: rack key hint: prompt object found, mark at %llX", static_cast<unsigned long long>(field));
+    }
 }
 
 void rack_key_hint_tick(bool menu_open, uint32_t kit)
@@ -78,6 +95,7 @@ void rack_key_hint_tick(bool menu_open, uint32_t kit)
     if (!mark)
         return;
     if (!looks_like_prompt(mark)) {
+        say("dev: rack key hint: mark at %llX is no prompt any more", static_cast<unsigned long long>(mark));
         g_mark.store(0, std::memory_order_relaxed); // not the prompt any more: leave it alone
         g_text = 0;
         return;
@@ -94,8 +112,10 @@ void rack_key_hint_tick(bool menu_open, uint32_t kit)
     if (!label || (shown && held == g_text && label == g_label))
         return;
     const uint64_t text = create_localized_text(label);
-    if (!text)
+    if (!text) {
+        say("dev: rack key hint: no text made for label %08X", label);
         return;
+    }
     std::memcpy(reinterpret_cast<void*>(mark + kMarkToText), &text, 8);
     notify_ui_field_changed(mark + kMarkToText);
     if (!shown)
