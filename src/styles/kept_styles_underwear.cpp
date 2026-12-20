@@ -9,6 +9,7 @@
 
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/npc_garments.hpp"
 
 namespace extshops {
 
@@ -113,6 +114,11 @@ void underwear_looks_load()
         for (char* t = std::strtok(line + used, " \r\n"); t; t = std::strtok(nullptr, " \r\n"))
             v.push_back(static_cast<uint32_t>(std::strtoul(t, nullptr, 16)));
         auto& l = g_uw_looks[m];
+        if ((!std::strcmp(what, "add") || !std::strcmp(what, "studio")) &&
+            std::any_of(v.begin(), v.end(), [](uint32_t k) { return is_npc_garment(k); })) {
+            repaired = true; // learned from a clothing rack's NPC garment before 1.2.2-dev.4131: not underwear
+            continue;
+        }
         const auto add_studio = [&l](const std::vector<uint32_t>& set) {
             if (!set.empty() && std::find(l.studio.begin(), l.studio.end(), set) == l.studio.end())
                 l.studio.push_back(set);
@@ -508,7 +514,9 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
                 vise::NativeCall c;
                 c.push_u32(k);
                 const int t = invoke_marked(host, "styles", kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
-                if (t > 0 && !npc_kit_has_model(k))
+                // An NPC garment on a clothing rack is what the player tries on, never underwear (round 4130:
+                // Tourist Shirt 8 and four more shirts were learned as underwear).
+                if (t > 0 && !npc_kit_has_model(k) && !is_npc_garment(k))
                     shop_clothes.push_back(k);
             }
             underwear_learn(seen[0], seen[1], g_player_model.load(), shop_clothes);

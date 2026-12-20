@@ -112,6 +112,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 
 ## Clothing store racks (2026-12-20, 1.2.2-dev.4049)
 
+- Wear prompt in the key bar ("SHOW TANK TOP (1/2)" on F, round 4130): text field = `_CREATE_LOCALIZED_TEXT` result
+  (labels `DE0AEB07` / `1F0A02D6`, other kind `A6082603` / `1C9F5A83`), byte -8 shown (1) and -7 its opposite, -0x20
+  holds `B21FB560`; the object moves at every rack opening. The store notifies -8, -7, -0x20 at every focused tile
+  (hidden on tiles without wear styles), plus -4 and the text when shown; F changes only -4 and the text. Seen on NPC
+  garments too (Tourist Shirts, Lucia's Denim Jacket 1, Robe, Jason's T-shirts), only "Show/Hide Tank Top" and
+  "Show/Hide Shirt". A kit can be in the store without its models (outfit "models NOT loaded"): the store's preview
+  then shows no garment at all.
+
 - The female store tree (`9D28EA9C`) is one root `44C6B5A1` with 254 racks as its children: the racks are the tabs of
   a row whose header the rack menu does not show. A rack opens straight at its node, and the menu asks
   `GET_ITEM_SET_ENTRIES` for that node.

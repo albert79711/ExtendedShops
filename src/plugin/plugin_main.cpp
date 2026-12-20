@@ -19,7 +19,6 @@
 #include "fit/face_sets.hpp"
 #include "dev/item_kit_probe.hpp"
 #include "dev/shop_menu_probe.hpp"
-#include "dev/wear_prompt_probe.hpp"
 #include "dev/shop_open_probe.hpp"
 #include "dev/shop_trigger_probe.hpp"
 #include "dev/sound_probe.hpp"
@@ -751,7 +750,6 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
     extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
     extshops::item_marks_research(s.developer, &log_shop);
-    extshops::wear_prompt_probe_on(s.developer);
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");

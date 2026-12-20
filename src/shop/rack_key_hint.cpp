@@ -1,0 +1,112 @@
+// ExtendedShops - the colour step of a rack tile in the key bar (see the header).
+#include "shop/rack_key_hint.hpp"
+
+#include "game/game_image.hpp"
+#include "game/log.hpp"
+#include "shop/item_texts.hpp"
+#include "shop/native_aliases.hpp"
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+
+namespace extshops {
+
+namespace {
+
+constexpr uint32_t kPromptMark = 0xB21FB560u; // 0x20 before the text field
+constexpr uint64_t kMarkToText = 0x20;
+constexpr uint64_t kShownByte = 0x18, kHiddenByte = 0x19; // from the mark: 1/0 shown, 0/1 hidden
+
+std::atomic<uint64_t> g_mark{0}; // the prompt object's mark field, 0: not seen in this menu
+uint64_t g_text = 0;             // the text the mod put in, while it is there
+uint32_t g_label = 0;
+
+uint64_t u64_at(uint64_t at)
+{
+    uint64_t v = 0;
+    std::memcpy(&v, reinterpret_cast<const void*>(at), 8);
+    return v;
+}
+
+bool looks_like_prompt(uint64_t mark)
+{
+    if ((mark & 7) || mark < 0x10000 || !readable(reinterpret_cast<const void*>(mark), kMarkToText + 8))
+        return false;
+    uint32_t hash = 0;
+    std::memcpy(&hash, reinterpret_cast<const void*>(mark), 4);
+    const auto* bytes = reinterpret_cast<const uint8_t*>(mark);
+    return hash == kPromptMark && bytes[kShownByte] <= 1 && bytes[kHiddenByte] <= 1 &&
+           bytes[kShownByte] != bytes[kHiddenByte];
+}
+
+void set_shown(uint64_t mark, bool shown)
+{
+    auto* bytes = reinterpret_cast<uint8_t*>(mark);
+    bytes[kShownByte] = shown ? 1 : 0;
+    bytes[kHiddenByte] = shown ? 0 : 1;
+    notify_ui_field_changed(mark + kHiddenByte);
+    notify_ui_field_changed(mark + kShownByte);
+}
+
+void hide_own(uint64_t mark)
+{
+    if (g_text && u64_at(mark + kMarkToText) == g_text && reinterpret_cast<const uint8_t*>(mark)[kShownByte])
+        set_shown(mark, false);
+    g_text = 0;
+    g_label = 0;
+}
+
+} // namespace
+
+void rack_key_hint_field_notified(uint64_t field)
+{
+    if (g_mark.load(std::memory_order_relaxed) != field && looks_like_prompt(field))
+        g_mark.store(field, std::memory_order_relaxed);
+}
+
+void rack_key_hint_tick(bool menu_open, uint32_t kit)
+{
+    const uint64_t mark = g_mark.load(std::memory_order_relaxed);
+    if (!menu_open) {
+        g_mark.store(0, std::memory_order_relaxed); // the menu's memory goes with it
+        g_text = 0;
+        g_label = 0;
+        return;
+    }
+    if (!mark)
+        return;
+    if (!looks_like_prompt(mark)) {
+        g_mark.store(0, std::memory_order_relaxed); // not the prompt any more: leave it alone
+        g_text = 0;
+        return;
+    }
+    const uint64_t held = u64_at(mark + kMarkToText);
+    const bool shown = reinterpret_cast<const uint8_t*>(mark)[kShownByte] != 0;
+    if (!kit) {
+        hide_own(mark);
+        return;
+    }
+    if (shown && held != g_text)
+        return; // the game's own wear prompt for this tile
+    const uint32_t label = colour_line_label(kit);
+    if (!label || (shown && held == g_text && label == g_label))
+        return;
+    const uint64_t text = create_localized_text(label);
+    if (!text)
+        return;
+    std::memcpy(reinterpret_cast<void*>(mark + kMarkToText), &text, 8);
+    notify_ui_field_changed(mark + kMarkToText);
+    if (!shown)
+        set_shown(mark, true);
+    g_text = text;
+    g_label = label;
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 20) {
+        char line[120];
+        std::snprintf(line, sizeof line, "rack key hint: colour line of %08X shown in the key bar", kit);
+        log_info(LogArea::Shop, line);
+    }
+}
+
+} // namespace extshops

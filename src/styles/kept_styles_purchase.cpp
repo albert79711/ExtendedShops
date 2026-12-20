@@ -10,6 +10,7 @@
 
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
+#include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
 #include "shop/npc_garments.hpp"
@@ -352,6 +353,9 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         return;
     }
     static bool waits = false; // the focused garment's kit was not there when the tile was looked at
+    // Its kit record was there but not its models: the store's preview drew no garment at all (round 4130, rack opened
+    // a second time: Tourist Shirt 8 "kit in the store", outfit "models NOT loaded", the store ped without a top).
+    static bool undrawn = false;
     const uint32_t focused = focused_tile(host, player);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
     if (focused && focused != last) {
@@ -373,6 +377,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         focused_since = GetTickCount64();
     if (focused != last) {
         waits = !there;
+        undrawn = there && !copies_kit_models_loaded(focused);
         if (g_options.developer)
             log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
                 static_cast<unsigned long long>(garment_holder_model(focused)),
@@ -385,7 +390,12 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         const bool held = take_held_garment_preview(focused);
         // Only once the player stays on the tile: the next tile previews itself anyway.
         const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs;
-        const bool shown = held && stays && rack_show_in_place(focused);
+        const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
+        if (undrawn && shown)
+            log("rack tile %08X: its kit was in the store without its models, it is put on the preview in place",
+                focused);
+        if (shown)
+            undrawn = false;
         if (held && !shown) // too early, or another garment is being put on: the next tick
             hold_garment_preview_again(focused);
         static uint32_t told_later = 0; // retried every tick: told once

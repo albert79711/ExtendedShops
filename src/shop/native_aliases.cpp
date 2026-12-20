@@ -10,7 +10,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
-#include "dev/wear_prompt_probe.hpp"
+#include "shop/rack_key_hint.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
@@ -983,7 +983,7 @@ bool is_own_code(const void* address)
         if (c->arg_count >= 1 && c->args) {
             remove_prompt_on_field_notified(c->args[0]);
             rack_colours_field_notified(c->args[0]);
-            wear_prompt_probe_field_notified(c->args[0]);
+            rack_key_hint_field_notified(c->args[0]);
         }
         g_orig[I](c);
         return;
@@ -992,7 +992,6 @@ bool is_own_code(const void* address)
         g_orig[I](c);
         if (c->arg_count >= 2 && c->args && c->result) {
             remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
-            wear_prompt_probe_text_made(low(c->args[1]), c->result[0]);
         }
         return;
     }
@@ -1570,6 +1569,17 @@ bool notify_ui_field_changed(uint64_t field)
     const GameCallMark mark("shop", "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED");
     g_orig[g_notify_field](&c);
     return true;
+}
+
+uint64_t create_localized_text(uint32_t label)
+{
+    if (g_create_text == SIZE_MAX || !g_orig[g_create_text])
+        return 0;
+    uint64_t a[2] = {0, label}, res[4] = {};
+    NativeCallContext c{a, res, 2, 0};
+    const GameCallMark mark("shop", "HUD::_CREATE_LOCALIZED_TEXT");
+    g_orig[g_create_text](&c);
+    return res[0];
 }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
