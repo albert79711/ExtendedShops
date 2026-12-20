@@ -169,6 +169,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_off;
 // one worn again (an older save, or the player put it on in a shop) wears it. Buying one again takes it and its slot
 // off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+std::map<uint32_t, uint32_t> g_worn_garment;
 
 // ped model -> the kits of the game's own hairstyle the character wore last (seen on the ped outside the shops), so
 // a remove tile can give the character its own hair back. Guarded by g_mutex.
@@ -335,6 +336,14 @@ void save_locked()
             std::snprintf(line, sizeof line, "other %08X %08X\n", model, k);
             text += line;
         }
+    if (!g_worn_garment.empty())
+        text += "; \"garment\": the NPC garment the lead wears since buying it (put on again after a load; the game "
+                "drops its "
+                "mark while its kit is not there yet).\n";
+    for (const auto& [model, kit] : g_worn_garment) {
+        std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
+        text += line;
+    }
     const std::wstring tmp = g_file + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
@@ -374,6 +383,7 @@ void load_locked()
     g_character_look.clear();
     g_own_face.clear();
     g_other_mod_slots.clear();
+    g_worn_garment.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
@@ -403,6 +413,10 @@ void load_locked()
             auto& kits = g_own_face[model];
             if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
+            continue;
+        }
+        if (std::sscanf(line, "garment %x %x", &model, &kit) == 2 && model && kit) {
+            g_worn_garment[model] = kit;
             continue;
         }
         if (std::sscanf(line, "other %x %x", &model, &kit) == 2 && model && kit) {

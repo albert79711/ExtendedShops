@@ -116,6 +116,10 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
 extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+// Per lead: the NPC garment it wears since buying it (KeptStyles.txt "garment"). The game drops the worn mark of an NPC
+// garment at a load while its kit is not in the kit store yet (round 4141): the mod puts it on again after the load.
+// g_mutex held.
+extern std::map<uint32_t, uint32_t> g_worn_garment;
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
