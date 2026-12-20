@@ -674,11 +674,21 @@ bool g_worn_garments_asked = false;
 
 std::vector<uint32_t> worn_garments_of_save(uint32_t model)
 {
+    // The inventory's own item objects, one lookup per garment of the table (no game call): the save reader does not
+    // look every garment up through the hooked lookups.
     std::vector<uint32_t> worn;
     const uint32_t inv = inventory_of_model(model);
-    for (uint32_t kit : take_garments_read())
-        if (inv && inventory_item_count(inv, kit) > 0 && inventory_item_worn(inv, kit))
-            worn.push_back(kit);
+    if (!inv || !inventory_calls_ready())
+        return worn;
+    int owned_lines = 0;
+    for (const GarmentPair& p : garment_pairs()) {
+        const int equipped = inventory_item_equipped(inv, p.key);
+        if (equipped == 1)
+            worn.push_back(p.key);
+        // research: whether the save keeps the worn mark of an NPC garment at all ("Owned" while worn, 12-20)
+        if (equipped >= 0 && g_options.developer && owned_lines++ < 20)
+            log("dev: after the load the inventory holds NPC garment %08X, equipped bit %d", p.key, equipped);
+    }
     return worn;
 }
 
@@ -690,9 +700,8 @@ bool wait_for_worn_garments(uint32_t model)
         g_worn_garments = worn_garments_of_save(model);
         for (uint32_t kit : g_worn_garments)
             npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
-        if (!g_worn_garments.empty())
-            log("after the load: %zu NPC garments the inventory wears, their outfits asked for",
-                g_worn_garments.size());
+        for (uint32_t kit : g_worn_garments)
+            log("after the load: the inventory wears NPC garment %08X, its outfit is asked for", kit);
     }
     const bool all_in =
         std::all_of(g_worn_garments.begin(), g_worn_garments.end(), [](uint32_t kit) { return kit_in_store_now(kit); });

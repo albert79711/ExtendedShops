@@ -547,10 +547,6 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
             log_once("definition lookup of NPC style (after extending)", key,
                      reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
     }
-    // A garment of the save being read: a worn one is put on again by the dressing after the load (the game dressed
-    // the lead before its holder's outfit, and so its kit, was there).
-    if (entry && is_npc_garment(key))
-        note_garment_read(key);
     // Who looks NPC garments up (a save being read, the racks, the wardrobe): the holder of a worn garment must be
     // loaded after a save is read, and the reader is to be told from the racks.
     if (developer() && is_npc_garment(key))
