@@ -1014,6 +1014,12 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             // and made the shop stutter while it built a tab's looks (Vodka 2026-12-17 09:04:57, 1250 a second).
             if (!replaced && !style_kit && in_look != filled.kept_in.end())
                 continue;
+            // A garment the look holds is left as the game put it in: taken out (with its copies, playing as a big
+            // body) and put in again it came back in its base way of wearing, the knotted Alpha Gas Shirt hid
+            // Raina's belly in the wardrobe (round 4163). Garments are inventory items the game puts into its looks
+            // itself.
+            if (!replaced && (is_npc_garment(kept) || is_game_garment(kept)))
+                continue;
             const bool was_on = remove_collection_item(coll, kept);
             const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
             if (in_look != filled.kept_in.end())
