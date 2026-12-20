@@ -12,6 +12,7 @@
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
 #include "game/text.hpp"
+#include "shop/tile_numbers.hpp"
 #include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
 #include "ui/own_tones.hpp"
@@ -31,7 +32,14 @@ void apply_settings(const extshops::RuleSettings& s)
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
+    configure_tile_numbers(s);
     apply_random_options(s);
+}
+
+void configure_tile_numbers(const extshops::RuleSettings& s)
+{
+    extshops::tile_numbers_configure(s.enabled && s.logo && s.tile_numbers, g_dir + L"logo.png",
+                                     s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
 }
 
 void VISE_CALL on_version(void*)
@@ -161,7 +169,7 @@ const GuiSwitch kGuiSwitches[] = {
      "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.",
      true},
     {"numbers", &extshops::RuleSettings::tile_numbers, "Numbers on the tiles",
-     "On: each tile of the mod's styles shows its place in the tab in its bottom right corner, so tiles with the same "
+     "On: each tile of the mod's styles shows its place in the tab at its top left, so tiles with the same "
      "logo can be told apart.",
      true},
 };

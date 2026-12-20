@@ -64,7 +64,7 @@ Restart needed: yes
   of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded.</i></sub>
   </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
-  <sub><i>Bottom right on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
+  <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
   The logo now fills the whole tile.</i></sub>
   </details>
 - <details><summary>Added the brows and lashes of all NPCs at the barber</summary>

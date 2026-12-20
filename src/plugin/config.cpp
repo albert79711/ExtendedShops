@@ -60,7 +60,7 @@ constexpr Switch kSwitches[] = {
      "1: the tiles of NPC styles, which have no picture in the game, show logo.png from this folder (PNG, at most\n"
      ";    512 x 512; a changed file is used from the next game start)."},
     {L"tile_numbers", nullptr, &RuleSettings::tile_numbers,
-     "1: each tile of the mod's styles shows its place in the tab in its bottom right corner."},
+     "1: each tile of the mod's styles shows its place in the tab at its top left (drawn on logo.png)."},
     {L"mod_symbol", nullptr, &RuleSettings::mod_symbol,
      "1: with the logo on, symbol.png from this folder is laid over the logo's bottom right corner (a changed file\n"
      ";    is used from the next game start). The game's own yellow tag is drawn at the same place."},
