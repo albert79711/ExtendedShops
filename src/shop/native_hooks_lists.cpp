@@ -15,6 +15,7 @@
 #include "game/log.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/look_layers.hpp"
+#include "shop/npc_garments.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -527,11 +528,59 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 
 namespace {
 
+// A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
+// The store's stock list decides which of them this store sells. Made again when the game hands another list.
+void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    g_orig_set_entries(c);
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
+        return;
+    struct Made {
+        const SetEntry* from = nullptr;
+        uint32_t from_count = 0;
+        bool on = false;
+        std::vector<SetEntry> list;
+    };
+    static std::unordered_map<uint64_t, Made> made;
+    const bool on = npc_clothing_on();
+    std::lock_guard<SafeMutex> g(g_merged_mutex);
+    Made& m = made[(static_cast<uint64_t>(type) << 32) | node];
+    if (m.from != span->entries || m.from_count != span->count || m.on != on) {
+        std::vector<uint32_t> items(span->count);
+        for (uint32_t i = 0; i < span->count; ++i)
+            items[i] = span->entries[i].item;
+        const std::vector<uint32_t> garments = garments_for_rack(type, items.data(), items.size());
+        std::vector<SetEntry> list(span->entries, span->entries + span->count);
+        list.reserve(list.size() + garments.size());
+        for (uint32_t kit : garments) {
+            SetEntry e = span->entries[0];
+            e.item = kit;
+            list.push_back(e);
+        }
+        if (g_log && (developer() || m.from == nullptr)) {
+            char line[160];
+            std::snprintf(line, sizeof line, "clothing rack node %08X of %08X: %u game garments, +%zu NPC garments",
+                          node, type, span->count, garments.size());
+            g_log(line);
+        }
+        g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
+        m.list = std::move(list);
+        m.from = span->entries;
+        m.from_count = span->count;
+        m.on = on;
+    }
+    span->entries = m.list.data();
+    span->count = static_cast<uint32_t>(m.list.size());
+}
+
 void answer_set_entries(NativeCallContext* c)
 {
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     if (c->arg_count < 2 || !c->result)
         return g_orig_set_entries(c);
+    if (is_clothing_shop_type(arg_u32(c, 0)))
+        return answer_clothing_rack(c, arg_u32(c, 0), arg_u32(c, 1));
     // A shop menu that was open while the mod was loaded again asks for no tabs any more: without this its tab for
     // the other character's styles stayed empty and nameless, and the NPC styles of rows with an NPC tab were mixed
     // into the game's tabs (2026-12-12, hot reload in the studio).

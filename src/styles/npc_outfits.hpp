@@ -51,6 +51,10 @@ void npc_outfit_wanted_first(uint32_t kit);
 // face and body kits stay in the kit store without the character around. Script thread.
 void npc_outfit_hold_model(uint64_t model);
 
+// An NPC garment on a clothing store's rack is previewed (or bought: `for_session`): the outfit of an NPC model that
+// wears it is asked for. At most two such outfits are held; one is given back once its garment was not previewed
+// for a while, never one held for the session. Any thread.
+void npc_garment_holder_wanted(uint64_t model, bool for_session);
 // Where the mod keeps its files (held_outfits.txt). Before the first tick.
 void npc_outfits_configure(const std::wstring& dir);
 // From the plugin tick (game script thread).

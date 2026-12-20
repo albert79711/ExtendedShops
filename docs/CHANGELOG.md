@@ -16,6 +16,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber
 - 32 new two-tone grillz
+- NPC clothing in the clothing stores
 - Less stutter in shop tabs, no bald first preview
 
 Restart needed: yes
@@ -56,6 +57,12 @@ Restart needed: yes
 
 ### Shops
 
+- <details><summary>Clothing stores sell NPC clothing</summary>
+  <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose
+  body they fit. Bought pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
+  sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
+  of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded.</i></sub>
+  </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
   <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
   The logo now fills the whole tile.</i></sub>

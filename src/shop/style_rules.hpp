@@ -41,6 +41,7 @@ struct RuleSettings {
     bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
     bool price_range = false;          // experimental: NPC style prices spread over the game's price range
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
+    bool npc_clothing = true;          // NPC clothing on the clothing stores' racks (off with Wardrobe Studio)
     bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool tile_numbers = true;          // tiles of the mod's styles show their place in the tab (bottom right)

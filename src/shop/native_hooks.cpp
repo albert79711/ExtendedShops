@@ -7,6 +7,7 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "shop/npc_garments.hpp"
 #include "fit/copies.hpp"
 
 #include <cstring>
@@ -90,6 +91,12 @@ void detour_source_list(NativeCallContext* c)
     g_orig_source_list(c);
     if (c->arg_count < 2)
         return;
+    // A clothing store's stock list: the NPC garments of the store's style (or every store's, all_styles_everywhere).
+    if (const int sold = is_npc_garment(arg_u32(c, 0)) ? garment_sold_at(arg_u32(c, 0), arg_u32(c, 1)) : -1;
+        sold >= 0) {
+        c->result[0] = sold;
+        return;
+    }
     const bool game = answer(c);
     if (g_rules->on_source_list_query(arg_u32(c, 0), arg_u32(c, 1), game) != game)
         c->result[0] = 1;
@@ -104,6 +111,43 @@ struct SourceListOut {
     uint32_t stride; // 8
 };
 
+// A clothing store's stock list with the NPC garments it sells after the game's items, for scripts that walk the
+// list instead of asking per item. nullptr = not a clothing store's list (or nothing to add).
+const std::vector<ListEntry>* clothing_stock_list(uint32_t list, const ListEntry* entries, uint32_t count)
+{
+    if (!is_clothing_stock_list(list))
+        return nullptr;
+    struct Made {
+        const ListEntry* from = nullptr;
+        uint32_t from_count = 0;
+        bool on = false;
+        std::vector<ListEntry> list;
+    };
+    static SafeMutex mutex;
+    static std::unordered_map<uint32_t, Made> made;
+    static std::vector<std::vector<ListEntry>> retired; // the game may still read a list it was given
+    const bool on = npc_clothing_on();
+    std::lock_guard<SafeMutex> g(mutex);
+    Made& m = made[list];
+    if (m.from != entries || m.from_count != count || m.on != on) {
+        const std::vector<uint32_t> garments = garments_sold_in(list);
+        std::vector<ListEntry> longer(entries, entries + count);
+        longer.insert(longer.end(), garments.begin(), garments.end());
+        if (g_log && (developer() || m.from == nullptr)) {
+            char line[140];
+            std::snprintf(line, sizeof line, "clothing stock list %08X: %u game items, +%zu NPC garments", list, count,
+                          garments.size());
+            g_log(line);
+        }
+        retired.push_back(std::move(m.list));
+        m.list = std::move(longer);
+        m.from = entries;
+        m.from_count = count;
+        m.on = on;
+    }
+    return m.list.size() > count ? &m.list : nullptr;
+}
+
 // GET_ITEM_SOURCE_LIST(u32 list, SourceListOut* out, u32) -> bool
 void detour_get_list(NativeCallContext* c)
 {
@@ -116,6 +160,11 @@ void detour_get_list(NativeCallContext* c)
     if (out->stride != sizeof(ListEntry) || !out->entries)
         return;
     const uint32_t list = arg_u32(c, 0);
+    if (const std::vector<ListEntry>* with = clothing_stock_list(list, out->entries, out->count)) {
+        out->entries = with->data();
+        out->count = static_cast<uint32_t>(with->size());
+        return;
+    }
     if (const std::vector<ListEntry>* longer = g_rules->on_source_list(list, out->entries, out->count)) {
         out->entries = longer->data();
         out->count = static_cast<uint32_t>(longer->size());
@@ -231,6 +280,23 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
     char line[160];
     std::snprintf(line, sizeof line, "dev: %s %08X from %08llX: %s", what, key, static_cast<unsigned long long>(rva),
                   result);
+    g_log(line);
+}
+
+// One line per caller that looks an NPC garment up (developer=1): the first key it asked for.
+void note_garment_lookup_caller(uint32_t key, uintptr_t caller, bool found)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<uintptr_t> callers;
+    const uintptr_t rva = caller - g_game_base;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (callers.size() >= 64 || !callers.insert(rva).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line, "dev: NPC garment %08X looked up from %08llX (first from there): %s", key,
+                  static_cast<unsigned long long>(rva), found ? "found" : "missing");
     g_log(line);
 }
 
@@ -371,6 +437,9 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     if (is_virtual_item(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         on_purchase_item_lookup(key);
+    else if (is_npc_garment(key) &&
+             reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
+        npc_garment_holder_wanted(garment_holder_model(key), true); // bought: its kit stays for the session
     else if (record && key && is_hidden_kit_of_worn_game_item(key)) {
         if (developer())
             log_once("item lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
@@ -411,12 +480,16 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     const void* entry = g_orig_item_def_lookup(db, key);
     if (entry && key && is_hidden_kit_of_worn_game_item(key))
         return nullptr;
-    if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
+    if (!entry && db && (is_virtual_item(key) || is_npc_garment(key)) && extend_tables_on_lookup(g_game_base, key)) {
         entry = g_orig_item_def_lookup(db, key);
         if (developer())
             log_once("definition lookup of NPC style (after extending)", key,
                      reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
     }
+    // Who looks NPC garments up (a save being read, the racks, the wardrobe): the holder of a worn garment must be
+    // loaded after a save is read, and the reader is to be told from the racks.
+    if (developer() && is_npc_garment(key))
+        note_garment_lookup_caller(key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry != nullptr);
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
