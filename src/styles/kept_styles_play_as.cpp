@@ -26,6 +26,7 @@
 #include "game/mod_files.hpp"
 #include "game/save_data.hpp"
 #include "game/state_file.hpp"
+#include "styles/hair_variants.hpp"
 #include "styles/npc_outfits.hpp"
 #include "styles/play_as_picks.hpp"
 #include "ui/overlay_toast.hpp"
@@ -922,6 +923,76 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         give_shop_ped_the_body(host, model);
 }
 
+namespace {
+
+// Clothing rack tiles fitted to the big body before the lead wears them (Nico 2026-12-20: the clothes were not
+// converted): the focused tile and the next ones, gathered for a moment and fitted in one run once their kits are in
+// the kit store. The preview is shown again when the run ends.
+SafeMutex g_fit_queue_mutex;
+std::vector<uint32_t> g_fit_queue;
+uint64_t g_fit_queue_ms = 0;
+constexpr size_t kMostQueuedFits = 32;
+constexpr uint64_t kGatherFitsMs = 1500;
+constexpr uint64_t kRehopAfterFitMs = 1500; // the new copies are registered by the copies' tick first
+uint64_t g_rehop_at = 0;
+
+void fit_queued_garments(uint32_t model)
+{
+    const Played* p = played(model);
+    std::vector<uint32_t> ready;
+    {
+        std::lock_guard<SafeMutex> g(g_fit_queue_mutex);
+        if (g_fit_queue.empty())
+            return;
+        if (!p || !p->big_body || !g_options.play_as_body || p->leaving) {
+            g_fit_queue.clear();
+            return;
+        }
+        if (GetTickCount64() - g_fit_queue_ms < kGatherFitsMs || copies_body_fit_running())
+            return;
+        std::erase_if(g_fit_queue, [&](uint32_t kit) {
+            if (!kit_in_store_now(kit))
+                return false;
+            ready.push_back(kit);
+            return true;
+        });
+    }
+    if (!ready.empty() && copies_fit_kits_for_body(ready, p->big_body, p->name))
+        log("play as: %zu clothing rack garments are fitted to the big body before they are worn", ready.size());
+}
+
+// A run ended while a shop is open: its preview is put on again (one tile hop), so it draws the new copies.
+void show_preview_with_new_copies()
+{
+    if (!shop_menu_open()) {
+        copies_take_body_fit_ended_in_shop();
+        g_rehop_at = 0;
+        return;
+    }
+    if (copies_take_body_fit_ended_in_shop())
+        g_rehop_at = GetTickCount64() + kRehopAfterFitMs;
+    if (g_rehop_at && GetTickCount64() >= g_rehop_at) {
+        g_rehop_at = 0;
+        if (menu_rehop(true))
+            log("play as: clothes were fitted while the shop is open: its preview is shown again");
+    }
+}
+
+} // namespace
+
+void want_garment_fitted(uint32_t kit)
+{
+    if (!kit)
+        return;
+    std::lock_guard<SafeMutex> g(g_fit_queue_mutex);
+    if (std::find(g_fit_queue.begin(), g_fit_queue.end(), kit) != g_fit_queue.end())
+        return;
+    if (g_fit_queue.size() >= kMostQueuedFits)
+        g_fit_queue.erase(g_fit_queue.begin());
+    g_fit_queue.push_back(kit);
+    g_fit_queue_ms = GetTickCount64();
+}
+
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {
     if (!g_read)
@@ -998,6 +1069,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         if (const Played* p = played(model); p && p->big_body && g_options.play_as_body && !p->leaving)
             copies_fit_clothes_for_body(ped, p->big_body, p->name);
     }
+    fit_queued_garments(model);
+    show_preview_with_new_copies();
     // new copies for the big body: the look is built anew so that it draws them
     if (g_state == Dress::Idle && !g_dressing.load() && !shop_menu_open() && copies_take_body_fit_ended() &&
         played(model))

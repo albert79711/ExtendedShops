@@ -344,9 +344,14 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     static bool waits = false; // the focused garment's kit was not there when the tile was looked at
     const uint32_t focused = focused_tile(host, player);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
-    if (focused && focused != last)
-        for (uint32_t ahead : garments_near(focused, kGarmentsAhead))
+    if (focused && focused != last) {
+        for (uint32_t ahead : garments_near(focused, kGarmentsAhead)) {
             npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
+            want_garment_fitted(ahead);
+        }
+        if (is_npc_garment(focused) || is_game_garment(focused))
+            want_garment_fitted(focused);
+    }
     if (!focused || !is_npc_garment(focused)) {
         last = focused;
         return;

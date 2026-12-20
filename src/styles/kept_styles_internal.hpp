@@ -344,6 +344,8 @@ uint8_t played_character_face_parts(uint32_t model);
 PlayedFace play_as_face(uint32_t model);
 // The mod's dressing of the player is on: body controls and height follow a moment later, once.
 void play_as_note_dressed(EntityHandle ped);
+// A clothing rack garment the lead looks at: fitted to the big body if the lead plays as such a character.
+void want_garment_fitted(uint32_t kit);
 // The lead's head changed through the mod's own dressing (no swap mod gave it another look). Asked once per change.
 bool play_as_takes_head_change(uint32_t model, uint32_t head);
 // The lead takes the look of `character` (a ped in the world, its look loaded) from the next dressing on; false

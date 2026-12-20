@@ -48,6 +48,7 @@ const char* body_name(int body) { return body == 3 ? "fb1" : body == 4 ? "mb1" :
 constexpr const char* kBodyFitHeader = "esconvert body fit 2";
 
 std::atomic<bool> g_fit_ended{false};
+std::atomic<bool> g_fit_ended_in_shop{false}; // the same, for the shop's preview
 
 // The copies of an older fit: their files go, the list starts anew.
 void drop_old_fit()
@@ -156,6 +157,7 @@ void take_run_lines(DWORD code)
                      std::to_string(added.size()) + (added.size() == 1 ? " piece" : " pieces"), 6.0f, kProgressKey,
                      OverlayTone::Done);
         g_fit_ended = true;
+        g_fit_ended_in_shop = true;
     }
 }
 
@@ -210,14 +212,21 @@ int copies_big_body_of_kit(uint32_t kit)
 }
 
 bool copies_take_body_fit_ended() { return g_fit_ended.exchange(false); }
+bool copies_take_body_fit_ended_in_shop() { return g_fit_ended_in_shop.exchange(false); }
+bool copies_body_fit_running() { return g_run.process != nullptr; }
 
 bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name)
 {
+    std::vector<uint32_t> kits, parts;
+    if (!body_name(body) || g_run.process || !list_now() || !ped_worn_kits(lead, kits, parts))
+        return false;
+    return copies_fit_kits_for_body(kits, body, name);
+}
+
+bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const std::string& name)
+{
     const char* const word = body_name(body);
     if (!word || g_run.process || !list_now())
-        return false;
-    std::vector<uint32_t> kits, parts;
-    if (!ped_worn_kits(lead, kits, parts))
         return false;
     std::set<uint64_t> wanted;
     for (uint32_t kit : kits) {
@@ -234,8 +243,8 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
     FILE* f = fopen(list.c_str(), "w");
     if (!f)
         return false;
-    // every part model the lead wears: esconvert leaves out what has no lead body tag or belongs to the head, names
-    // those in noneb lines and says why in convert_errors.txt
+    // every part model asked for: esconvert leaves out what has no lead body tag or belongs to the head, names those
+    // in noneb lines and says why in convert_errors.txt
     for (uint64_t m : wanted)
         fprintf(f, "%016llX %s\n", static_cast<unsigned long long>(m), word);
     fclose(f);
@@ -248,8 +257,7 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
     g_run.body = body;
     g_run.asked = wanted.size();
     g_run.name = name;
-    copies_log("fitting " + std::to_string(wanted.size()) + " garment models of the lead to the " + body_word(body) +
-               " body");
+    copies_log("fitting " + std::to_string(wanted.size()) + " garment models to the " + body_word(body) + " body");
     overlay_busy(kProgressKey, "Fitting clothes for " + name, "You can keep playing");
     return true;
 }

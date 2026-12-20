@@ -82,6 +82,9 @@ void copies_hide_body_zones(const std::vector<int>& zones);
 // fitted to it in the background (esconvert, a busy notice with the character's `name`); the copies join the list
 // when the run ends. Game thread. False: nothing to fit, or another run is going (ask again at the next event).
 bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name);
+// The same for garment kits the lead does not wear yet (a clothing rack's tiles while the lead plays as a character of
+// the big body): their kits must be in the kit store. Game thread.
+bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const std::string& name);
 // True once after a look of the lead's big body was built with a garment that has no copy for that body (drawn in
 // the lead's own shape meanwhile): the worn clothes are to be fitted. Any thread.
 bool copies_take_body_copy_missing();
@@ -93,6 +96,10 @@ int copies_big_body_of_kit(uint32_t kit);
 // True once after a run of copies_fit_clothes_for_body ended with new copies: the lead's look is to be built anew, so
 // that it draws them. Any thread.
 bool copies_take_body_fit_ended();
+// The same flag for a shop that is open when the run ends: its preview is shown again. Any thread.
+bool copies_take_body_fit_ended_in_shop();
+// A run of copies_fit_*_for_body is going. Game thread.
+bool copies_body_fit_running();
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
