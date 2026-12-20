@@ -81,7 +81,7 @@ bool game_has_focus()
 
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[15] = {};
+    static bool was[17] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -113,7 +113,7 @@ void keyboard_keys(WORD pad_now)
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
     // Up / down also step hair variants with the random look off, so the panel's move switch is checked there.
     const bool end = key_binding_on(KeyBinding::PanelEnd);
-    const bool now[15] = {down(VK_UP) && !(pad_now & 0x0001),
+    const bool now[17] = {down(VK_UP) && !(pad_now & 0x0001),
                           down(VK_DOWN) && !(pad_now & 0x0002),
                           down(VK_LEFT) && !(pad_now & 0x0004) && key_binding_on(KeyBinding::PanelMove),
                           down(VK_RIGHT) && !(pad_now & 0x0008) && key_binding_on(KeyBinding::PanelMove),
@@ -127,7 +127,9 @@ void keyboard_keys(WORD pad_now)
                           down(VK_PRIOR) && g_copy_check.load(std::memory_order_relaxed),
                           down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed),
                           down(VK_PRIOR),
-                          down(VK_NEXT)};
+                          down(VK_NEXT),
+                          down('C') && !down(VK_CONTROL) && !down(VK_SHIFT) && !down(VK_MENU),
+                          down('V') && !down(VK_CONTROL) && !down(VK_SHIFT) && !down(VK_MENU)};
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -151,6 +153,10 @@ void keyboard_keys(WORD pad_now)
         hair_variant_pad(edge(up) ? +1 : -1);
     else if (!on && (edge(13) || edge(14)))
         rack_colour_key(edge(14) ? +1 : -1); // a clothing rack's tile with colours: Page Down = next, as down a list
+    // C / V too (Nico 2026-12-20: the keys shown with the game's own key symbols, which Page Up / Down have none of;
+    // C and V do nothing at a rack): the colour line names them as the game actions that lie on them.
+    if (!on && (edge(15) || edge(16)))
+        rack_colour_key(edge(16) ? +1 : -1);
     if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);

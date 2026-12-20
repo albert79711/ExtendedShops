@@ -68,7 +68,7 @@ Restart needed: yes
   body they fit. Bought pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
   of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
-  rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: Page Up / Page Down switch its colors and prints in place; the line under the name shows the color and the keys.</i></sub>
+  rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: C / V (or Page Up / Page Down) switch its colors and prints in place; the line under the name shows the color and the keys with the game's own key symbols.</i></sub>
   </details>
 - <details><summary>NPC styles and clothes have real names</summary>
   <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly

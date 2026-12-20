@@ -151,7 +151,9 @@ OwnText g_late_texts[kMostLateTexts];
 std::atomic<size_t> g_late_count{0};
 SafeMutex g_late_mutex;
 
-std::string g_colour_keys = "PgUp / PgDn"; // set before item_texts_configure, on the script thread
+// The game draws a key symbol for ~INPUT_...~ (round 4144): FRONTEND_RS lies on C, FRONTEND_SOCIAL_CLUB on V; Page Up
+// / Down lie on no action that has one. Set before item_texts_configure, on the script thread.
+std::string g_colour_keys = "~INPUT_FRONTEND_RS~ ~INPUT_FRONTEND_SOCIAL_CLUB~";
 
 OwnText* late_text(uint32_t label)
 {
