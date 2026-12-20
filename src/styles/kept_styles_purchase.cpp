@@ -374,11 +374,15 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         const bool hop = held && menu_rehop(true, 60);
         if (hop)
             show_only_rack_preview_of(focused, 520);
-        if (held || waits)
+        else if (held) // a hop is running (round 4071: polo 0013BAB1 showed the tank top before it): the next tick
+            hold_garment_preview_again(focused);
+        static uint32_t told_no_hop = 0; // retried every tick while a hop runs: told once
+        if ((held && (hop || told_no_hop != focused)) || waits)
             log("rack tile %08X: its kit came, %s", focused,
                 hop    ? "the tile is shown anew"
-                : held ? "no hop now"
+                : held ? "no hop now, tried again after the running one"
                        : "no preview was held for it");
+        told_no_hop = held && !hop ? focused : 0;
         waits = false;
     }
     last = focused;

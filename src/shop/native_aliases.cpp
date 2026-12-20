@@ -1614,6 +1614,17 @@ bool take_held_garment_preview(uint32_t kit)
     return true;
 }
 
+void hold_garment_preview_again(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    auto& held = g_held_previews;
+    if (std::find(held.begin(), held.end(), kit) != held.end())
+        return;
+    if (held.size() >= kHeldPreviewsKept)
+        held.erase(held.begin());
+    held.push_back(kit);
+}
+
 void show_only_rack_preview_of(uint32_t kit, uint64_t ms)
 {
     g_hop_target.store(kit, std::memory_order_relaxed);
