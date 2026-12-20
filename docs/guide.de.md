@@ -492,7 +492,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
 | `npc_clothing` | 1 | Kleidung, die nur NPCs tragen, an den Kleiderständern ihrer Art in den Kleidungsläden, für die Hauptfigur, deren Körper sie passt (Uniformen und Arbeitskleidung in den Secondhand-Läden). Mit `all_styles_everywhere` `0` verkauft ein Laden die Teile, die zu seinem Stil passen. Schaltet sich selbst ab, solange Wardrobe Studio geladen ist |
 | `clothing_sort_by_cut` | 1 | An einem Ständer stehen die Farben und Muster eines Schnitts der NPC-Kleidung nebeneinander |
-| `clothing_colours_in_tile` | 1 | Ein Schnitt der NPC-Kleidung ist eine Kachel am Ständer; C / V (Controller: R3 antippen / View; oder Bild auf / Bild ab) wechseln seine Farben und Muster |
+| `clothing_colours_in_tile` | 1 | Ein Schnitt der NPC-Kleidung ist eine Kachel am Ständer; V (Controller: View) schaltet seine Farben und Muster durch (Bild auf / Bild ab vor und zurück) |
 | `clothing_look_tabs` | 0 | Die Ständer mit der meisten NPC-Kleidung bekommen Tabs: All (die Teile des Ladens, dann jeder Schnitt), dann Casual, Sport, Swim, Going Out, Work, Street und Story, nach den NPCs, die die Teile tragen. Wirkt nach einem Neustart des Spiels |
 | `npc_tab` | 1 | NPC-Frisuren (Friseur: Short, Medium, Long, Dreads) und NPC-Nägel (Nagelstudio) bekommen eigene Tabs; `0` packt sie unter *Special* bzw. in die Tabs des Nagelstudios |
 | `hair_variant_tiles` | 1 | NPC-Frisuren mit demselben 3D-Modell sind eine Kachel; Steuerkreuz hoch / runter (Pfeiltasten) wechselt zwischen ihren Varianten. `0`: jede Frisur eine eigene Kachel. Braucht einen Neustart |
