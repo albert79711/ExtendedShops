@@ -10,7 +10,6 @@
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
-#include "shop/rack_key_hint.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
@@ -983,7 +982,6 @@ bool is_own_code(const void* address)
         if (c->arg_count >= 1 && c->args) {
             remove_prompt_on_field_notified(c->args[0]);
             rack_colours_field_notified(c->args[0]);
-            rack_key_hint_field_notified(c->args[0]);
         }
         g_orig[I](c);
         return;

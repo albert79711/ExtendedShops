@@ -426,7 +426,8 @@ void load_locked()
                 kits.push_back(kit);
             continue;
         }
-        if (line[0] != ';' && std::sscanf(line, "%x %x", &model, &kit) == 2 && model && is_virtual_item(kit)) {
+        if (line[0] != ';' && std::sscanf(line, "%x %x", &model, &kit) == 2 && model && is_virtual_item(kit) &&
+            !is_npc_garment(kit)) { // a garment kept as a piercing before 1.2.2-dev.4139 (0E00FD4D): left out
             kit = kept_in_place_of_copy(kit);
             auto& kits = g_kept[model];
             if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
@@ -492,7 +493,7 @@ void kept_styles_note_garment_bought(uint32_t kit)
 void note_bought(uint32_t model, uint32_t kit, bool rolled)
 {
     const uint64_t slot = slot_of(kit);
-    const bool npc = is_virtual_item(kit);
+    const bool npc = is_virtual_item(kit) && !is_npc_garment(kit); // a garment is never a kept style
     std::lock_guard<SafeMutex> g(g_mutex);
     if (const auto off = g_off.find(model); off != g_off.end()) {
         const auto at = std::find(off->second.begin(), off->second.end(), kit);

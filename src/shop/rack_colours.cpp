@@ -14,7 +14,6 @@
 #include "shop/native_aliases.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
-#include "shop/rack_key_hint.hpp"
 #include "shop/rack_overview.hpp"
 #include "styles/hair_variants.hpp"
 #include "styles/kept_styles.hpp"
@@ -784,9 +783,6 @@ void rack_colours_tick(const vise::Host& host)
     dress_tick();
     if (g_in_place.bound && focused != g_in_place.bound)
         g_in_place = {}; // the focus moved: the store read the tile's copy anew
-    rack_key_hint_tick(shop_menu_open_for_guard(), !focused || !rack_tile_has_colours(focused) ? 0
-                                                   : g_in_place.bound == focused               ? g_in_place.shown
-                                                                                               : focused);
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();
