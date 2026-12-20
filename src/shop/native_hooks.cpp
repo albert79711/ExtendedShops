@@ -283,6 +283,23 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
     g_log(line);
 }
 
+// One line per caller that looks an NPC garment up (developer=1): the first key it asked for.
+void note_garment_lookup_caller(uint32_t key, uintptr_t caller, bool found)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<uintptr_t> callers;
+    const uintptr_t rva = caller - g_game_base;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (callers.size() >= 64 || !callers.insert(rva).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line, "dev: NPC garment %08X looked up from %08llX (first from there): %s", key,
+                  static_cast<unsigned long long>(rva), found ? "found" : "missing");
+    g_log(line);
+}
+
 } // namespace
 
 bool developer() { return g_log && g_rules && g_rules->settings().developer; }
@@ -469,6 +486,10 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
             log_once("definition lookup of NPC style (after extending)", key,
                      reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
     }
+    // Who looks NPC garments up (a save being read, the racks, the wardrobe): the holder of a worn garment must be
+    // loaded after a save is read, and the reader is to be told from the racks.
+    if (developer() && is_npc_garment(key))
+        note_garment_lookup_caller(key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry != nullptr);
     if (developer() && is_virtual_item(key))
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
