@@ -23,6 +23,7 @@
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "shop/npc_garments.hpp"
+#include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
@@ -48,6 +49,7 @@
 
 #include <algorithm>
 #include <string>
+#include <unordered_map>
 
 using namespace extshops;
 
@@ -1226,13 +1228,16 @@ void npc_garments_go_to_the_stores_of_their_style()
     CHECK(garment_sold_at(thrift->kit, other_store->list) == 1);
     CHECK(garment_sold_at(thrift->kit, thrift_store->list) == 1);
     CHECK(garment_sold_at(thrift->kit, male_store->list) == 0);
-    // About half of the thrift garments in one thrift store when spread.
+    // Spread, a thrift store sells a good part of the garments that fit it, far from all of Lucia's. Garments go by
+    // their 3D model's group (a tile has all its colours or none), so the share is not exactly half.
     set_garment_settings({true, false});
-    size_t fitting = 0;
-    for (const NpcGarment& g : kNpcGarments)
+    size_t fitting = 0, female = 0;
+    for (const NpcGarment& g : kNpcGarments) {
         fitting += g.female && (g.styles & thrift_store->styles) ? 1 : 0;
+        female += g.female ? 1 : 0;
+    }
     const size_t sold = garments_sold_in(thrift_store->list).size();
-    CHECK(sold > fitting / 3 && sold < fitting * 2 / 3);
+    CHECK(sold > fitting / 4 && sold < female * 3 / 4);
     // The rack of a game garment of the same kind holds it, for its body only.
     uint32_t game_item = 0;
     for (const GameGarment& g : kGameGarments)
@@ -1250,6 +1255,36 @@ void npc_garments_go_to_the_stores_of_their_style()
     const std::vector<GarmentPair>& pairs = garment_pairs();
     CHECK(std::is_sorted(pairs.begin(), pairs.end(),
                          [](const GarmentPair& a, const GarmentPair& b) { return a.key < b.key; }));
+    set_garment_settings({});
+}
+
+// One rack tile per model (Nico 2026-12-20): every NPC garment has a group and a look, a store sells a group whole or
+// not at all, and the groups are far fewer than the garments.
+void npc_garments_of_one_model_go_together()
+{
+    using namespace extshops;
+    std::unordered_map<uint16_t, int> groups;
+    for (const NpcGarment& g : kNpcGarments) {
+        const uint16_t group = garment_group(g.kit);
+        CHECK(group != 0xFFFF && garment_look(g.kit) < kGarmentLookCount);
+        ++groups[group];
+    }
+    CHECK(groups.size() * 10 < std::size(kNpcGarments));
+    CHECK(garment_group(0x12345678u) == 0xFFFF);
+    set_garment_settings({true, false});
+    size_t groups_split = 0;
+    std::unordered_map<uint16_t, int> sold_of;
+    for (const ClothingStockList& l : kClothingStockLists) {
+        sold_of.clear();
+        for (const NpcGarment& g : kNpcGarments) {
+            if (g.female != l.female)
+                continue;
+            const int sold = garment_sold_at(g.kit, l.list);
+            const auto [it, fresh] = sold_of.emplace(garment_group(g.kit), sold);
+            groups_split += !fresh && it->second != sold ? 1 : 0;
+        }
+    }
+    CHECK(groups_split == 0);
     set_garment_settings({});
 }
 
@@ -1290,6 +1325,7 @@ int main()
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
     npc_garments_go_to_the_stores_of_their_style();
+    npc_garments_of_one_model_go_together();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

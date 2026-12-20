@@ -61,7 +61,9 @@ Restart needed: yes
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose
   body they fit. Bought pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
-  of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded.</i></sub>
+  of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded. A rack
+  shows one tile per cut, its colors and prints step with up / down ("Clothing colors as variants"), and has tabs:
+  Store, then Casual, Sport, Swim, Going Out, Work, Street and Story ("Clothing racks with tabs").</i></sub>
   </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
   <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".

@@ -29,6 +29,8 @@ constexpr uint32_t kCatalogRva = 0x0ABB8E50u;
 constexpr size_t kTypeBytes = 40;
 constexpr size_t kNodeBytes = 0x38;
 constexpr uint16_t kMostChildren = 64;
+// The clothing racks' walks (a store tree may list more racks in one node, the mod gives a rack ~100 variant groups).
+constexpr uint16_t kMostRackChildren = 4096;
 constexpr int kDeepest = 8;
 
 struct NodeList {
@@ -38,9 +40,9 @@ struct NodeList {
 
 // The walks below look at every node of a shop tree, many times while the mod adds its tabs: regions are asked about
 // once (readable_remembered), a VirtualQuery per node made the first shop open after a load take 24 ms here (dev.611).
-bool list_ok(const NodeList& l)
+bool list_ok(const NodeList& l, uint16_t most = kMostChildren)
 {
-    return *l.count <= kMostChildren && (*l.count == 0 || readable_remembered(*l.nodes, *l.count * sizeof(void*)));
+    return *l.count <= most && (*l.count == 0 || readable_remembered(*l.nodes, *l.count * sizeof(void*)));
 }
 
 uint8_t* node_at(const NodeList& l, uint16_t i)
@@ -118,7 +120,8 @@ uint32_t g_other_type = 0;                                  // the shop whose no
 bool made_by_mod(uint32_t key, uint32_t parent)
 {
     const uint32_t high = key >> 16;
-    return high == 0xE57Du || high == 0xE57Eu || (parent && key == partner_tab_key(g_other_type, parent));
+    return high == 0xE57Du || high == 0xE57Eu || (key >> 20) == 0xE58u || (key >> 20) == 0xE59u ||
+           (parent && key == partner_tab_key(g_other_type, parent));
 }
 
 // A node like `model` (key, kind, flags) and its child nodes, all without items. Never freed.
@@ -489,7 +492,7 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
 }
 
 namespace {
-constexpr uint32_t kTabKind = 0x70734FA0u; // the kind (+4) of the tabs of a row, in every shop
+constexpr uint32_t kTabKind = kTabNodeKind;
 
 uint8_t* first_of_kind(NodeList l, uint32_t kind, int depth)
 {
@@ -635,6 +638,120 @@ bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key)
     std::memmove(nodes + at, nodes + at + 1, (count - at - 1u) * sizeof(void*));
     nodes[count - 1] = node;
     return true;
+}
+
+namespace {
+
+void walk_items(uint8_t* node, uint32_t parent, int depth, std::vector<ItemNode>& out)
+{
+    if (depth > kDeepest)
+        return;
+    const NodeList children = children_of(node);
+    const bool children_ok = list_ok(children, kMostRackChildren);
+    const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
+    const uint16_t count = item_count(node);
+    const uint8_t* const first = children_ok && *children.count ? node_at(children, 0) : nullptr;
+    if (list && count && count <= 1024 && readable_remembered(list, count * sizeof(TabItem)))
+        out.push_back({key_of(node), parent, children_ok ? *children.count : uint16_t{0}, first ? key_of(first) : 0u,
+                       std::vector<TabItem>(list, list + count)});
+    if (!children_ok)
+        return;
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (uint8_t* child = node_at(children, i))
+            walk_items(child, key_of(node), depth + 1, out);
+}
+
+uint8_t* find_node_deep(NodeList l, uint32_t key, int depth)
+{
+    if (depth > kDeepest || !list_ok(l, kMostRackChildren))
+        return nullptr;
+    for (uint16_t i = 0; i < *l.count; ++i)
+        if (uint8_t* node = node_at(l, i); node && key_of(node) == key)
+            return node;
+    for (uint16_t i = 0; i < *l.count; ++i)
+        if (uint8_t* node = node_at(l, i))
+            if (uint8_t* found = find_node_deep(children_of(node), key, depth + 1))
+                return found;
+    return nullptr;
+}
+
+// The nodes of `specs` below `parent`, made like `tab_model` (tabs) or like the parent (other kinds). Counts into
+// `made`.
+uint8_t** make_nodes(uint8_t* parent, const uint8_t* tab_model, const std::vector<NewNode>& specs, int& made)
+{
+    auto** nodes = static_cast<uint8_t**>(std::calloc(specs.size(), sizeof(void*)));
+    if (!nodes)
+        return nullptr;
+    for (size_t i = 0; i < specs.size(); ++i) {
+        const NewNode& spec = specs[i];
+        auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+        if (!node)
+            return nodes; // the rest stay null: the caller counts only what was made
+        const bool tab = spec.kind == kTabKind && tab_model;
+        std::memcpy(node, tab ? tab_model : parent, 0x18);
+        *reinterpret_cast<uint32_t*>(node) = spec.key;
+        *reinterpret_cast<uint32_t*>(node + 4) = spec.kind;
+        if (!tab)
+            *reinterpret_cast<uint32_t*>(node + 8) = 0;
+        if (spec.takes_items)
+            std::memcpy(node + 0x28, parent + 0x28, 0x10); // the items, their count and capacity
+        if (!spec.children.empty()) {
+            int below = 0;
+            if (uint8_t** list = make_nodes(node, tab_model, spec.children, below)) {
+                *reinterpret_cast<uint8_t***>(node + 0x18) = list;
+                reinterpret_cast<uint16_t*>(node + 0x20)[1] = static_cast<uint16_t>(spec.children.size());
+                reinterpret_cast<uint16_t*>(node + 0x20)[0] = static_cast<uint16_t>(below);
+                made += below;
+            }
+        }
+        nodes[i] = node;
+        ++made;
+    }
+    return nodes;
+}
+
+} // namespace
+
+bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready) || !list_ok(roots, kMostRackChildren))
+        return false;
+    for (uint16_t i = 0; i < *roots.count; ++i)
+        if (uint8_t* node = node_at(roots, i))
+            walk_items(node, 0, 0, out);
+    return true;
+}
+
+int add_node_tree(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<NewNode>& nodes)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return -1;
+    uint8_t* const node = find_node_deep(roots, parent, 0);
+    if (!node || !readable(node, kNodeBytes, true) || nodes.empty() || nodes.size() > kMostRackChildren)
+        return -1;
+    if (reinterpret_cast<const uint16_t*>(node + 0x20)[0] != 0)
+        return 0;
+    const uint8_t* const tab_model = first_of_kind(roots, kTabKind, 0);
+    int made = 0;
+    uint8_t** list = make_nodes(node, tab_model, nodes, made);
+    if (!list)
+        return -1;
+    size_t linked = 0;
+    while (linked < nodes.size() && list[linked])
+        ++linked;
+    const bool moved_items =
+        linked && std::any_of(nodes.begin(), nodes.begin() + linked, [](const NewNode& n) { return n.takes_items; });
+    // The nodes first, then the items leave the parent: a reader in between sees both.
+    *reinterpret_cast<uint8_t***>(node + 0x18) = list;
+    reinterpret_cast<uint16_t*>(node + 0x20)[1] = static_cast<uint16_t>(nodes.size()); // capacity first
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = static_cast<uint16_t>(linked);
+    if (moved_items)
+        *reinterpret_cast<uint16_t*>(node + 0x30) = 0;
+    return made;
 }
 
 } // namespace extshops

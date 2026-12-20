@@ -16,6 +16,7 @@
 #include "shop/list_coverage.hpp"
 #include "shop/look_layers.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -534,6 +535,14 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     g_orig_set_entries(c);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    // A rack, look tab or colour group the mod made (rack_overview.hpp): its list is made once.
+    if (const std::vector<TabItem>* mine = rack_answer(type, node)) {
+        static_assert(sizeof(TabItem) == sizeof(SetEntry), "a tree item is a set entry");
+        span->entries = mine->empty() ? nullptr : reinterpret_cast<const SetEntry*>(mine->data());
+        span->count = static_cast<uint32_t>(mine->size());
+        span->stride = sizeof(SetEntry);
+        return;
+    }
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
     struct Made {

@@ -7,11 +7,13 @@
 // ExtendedShops - NPC clothing on the clothing store racks (see npc_garments.hpp).
 #include "shop/npc_garments.hpp"
 
+#include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <iterator>
 
@@ -33,6 +35,57 @@ const NpcGarment* find_garment(uint32_t key)
     const auto it = std::lower_bound(std::begin(kNpcGarments), std::end(kNpcGarments), key,
                                      [](const NpcGarment& g, uint32_t k) { return g.kit < k; });
     return it != std::end(kNpcGarments) && it->kit == key ? &*it : nullptr;
+}
+
+const GarmentGroupOf* find_group_of(uint32_t kit)
+{
+    const auto it = std::lower_bound(std::begin(kGarmentGroupOf), std::end(kGarmentGroupOf), kit,
+                                     [](const GarmentGroupOf& g, uint32_t k) { return g.kit < k; });
+    return it != std::end(kGarmentGroupOf) && it->kit == kit ? &*it : nullptr;
+}
+
+// A group's garments are sold together (a store has all of a tile's colours or none): the group's styles are those
+// of at least a third of its garments (else its most common one), so a few uniforms among casual tees do not take the
+// whole tile to the thrift stores; the key of its first garment decides the share.
+struct GroupSale {
+    uint32_t first_kit = 0;
+    uint8_t styles = 0;
+};
+uint8_t styles_of_most(const uint32_t (&counts)[8], uint32_t size)
+{
+    uint8_t styles = 0, most = 0;
+    for (uint8_t bit = 0; bit < 8; ++bit) {
+        if (counts[bit] * 3 >= size && counts[bit])
+            styles |= static_cast<uint8_t>(1u << bit);
+        if (counts[bit] > counts[most])
+            most = bit;
+    }
+    return styles ? styles : static_cast<uint8_t>(1u << most);
+}
+
+const std::vector<GroupSale>& group_sales()
+{
+    static const auto sales = [] {
+        std::vector<GroupSale> v(kGarmentGroupCount);
+        std::vector<std::array<uint32_t, 9>> counts(kGarmentGroupCount); // per style bit, then the size
+        for (const NpcGarment& g : kNpcGarments) {
+            const GarmentGroupOf* of = find_group_of(g.kit);
+            if (!of || of->group >= v.size())
+                continue;
+            if (!v[of->group].first_kit)
+                v[of->group].first_kit = g.kit;
+            for (uint8_t bit = 0; bit < 8; ++bit)
+                counts[of->group][bit] += (g.styles >> bit) & 1u;
+            ++counts[of->group][8];
+        }
+        for (size_t i = 0; i < v.size(); ++i) {
+            uint32_t bits[8];
+            std::copy(counts[i].begin(), counts[i].begin() + 8, bits);
+            v[i].styles = styles_of_most(bits, counts[i][8]);
+        }
+        return v;
+    }();
+    return sales;
 }
 
 uint16_t kind_of_game_item(uint32_t item)
@@ -140,10 +193,16 @@ int garment_sold_at(uint32_t kit, uint32_t list)
     if (g_every_store.load(std::memory_order_relaxed))
         return 1;
     // Spread: the store's style must be one of the garment's (no apron at Slinger, uniforms at the thrift store),
-    // and of those, a share.
-    if (!(g->styles & store->styles))
+    // and of those, a share. A garment of a group goes by its group, so a rack tile has all its colours or none.
+    uint32_t roll = kit;
+    uint8_t styles = g->styles;
+    if (const GarmentGroupOf* of = find_group_of(kit); of && of->group < group_sales().size()) {
+        roll = group_sales()[of->group].first_kit;
+        styles = group_sales()[of->group].styles;
+    }
+    if (!(styles & store->styles))
         return 0;
-    return mix(kit, list) % 100 < kSpreadShare ? 1 : 0;
+    return mix(roll, list) % 100 < kSpreadShare ? 1 : 0;
 }
 
 std::vector<uint32_t> garments_sold_in(uint32_t list)
@@ -155,6 +214,18 @@ std::vector<uint32_t> garments_sold_in(uint32_t list)
         if (garment_sold_at(g.kit, list) == 1)
             out.push_back(g.kit);
     return out;
+}
+
+uint16_t garment_group(uint32_t kit)
+{
+    const GarmentGroupOf* of = find_group_of(kit);
+    return of ? of->group : 0xFFFF;
+}
+
+uint8_t garment_look(uint32_t kit)
+{
+    const GarmentGroupOf* of = find_group_of(kit);
+    return of ? of->look : 0;
 }
 
 bool is_clothing_stock_list(uint32_t list) { return find_stock_list(list) != nullptr; }

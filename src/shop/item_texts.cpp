@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "game/safe_lock.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/rack_overview.hpp"
 #include "fit/grill_colours.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -318,7 +319,7 @@ bool is_own_text_label(uint32_t label)
         return false;
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
-    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr;
+    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr || rack_tab_title(label);
 }
 
 TextEntry* own_text_entry(uint32_t label)
@@ -329,6 +330,13 @@ TextEntry* own_text_entry(uint32_t label)
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
     if (it == g_texts.end() || it->label != label) {
+        if (const char* title = rack_tab_title(label)) {
+            // A clothing rack's tab (each rack has its own keys): one entry per title, the words never change.
+            static TextEntry rack_tabs[16];
+            TextEntry& e = rack_tabs[label & 0xF];
+            e = {vtable, title};
+            return &e;
+        }
         OwnText* late = late_text(label);
         if (!late)
             return nullptr;
