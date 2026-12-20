@@ -65,6 +65,11 @@ Restart needed: yes
   shows one tile per cut, its colors and prints step with up / down ("Clothing colors as variants"), and has tabs:
   Store, then Casual, Sport, Swim, Going Out, Work, Street and Story ("Clothing racks with tabs").</i></sub>
   </details>
+- <details><summary>NPC styles and clothes have real names</summary>
+  <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly
+  Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a number. NPC clothes
+  no longer carry the name of the game piece they copy.</i></sub>
+  </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
   <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
   The logo now fills the whole tile.</i></sub>

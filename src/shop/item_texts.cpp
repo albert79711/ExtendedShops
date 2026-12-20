@@ -9,11 +9,13 @@
 #include "shop/rack_overview.hpp"
 #include "fit/grill_colours.hpp"
 #include "shop/mod_actions.hpp"
+#include "shop/npc_garments.hpp"
 
 #include "generated/appearance_items.hpp"
 #include "shop/shop_tabs.hpp"
 #include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
+#include "generated/item_names.hpp"
 #include "styles/hair_variants.hpp"
 #include "generated/virtual_hair.hpp"
 #include "generated/added_styles.hpp"
@@ -128,6 +130,20 @@ std::string identical_suffix(const IdenticalGroups& groups, uint32_t kit)
     return text;
 }
 
+// The generated name of an NPC style or garment ("Wavy Lob", "Tourist T-Shirt 3"), empty when the table has none
+// (a kit added after it was made: that one keeps a kind and a number).
+std::string generated_name(uint32_t kit)
+{
+    const auto it = std::lower_bound(std::begin(kItemNames), std::end(kItemNames), kit,
+                                     [](const ItemName& n, uint32_t k) { return n.kit < k; });
+    if (it == std::end(kItemNames) || it->kit != kit)
+        return {};
+    std::string name = kItemNameBases[it->base];
+    if (it->number)
+        name += " " + std::to_string(it->number);
+    return name;
+}
+
 // Texts added after the table above was built (tab titles that depend on the game's shop tree). A fixed block,
 // filled front to back: the game may hold a pointer to an entry.
 constexpr size_t kMostLateTexts = 96;
@@ -181,7 +197,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
     std::vector<OwnText> texts;
-    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + 5);
+    texts.reserve(std::size(kVirtualHairKits) + std::size(kVirtualStyleKits) + garment_pairs().size() + 64);
     const std::string mod = mod_name.empty() ? "ExtendedShops" : mod_name;
     texts.push_back({kModNameLabel, mod, {}});
     texts.push_back({kPartOfLabel, "Part of " + mod, {}});
@@ -224,12 +240,16 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         const auto dup = hair_groups ? std::find_if(std::begin(kHairDuplicates), std::end(kHairDuplicates),
                                                     [&](const HairDuplicate& h) { return h.kit == kit; })
                                      : std::end(kHairDuplicates);
+        // One name for the whole 3D model group: the generated name of its first kit.
+        std::string base = generated_name(model_first);
+        if (base.empty()) {
+            std::snprintf(name, sizeof name, "%s %zu", style_kind_name(StyleGroup::Hair, 0), number);
+            base = name;
+        }
         if (dup != std::end(kHairDuplicates))
-            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", style_kind_name(StyleGroup::Hair, 0), number,
-                          static_cast<unsigned>(dup->group));
+            std::snprintf(name, sizeof name, "%s \xC2\xB7 G%u", base.c_str(), static_cast<unsigned>(dup->group));
         else
-            std::snprintf(name, sizeof name, "%s %zu%s", style_kind_name(StyleGroup::Hair, 0), number,
-                          identical_suffix(identical, kit).c_str());
+            std::snprintf(name, sizeof name, "%s%s", base.c_str(), identical_suffix(identical, kit).c_str());
         const uint32_t count = hair_variant_count(kit);
         if (count > 1 && tile != kit) {
             uint32_t k = 0;
@@ -266,9 +286,18 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
             if (it == counters.end())
                 it = counters.insert(counters.end(), {kind, 0});
-            std::snprintf(name, sizeof name, "%s %zu%s", kind, ++it->n, identical_suffix(identical, v.hash).c_str());
-            texts.push_back({mix(v.hash), name, {}});
+            ++it->n; // counted for every style, so a kit without a generated name keeps the number it had
+            const std::string base = generated_name(v.hash);
+            if (base.empty())
+                std::snprintf(name, sizeof name, "%s %zu", kind, it->n);
+            else
+                std::snprintf(name, sizeof name, "%s", base.c_str());
+            texts.push_back({mix(v.hash), name + identical_suffix(identical, v.hash), {}});
         }
+    // NPC garments: a name of their own instead of the game garment they copy (item_tables.cpp gives them the label).
+    for (const GarmentPair& g : garment_pairs())
+        if (std::string garment = generated_name(g.key); !garment.empty())
+            texts.push_back({mix(g.key), std::move(garment), {}});
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);
     // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.

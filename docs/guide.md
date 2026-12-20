@@ -260,7 +260,7 @@ like the game's own.
 - **Variants tab:** NPC hairstyles that use the 3D model of a hairstyle the game sells are in a **Variants** tab
   behind the hair kind tabs, so those show the hairstyles only the mod brings
 - **Gang face tattoos:** the NPC face tattoos in the tattoo studio under Head & Neck
-- **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
+- **Names, logo and badge:** NPC styles get readable names ("Wavy Lob", "Tourist Lipstick"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name, so you can always tell them from
   the game's own. NPC piercings, which the game leaves without a metal (the studio shows them black), are silver like
   most piercings the studios sell
@@ -1019,7 +1019,7 @@ with `developer=1`. Neither is part of this repository; a normal build doesn't n
 
 Other mods can ask a running ExtendedShops about its styles. A look editor, a trainer or an outfit saver gets the
 name and kind of every NPC style ExtendedShops puts into the shops, can tell whether a kit is one of them, and can see
-which styles a character bought. It can then show and save "NPC Hairstyle 17" instead of an unknown kit, and leave a
+which styles a character bought. It can then show and save "Wavy Lob" instead of an unknown kit, and leave a
 bought style on instead of putting its own piece over it.
 
 - **Reads.** The API calls nothing of the game and hooks nothing. The one thing it changes is a slot the player
@@ -1068,7 +1068,7 @@ std::string name_of_kit(uint32_t kit, const std::string& fallback)
         return fallback;
     ES_StyleInfo info = {};
     info.size = sizeof info;                   // always set before a call that fills it
-    return api->find_style(kit, &info) ? info.name : fallback;   // "NPC Hairstyle 17"
+    return api->find_style(kit, &info) ? info.name : fallback;   // "Wavy Lob"
 }
 ```
 
@@ -1144,7 +1144,7 @@ empty until something was bought with that model.
 | `page` | The style page within the kind, below. |
 | `flags` | What else is true of the style, below. |
 | `same_as` | Another kit, see the flags; 0 = none. |
-| `name` | The name the shops show, UTF-8, at most 95 bytes: `NPC Hairstyle 17`, `NPC Beard 4`, `White Panels`, `ExtendedShops Logo`. |
+| `name` | The name the shops show, UTF-8, at most 95 bytes: `Wavy Lob`, `Curly Goatee 3`, `White Panels`, `ExtendedShops Logo`. |
 | `kind_name` | The kind as a word, UTF-8: `NPC Hairstyle`, `NPC Hair Color`, `NPC Beard`, `NPC Moustache`, `NPC Beard Color`, `NPC Brows`, `NPC Makeup`, `NPC Nails`, `NPC Face Tattoo`, `NPC Tattoo`, `NPC Grillz`, `NPC Piercing`. |
 
 **Kinds** (`enum ES_Kind`):
