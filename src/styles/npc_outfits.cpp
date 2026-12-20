@@ -637,7 +637,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*log)(const std
         h.asked_ms = now_ms;
         ++h.asks;
         h.held = request_outfit(base, h.model, &h.request);
-        if (log && (h.held || h.asks == kMostAsksPerModel)) {
+        if (log && (h.held || h.asks == 1 || h.asks == kMostAsksPerModel)) {
             char line[160];
             std::snprintf(line, sizeof line, "NPC garments: the outfit of model %016llX %s",
                           static_cast<unsigned long long>(h.model), h.held ? "is loaded" : "is not taken by the game");

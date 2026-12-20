@@ -401,6 +401,9 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     const bool ok = g_orig_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;
+    // An NPC garment carries the lock flags of the game garment it copies (an edition item, for one): it is for sale.
+    if (is_npc_garment(id) && npc_clothing_on())
+        return true;
     const RuleSettings& s = g_rules->settings();
     if (!s.enabled || !s.unlock_locked_styles)
         return ok;
@@ -431,6 +434,12 @@ bool detour_unlock_flag_test(const void* set, uint32_t id, uint8_t flags)
     const GameCallMark mark("shop hook", "detour_unlock_flag_test");
     const HookTimer timer(Timed::UnlockTests);
     const bool ok = g_orig_unlock_flag_test(set, id, flags);
+    if (!ok && is_npc_garment(id) && npc_clothing_on()) {
+        if (developer())
+            log_once("unlock flag test of NPC garment", id, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
+                     "refused, passed");
+        return true;
+    }
     if (ok || !g_rules || !is_virtual_item(id))
         return ok;
     const RuleSettings& s = g_rules->settings();
