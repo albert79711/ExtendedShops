@@ -487,17 +487,22 @@ namespace {
 // NPC brows and lashes are sold as brow and lash make-ups (shop/look_layers.hpp): the game has no brow item of its
 // own, so without this they got no template at load, were left out of the item tables and borrowed a game make-up's
 // name and price in the shop ("Subtle Natural", rounds 25-29).
+// The page of brow make-ups has no game item in the item tables either (round 30), so the make-up group's item
+// is the last choice, as for NPC make-up.
 uint32_t template_of_make_up_layer(const AppearanceItem& v, const std::unordered_map<uint32_t, uint32_t>& by_shop_page,
-                                   const std::unordered_map<uint32_t, uint32_t>& by_page)
+                                   const std::unordered_map<uint32_t, uint32_t>& by_page,
+                                   const std::unordered_map<uint32_t, uint32_t>& by_group)
 {
     const AppearanceItem layer = look_layer_of(v);
     if (layer.group == v.group)
         return 0;
-    const uint32_t slot = (static_cast<uint32_t>(layer.group) << 8) | layer.sub_page;
+    const uint32_t group = static_cast<uint32_t>(layer.group);
+    const uint32_t slot = (group << 8) | layer.sub_page;
     for (const auto* table : {&by_shop_page, &by_page})
         if (const auto t = table->find(slot); t != table->end())
             return t->second;
-    return 0;
+    const auto g = by_group.find(group);
+    return g != by_group.end() ? g->second : 0;
 }
 
 // Picks a real item as template for every NPC style. Best: a real item of the same kit category (same body
@@ -573,7 +578,7 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
             tmpl = q != by_group.end() ? q->second : 0;
         }
         if (!tmpl)
-            tmpl = template_of_make_up_layer(v, by_shop_page, by_page);
+            tmpl = template_of_make_up_layer(v, by_shop_page, by_page, by_group);
         if (tmpl) {
             force_style_template(i, tmpl);
             ++total;
