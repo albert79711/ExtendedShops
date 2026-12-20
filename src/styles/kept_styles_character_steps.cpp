@@ -761,6 +761,12 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
             worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
             asked ? ", asked to be worn" : "", static_cast<long long>(answer));
+    if (count && !worn && !on_ped && job.only_if_on_ped && worn_garment_of(model) == job.kit) {
+        // Its mark is gone and the lead wears something else there (round 4142: a game shirt bought over it, and the
+        // next load put the NPC shirt back on).
+        log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", job.kit);
+        forget_worn_garment(model);
+    }
     if (worn && job.only_if_on_ped) {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_worn_garment[model] != job.kit) {
