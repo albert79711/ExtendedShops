@@ -137,6 +137,12 @@ struct InPlace {
 };
 InPlace g_in_place;
 
+// How the look goes on the preview ped. Round 4125: the inventory apply showed the garment but stayed on the lead
+// after the menu closed; round 4126: the store's preview call made again after the load showed nothing. Developer
+// [Developer] rack_dress_way picks one to compare (read at every dress); the store's own order is the default.
+enum class DressWay { AfterLoad = 0, PlainAfterLoad = 1, LikeTheStore = 2, Inventory = 3 };
+int (*g_read_dress_way)() = nullptr;
+
 struct Dress {
     bool active = false;
     bool step = false; // a colour step (undone in the copies and texts when it cannot be put on)
@@ -146,6 +152,7 @@ struct Dress {
     EntityHandle ped;
     OutfitRequest request; // asked for once the game took the look (empty until then)
     uint64_t since = 0;
+    DressWay way = DressWay::LikeTheStore;
 };
 Dress g_dress;
 constexpr uint64_t kDressWaitMs = 3000;
@@ -186,7 +193,7 @@ int relabel_fields(uint32_t from, uint32_t to)
 // The preview ped's look with `was` out and `kit` in, handed to the game's own load like the mod's dressing of the
 // leads (hair_look_of): asked for before that load, the request never came in (round 4122: every colour "did not
 // load" after 3 s).
-uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit)
+uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load)
 {
     const uint32_t coll = request_outfit_collection();
     if (!coll)
@@ -196,7 +203,7 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit)
     if (ok) {
         if (was && was != kit)
             remove_collection_item(coll, was);
-        ok = insert_kit(coll, kit) && load_outfit_collection(coll);
+        ok = insert_kit(coll, kit) && (!load || load_outfit_collection(coll));
     }
     mark_own_collection_calls(marked);
     if (!ok) {
@@ -206,6 +213,30 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit)
     return coll;
 }
 
+DressWay dress_way()
+{
+    const int way = g_read_dress_way ? g_read_dress_way() : -1;
+    return way >= 0 && way <= 3 ? static_cast<DressWay>(way) : DressWay::LikeTheStore;
+}
+
+// The store builds its look and calls the preview at once, then lets the look go (shared.cs func_75FA62).
+bool dress_like_the_store(const Dress& d)
+{
+    const uint32_t coll = look_with(d.ped, d.was, d.kit, false);
+    if (!coll)
+        return false;
+    uint64_t answer = 0;
+    const bool called = put_rack_look_on(coll, d.kit, false, &answer);
+    release_outfit_collection(coll);
+    char line[160];
+    std::snprintf(line, sizeof line, "rack colours: %08X put on the preview the store's way, %s (answer %llu)", d.kit,
+                  called ? "called" : "no preview call known yet", static_cast<unsigned long long>(answer));
+    log_text_line(LogArea::Shop, line);
+    if (called)
+        note_rack_preview_kit(d.kit);
+    return called;
+}
+
 bool start_dress(Dress d)
 {
     if (g_dress.active)
@@ -213,7 +244,10 @@ bool start_dress(Dress d)
     last_rack_preview_ped(&d.ped.lo, &d.ped.hi);
     if (!d.ped.valid() || !kit_in_store_now(d.kit))
         return false;
-    d.coll = look_with(d.ped, d.was, d.kit);
+    d.way = dress_way();
+    if (d.way == DressWay::LikeTheStore)
+        return dress_like_the_store(d);
+    d.coll = look_with(d.ped, d.was, d.kit, true);
     if (!d.coll)
         return false;
     d.active = true;
@@ -260,11 +294,16 @@ void dress_tick()
     const bool loaded = has_request(d.request) && outfit_request_loaded(d.request);
     if (!loaded && GetTickCount64() - d.since < kDressWaitMs)
         return;
-    // Never INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED here: it stayed on Lucia after the menu closed (round 4125).
-    const bool on = loaded && put_rack_look_on(d.coll, d.kit);
+    // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED stayed on Lucia after the menu closed (round 4125): developer only.
+    uint64_t answer = 0;
+    const bool on = loaded && (d.way == DressWay::Inventory
+                                   ? apply_outfit_request(d.ped, d.request)
+                                   : put_rack_look_on(d.coll, d.kit, d.way == DressWay::PlainAfterLoad, &answer));
     release_outfit_collection(d.coll);
-    char line[180];
-    std::snprintf(line, sizeof line, "rack colours: %08X put on the preview in place after %llu ms%s", d.kit,
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "rack colours: %08X put on the preview in place (way %d, answer %llu) after %llu ms%s", d.kit,
+                  static_cast<int>(d.way), static_cast<unsigned long long>(answer),
                   static_cast<unsigned long long>(GetTickCount64() - d.since),
                   on       ? ""
                   : loaded ? " (the game refused it)"
@@ -604,6 +643,8 @@ void waiting_tick()
 } // namespace
 
 void rack_colour_key(int step) { g_keys.fetch_add(step); }
+
+void rack_colours_read_dress_way(int (*read)()) { g_read_dress_way = read; }
 
 void rack_colours_field_notified(uint64_t field)
 {

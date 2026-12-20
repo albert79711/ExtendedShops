@@ -1106,6 +1106,10 @@ void configure_layout_research(const extshops::RuleSettings& s)
     g_grid_developer_sizes = s.developer;
     extshops::tile_row_configure(trees, tile_grid_test(s), &read_tile_grid_sizes);
     extshops::log_watch_game_traps(s.developer);
+    // Developer: how a rack colour goes on the preview ped ([Developer] rack_dress_way, read at every dress)
+    extshops::rack_colours_read_dress_way(
+        s.developer ? +[]() { return static_cast<int>(GetPrivateProfileIntW(L"Developer", L"rack_dress_way", 2, g_ini.c_str())); }
+                    : nullptr);
     extshops::set_wrap_panel_guard( // part 2: the row becomes a wrap panel
         (tile_grid_test(s) & 2) != 0,
         s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_fix_sizes", 0, g_ini.c_str()) != 0);

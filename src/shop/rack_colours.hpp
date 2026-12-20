@@ -30,6 +30,10 @@ void rack_colours_tick(const vise::Host& h); // script thread, every tick
 // the mod, in place of the garment the last preview left there; the focus stays. False while another one is being put
 // on or no rack preview ped is known. Script thread.
 bool rack_show_in_place(uint32_t kit);
+// Developer: how the mod puts a colour on the preview ped, read at every dress (0 after the look loaded, 1 the same
+// with the plain preview call, 2 the store's own order (default), 3 the inventory apply that stays on the lead).
+// Null: the default. Script thread at the start.
+void rack_colours_read_dress_way(int (*read)());
 // The hook of UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED: a field that holds one of the mod's text labels (a garment's
 // name or colour line) is noted, so a colour shown in place can put the new colour's label there. Any thread.
 void rack_colours_field_notified(uint64_t field);

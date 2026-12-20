@@ -76,9 +76,10 @@ void hold_garment_preview_again(uint32_t kit);
 // own dressing of that ped notes what it put on.
 uint32_t last_rack_preview_kit();
 // The mod's loaded look `coll` put on the rack's preview ped with the store's own last preview call (its arguments,
-// the look and the garment `kit` replaced): a preview the store undoes when the menu closes. False before any rack
-// preview. Game script thread.
-bool put_rack_look_on(uint32_t coll, uint32_t kit);
+// the look and the garment `kit` replaced): a preview the store undoes when the menu closes. `plain`: with
+// _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED instead (without the overrides). `answer`: what the native returned.
+// False before any rack preview. Game script thread.
+bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain = false, uint64_t* answer = nullptr);
 void note_rack_preview_kit(uint32_t kit);
 // The ped the last rack preview went on (the two cells after the look and item), 0, 0 before any.
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);

@@ -245,6 +245,7 @@ size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_apply_with_overrides = SIZE_MAX; // MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED
+size_t g_apply_plain = SIZE_MAX;          // MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
 
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
@@ -1498,6 +1499,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_insert_outfit_item = i;
         else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED") == 0)
             g_apply_with_overrides = i;
+        else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED") == 0)
+            g_apply_plain = i;
         else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
@@ -1635,9 +1638,10 @@ void hold_garment_preview_again(uint32_t kit)
     held.push_back(kit);
 }
 
-bool put_rack_look_on(uint32_t coll, uint32_t kit)
+bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain, uint64_t* answer)
 {
-    if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides])
+    const size_t site = plain ? g_apply_plain : g_apply_with_overrides;
+    if (site == SIZE_MAX || !g_orig[site])
         return false;
     uint64_t args[8] = {};
     int count = 0;
@@ -1650,10 +1654,16 @@ bool put_rack_look_on(uint32_t coll, uint32_t kit)
         return false;
     args[0] = coll;
     args[1] = (args[1] & 0xFFFFFFFF00000000ull) | kit;
+    if (plain) { // look, item, ped (two cells), flags: the overrides' two cells left out
+        args[4] = args[count - 1];
+        count = 5;
+    }
     uint64_t res[4] = {};
     NativeCallContext c{args, res, count, 0};
     const GameCallMark mark("shop", "a rack garment put on the preview in place");
-    g_orig[g_apply_with_overrides](&c);
+    call_with_alias(site, &c);
+    if (answer)
+        *answer = res[0];
     return true;
 }
 
