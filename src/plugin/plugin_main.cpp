@@ -1055,6 +1055,9 @@ void configure_layout_research(const extshops::RuleSettings& s)
         trees, tile_grid_test(s),
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())),
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str())));
+    // dev.4036 (tile numbers written but never seen): the tile counter shown from the start
+    extshops::tile_counter_configure(
+        s.developer && GetPrivateProfileIntW(L"Developer", L"tile_counter_visible", 1, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
