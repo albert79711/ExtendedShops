@@ -107,6 +107,7 @@ struct VariantName {
 std::vector<VariantName> g_variant_names;
 constexpr size_t kVariantNameBytes = 96;
 std::atomic<bool> g_ready{false};
+std::atomic<uint64_t> g_garment_instead{0}; // bound garment << 32 | shown garment (show_garment_texts_instead)
 
 using IdenticalGroups = std::unordered_map<uint32_t, const IdenticalStyle*>; // kit -> its entry
 
@@ -362,11 +363,33 @@ bool is_own_text_label(uint32_t label)
     return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr || rack_tab_title(label);
 }
 
-TextEntry* own_text_entry(uint32_t label)
+void show_garment_texts_instead(uint32_t bound, uint32_t shown)
+{
+    g_garment_instead.store(uint64_t{bound} << 32 | shown, std::memory_order_relaxed);
+}
+
+namespace {
+uint32_t label_shown_for(uint32_t label)
+{
+    const uint64_t instead = g_garment_instead.load(std::memory_order_relaxed);
+    if (!instead)
+        return label;
+    const auto bound = static_cast<uint32_t>(instead >> 32);
+    const auto shown = static_cast<uint32_t>(instead);
+    if (label == colour_line_label(bound))
+        return colour_line_label(shown);
+    if (label == mix(bound))
+        return mix(shown);
+    return label;
+}
+} // namespace
+
+TextEntry* own_text_entry(uint32_t asked)
 {
     const void* vtable = g_vtable.load(std::memory_order_relaxed);
     if (!vtable || !g_ready.load(std::memory_order_relaxed))
         return nullptr;
+    const uint32_t label = label_shown_for(asked);
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
     if (it == g_texts.end() || it->label != label) {

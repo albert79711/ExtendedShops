@@ -364,12 +364,16 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
             log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
                 static_cast<unsigned long long>(garment_holder_model(focused)),
                 there ? "in the store" : "not in the store yet");
-    } else if (waits && there) {
-        // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): made now.
-        waits = false;
+    }
+    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): made now. Asked on every
+    // tick, not only after the focus moved: in a tab of one tile the focus never moves (Nico 2026-12-20: the garment
+    // did not show after loading), and a tab opened again names the same tile as before.
+    if (there) {
         const bool made = put_on_held_garment_preview(focused);
-        log("rack tile %08X: its kit came, %s", focused,
-            made ? "the held preview is put on now" : "no preview was held for it");
+        if (made || waits)
+            log("rack tile %08X: its kit came, %s", focused,
+                made ? "the held preview is put on now" : "no preview was held for it");
+        waits = false;
     }
     last = focused;
 }

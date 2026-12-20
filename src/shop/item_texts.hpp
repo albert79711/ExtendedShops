@@ -45,6 +45,9 @@ uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style
 // The label of an NPC garment's colour line ("Color 3 of 12 · Page Up / Page Down"); its text exists only with the
 // colours in one tile (is_own_text_label tells).
 uint32_t colour_line_label(uint32_t garment);
+// A rack tile bound to garment `bound` shows garment `shown` now (a colour step without moving the focus): the
+// lookups of `bound`'s name and colour line answer with `shown`'s. 0, 0 ends it. Any thread.
+void show_garment_texts_instead(uint32_t bound, uint32_t shown);
 uint32_t mod_name_label();
 uint32_t badge_label();     // the badge of an NPC style
 uint32_t part_of_label();   // "Part of <mod name>"

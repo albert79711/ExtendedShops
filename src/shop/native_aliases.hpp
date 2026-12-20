@@ -69,6 +69,10 @@ uint32_t last_kit_property_read(uint64_t* at_ms);
 // A clothing rack's preview of an NPC garment held back while its kit was missing: made now that the kit is there
 // (game script thread). False when none was held for this kit.
 bool put_on_held_garment_preview(uint32_t kit);
+// A rack tile switched from garment `shown` to `next` (its colours in one tile): the rack's last preview of `shown`
+// is made again with `next`, so the menu's focus need not move (game script thread). False when the rack made no
+// preview of `shown` lately or the kit of `next` is not in the store.
+bool preview_rack_garment_instead(uint32_t shown, uint32_t next);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
 

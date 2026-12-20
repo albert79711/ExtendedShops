@@ -10,6 +10,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
+#include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -288,6 +289,33 @@ struct HeldPreview {
 SafeMutex g_held_previews_mutex;
 std::vector<HeldPreview> g_held_previews;
 constexpr size_t kHeldPreviewsKept = 64;
+
+// The rack's last previews of garments, by kit: a colour step makes the tile's one again with the new colour.
+std::vector<HeldPreview> g_rack_previews;
+constexpr size_t kRackPreviewsKept = 32;
+
+void keep_rack_preview(const HeldPreview& h) // under g_held_previews_mutex
+{
+    auto& kept = g_rack_previews;
+    kept.erase(std::remove_if(kept.begin(), kept.end(), [&](const HeldPreview& p) { return p.kit == h.kit; }),
+               kept.end());
+    if (kept.size() >= kRackPreviewsKept)
+        kept.erase(kept.begin());
+    kept.push_back(h);
+}
+
+void note_rack_garment_preview(const NativeCallContext* c)
+{
+    if (c->arg_count < 2 || c->arg_count > 8 || !c->args || (c->args[1] >> 32) != kKitRefTag ||
+        !is_npc_garment(low(c->args[1])))
+        return;
+    HeldPreview h;
+    h.kit = low(c->args[1]);
+    h.count = c->arg_count;
+    std::memcpy(h.args, c->args, sizeof(uint64_t) * static_cast<size_t>(c->arg_count));
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    keep_rack_preview(h);
+}
 
 bool hold_garment_preview_without_kit(NativeCallContext* c)
 {
@@ -964,15 +992,19 @@ bool is_own_code(const void* address)
     }
     // The barber's remove prompt (remove_prompt.hpp): two UI natives the menus call often, so they only pass by.
     if (I == g_notify_field) {
-        if (c->arg_count >= 1 && c->args)
+        if (c->arg_count >= 1 && c->args) {
             remove_prompt_on_field_notified(c->args[0]);
+            rack_colours_field_notified(c->args[0]);
+        }
         g_orig[I](c);
         return;
     }
     if (I == g_create_text) {
         g_orig[I](c);
-        if (c->arg_count >= 2 && c->args && c->result)
+        if (c->arg_count >= 2 && c->args && c->result) {
             remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
+            rack_colours_text_made(low(c->args[1]), c->result[0]);
+        }
         return;
     }
     const HookTimer timer(Timed::ItemNatives);
@@ -1394,8 +1426,11 @@ bool is_own_code(const void* address)
         if (by && std::strncmp(kAliasSites[I].name, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0)
             before_other_mod_look(c->args, c->arg_count, by);
     }
-    if (I == g_apply_with_overrides && hold_garment_preview_without_kit(c))
-        return;
+    if (I == g_apply_with_overrides) {
+        note_rack_garment_preview(c);
+        if (hold_garment_preview_without_kit(c))
+            return;
+    }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
     if (watched)
@@ -1603,6 +1638,7 @@ bool put_on_held_garment_preview(uint32_t kit)
             return false;
         h = *it;
         held.erase(it);
+        keep_rack_preview(h);
     }
     if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides] || !kit_in_store_now(kit))
         return false;
@@ -1613,10 +1649,34 @@ bool put_on_held_garment_preview(uint32_t kit)
     return true;
 }
 
+bool preview_rack_garment_instead(uint32_t shown, uint32_t next)
+{
+    if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides] || !kit_in_store_now(next))
+        return false;
+    HeldPreview h;
+    {
+        std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+        const auto& kept = g_rack_previews;
+        const auto it = std::find_if(kept.begin(), kept.end(), [&](const HeldPreview& p) { return p.kit == shown; });
+        if (it == kept.end())
+            return false;
+        h = *it;
+        h.kit = next;
+        h.args[1] = (h.args[1] & 0xFFFFFFFF00000000ull) | next;
+        keep_rack_preview(h);
+    }
+    uint64_t res[4] = {};
+    NativeCallContext c{h.args, res, h.count, 0};
+    const GameCallMark mark("shop", "a rack tile's next colour previewed");
+    g_orig[g_apply_with_overrides](&c);
+    return true;
+}
+
 void forget_held_garment_previews()
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();
+    g_rack_previews.clear();
 }
 
 } // namespace extshops

@@ -8,8 +8,11 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 #include "game/script_heap.hpp"
 #include "game/log.hpp"
+#include "shop/item_texts.hpp"
+#include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "styles/hair_variants.hpp"
@@ -23,6 +26,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -44,7 +48,7 @@ constexpr const char* kBusyKey = "rack colours";
 // (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
 constexpr uint64_t kAfterHopMs = 150;
 constexpr uint64_t kHopGapMs = 120; // between the hop's two keys
-// A colour whose kit is not in the game's kit store yet is previewed as the store's own garment: its holder's outfit
+// A colour whose kit is not in the game's kit store yet would be previewed without it: its holder's outfit
 // is asked for and the step waits for it this long at most.
 constexpr uint64_t kKitWaitMs = 4000;
 
@@ -73,6 +77,7 @@ struct Copies {
 Copies g_copies;
 
 struct Step {
+    uint32_t bound = 0; // the garment the store's focus read when the tile was focused (its texts are asked for)
     uint32_t shown = 0, next = 0, tile = 0;
     TabItem entry{};   // the tile's entry in our list: what a copy holds beside the item
     bool write = true; // false: only find the copies (when a rack opens)
@@ -84,6 +89,72 @@ struct Waiting { // a step whose colour's kit is not in yet
     uint64_t since = 0;
 };
 Waiting g_waiting;
+
+// A step shown in place: the focused tile is still bound to `bound`, shows `shown`.
+struct InPlace {
+    uint32_t bound = 0, shown = 0;
+};
+InPlace g_in_place;
+
+// Texts the store made for the focused tile and the UI fields that hold them (rack_colours_text_made).
+struct MadeText {
+    uint32_t label = 0;
+    uint64_t text = 0, field = 0;
+};
+constexpr size_t kMadeTextsKept = 8;
+SafeMutex g_made_mutex;
+MadeText g_made[kMadeTextsKept];
+size_t g_made_next = 0;
+std::atomic<int> g_notices_to_watch{0}; // the store puts a text into its field right after making it
+
+uint64_t field_of_label(uint32_t label)
+{
+    std::lock_guard<SafeMutex> g(g_made_mutex);
+    for (size_t i = 1; i <= kMadeTextsKept; ++i) {
+        const MadeText& m = g_made[(g_made_next + kMadeTextsKept - i) % kMadeTextsKept];
+        if (m.label == label && m.field)
+            return m.field;
+    }
+    return 0;
+}
+
+void end_in_place()
+{
+    if (!g_in_place.bound)
+        return;
+    g_in_place = {};
+    show_garment_texts_instead(0, 0);
+}
+
+// The store's own preview of the tile is made again with the new colour and the tile's texts answer for it: the
+// focus stays on the tile. False when the rack's last preview was of another garment (then the focus hops).
+bool show_in_place(const Step& s)
+{
+    if (!s.bound || !preview_rack_garment_instead(s.shown, s.next))
+        return false;
+    if (s.next == s.bound) {
+        end_in_place();
+    } else {
+        g_in_place = {s.bound, s.next};
+        show_garment_texts_instead(s.bound, s.next);
+    }
+    // The fields hold the texts of the bound garment's labels: read again, they answer with the shown colour.
+    int fields = 0;
+    for (const uint32_t label : {colour_line_label(s.bound), name_label_of(s.bound)})
+        if (const uint64_t field = field_of_label(label)) {
+            notify_ui_field_changed(field);
+            ++fields;
+        }
+    static int lines = 0;
+    if (lines++ < 20) {
+        char line[160];
+        std::snprintf(line, sizeof line,
+                      "rack colours: shown in place (tile bound to %08X), %d of 2 text fields read again", s.bound,
+                      fields);
+        log_text_line(LogArea::Shop, line);
+    }
+    return true;
+}
 
 struct Search {
     bool active = false;
@@ -136,8 +207,10 @@ void write_step(const Step& s, const std::vector<uintptr_t>& places, const char*
     log_text_line(LogArea::Shop, line);
     std::vector<uintptr_t>& mine = g_copies.places[s.tile];
     mine = places;
-    if (written)
+    if (written && !show_in_place(s)) {
+        end_in_place();
         menu_rehop(true, kHopGapMs); // the store shows the focused tile anew
+    }
 }
 
 // --- the walk over the script's memory ---
@@ -369,7 +442,9 @@ void apply_step(const Step& s)
 void take_step(const vise::Host& host, int keys)
 {
     Step s;
-    s.shown = focused_item(host);
+    s.bound = focused_item(host);
+    // A step shown in place leaves the store's focus on the garment the tile was bound to.
+    s.shown = g_in_place.bound && g_in_place.bound == s.bound ? g_in_place.shown : s.bound;
     const std::vector<uint32_t>* colours = cut_colours(s.shown, &s.tile);
     if (!colours)
         return; // not a garment tile with other colours (also every other shop: Page Up / Down stay the game's)
@@ -402,17 +477,55 @@ void waiting_tick()
     }
     w.active = false;
     clear_busy(kBusyKey);
-    if (!in)
-        log_text_line(LogArea::Shop, "rack colours: the colour's kit did not come in time, it is shown anyway");
+    if (!in) {
+        // Shown without its kit the garment would be missing from the preview (Nico 2026-12-20: the character must
+        // never stand there undressed): the tile keeps its colour, a press tries again.
+        log_text_line(LogArea::Shop, "rack colours: the colour's kit did not come in time, the tile keeps its colour");
+        notify(Notice::Problem, "rack colour loading", "This color is still loading: press again in a moment.");
+        return;
+    }
     apply_step(w.step);
+}
+
+// The focus left the tile shown in place (or the menu closed): the texts answer for their own garments again.
+void end_in_place_when_focus_left(const vise::Host& host)
+{
+    if (g_in_place.bound && focused_item(host) != g_in_place.bound)
+        end_in_place();
 }
 
 } // namespace
 
 void rack_colour_key(int step) { g_keys.fetch_add(step); }
 
+void rack_colours_text_made(uint32_t label, uint64_t text)
+{
+    if (!text || !is_own_text_label(label))
+        return;
+    std::lock_guard<SafeMutex> g(g_made_mutex);
+    g_made[g_made_next % kMadeTextsKept] = {label, text, 0};
+    ++g_made_next;
+    g_notices_to_watch.store(8, std::memory_order_relaxed);
+}
+
+void rack_colours_field_notified(uint64_t field)
+{
+    if (g_notices_to_watch.load(std::memory_order_relaxed) <= 0)
+        return;
+    g_notices_to_watch.fetch_sub(1, std::memory_order_relaxed);
+    if ((field & 7) || !readable(reinterpret_cast<const void*>(field), 8))
+        return;
+    uint64_t held = 0;
+    std::memcpy(&held, reinterpret_cast<const void*>(field), 8);
+    std::lock_guard<SafeMutex> g(g_made_mutex);
+    for (MadeText& m : g_made)
+        if (m.text == held && !m.field)
+            m.field = field;
+}
+
 void rack_colours_tick(const vise::Host& host)
 {
+    end_in_place_when_focus_left(host);
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();
