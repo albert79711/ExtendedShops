@@ -9,7 +9,9 @@
 // A file "rack_colour.request" (Page Down style step, developer=1) writes the next garment of the focused NPC
 // garment's 3D model group into the player's focus key of the shop (blackboard CC31EF4A, which the shop script writes
 // on each tile focus, shared.cs func_78577E): does the preview, and does a purchase, follow the key? Logs
-// "dev: rack colour: ...". Removed once answered.
+// "dev: rack colour: ...". A file "rack_tiles.request" searches the store script's copy of the open rack's list for
+// the focused garment, writes the next colour of its cut there and hops the focus: does the tile take it for the
+// preview and the purchase? Logs "dev: rack tiles: ...". Removed once answered.
 #pragma once
 
 #include <vise.hpp>

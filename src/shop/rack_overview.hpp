@@ -46,6 +46,10 @@ std::string describe_clothing_trees(uintptr_t image_base);
 // mod unloads. Script thread, under the tree lock.
 const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 
+// The answered list that holds `item` and its place there (developer probe: find the rack's tiles in the store
+// script's memory). nullptr: no rack answer holds it. Script thread.
+const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);
+
 // The title of a look tab (label = the tab's node key), nullptr for any other label. Any thread.
 const char* rack_tab_title(uint32_t label);
 
