@@ -13,6 +13,8 @@
 
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/mod_picture.hpp"
+#include "shop/tile_numbers.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -324,11 +326,8 @@ std::atomic<unsigned> g_tiles_seen{0}, g_tiles_other_shape{0}, g_tiles_with_pict
     g_tiles_had_logo{0}, g_tiles_logo_set{0};
 
 namespace {
-// How the numbers went (log line of tile_picture_counts): written at the picture's bind, no place known for the
-// item, the counter's own bind of the quantity seen, the last value the game had there before the mod's.
-std::atomic<unsigned> g_numbers_written{0}, g_numbers_without_place{0}, g_quantity_binds{0};
-std::atomic<uint32_t> g_quantity_before{0};
-
+// Tiles that got a numbered logo, and tiles whose number had no picture yet (they keep the plain logo).
+std::atomic<unsigned> g_tiles_numbered{0}, g_tiles_number_missing{0};
 } // namespace
 
 std::string tile_picture_counts()
@@ -339,10 +338,9 @@ std::string tile_picture_counts()
                   "picture %u, other shape %u, switch byte %u)",
                   g_tiles_seen.load(), g_tiles_logo_set.load(), g_tiles_had_logo.load(), g_tiles_with_picture.load(),
                   g_tiles_other_shape.load(), g_tiles_switch.load());
-    char numbers[160];
-    std::snprintf(
-        numbers, sizeof numbers, "; numbers written %u (the game had %u there), no place known %u, counter bound %u",
-        g_numbers_written.load(), g_quantity_before.load(), g_numbers_without_place.load(), g_quantity_binds.load());
+    char numbers[80];
+    std::snprintf(numbers, sizeof numbers, "; numbered %u, number not made yet %u", g_tiles_numbered.load(),
+                  g_tiles_number_missing.load());
     return std::string(line) + numbers;
 }
 
@@ -364,10 +362,6 @@ namespace {
 SafeMutex g_places_mutex;
 std::unordered_map<uint32_t, uint32_t> g_places; // the mod's items: place in the list asked last (1 = first)
 
-// The tile model's quantity (a 32-bit number, the script's field "Quantity") lies 0x7C bytes before the item's key.
-// The tile shows it in its bottom right corner while it is not 0.
-constexpr size_t kQuantityBeforeKey = 0x7C;
-
 uint32_t place_of(uint32_t key)
 {
     std::lock_guard<SafeMutex> g(g_places_mutex);
@@ -375,44 +369,7 @@ uint32_t place_of(uint32_t key)
     return it != g_places.end() ? it->second : 0;
 }
 
-void put_place_on_tile(uint8_t* model, uint32_t key)
-{
-    const uint32_t place = place_of(key);
-    if (!place) {
-        ++g_numbers_without_place;
-        return;
-    }
-    uint8_t* const quantity = model - kQuantityBeforeKey;
-    if (!writable_pages(reinterpret_cast<uintptr_t>(quantity), 4))
-        return;
-    uint32_t current;
-    std::memcpy(&current, quantity, 4);
-    if (current != place) {
-        g_quantity_before.store(current, std::memory_order_relaxed);
-        std::memcpy(quantity, &place, 4);
-        ++g_numbers_written;
-    }
-}
 } // namespace
-
-void mark_tile_quantity(void* value)
-{
-    // A tile model holds the item's key 0x7C bytes on. The quantity can be bound before the picture (then the logo
-    // is not there yet), so the key alone decides, and only for an item with a place in a list.
-    const auto at = reinterpret_cast<uintptr_t>(value);
-    if (at < 0x10000 || (at & 3) || !readable_remembered(value, kQuantityBeforeKey + 4))
-        return;
-    uint32_t key;
-    std::memcpy(&key, static_cast<const uint8_t*>(value) + kQuantityBeforeKey, 4);
-    if (!is_virtual_item(key))
-        return;
-    const uint32_t place = place_of(key);
-    if (!place)
-        return;
-    ++g_quantity_binds;
-    if (writable_pages(at, 4))
-        std::memcpy(value, &place, 4);
-}
 
 void note_tile_places(const void* entries, uint32_t count, size_t stride)
 {
@@ -425,12 +382,16 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
     last_entries = entries;
     last_count = count;
     const auto* at = static_cast<const uint8_t*>(entries);
+    uint32_t highest = 0;
     for (uint32_t i = 0; i < count; ++i, at += stride) {
         uint32_t item;
         std::memcpy(&item, at, 4);
-        if (is_virtual_item(item))
+        if (is_virtual_item(item)) {
             g_places[item] = i + 1;
+            highest = i + 1;
+        }
     }
+    tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open
 }
 
 int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
@@ -453,8 +414,6 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&current, model + kPictureAfterKey, 8);
     if (!is_virtual_item(key))
         return 0;
-    if (number)
-        put_place_on_tile(model, key);
     const bool tile = is_reset_item(key);
     if (!tile) {
         std::lock_guard<SafeMutex> g(g_tile_styles_mutex);
@@ -465,6 +424,18 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
+    if (number && !tile) {
+        const uint64_t numbered = tile_number_picture(place_of(key));
+        if (numbered) {
+            picture = numbered;
+            ++g_tiles_numbered;
+        } else {
+            ++g_tiles_number_missing;
+        }
+    }
+    // The logo or a numbered logo the mod set at an earlier bind of this tile: the mod's own, replaced freely.
+    if (current == kModPictureKey || is_tile_number_key(current))
+        current = current == picture ? picture : 0;
     ++g_tiles_seen;
     if (second != 0)
         ++g_tiles_other_shape;

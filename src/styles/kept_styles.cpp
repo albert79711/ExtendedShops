@@ -7,6 +7,7 @@
 // The kept NPC styles: the list per character and its file, dressing the player with them after a load, the
 // preview watch, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
+#include "shop/tile_numbers.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
@@ -911,6 +912,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     watch_out_item_tick();
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
+    tick_step("tile numbers");
+    tile_numbers_tick(!g_in_loading && !shop_menu_open_for_guard());
     tick_step("style not fitted notice");
     tell_when_focused_style_is_unfitted(host, current_player_ped());
     body_fit_note_tick_running();
