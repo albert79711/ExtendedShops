@@ -542,6 +542,18 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         span->count = static_cast<uint32_t>(mine->size());
         span->stride = sizeof(SetEntry);
         note_tile_places(span->entries, span->count, sizeof(SetEntry)); // the garments' numbers on their tiles
+        if (developer() && g_log) { // which of the mod's rack lists a store asks for, and when (Store tab research)
+            static ULONGLONG told = 0;
+            static uint32_t last_node = 0;
+            if (node != last_node || GetTickCount64() - told >= 1000) {
+                told = GetTickCount64();
+                last_node = node;
+                char line[140];
+                std::snprintf(line, sizeof line, "dev: rack list answered: node %08X of %08X, %u items, first %08X",
+                              node, type, span->count, span->count ? span->entries[0].item : 0u);
+                g_log(line);
+            }
+        }
         return;
     }
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))

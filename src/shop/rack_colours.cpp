@@ -34,7 +34,7 @@ constexpr uint32_t kFocusKey = 0xCC31EF4Au;                    // the shop scrip
 constexpr uintptr_t kStride = sizeof(TabItem);                 // the script's copies use the answer's own layout
 constexpr uintptr_t kLowestAddress = 0x10000;
 constexpr uintptr_t kHighestAddress = 0x7FFFFFFF0000ull;
-constexpr uintptr_t kChunk = uintptr_t{1} << 20;
+constexpr uintptr_t kChunk = uintptr_t{1} << 18; // 256 KB: one fits a tick
 // Per tick. GetTickCount64 steps in ~16 ms, so a 3 ms budget by it took ~11 ms a tick (1.2.2-dev.4062).
 constexpr int64_t kBudgetMicroseconds = 2000;
 constexpr size_t kMostCopies = 16; // 8 were found at a rack (1.2.2-dev.4055), 7 with look tabs (4062)
@@ -189,11 +189,27 @@ void check_hit(uintptr_t p)
     remember_region(s.region_base);
 }
 
-void scan(uintptr_t from, uintptr_t to, uint32_t value)
+// Copies a chunk through ReadProcessMemory (fails, never faults, when the script freed the region since it was
+// entered) and scans the copy; a hit is checked in place only once it is known to be there.
+std::vector<uint8_t>& chunk_buffer()
 {
+    static std::vector<uint8_t> buffer(kChunk);
+    return buffer;
+}
+
+bool scan(uintptr_t from, uintptr_t to, uint32_t value)
+{
+    std::vector<uint8_t>& buffer = chunk_buffer();
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(from), buffer.data(), to - from, &got) ||
+        got != to - from)
+        return false;
     const __m128i want = _mm_set1_epi32(static_cast<int>(value));
-    uintptr_t p = from;
-    for (; p + 64 <= to; p += 64) {
+    const auto base = reinterpret_cast<uintptr_t>(buffer.data());
+    const uintptr_t end = base + got;
+    uintptr_t p = base;
+    std::vector<uintptr_t> hits;
+    for (; p + 64 <= end; p += 64) {
         const auto* q = reinterpret_cast<const __m128i*>(p);
         const __m128i a = _mm_cmpeq_epi32(_mm_loadu_si128(q), want);
         const __m128i b = _mm_cmpeq_epi32(_mm_loadu_si128(q + 1), want);
@@ -203,11 +219,15 @@ void scan(uintptr_t from, uintptr_t to, uint32_t value)
             continue;
         for (uintptr_t e = p; e < p + 64; e += 4)
             if (u32_at(e) == value)
-                check_hit(e);
+                hits.push_back(from + (e - base));
     }
-    for (; p + 4 <= to; p += 4)
+    for (; p + 4 <= end; p += 4)
         if (u32_at(p) == value)
-            check_hit(p);
+            hits.push_back(from + (p - base));
+    for (uintptr_t h : hits)
+        if (readable(reinterpret_cast<const void*>(h), kStride))
+            check_hit(h);
+    return true;
 }
 
 void finish_search()
@@ -243,20 +263,22 @@ void search_tick()
 {
     Search& s = g_search;
     const int64_t until = now_microseconds() + kBudgetMicroseconds;
-    if (s.at < s.region_end) { // the region may have gone since the last tick
-        MEMORY_BASIC_INFORMATION m{};
-        if (!VirtualQuery(reinterpret_cast<const void*>(s.at), &m, sizeof m) || !usable_region(m))
-            s.region_end = s.at;
-    }
-    while (now_microseconds() < until) {
+    // At least one chunk a tick, whatever entering a region cost (a VirtualQuery at a 1.2 GB region took 10 ms, and a
+    // budget spent before the first chunk never moved on, 1.2.2-dev.4064).
+    bool scanned_one = false;
+    while (!scanned_one || now_microseconds() < until) {
         if (s.at >= s.region_end && (s.found.size() >= kMostCopies || !enter_region())) {
             finish_search();
             return;
         }
         const uintptr_t stop = (std::min)(s.region_end, s.at + kChunk);
-        scan(s.at, stop, s.step.shown);
-        s.scanned += stop - s.at;
-        s.at = stop;
+        if (scan(s.at, stop, s.step.shown)) {
+            s.scanned += stop - s.at;
+            s.at = stop;
+        } else {
+            s.at = s.region_end; // gone or changed since it was entered: on to the next region
+        }
+        scanned_one = true;
     }
 }
 
