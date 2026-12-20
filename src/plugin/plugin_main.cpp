@@ -748,7 +748,7 @@ void VISE_CALL on_tick(void*, double dt)
     run_npc_outfits(s, npc_styles, dt);
     extshops::tick_step("NPC garments");
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
-    extshops::set_rack_settings({s.clothing_colour_groups, s.clothing_look_tabs});
+    extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_look_tabs});
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");
