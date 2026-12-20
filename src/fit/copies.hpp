@@ -100,6 +100,10 @@ bool copies_take_body_fit_ended();
 bool copies_take_body_fit_ended_in_shop();
 // A run of copies_fit_*_for_body is going. Game thread.
 bool copies_body_fit_running();
+// The kit is in the kit store and the model data of one of its part models is loaded: it can be drawn. A kit record
+// can be there without its models (the kit file holds every kit of an NPC model, an outfit streams only its own
+// models). Game thread.
+bool copies_kit_models_loaded(uint32_t kit);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
