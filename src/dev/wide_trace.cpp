@@ -126,12 +126,36 @@ struct BoxEntry {
     uint64_t result;
     bool have_result;
 };
-constexpr size_t kBoxSize = 8192;
+constexpr size_t kBoxSize = 16384; // 15 s around a shop open
 BoxEntry g_box[kBoxSize];
 std::atomic<uint64_t> g_box_head{0};
 std::mutex g_box_mutex;
 std::atomic<uint64_t> g_box_last_ms[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_res[kSites + kAliases] = {};
+std::atomic<uint64_t> g_box_last_args[kSites + kAliases] = {};
+std::atomic<int8_t> g_box_keeps_args[kSites + kAliases] = {}; // 0 not asked yet, 1 yes, -1 no
+constexpr uint64_t kShopOpenBoxMs = 15000;
+
+// Natives that start or hand over things (interactions, activities, script events, script starts): for these a call
+// with other arguments is an event too, so the shop open black box shows every one of them, not one per second.
+bool keeps_every_argument(const char* name)
+{
+    static const char* const kParts[] = {
+        "INTERACTION",     "ACTIVITY", "SUBMIT_SCRIPT_EVENT", "GET_EVENT_DATA", "SCRIPT_WITH_NAME",
+        "SCRIPT_INSTANCE", "SHOP"};
+    for (const char* part : kParts)
+        if (std::strstr(name, part))
+            return true;
+    return false;
+}
+
+uint64_t args_sum(const uint64_t* args, int n)
+{
+    uint64_t sum = 1469598103934665603ull;
+    for (int i = 0; i < n && i < 4; ++i)
+        sum = (sum ^ args[i]) * 1099511628211ull;
+    return sum;
+}
 
 const char* slot_name(size_t slot)
 {
@@ -145,9 +169,17 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
     const uint64_t prev_res = g_box_last_res[slot].exchange(result, std::memory_order_relaxed);
     // events only: first call after a quiet second, or a small answer (a state, a flag) that changed; pointers,
     // vectors and quaternions change every call and would flood the ring
-    if (!(now - prev > 1000 || (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
-        return;
     const char* nm = slot_name(slot);
+    int8_t keeps = g_box_keeps_args[slot].load(std::memory_order_relaxed);
+    if (!keeps) {
+        keeps = keeps_every_argument(nm) ? 1 : -1;
+        g_box_keeps_args[slot].store(keeps, std::memory_order_relaxed);
+    }
+    const uint64_t sum = args_sum(args, n);
+    const bool other_args = keeps > 0 && g_box_last_args[slot].exchange(sum, std::memory_order_relaxed) != sum;
+    if (!(now - prev > 1000 || other_args ||
+          (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
+        return;
     if (std::strncmp(nm, "MISC::_QUATERNION", 17) == 0 || std::strncmp(nm, "MISC::_VECTOR", 13) == 0)
         return;
     if (!g_box_mutex.try_lock())
@@ -383,14 +415,11 @@ namespace extshops {
 void wide_trace_set_purchase_box(bool on) { g_box_on = on; }
 bool wide_trace_purchase_box() { return g_box_on.load(std::memory_order_relaxed); }
 
-void wide_trace_purchase_started(const std::string& why)
+namespace {
+
+// The box's entries of the last WINDOW_MS, the newest MOST of them, as lines titled TITLE.
+void write_box(const std::string& title, const std::string& why, uint64_t window_ms, size_t most)
 {
-    recorder_trigger("purchase", 0);
-    if (!g_box_on.load() || !g_log)
-        return;
-    static std::atomic<int> dumps{0};
-    if (dumps.fetch_add(1) >= 40)
-        return;
     const uint64_t now = GetTickCount64();
     std::vector<BoxEntry> got;
     {
@@ -399,15 +428,15 @@ void wide_trace_purchase_started(const std::string& why)
         const uint64_t first = head > kBoxSize ? head - kBoxSize : 0;
         for (uint64_t i = first; i < head; ++i) {
             const BoxEntry& e = g_box[i % kBoxSize];
-            if (now - e.ms <= 5000)
+            if (now - e.ms <= window_ms)
                 got.push_back(e);
         }
     }
-    g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" + std::to_string(got.size()) +
-          "):");
-    const size_t skip = got.size() > 800 ? got.size() - 800 : 0; // the newest 800 when there are more
+    g_log(title + ": " + why + " -- the game's native events of the last " + std::to_string(window_ms / 1000) + " s (" +
+          std::to_string(got.size()) + "):");
+    const size_t skip = got.size() > most ? got.size() - most : 0;
     if (skip)
-        g_log("purchase black box: the oldest " + std::to_string(skip) + " events left out");
+        g_log(title + ": the oldest " + std::to_string(skip) + " events left out");
     for (size_t i = skip; i < got.size(); ++i) {
         const BoxEntry& e = got[i];
         char line[420];
@@ -421,7 +450,27 @@ void wide_trace_purchase_started(const std::string& why)
                           static_cast<unsigned long long>(e.result));
         g_log(line);
     }
-    g_log("purchase black box: end");
+    g_log(title + ": end");
+}
+
+} // namespace
+
+void wide_trace_purchase_started(const std::string& why)
+{
+    recorder_trigger("purchase", 0);
+    if (!g_box_on.load() || !g_log)
+        return;
+    static std::atomic<int> dumps{0};
+    if (dumps.fetch_add(1) >= 40)
+        return;
+    write_box("purchase black box", why, 5000, 800);
+}
+
+void wide_trace_shop_opened(const std::string& why)
+{
+    if (!g_box_on.load() || !g_log)
+        return;
+    write_box("shop open black box", why, kShopOpenBoxMs, 3000);
 }
 
 } // namespace extshops
