@@ -8,6 +8,7 @@
 #include "dev/wide_trace.hpp"
 #include "dev/anim_probe.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/interaction_probe.hpp"
 #include "dev/recorder.hpp"
 
 #include <windows.h>
@@ -31,6 +32,9 @@ namespace {
 constexpr size_t kSites = std::size(kWideSites);
 constexpr size_t kAliases = std::size(kAliasSites);
 constexpr int kMostLines = 3000;
+constexpr size_t kNoSite = static_cast<size_t>(-1);
+// The interaction probe (dev/interaction_probe.hpp) is handed the ids these two natives return to the game's code.
+size_t g_register_group_site = kNoSite, g_add_option_site = kNoSite;
 
 enum Phase : int { kOff = 0, kBaseline = 1, kWatch = 2 };
 
@@ -198,7 +202,8 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
 // Whether a call of native I from the game's code is wanted by any of the traces or the recorder.
 bool watched(size_t i)
 {
-    return g_box_on.load(std::memory_order_relaxed) || g_focus_armed.load(std::memory_order_relaxed) ||
+    return i == g_register_group_site || i == g_add_option_site || g_box_on.load(std::memory_order_relaxed) ||
+           g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
            recorder_on() || anim_probe_on();
 }
@@ -206,6 +211,10 @@ bool watched(size_t i)
 void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
 {
     recorder_call(i, kWideSites[i].name, a, n, true, result);
+    if (i == g_register_group_site)
+        interaction_probe_group_registered(a, n, result);
+    else if (i == g_add_option_site)
+        interaction_probe_option_added(a, n, result);
     if (anim_probe_on())
         anim_probe_note(kWideSites[i].name, a, n);
     const bool focus = g_focus_armed.load(std::memory_order_relaxed);
@@ -267,6 +276,10 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
         if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline) != MH_OK)
             continue;
         g_orig[i] = reinterpret_cast<Handler>(trampoline);
+        if (!std::strcmp(kWideSites[i].name, "PLAYER::_REGISTER_INTERACTION_GROUP"))
+            g_register_group_site = i;
+        else if (!std::strcmp(kWideSites[i].name, "PLAYER::_ADD_INTERACTION_OPTION"))
+            g_add_option_site = i;
         if (MH_QueueEnableHook(reinterpret_cast<void*>(target)) == MH_OK)
             ++hooked;
     }
