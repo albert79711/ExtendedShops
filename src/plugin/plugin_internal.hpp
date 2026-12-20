@@ -144,6 +144,8 @@ void VISE_CALL on_random_loop(void*, int32_t on);
 void VISE_CALL on_random_mode(void*, int32_t on);
 extern std::atomic<int> g_random_menu_state;
 void on_random_state(bool on, bool loop);
+// [ExtendedShops] tile_numbers: on with the mod and its logo; the numbers are drawn on logo.png (and symbol.png).
+void configure_tile_numbers(const extshops::RuleSettings& s);
 void apply_settings(const extshops::RuleSettings& s);
 template <bool extshops::RuleSettings::*Field>
 void VISE_CALL on_toggle(void* user, int32_t on)
