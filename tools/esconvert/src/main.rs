@@ -171,7 +171,7 @@ const FIXES: &[(&str, u32)] = &[
 ];
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1292;
+const CONVERTER_BUILD: u32 = 1300;
 // 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -2324,8 +2324,8 @@ fn run() -> Result<()> {
                 given.to_lowercase()
             };
             let model = model.as_str();
-            let res = (|| -> Result<Vec<String>> {
-                if !bodies.contains_key(body) {
+            if !bodies.contains_key(body) {
+                let made = (|| -> Result<(std::collections::HashSet<u32>, reskin::Shift)> {
                     let (k, kv) = read(if body.starts_with('f') {
                         "ambient_femalebody"
                     } else {
@@ -2364,8 +2364,28 @@ fn run() -> Result<()> {
                             eprintln!("{body}: no close-up body ({e:#}), the far one alone counts")
                         }
                     }
-                    bodies.insert(body.to_string(), (bones, by));
+                    Ok((bones, by))
+                })();
+                match made {
+                    Ok((bones, by)) => {
+                        // which of the lead's body zones lie under each zone of the big body: the mod hides the
+                        // big body's zones by it under the lead's garments
+                        let map: Vec<String> = by
+                            .zone_map()
+                            .iter()
+                            .map(|(t, f, n)| format!("{t}:{f}:{n}"))
+                            .collect();
+                        lines.push(format!("zones {body} {}", map.join(" ")));
+                        bodies.insert(body.to_string(), (bones, by));
+                    }
+                    Err(e) => eprintln!("{body}: the body was not read ({e:#})"),
                 }
+            }
+            if given == "zones" {
+                continue; // the body (and its zone map) alone was asked for
+            }
+            let res = (|| -> Result<Vec<String>> {
+                ensure!(bodies.contains_key(body), "no body {body}");
                 let (bones, by) = &bodies[body];
                 let b = by.target();
                 let copy =

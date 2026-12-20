@@ -1067,6 +1067,15 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     // fitted once the lead wears it
     if (copies_take_body_copy_missing())
         g_fit_at = GetTickCount64() + 2000;
+    // the map of the lead's body zones onto the big body (made by the converter since 1300): a big body played with
+    // every garment fitted before asks for it once, in a run of its own
+    static bool zones_asked = false;
+    if (!zones_asked && !g_fit_at && g_state == Dress::Idle)
+        if (const Played* p = played(model);
+            p && p->big_body && g_options.play_as_body && !p->leaving && !copies_body_zones_known(p->big_body)) {
+            zones_asked = true;
+            g_fit_at = GetTickCount64() + 2000;
+        }
     if (g_fit_at && GetTickCount64() >= g_fit_at) {
         g_fit_at = 0;
         if (const Played* p = played(model); p && p->big_body && g_options.play_as_body && !p->leaving)

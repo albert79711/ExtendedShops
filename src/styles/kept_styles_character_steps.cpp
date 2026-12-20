@@ -580,26 +580,52 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 // showed through at the neckline and shoulders. It stays out of the look the mod loads, so the look stored for the
 // save has none either (taken off the ped after the load, it came back from the stored look at every dressing,
 // round 4159); its worn mark goes too, so a look the game builds from the inventory leaves it out.
-std::vector<uint32_t> tank_tops_under_npc_top(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& look)
+// Two tops where one is an NPC's: the game takes a top off only for one of the same place, and an NPC top has places
+// of its own (round 4160: the NPC Tourist Shirt worn at a rack over the NPC Alpha Gas Shirt, both stayed on, the
+// sleeves of the one under it showed). The top worn last stays: the NPC garment put on last, else the game's top.
+std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& look)
 {
-    std::vector<uint32_t> tanks;
-    const auto top = std::find_if(look.begin(), look.end(), is_npc_top_without_under_top);
-    if (top == look.end())
-        return tanks;
+    std::vector<uint32_t> out;
+    std::vector<uint32_t> tops;
+    for (uint32_t kit : look)
+        if (is_main_top(kit) && std::find(tops.begin(), tops.end(), kit) == tops.end())
+            tops.push_back(kit);
+    const auto npc = std::find_if(tops.begin(), tops.end(), is_npc_top_without_under_top);
+    if (npc == tops.end())
+        return out;
+    if (tops.size() > 1) {
+        // a garment being bought or worn again right now is the newest, before its mark makes it the one worn last
+        uint32_t newest = 0;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (g_wear_mark.kit && g_wear_mark.model == model)
+                newest = g_wear_mark.kit;
+        }
+        if (std::find(tops.begin(), tops.end(), newest) == tops.end())
+            newest = worn_garment_of(model);
+        const bool newest_on = std::find(tops.begin(), tops.end(), newest) != tops.end();
+        for (uint32_t kit : tops) {
+            const bool stays = newest_on ? kit == newest : !is_npc_garment(kit);
+            if (!stays)
+                out.push_back(kit);
+        }
+        if (out.size() == tops.size())
+            out.pop_back(); // no game top among them and none put on last: one of them stays
+    }
+    for (uint32_t kit : look)
+        if (is_tank_top(kit) && std::find(out.begin(), out.end(), kit) == out.end())
+            out.push_back(kit);
     const bool players = ped == current_player_ped();
     const uint32_t inv = players ? inventory_of_model(model) : 0;
-    for (uint32_t kit : look) {
-        if (kit == *top || !is_tank_top(kit) || std::find(tanks.begin(), tanks.end(), kit) != tanks.end())
-            continue;
-        tanks.push_back(kit);
+    for (uint32_t kit : out) {
         if (inv && inventory_calls_ready() && inventory_item_equipped(inv, kit) == 1) {
             int64_t answer = -1;
             take_off_inventory_item(inv, kit, &answer);
         }
-        log("NPC top %08X: the tank top %08X under it stays out of the look (NPC tops are not made for one)", *top,
-            kit);
+        log("NPC top: %08X stays out of the look (%s)", kit,
+            is_tank_top(kit) ? "a tank top, NPC tops are not made for one" : "another top was put on over it");
     }
-    return tanks;
+    return out;
 }
 
 void mark_newest_garment_after_own_dressing(uint32_t model)

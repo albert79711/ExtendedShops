@@ -73,6 +73,10 @@ void copies_log(const std::string& text);
 // ---- copies_body.cpp: garments of the lead for a big-body character ------------------------------------------------
 std::vector<std::string> body_copy_lines(); // the copyb lines made in earlier runs (body\body_copies.txt)
 void body_copies_tick();                    // a run that ended: its copies are listed (game thread)
+// A "zones <body> <big zone>:<lead zone>:<vertices> ..." line of esconvert: which zones of the lead's body lie under
+// each zone of the big body; the lead's garments hide the big body by it (copies_hooks.cpp). False: not such a line.
+bool set_body_zone_map(const std::string& line);
+bool body_zone_map_known(int rig); // rig 3 / 4
 extern uintptr_t g_base;
 extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
 

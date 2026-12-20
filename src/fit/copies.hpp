@@ -97,6 +97,8 @@ int copies_big_body_of_kit(uint32_t kit);
 // True once after a run of copies_fit_clothes_for_body ended with new copies: the lead's look is to be built anew, so
 // that it draws them. Any thread.
 bool copies_take_body_fit_ended();
+// The map of the lead's body zones onto big body `body` (3 fb1, 4 mb1) is known: else the next fit run asks for it.
+bool copies_body_zones_known(int body);
 // The same flag for a shop that is open when the run ends: its preview is shown again. Any thread.
 bool copies_take_body_fit_ended_in_shop();
 // A run of copies_fit_*_for_body is going. Game thread.

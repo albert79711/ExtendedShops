@@ -71,22 +71,42 @@ void drop_old_fit()
     copies_log("clothes fitted to another body by an older converter are made anew");
 }
 
+// The lines of a text file, whatever their length (a "zones" line holds a few hundred entries)
+std::vector<std::string> file_lines(const std::string& path)
+{
+    std::vector<std::string> lines;
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f)
+        return lines;
+    std::string line;
+    char chunk[512];
+    while (fgets(chunk, sizeof chunk, f)) {
+        line += chunk;
+        if (line.back() == '\n') {
+            lines.push_back(std::move(line));
+            line.clear();
+        }
+    }
+    if (!line.empty())
+        lines.push_back(line + "\n");
+    fclose(f);
+    return lines;
+}
+
+bool is_zones_line(const std::string& line) { return !line.compare(0, 6, "zones "); }
+
 // body_copies.txt: every line made so far (esconvert writes only the lines of its run to reskin.txt): "copyb" a
 // copy, with the path from the folder of converted.txt, "noneb" a model that gets none (hair, a face, strands)
 std::vector<std::string> listed_lines()
 {
     std::vector<std::string> lines;
     bool current = false, any = false;
-    if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "r")) {
-        char line[512];
-        while (fgets(line, sizeof line, f)) {
-            any = true;
-            if (!std::strncmp(line, kBodyFitHeader, std::strlen(kBodyFitHeader)))
-                current = true;
-            else if (!std::strncmp(line, "copyb ", 6) || !std::strncmp(line, "noneb ", 6))
-                lines.emplace_back(line);
-        }
-        fclose(f);
+    for (std::string& line : file_lines(body_dir() + "body_copies.txt")) {
+        any = true;
+        if (!line.compare(0, std::strlen(kBodyFitHeader), kBodyFitHeader))
+            current = true;
+        else if (!line.compare(0, 6, "copyb ") || !line.compare(0, 6, "noneb ") || is_zones_line(line))
+            lines.push_back(std::move(line));
     }
     if (any && !current) {
         drop_old_fit();
@@ -111,7 +131,10 @@ void note_tried(const std::vector<std::string>& lines)
 // The run ended: its reskin.txt lines, with the path from converted.txt's folder, go to body_copies.txt and the list
 void take_run_lines(DWORD code)
 {
-    std::vector<std::string> added, none;
+    std::vector<std::string> added, none, zones;
+    for (const std::string& line : file_lines(body_dir() + "reskin.txt"))
+        if (is_zones_line(line) && set_body_zone_map(line))
+            zones.push_back(line);
     if (FILE* f = fopen((body_dir() + "reskin.txt").c_str(), "r")) {
         char line[512];
         unsigned long long original = 0, copy = 0;
@@ -128,7 +151,25 @@ void take_run_lines(DWORD code)
             }
         fclose(f);
     }
-    const std::vector<std::string> before = listed_lines();
+    std::vector<std::string> before = listed_lines();
+    if (!zones.empty()) {
+        // the newest map of a body replaces the one listed: the file is written anew without the old line
+        std::erase_if(before, [&](const std::string& line) {
+            return is_zones_line(line) && std::any_of(zones.begin(), zones.end(), [&](const std::string& z) {
+                       return !line.compare(0, 10, z, 0, 10);
+                   });
+        });
+        if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "w")) {
+            fprintf(f, "%s\n", kBodyFitHeader);
+            for (const std::string& line : before)
+                fputs(line.c_str(), f);
+            for (const std::string& line : zones)
+                fputs(line.c_str(), f);
+            fclose(f);
+        }
+        before.insert(before.end(), zones.begin(), zones.end());
+        copies_log(std::to_string(zones.size()) + " map(s) of the lead's body zones onto a big body read");
+    }
     const bool is_new = GetFileAttributesW(wide(body_dir() + "body_copies.txt").c_str()) == INVALID_FILE_ATTRIBUTES;
     if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "a")) {
         if (is_new)
@@ -178,6 +219,9 @@ std::vector<std::string> body_copy_lines()
 {
     std::vector<std::string> lines = listed_lines();
     note_tried(lines);
+    for (const std::string& line : lines)
+        if (is_zones_line(line))
+            set_body_zone_map(line);
     std::erase_if(lines, [](const std::string& line) { return line.compare(0, 6, "copyb "); });
     return lines;
 }
@@ -212,6 +256,7 @@ int copies_big_body_of_kit(uint32_t kit)
 }
 
 bool copies_take_body_fit_ended() { return g_fit_ended.exchange(false); }
+bool copies_body_zones_known(int body) { return body_zone_map_known(body); }
 bool copies_take_body_fit_ended_in_shop() { return g_fit_ended_in_shop.exchange(false); }
 bool copies_body_fit_running() { return g_run.process != nullptr; }
 
@@ -236,7 +281,10 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
                 if (!g_tried.count({m, body}))
                     wanted.insert(m);
     }
-    if (wanted.empty())
+    // the map of the lead's body zones onto this body (esconvert 1300 on): asked once a session with the next run
+    static bool zones_asked[kRigs] = {};
+    const bool want_zones = !zones_asked[body] && !body_zone_map_known(body);
+    if (wanted.empty() && !want_zones)
         return false; // all fitted (or tried) already
     CreateDirectoryW(wide(body_dir()).c_str(), nullptr);
     const std::string list = body_dir() + "reskin_list.txt";
@@ -245,6 +293,8 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
         return false;
     // every part model asked for: esconvert leaves out what has no lead body tag or belongs to the head, names those
     // in noneb lines and says why in convert_errors.txt
+    if (want_zones)
+        fprintf(f, "zones %s\n", word);
     for (uint64_t m : wanted)
         fprintf(f, "%016llX %s\n", static_cast<unsigned long long>(m), word);
     fclose(f);
@@ -254,6 +304,7 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
         return false; // another run is going: asked again at the next event
     for (uint64_t m : wanted)
         g_tried.insert({m, body});
+    zones_asked[body] = zones_asked[body] || want_zones;
     g_run.body = body;
     g_run.asked = wanted.size();
     g_run.name = name;

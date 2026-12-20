@@ -394,15 +394,52 @@ constexpr uint32_t kBodyLayer = 0xB4D9D470;
 std::atomic<uint64_t> g_extra_body_zones[4] = {};                   // 256 bits, empty = the game's lists
 std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_big_zone_lists; // game list and count -> own list (g_shown_mutex)
 
-// The extra zones added to a zone set that hides some of the body; true when changed
-bool hide_big_body_zones(uint8_t* bits)
+// Which zones of the lead's body lie under each zone of a big body (esconvert --reskin-list: "zones" lines), [rig]:
+// per zone of the big body the lead's zones and their vertex counts. A garment of the lead hides the body by the
+// lead's zone numbers, and the big body numbers its zones otherwise in places (round 4160, 2026-12-20: a cropped shirt
+// hid Raina's belly, whose zone holds the lead's chest).
+struct BodyZoneMap {
+    bool known = false;
+    std::array<std::vector<std::pair<uint8_t, uint32_t>>, 256> under;
+};
+BodyZoneMap g_zone_maps[kRigs]; // g_shown_mutex
+
+bool zone_bit(const uint8_t* bits, int zone) { return bits[zone >> 3] >> (zone & 7) & 1; }
+
+// The lead's hidden zones as the big body's: a zone of the big body is hidden when at least half of the lead's skin
+// under it is. A zone the map does not know keeps its bit.
+bool move_zones_to_big_body(uint8_t* bits, const BodyZoneMap& map)
+{
+    uint8_t out[32] = {};
+    for (int t = 0; t < 256; ++t) {
+        bool hide = zone_bit(bits, t);
+        if (!map.under[t].empty()) {
+            uint64_t hidden = 0, all = 0;
+            for (const auto& [from, count] : map.under[t]) {
+                all += count;
+                hidden += zone_bit(bits, from) ? count : 0;
+            }
+            hide = hidden && hidden * 2 >= all;
+        }
+        if (hide)
+            out[t >> 3] |= uint8_t(1u << (t & 7));
+    }
+    if (!std::memcmp(out, bits, sizeof out))
+        return false;
+    std::memcpy(bits, out, sizeof out);
+    return true;
+}
+
+// A zone set of a part that hides some of the body: moved to the big body's zones (a garment of the lead), then
+// widened by the extra zones; true when changed
+bool hide_big_body_zones(uint8_t* bits, int rig, bool lead_made)
 {
     bool any = false;
     for (int i = 0; i < 32; ++i)
         any = any || bits[i];
     if (!any)
         return false;
-    bool changed = false;
+    bool changed = lead_made && g_zone_maps[rig].known && move_zones_to_big_body(bits, g_zone_maps[rig]);
     for (int w = 0; w < 4; ++w) {
         const uint64_t extra = g_extra_body_zones[w].load(std::memory_order_relaxed);
         for (int b = 0; b < 8; ++b) {
@@ -417,23 +454,28 @@ bool hide_big_body_zones(uint8_t* bits)
     return changed;
 }
 
-// A part's body hides (+0x60 entries and the levels' items under +0x78) widened by the extra zones; true when the part
-// now points at own lists.
-bool hide_big_body_zones_in_part(uint8_t* part, int rig)
+// A part's body hides (+0x60 entries and the levels' items under +0x78) on a big body: those of a garment of the
+// lead (`lead_made`: its model has a copy for the big body) in the big body's zones, all widened by the extra zones;
+// true when the part now points at own lists.
+bool hide_big_body_zones_in_part(uint8_t* part, int rig, bool lead_made)
 {
+    if (rig <= 2 || rig >= kRigs)
+        return false;
     bool any_extra = false;
     for (const auto& w : g_extra_body_zones)
         any_extra = any_extra || w.load(std::memory_order_relaxed);
-    if (rig <= 2 || !any_extra)
-        return false;
     std::lock_guard<SafeMutex> g(g_shown_mutex);
+    if (!any_extra && !(lead_made && g_zone_maps[rig].known))
+        return false;
+    // the own lists differ per body and per kind of part
+    const uint32_t kind = uint32_t(rig) << 18 | (lead_made ? 1u << 17 : 0u);
     bool done = false;
     uint64_t list_at = 0;
     uint16_t count = 0;
     std::memcpy(&list_at, part + 0x60, 8);
     std::memcpy(&count, part + 0x68, 2);
     if (list_at && count && count <= 64) {
-        uint8_t*& own = g_big_zone_lists[{list_at, count}];
+        uint8_t*& own = g_big_zone_lists[{list_at, kind | count}];
         if (!own) {
             std::vector<uint8_t> list(size_t(count) * kHideEntrySize);
             bool changed = false;
@@ -442,7 +484,7 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig)
                     uint8_t* const entry = list.data() + size_t(i) * kHideEntrySize;
                     uint32_t layer = 0;
                     std::memcpy(&layer, entry, 4);
-                    if (layer == kBodyLayer && hide_big_body_zones(entry + 4))
+                    if (layer == kBodyLayer && hide_big_body_zones(entry + 4, rig, lead_made))
                         changed = true;
                 }
             own = changed ? lasting_bytes(list.size()) : reinterpret_cast<uint8_t*>(uintptr_t(list_at));
@@ -459,7 +501,7 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig)
     std::memcpy(&list_at, part + 0x78, 8);
     std::memcpy(&count, part + 0x80, 2);
     if (list_at && count && count <= 64) {
-        uint8_t*& own = g_big_zone_lists[{list_at, 0x10000u + count}];
+        uint8_t*& own = g_big_zone_lists[{list_at, kind | 0x10000u | count}];
         if (!own) {
             std::vector<uint8_t> list(size_t(count) * kLevelEntrySize);
             bool changed = false;
@@ -480,7 +522,8 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig)
                     bool items_changed = false;
                     for (uint16_t k = 0; k < items; ++k)
                         items_changed =
-                            hide_big_body_zones(item_bytes.data() + size_t(k) * kHideEntrySize + 4) || items_changed;
+                            hide_big_body_zones(item_bytes.data() + size_t(k) * kHideEntrySize + 4, rig, lead_made) ||
+                            items_changed;
                     uint8_t* const own_items = items_changed ? lasting_bytes(item_bytes.size()) : nullptr;
                     if (!own_items)
                         continue;
@@ -562,7 +605,7 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
                 drawn = true;
             if (rig > 2 && show_layers_in_levels(own_parts.data() + size_t(i) * kPartSize))
                 drawn = true;
-            if (hide_big_body_zones_in_part(own_parts.data() + size_t(i) * kPartSize, rig))
+            if (hide_big_body_zones_in_part(own_parts.data() + size_t(i) * kPartSize, rig, has_copy))
                 drawn = true;
             // developer research: the part's lists per layer at +0x78 and +0x50 left empty
             if (rig > 2 && g_empty_lists.load(std::memory_order_relaxed)) {
@@ -1497,6 +1540,46 @@ void copies_swap_part_model(uint64_t from, uint64_t to)
     copies_parts::g_swap_to.store(to);
     copies_parts::g_swap_from.store(from);
     copies_parts::g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
+}
+
+bool copies_parts::set_body_zone_map(const std::string& line)
+{
+    char body[8] = {};
+    int used = 0;
+    if (std::sscanf(line.c_str(), "zones %7s %n", body, &used) != 1 || !used)
+        return false;
+    const int rig = !std::strcmp(body, "fb1") ? 3 : !std::strcmp(body, "mb1") ? 4 : 0;
+    if (!rig)
+        return false;
+    BodyZoneMap map;
+    size_t entries = 0;
+    for (const char* at = line.c_str() + used; *at;) {
+        unsigned to = 0, from = 0, count = 0;
+        int n = 0;
+        if (std::sscanf(at, "%u:%u:%u%n", &to, &from, &count, &n) != 3 || !n)
+            break;
+        at += n;
+        while (*at == ' ' || *at == '\r' || *at == '\n')
+            ++at;
+        if (to < 256 && from < 256 && count) {
+            map.under[to].emplace_back(uint8_t(from), count);
+            ++entries;
+        }
+    }
+    map.known = entries > 0;
+    {
+        std::lock_guard<SafeMutex> g(g_shown_mutex);
+        g_zone_maps[rig] = std::move(map);
+        g_big_zone_lists.clear();
+    }
+    g_ready_generation.fetch_add(1, std::memory_order_acq_rel); // own kits are made anew
+    return entries > 0;
+}
+
+bool copies_parts::body_zone_map_known(int rig)
+{
+    std::lock_guard<SafeMutex> g(g_shown_mutex);
+    return rig > 2 && rig < kRigs && g_zone_maps[rig].known;
 }
 
 void copies_hide_body_zones(const std::vector<int>& zones)

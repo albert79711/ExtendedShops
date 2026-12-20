@@ -1074,8 +1074,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
 // tick) again; the dressing gave it to the make-up it put on last.
 void mark_newest_makeup_after_own_dressing(uint32_t model);
 void mark_newest_garment_after_own_dressing(uint32_t model);
-// The tank tops of a look that has an NPC top made without one under it (Nico 2026-12-20), worn marks taken off.
-std::vector<uint32_t> tank_tops_under_npc_top(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& look);
+// What of a look with an NPC top stays out: tank tops and the tops under the one worn last (worn marks taken off).
+std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& look);
 void mark_bought_piercing_or_grill_worn(uint32_t model);
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

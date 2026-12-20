@@ -84,6 +84,8 @@ bool is_tank_top(uint32_t kit);
 // An NPC top a tank top shows through (shirts, t-shirts, sweatshirts, hoodies): NPC models are not made for one under
 // them, so none is worn there (Nico 2026-12-20).
 bool is_npc_top_without_under_top(uint32_t kit);
+// A shirt, t-shirt, sweatshirt or hoodie (the game's or an NPC's): the top a lead wears one of
+bool is_main_top(uint32_t kit);
 
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();

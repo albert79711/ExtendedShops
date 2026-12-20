@@ -874,7 +874,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         std::vector<uint32_t> look = on_ped;
         look.insert(look.end(), kits.begin(), kits.end());
         look.insert(look.end(), put_extra.begin(), put_extra.end());
-        for (uint32_t kit : tank_tops_under_npc_top(ped, model, look)) {
+        for (uint32_t kit : tops_left_out_of_look(ped, model, look)) {
             tank_top_out = tank_top_out || wears(on_ped, ped_parts, kit);
             std::erase(kits, kit);
             std::erase(put_extra, kit);
