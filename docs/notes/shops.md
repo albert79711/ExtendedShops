@@ -119,6 +119,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   garments too (Tourist Shirts, Lucia's Denim Jacket 1, Robe, Jason's T-shirts), only "Show/Hide Tank Top" and
   "Show/Hide Shirt". A kit can be in the store without its models (outfit "models NOT loaded"): the store's preview
   then shows no garment at all.
+- `HUD::_CREATE_LOCALIZED_TEXT` takes three arguments (0, label, a pointer into script memory); a call with two
+  crashed (rounds 4135/4136). The key hint writes its label into the store's last text object of the prompt instead.
 
 - The female store tree (`9D28EA9C`) is one root `44C6B5A1` with 254 racks as its children: the racks are the tabs of
   a row whose header the rack menu does not show. A rack opens straight at its node, and the menu asks

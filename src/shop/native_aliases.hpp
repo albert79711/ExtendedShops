@@ -37,9 +37,6 @@ void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED(field*): a script UI field the mod changed is shown anew (game script
 // thread). False when the native is not hooked.
 bool notify_ui_field_changed(uint64_t field);
-// HUD::_CREATE_LOCALIZED_TEXT(0, label): a text of `label` for a script UI field (game script thread). 0 when the
-// native is not hooked.
-uint64_t create_localized_text(uint32_t label);
 // The game's own calls of the CAMERA natives that end a script camera (RENDER_SCRIPT_CAMS, SET_CAM_ACTIVE, DESTROY_CAM)
 // pass `filter` first (name, arguments): true skips the call. The nail salon's feet camera
 // (kept_styles_toenail_camera.cpp) keeps its camera on with it; nullptr: every call goes through.

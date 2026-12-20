@@ -7,7 +7,9 @@
 #include "shop/item_texts.hpp"
 #include "shop/native_aliases.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <cstdarg>
 #include <string>
 #include <cstdio>
@@ -73,6 +75,24 @@ void hide_own(uint64_t mark)
     log_debug(LogArea::Shop, line);
 }
 
+// Where the text object holds `label` (0: one of the store's wear prompt labels), within its first bytes.
+constexpr size_t kNoPlace = SIZE_MAX;
+constexpr size_t kTextBytes = 0x40;
+constexpr uint32_t kWearLabels[] = {0xDE0AEB07u, 0x1F0A02D6u, 0xA6082603u, 0x1C9F5A83u};
+
+size_t label_place(uint64_t text, uint32_t label)
+{
+    if (!text || (text & 3) || text < 0x10000 || !readable(reinterpret_cast<const void*>(text), kTextBytes, true))
+        return kNoPlace;
+    for (size_t at = 0; at < kTextBytes; at += 4) {
+        uint32_t v = 0;
+        std::memcpy(&v, reinterpret_cast<const void*>(text + at), 4);
+        if (label ? v == label : std::find(std::begin(kWearLabels), std::end(kWearLabels), v) != std::end(kWearLabels))
+            return at;
+    }
+    return kNoPlace;
+}
+
 } // namespace
 
 void rack_key_hint_field_notified(uint64_t field)
@@ -122,16 +142,19 @@ void rack_key_hint_tick(bool menu_open, uint32_t kit)
     const uint32_t label = colour_line_label(kit);
     if (!label || (shown && held == g_text && label == g_label))
         return;
-    const uint64_t text = create_localized_text(label);
-    if (!text) {
-        say("dev: rack key hint: no text made for label %08X", label);
+    // The mod makes no text of its own (HUD::_CREATE_LOCALIZED_TEXT takes a third argument from the script's memory:
+    // a made-up one crashed rounds 4135/4136). The text the store made last for this prompt holds its label: the
+    // colour line's label goes in its place, the UI reads it through the mod's text hook.
+    const size_t at = held == g_text && g_label ? label_place(held, g_label) : label_place(held, 0);
+    if (at == kNoPlace) {
+        say("dev: rack key hint: no wear label in the store's text %llX", static_cast<unsigned long long>(held));
         return;
     }
-    std::memcpy(reinterpret_cast<void*>(mark + kMarkToText), &text, 8);
+    std::memcpy(reinterpret_cast<void*>(held + at), &label, 4);
     notify_ui_field_changed(mark + kMarkToText);
     if (!shown)
         set_shown(mark, true);
-    g_text = text;
+    g_text = held;
     g_label = label;
     static std::atomic<int> lines{0};
     if (lines.fetch_add(1) < 20) {
