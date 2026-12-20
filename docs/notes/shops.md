@@ -144,5 +144,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   one region), later 16 ms from the known region. While a focus hop runs the focus key names the neighbour tile;
   a reopened rack left an old copy holding the colour; a colour whose holder outfit is not loaded previews the
   store's own garment.
+  dev.4062/4063: fixed. Look tabs with one tile per cut (Lucia 12867 tiles, 54 racks with 399 tabs): no crash at
+  crop tops / tank tops (the short lists fit the script allocator). Colour steps inside tabs wrote copies found by
+  list neighbours but the tile kept its colour: copies are now found by item + fields. First search 16 s, ~11 ms a
+  tick (GetTickCount64 too coarse for a 3 ms budget).
 - Look tabs (dev.4054, budget 400 tab nodes): opening the crop top rack stopped the game in the script allocator
   (+0x690555 from +0x51A437C, A6A8h bytes asked; 4049: 14FA8h) - the store script's memory runs out with long lists.

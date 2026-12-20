@@ -56,6 +56,11 @@ const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);
 // new from then on. Script thread.
 uint32_t rack_list_asks();
 
+// The list a rack of the mod asked for last (nullptr: none yet), and whether an address lies in one of the mod's
+// answered lists. Script thread.
+const std::vector<TabItem>* rack_list_asked_last();
+bool is_rack_answer_memory(uintptr_t address);
+
 // With the colours in one tile: all colours of the cut `kit` belongs to (the tile's item first) and the tile's item.
 // nullptr: a garment without other colours on a rack. Script thread.
 const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile);

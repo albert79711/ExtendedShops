@@ -171,7 +171,11 @@ std::vector<NewNode> tabs_of(uint32_t type, const Rack& rack)
 {
     std::vector<NewNode> nodes;
     g_answers[answer_key(type, rack.key)] = {};
-    nodes.push_back({kTabKeyBase | rack.number << 4 | kOwnLook, kTabNodeKind, true, {}});
+    // The Store tab holds the store's own items only (1.2.2-dev.4062: unanswered, the game's path put every garment
+    // of the rack's kinds into it, 2,310 tiles).
+    const uint32_t own_key = kTabKeyBase | rack.number << 4 | kOwnLook;
+    g_answers[answer_key(type, own_key)] = rack.items;
+    nodes.push_back({own_key, kTabNodeKind, true, {}});
     for (uint32_t look = 0; look < kGarmentLookCount; ++look) {
         if (rack.by_look[look].empty())
             continue;
@@ -272,6 +276,22 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
 }
 
 uint32_t rack_list_asks() { return g_asks; }
+
+const std::vector<TabItem>* rack_list_asked_last()
+{
+    const auto it = g_answers.find(g_last_asked);
+    return it == g_answers.end() ? nullptr : &it->second;
+}
+
+bool is_rack_answer_memory(uintptr_t address)
+{
+    for (const auto& [key, list] : g_answers) {
+        const auto from = reinterpret_cast<uintptr_t>(list.data());
+        if (address >= from && address < from + list.size() * sizeof(TabItem))
+            return true;
+    }
+    return false;
+}
 
 const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile)
 {

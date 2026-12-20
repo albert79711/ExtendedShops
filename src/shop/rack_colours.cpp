@@ -16,10 +16,13 @@
 #include "ui/notify.hpp"
 
 #include <windows.h>
+#include <emmintrin.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
+#include <unordered_map>
 #include <vector>
 
 namespace extshops {
@@ -32,8 +35,9 @@ constexpr uintptr_t kStride = sizeof(TabItem);                 // the script's c
 constexpr uintptr_t kLowestAddress = 0x10000;
 constexpr uintptr_t kHighestAddress = 0x7FFFFFFF0000ull;
 constexpr uintptr_t kChunk = uintptr_t{1} << 20;
-constexpr uint64_t kBudgetMs = 3;
-constexpr size_t kMostCopies = 16; // 8 were found at a rack (1.2.2-dev.4055)
+// Per tick. GetTickCount64 steps in ~16 ms, so a 3 ms budget by it took ~11 ms a tick (1.2.2-dev.4062).
+constexpr int64_t kBudgetMicroseconds = 2000;
+constexpr size_t kMostCopies = 16; // 8 were found at a rack (1.2.2-dev.4055), 7 with look tabs (4062)
 constexpr const char* kBusyKey = "rack colours";
 // After a hop the focus key holds the tile again a moment later; a key read during the hop names the neighbour
 // (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
@@ -45,19 +49,32 @@ constexpr uint64_t kKitWaitMs = 4000;
 
 std::atomic<int> g_keys{0};
 
-// The tile being stepped and where the script keeps its copies of the rack's list.
+int64_t now_microseconds()
+{
+    static const int64_t per_second = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return f.QuadPart;
+    }();
+    LARGE_INTEGER c;
+    QueryPerformanceCounter(&c);
+    return c.QuadPart / per_second * 1000000 + c.QuadPart % per_second * 1000000 / per_second;
+}
+
+// Where the store script keeps its copies of the tiles: per tile the addresses of the entries that hold it (the
+// script copies a list whole, but with look tabs some copies are filtered, so a place in our list says nothing
+// about the place in a copy), and the regions any copy was seen in (searched first).
 struct Copies {
-    const std::vector<TabItem>* list = nullptr;
-    std::vector<uintptr_t> bases;   // address of the list's first entry in each copy
-    std::vector<uintptr_t> regions; // the regions they were in: searched first at the next visit
-    uint32_t asks = 0;              // rack_list_asks() when they were found: a rack that opens again has new ones
+    std::unordered_map<uint32_t, std::vector<uintptr_t>> places; // by the tile's item
+    std::vector<uintptr_t> regions;
+    uint32_t asks = 0; // rack_list_asks() when the places were found: a rack that opens again has new copies
 };
 Copies g_copies;
 
 struct Step {
     uint32_t shown = 0, next = 0, tile = 0;
-    size_t slot = 0;
-    const std::vector<TabItem>* list = nullptr;
+    TabItem entry{};   // the tile's entry in our list: what a copy holds beside the item
+    bool write = true; // false: only find the copies (when a rack opens)
 };
 
 struct Waiting { // a step whose colour's kit is not in yet
@@ -75,7 +92,7 @@ struct Search {
     bool whole = false;
     uintptr_t at = 0, region_base = 0, region_end = 0;
     uint64_t started = 0, scanned = 0;
-    std::vector<uintptr_t> bases, regions;
+    std::vector<uintptr_t> found;
 };
 Search g_search;
 
@@ -97,30 +114,26 @@ uint32_t focused_item(const vise::Host& host)
     return invoke_marked(host, "rack colours", kGetBlackboardHash, get) == VISE_OK ? get.return_u32() : 0;
 }
 
-// A neighbour tile in a copy holds the list's item or, stepped earlier, another colour of its cut.
-bool shows_tile(uint32_t value, uint32_t tile)
+void remember_region(uintptr_t region)
 {
-    if (value == tile)
-        return true;
-    uint32_t its = 0;
-    return cut_colours(value, &its) && its == tile;
+    if (std::find(g_copies.regions.begin(), g_copies.regions.end(), region) == g_copies.regions.end())
+        g_copies.regions.push_back(region);
 }
 
-void write_step(const Step& s, const std::vector<uintptr_t>& bases, const char* how)
+void write_step(const Step& s, const std::vector<uintptr_t>& places, const char* how)
 {
     size_t written = 0;
-    for (uintptr_t base : bases) {
-        const uintptr_t at = base + s.slot * kStride;
+    for (uintptr_t at : places)
         if (readable(reinterpret_cast<const void*>(at), 4, true) && u32_at(at) == s.shown) {
             *reinterpret_cast<uint32_t*>(at) = s.next;
             ++written;
         }
-    }
     char line[200];
-    std::snprintf(line, sizeof line,
-                  "rack colours: tile %zu (%08X) now shows %08X instead of %08X, %zu of %zu copies%s", s.slot, s.tile,
-                  s.next, s.shown, written, bases.size(), how);
+    std::snprintf(line, sizeof line, "rack colours: tile %08X now shows %08X instead of %08X, %zu of %zu copies%s",
+                  s.tile, s.next, s.shown, written, places.size(), how);
     log_text_line(LogArea::Shop, line);
+    std::vector<uintptr_t>& mine = g_copies.places[s.tile];
+    mine = places;
     if (written)
         menu_rehop(true, kHopGapMs); // the store shows the focused tile anew
 }
@@ -133,6 +146,8 @@ bool enter_region()
     for (;;) {
         if (!s.whole) {
             if (s.known_at >= s.known.size()) {
+                if (!s.found.empty())
+                    return false; // the known regions held copies: done
                 s.whole = true;
                 s.at = kLowestAddress;
                 continue;
@@ -148,6 +163,10 @@ bool enter_region()
         if (usable_region(m)) {
             s.region_base = base;
             s.region_end = base + m.RegionSize;
+            if (s.whole && std::find(s.known.begin(), s.known.end(), base) != s.known.end()) {
+                s.at = s.region_end; // walked already
+                continue;
+            }
             return true;
         }
         if (s.whole)
@@ -155,26 +174,40 @@ bool enter_region()
     }
 }
 
+// An entry like the tile's in our list: the item, then the same fields (the shop's own values).
 void check_hit(uintptr_t p)
 {
     Search& s = g_search;
-    const Step& st = s.step;
-    const auto own = reinterpret_cast<uintptr_t>(st.list->data());
-    if (p >= own && p < own + st.list->size() * kStride)
-        return; // the mod's own answer
-    const bool before_ok =
-        st.slot == 0 || (p >= s.region_base + kStride && shows_tile(u32_at(p - kStride), (*st.list)[st.slot - 1].item));
-    const bool after_ok =
-        st.slot + 1 >= st.list->size() ||
-        (p + kStride + 4 <= s.region_end && shows_tile(u32_at(p + kStride), (*st.list)[st.slot + 1].item));
-    if (!before_ok || !after_ok || p < st.slot * kStride)
+    if (p + kStride > s.region_end ||
+        std::memcmp(reinterpret_cast<const void*>(p + 4), s.step.entry.fields, sizeof s.step.entry.fields) != 0)
         return;
-    const uintptr_t base = p - st.slot * kStride;
-    if (std::find(s.bases.begin(), s.bases.end(), base) != s.bases.end())
+    if (is_rack_answer_memory(p))
+        return; // the mod's own lists
+    if (std::find(s.found.begin(), s.found.end(), p) != s.found.end())
         return;
-    s.bases.push_back(base);
-    if (std::find(s.regions.begin(), s.regions.end(), s.region_base) == s.regions.end())
-        s.regions.push_back(s.region_base);
+    s.found.push_back(p);
+    remember_region(s.region_base);
+}
+
+void scan(uintptr_t from, uintptr_t to, uint32_t value)
+{
+    const __m128i want = _mm_set1_epi32(static_cast<int>(value));
+    uintptr_t p = from;
+    for (; p + 64 <= to; p += 64) {
+        const auto* q = reinterpret_cast<const __m128i*>(p);
+        const __m128i a = _mm_cmpeq_epi32(_mm_loadu_si128(q), want);
+        const __m128i b = _mm_cmpeq_epi32(_mm_loadu_si128(q + 1), want);
+        const __m128i c = _mm_cmpeq_epi32(_mm_loadu_si128(q + 2), want);
+        const __m128i d = _mm_cmpeq_epi32(_mm_loadu_si128(q + 3), want);
+        if (_mm_movemask_epi8(_mm_or_si128(_mm_or_si128(a, b), _mm_or_si128(c, d))) == 0)
+            continue;
+        for (uintptr_t e = p; e < p + 64; e += 4)
+            if (u32_at(e) == value)
+                check_hit(e);
+    }
+    for (; p + 4 <= to; p += 4)
+        if (u32_at(p) == value)
+            check_hit(p);
 }
 
 void finish_search()
@@ -183,47 +216,45 @@ void finish_search()
     s.active = false;
     clear_busy(kBusyKey);
     char how[120];
-    std::snprintf(how, sizeof how, " (found in %llu ms, %llu MB searched, %zu regions)",
+    std::snprintf(how, sizeof how, " (found in %llu ms, %llu MB searched, %zu regions known)",
                   static_cast<unsigned long long>(GetTickCount64() - s.started),
-                  static_cast<unsigned long long>(s.scanned >> 20), s.regions.size());
-    if (s.bases.empty()) {
-        log_warn(LogArea::Shop, "SHOP-W09",
-                 std::string("rack colours: the store's copy of the rack list was not found, the tile keeps its "
-                             "colour") +
-                     how);
+                  static_cast<unsigned long long>(s.scanned >> 20), g_copies.regions.size());
+    if (s.found.empty()) {
+        if (s.step.write)
+            log_warn(LogArea::Shop, "SHOP-W09",
+                     std::string("rack colours: the store's copy of the rack list was not found, the tile keeps its "
+                                 "colour") +
+                         how);
         return;
     }
-    g_copies.list = s.step.list;
-    g_copies.bases = s.bases;
-    g_copies.regions = s.regions;
     g_copies.asks = rack_list_asks();
-    write_step(s.step, s.bases, how);
+    if (!s.step.write) {
+        g_copies.places[s.step.tile] = s.found;
+        char line[160];
+        std::snprintf(line, sizeof line, "rack colours: a rack opened, %zu copies of its tile %08X found%s",
+                      s.found.size(), s.step.tile, how);
+        log_text_line(LogArea::Shop, line);
+        return;
+    }
+    write_step(s.step, s.found, how);
 }
 
 void search_tick()
 {
     Search& s = g_search;
-    const uint64_t until = GetTickCount64() + kBudgetMs;
+    const int64_t until = now_microseconds() + kBudgetMicroseconds;
     if (s.at < s.region_end) { // the region may have gone since the last tick
         MEMORY_BASIC_INFORMATION m{};
         if (!VirtualQuery(reinterpret_cast<const void*>(s.at), &m, sizeof m) || !usable_region(m))
             s.region_end = s.at;
     }
-    while (GetTickCount64() < until) {
-        if (s.at >= s.region_end) {
-            // the places of the last visit held all copies again: no need to walk everything
-            const bool known_done = !s.whole && s.known_at >= s.known.size();
-            if ((known_done && s.bases.size() >= g_copies.bases.size() && !s.bases.empty()) ||
-                s.bases.size() >= kMostCopies || !enter_region()) {
-                finish_search();
-                return;
-            }
+    while (now_microseconds() < until) {
+        if (s.at >= s.region_end && (s.found.size() >= kMostCopies || !enter_region())) {
+            finish_search();
+            return;
         }
         const uintptr_t stop = (std::min)(s.region_end, s.at + kChunk);
-        const uint32_t shown = s.step.shown;
-        for (uintptr_t p = s.at; p + 4 <= stop; p += 4)
-            if (u32_at(p) == shown)
-                check_hit(p);
+        scan(s.at, stop, s.step.shown);
         s.scanned += stop - s.at;
         s.at = stop;
     }
@@ -237,7 +268,28 @@ void start_search(const Step& step)
     s.known = g_copies.regions;
     s.started = GetTickCount64();
     g_search = std::move(s);
-    show_busy(kBusyKey, "Finding the colors of this cut...");
+    if (step.write)
+        show_busy(kBusyKey, "Finding the colors of this cut...");
+}
+
+// A rack opened: the copies of its first tile with colours are found right away, so that the regions are known and
+// the first key press needs only a short search.
+void find_copies_of_opened_rack()
+{
+    const std::vector<TabItem>* list = rack_list_asked_last();
+    if (!list)
+        return;
+    for (const TabItem& e : *list) {
+        uint32_t tile = 0;
+        if (!cut_colours(e.item, &tile))
+            continue;
+        Step s;
+        s.shown = s.tile = e.item;
+        s.entry = e;
+        s.write = false;
+        start_search(s);
+        return;
+    }
 }
 
 // --- a key press ---
@@ -252,24 +304,23 @@ void want_neighbours(const std::vector<uint32_t>& colours, size_t at)
     want_kit(colours[(at + n - 1) % n]);
 }
 
-// The copies found before still hold the shown colour at the tile, every one: else the rack opened again since
-// (1.2.2-dev.4061: an old copy still held it and took the write, the new one did not).
+// The copies found before still hold the shown colour, every one: else the rack opened again since (1.2.2-dev.4061:
+// an old copy still held it and took the write, the new one did not) or a copy was missed.
 bool copies_still_hold(const Step& s)
 {
-    if (g_copies.list != s.list || g_copies.bases.empty())
+    const auto it = g_copies.places.find(s.tile);
+    if (it == g_copies.places.end() || it->second.empty())
         return false;
-    for (uintptr_t base : g_copies.bases) {
-        const uintptr_t place = base + s.slot * kStride;
+    for (uintptr_t place : it->second)
         if (!readable(reinterpret_cast<const void*>(place), 4) || u32_at(place) != s.shown)
             return false;
-    }
     return true;
 }
 
 void apply_step(const Step& s)
 {
     if (copies_still_hold(s))
-        write_step(s, g_copies.bases, "");
+        write_step(s, g_copies.places[s.tile], "");
     else
         start_search(s);
 }
@@ -281,10 +332,12 @@ void take_step(const vise::Host& host, int keys)
     const std::vector<uint32_t>* colours = cut_colours(s.shown, &s.tile);
     if (!colours)
         return; // not a garment tile with other colours (also every other shop: Page Up / Down stay the game's)
-    s.list = rack_list_holding(s.tile, &s.slot);
+    size_t slot = 0;
+    const std::vector<TabItem>* list = rack_list_holding(s.tile, &slot);
     const auto at = std::find(colours->begin(), colours->end(), s.shown);
-    if (!s.list || at == colours->end())
+    if (!list || at == colours->end())
         return;
+    s.entry = (*list)[slot];
     const auto n = static_cast<int>(colours->size());
     const int now = ((static_cast<int>(at - colours->begin()) + keys) % n + n) % n;
     s.next = (*colours)[now];
@@ -320,15 +373,18 @@ void rack_colour_key(int step) { g_keys.fetch_add(step); }
 void rack_colours_tick(const vise::Host& host)
 {
     if (g_copies.asks != rack_list_asks()) {
-        g_copies.bases.clear(); // the regions stay: the next search tries them first
+        g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();
+        if (!g_search.active)
+            find_copies_of_opened_rack();
     }
-    if (g_search.active) {
-        search_tick();
-        return;
-    }
-    if (g_waiting.active) {
-        waiting_tick();
+    if (g_search.active || g_waiting.active) {
+        if (g_search.step.write || g_waiting.active)
+            g_keys.store(0); // a press while the step is found would step again after it: one step per wait
+        if (g_search.active)
+            search_tick();
+        else
+            waiting_tick();
         return;
     }
     // Keys wait while a hop runs and a moment after it: the focus key names the neighbour tile then.
