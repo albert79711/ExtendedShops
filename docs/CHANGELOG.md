@@ -15,7 +15,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber
-- Shop tiles in a grid of 5 columns
+- Shop tiles in a 3 x 3 grid
 - 32 new two-tone grillz
 - NPC clothing in the clothing stores
 - Less stutter in shop tabs, no bald first preview
@@ -59,9 +59,9 @@ Restart needed: yes
 ### Shops
 
 - <details><summary>Shop tiles as a grid</summary>
-  <sub><i>Barbers, tattoo studios and clothing stores show their tiles in a grid of 5 columns and 3 rows that scrolls
-  down, instead of one long row. Arrow keys move between tiles in all four directions. Setting "Shop tiles": 5
-  columns, 3 columns or One row like in the game; takes a game restart.</i></sub>
+  <sub><i>Barbers, tattoo studios and clothing stores show their tiles in a grid of 3 columns and 3 rows that scrolls
+  down, instead of one long row. Arrow keys move between tiles in all four directions. Setting "Shop tiles": 3 x 3
+  grid or One row like in the game; takes a game restart.</i></sub>
   </details>
 - <details><summary>Clothing stores sell NPC clothing</summary>
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose

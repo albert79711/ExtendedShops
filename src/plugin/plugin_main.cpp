@@ -898,12 +898,14 @@ std::string barber_hair_tile_text()
     return extshops::load_text(g_ini, L"remove_tile", kText);
 }
 
-// [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 or 5 columns that scrolls down, or 0 for the game's
-// one row (Nico 12-20: 3 x 5). Read at the start: the menu's layout is changed for the whole session.
+// [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 columns that scrolls down, or 0 for the game's one
+// row. Five columns lost Up/Down across pages and after a category switch (the game's wrap panel makes only about 17
+// tiles), so any other number is the 3-column grid (Nico 12-20); [Developer] tile_grid_width can still try 1200.
+// Read at the start: the menu's layout is changed for the whole session.
 int shop_grid_columns()
 {
-    const int columns = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 5, g_ini.c_str()));
-    return columns == 3 || columns == 5 ? columns : 0;
+    const int columns = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 3, g_ini.c_str()));
+    return columns > 0 ? 3 : 0;
 }
 
 // The parts of the grid (dev/ui_research.hpp): all with the setting on; [Developer] tile_grid_test (developer=1) picks
@@ -1072,9 +1074,9 @@ std::atomic<bool> g_grid_developer_sizes{false}; // developer=1: [Developer] til
 extshops::TileGridSizes read_tile_grid_sizes()
 {
     extshops::TileGridSizes sizes;
-    sizes.width = shop_grid_columns() == 3 ? 712 : 1200; // three or five tiles of about 236 px
-    sizes.height = 708;                                  // three rows
-    sizes.ahead = 30;                                    // tiles made ahead: 6 stopped five columns at tile 18
+    sizes.width = 712;  // three tiles of about 236 px
+    sizes.height = 708; // three rows
+    sizes.ahead = 30;   // tiles made ahead: 6 stopped five columns at tile 18
     if (g_grid_developer_sizes.load()) {
         const auto developer = [](const wchar_t* key, int value) {
             const int set = static_cast<int>(GetPrivateProfileIntW(L"Developer", key, 0, g_ini.c_str()));
