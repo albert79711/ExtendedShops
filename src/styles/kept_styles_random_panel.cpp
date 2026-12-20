@@ -79,6 +79,27 @@ bool game_has_focus()
     return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
 }
 
+// The colour keys of a clothing rack's tile on the pad, the buttons the colour line's symbols name there: R3 (the
+// action C lies on) a colour back, View (V's) the next. R3 is also the hold button of the mod's combos, so it steps
+// only on a tap with no combo and no other stick. Both reach the game. Only a tile with colours takes the steps.
+void rack_colour_pad(WORD now, WORD pressed, bool combo, bool& r3_alone, uint16_t hold)
+{
+    if (g_random_on.load(std::memory_order_relaxed)) {
+        r3_alone = false;
+        return;
+    }
+    if (pressed & 0x0080)
+        r3_alone = !(now & ~0x0080);
+    else if (combo || (now & ~0x0080))
+        r3_alone = false;
+    if (r3_alone && !(now & 0x0080)) {
+        r3_alone = false;
+        rack_colour_key(-1);
+    }
+    if ((pressed & 0x0020) && hold != 0x0020)
+        rack_colour_key(+1);
+}
+
 void keyboard_keys(WORD pad_now)
 {
     static bool was[17] = {};
@@ -191,6 +212,7 @@ void pad_thread_main()
     uint64_t held_since = 0, last_repeat = 0;
     bool combo_used = false; // a combo button joined the held pad_hold (R3) during this hold
     bool l3_alone = false;   // L3 went down at the studio panel with no R3: the tie switch acts on its release
+    bool r3_alone = false;   // R3 went down with nothing else: a tap steps a rack tile's colour back on its release
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
         Sleep(8); // 125 checks a second: a press lasts 30 ms or more (audit item 12, was 4 ms)
         input_device_press_tick();
@@ -341,6 +363,7 @@ void pad_thread_main()
                 held_since = last_repeat = GetTickCount64();
             }
         }
+        rack_colour_pad(now, pressed, combo_used || both_sticks, r3_alone, o.pad_hold);
         // A button hidden from the game stays hidden until it is let go (the closing press itself)
         if (now & 0x0080)
             l3_alone = false;
