@@ -80,11 +80,15 @@ bool game_has_focus()
 }
 
 // The colour key of a clothing rack's tile on the pad: View (the button the colour line's symbol names there) steps
-// to the next colour, round and round (Nico 2026-12-20: one key that cycles). It still reaches the game; only a tile
-// with colours takes the step.
+// to the next colour, round and round (Nico 2026-12-20: one key that cycles), and to the next variant of a barber's
+// tile in the grid. It still reaches the game; only a tile with colours or variants takes the step.
 void rack_colour_pad(WORD pressed, uint16_t hold)
 {
-    if (!g_random_on.load(std::memory_order_relaxed) && (pressed & 0x0020) && hold != 0x0020)
+    if (g_random_on.load(std::memory_order_relaxed) || !(pressed & 0x0020) || hold == 0x0020)
+        return;
+    if (hair_variant_page_keys() && hair_variant_keys())
+        hair_variant_pad(+1); // a barber's tile with variants in the grid: the same key (Nico 2026-12-20)
+    else
         rack_colour_key(+1);
 }
 
@@ -163,7 +167,9 @@ void keyboard_keys(WORD pad_now)
         rack_colour_key(edge(14) ? +1 : -1); // a clothing rack's tile with colours: Page Down = next, as down a list
     // V too, one key that cycles (Nico 2026-12-20: shown with the game's own key symbol, which Page Up / Down have none
     // of; V does nothing at a rack): the colour line names it as the game action that lies on it.
-    if (!on && edge(15))
+    if (!on && edge(15) && hair_variant_page_keys() && hair_variant_keys())
+        hair_variant_pad(+1); // the barber's variants in the grid take the same key (Nico 2026-12-20)
+    else if (!on && edge(15))
         rack_colour_key(+1);
     if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {

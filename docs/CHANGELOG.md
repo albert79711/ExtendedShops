@@ -60,8 +60,9 @@ Restart needed: yes
 
 - <details><summary>Shop tiles as a grid</summary>
   <sub><i>Barbers, tattoo studios and clothing stores show their tiles in a grid of 3 columns and 3 rows that scrolls
-  down, instead of one long row. Arrow keys move between tiles in all four directions. Setting "Shop tiles": 3 x 3
-  grid or One row like in the game; takes a game restart.</i></sub>
+  down, instead of one long row. Arrow keys move between tiles in all four directions. A hairstyle tile with variants
+  steps through them with V (controller: View), shown with the game's key symbol after its name. Setting "Shop
+  tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
 - <details><summary>Clothing stores sell NPC clothing</summary>
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose

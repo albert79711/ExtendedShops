@@ -105,7 +105,7 @@ struct VariantName {
     std::string base;
 };
 std::vector<VariantName> g_variant_names;
-constexpr size_t kVariantNameBytes = 96;
+constexpr size_t kVariantNameBytes = 136; // the name, "· Variant n/m" and the key symbol markup
 std::atomic<bool> g_ready{false};
 
 using IdenticalGroups = std::unordered_map<uint32_t, const IdenticalStyle*>; // kit -> its entry
@@ -323,7 +323,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             continue;
         it->words.assign(kVariantNameBytes, ' '); // capacity for every variant's name, never reallocated
         it->words[0] = 0;
-        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word);
+        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word, g_colour_keys);
     }
     g_ready = true;
 }

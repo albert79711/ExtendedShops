@@ -41,7 +41,7 @@ struct Group {
     std::atomic<uint32_t> index{0};
     char* name = nullptr; // the tile's name text (item_texts.cpp), rewritten on a step
     size_t name_size = 0;
-    std::string base, word;
+    std::string base, word, keys; // keys: the key symbol markup after the count, empty when up / down step
 };
 std::vector<Group*> g_groups;                    // built once, never freed (read from hooks)
 std::unordered_map<uint32_t, Group*> g_group_of; // any NPC hairstyle of a group of 2+ -> its group
@@ -80,9 +80,12 @@ void write_name(Group& g)
 {
     if (!g.name || !g.name_size)
         return;
-    char text[160];
+    char text[192];
     std::snprintf(text, sizeof text, "%s \xC2\xB7 %s %u/%zu", g.base.c_str(), g.word.c_str(),
                   g.index.load(std::memory_order_relaxed) + 1, g.kits.size());
+    // the key symbol only when it fits whole: a cut markup would show as text
+    if (!g.keys.empty() && std::strlen(text) + 6 + g.keys.size() < g.name_size)
+        std::snprintf(text + std::strlen(text), sizeof text - std::strlen(text), "  \xC2\xB7  %s", g.keys.c_str());
     // Written so that a reader never sees a string without its end.
     const size_t n = std::min(std::strlen(text), g.name_size - 1);
     g.name[n] = 0;
@@ -226,7 +229,7 @@ uint32_t hair_variant_on_insert(uint32_t kit)
 }
 
 void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, const std::string& base,
-                                   const std::string& word)
+                                   const std::string& word, const std::string& keys)
 {
     Group* g = group_of(tile);
     if (!g || g->kits[0] != tile)
@@ -235,6 +238,7 @@ void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, con
     g->name_size = size;
     g->base = base;
     g->word = word;
+    g->keys = g_page_keys ? keys : std::string();
     write_name(*g);
 }
 
@@ -301,9 +305,9 @@ void hair_variants_tick(const vise::Host&)
                 if (g_log && lines++ < 30) {
                     char line[140];
                     std::snprintf(line, sizeof line,
-                                  "hair variants: tile %08X looked at (%zu variants, showing %u): "
-                                  "up / down step through them",
-                                  looked, f->kits.size(), f->index.load() + 1);
+                                  "hair variants: tile %08X looked at (%zu variants, showing %u): %s step "
+                                  "through them",
+                                  looked, f->kits.size(), f->index.load() + 1, g_page_keys ? "V / View" : "up / down");
                     g_log(line);
                 }
             }
