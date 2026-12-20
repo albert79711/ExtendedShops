@@ -1104,7 +1104,9 @@ void configure_layout_research(const extshops::RuleSettings& s)
     g_grid_developer_sizes = s.developer;
     extshops::tile_row_configure(trees, tile_grid_test(s), &read_tile_grid_sizes);
     extshops::log_watch_game_traps(s.developer);
-    extshops::set_wrap_panel_guard((tile_grid_test(s) & 2) != 0); // part 2: the row becomes a wrap panel
+    extshops::set_wrap_panel_guard( // part 2: the row becomes a wrap panel
+        (tile_grid_test(s) & 2) != 0,
+        s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_fix_sizes", 0, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;

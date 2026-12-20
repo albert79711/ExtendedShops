@@ -367,9 +367,46 @@ PanelBoxFn g_panel_box = nullptr;
 // estimates (the measured width over the tiles it counts as measured, +0x1C4), and it came out a third of the real
 // one. The mod's own grid knows its columns from its width, so its panel is told them; every other wrap panel keeps
 // the game's count, except none for a list that has tiles (see above).
+// The panel's estimate of one tile (width, height) and how many tiles it counted as measured for it. Rounds 4102 and
+// 4122: down went a page at the page's end, did nothing after a category switch and the third row was half made;
+// the panel finds and makes its rows from these. With [Developer] tile_grid_fix_sizes the grid's panel gets the real
+// tile (its width over its columns, 236 px high) before it counts.
+constexpr size_t kWrapPanelTileWidth = 0x1D8; // float
+constexpr size_t kWrapPanelTileHeight = 0x1DC;
+constexpr size_t kWrapPanelMeasured = 0x1C4; // u32
+bool g_fix_tile_sizes = false;
+std::atomic<int> g_tile_size_lines{0};
+std::atomic<uint64_t> g_tile_size_told{0};
+
+void tell_and_fix_tile_size(void* panel, float width, int columns)
+{
+    auto* const p = static_cast<uint8_t*>(panel);
+    if (!readable(p + kWrapPanelMeasured, 0x1C, true))
+        return;
+    float* const tile_width = reinterpret_cast<float*>(p + kWrapPanelTileWidth);
+    float* const tile_height = reinterpret_cast<float*>(p + kWrapPanelTileHeight);
+    const uint32_t measured = *reinterpret_cast<const uint32_t*>(p + kWrapPanelMeasured);
+    const uint64_t key =
+        (static_cast<uint64_t>(*tile_width) << 40) ^ (static_cast<uint64_t>(*tile_height) << 16) ^ measured;
+    if (g_tile_size_told.exchange(key) != key && g_tile_size_lines++ < 12 && g_log)
+        g_log("dev: grid: the wrap panel's tile " + std::to_string(static_cast<int>(*tile_width)) + " x " +
+              std::to_string(static_cast<int>(*tile_height)) + " from " + std::to_string(measured) + " measured, " +
+              std::to_string(static_cast<int>(width)) + " px for " + std::to_string(columns) + " columns" +
+              (g_fix_tile_sizes ? ", set to the real tile" : ""));
+    if (g_fix_tile_sizes) {
+        *tile_width = width / static_cast<float>(columns);
+        *tile_height = tile_grid_tile_step();
+    }
+}
+
 uint64_t detour_wrap_panel_columns(void* panel)
 {
     const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
+    float box[4]{};
+    g_panel_box(panel, box);
+    const int own = tile_grid_columns(box[2]);
+    if (own > 0)
+        tell_and_fix_tile_size(panel, box[2], own);
     const uint64_t columns = g_orig_wrap_panel_columns(panel);
     const auto* at = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
     if (!readable(at, sizeof(uint32_t)))
@@ -377,9 +414,6 @@ uint64_t detour_wrap_panel_columns(void* panel)
     const uint32_t count = *reinterpret_cast<const uint32_t*>(at);
     if (count == 0)
         return columns;
-    float box[4]{};
-    g_panel_box(panel, box);
-    const int own = tile_grid_columns(box[2]);
     const uint64_t answer = own > 0 ? std::min<uint64_t>(static_cast<uint64_t>(own), count) : columns ? columns : 1;
     if (answer != columns && g_wrap_panel_lines++ < 6 && g_log)
         g_log("dev: grid: the wrap panel counted " + std::to_string(columns) + " columns for " + std::to_string(count) +
@@ -446,7 +480,11 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on) { g_wrap_panel_guard = on; }
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
+{
+    g_wrap_panel_guard = on;
+    g_fix_tile_sizes = fix_tile_sizes;
+}
 
 void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 

@@ -110,6 +110,13 @@ and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into on
 Part `16` also puts the panel at its viewer's top (`VALIGN_BOTTOM` -> `VALIGN_TOP`, in place, as the game's grid
 panel has it): at the bottom, down went 16 -> 30 and did nothing in other categories (round 4102).
 
+Round 4122 (setting on): within a page up / down move by 5, but down at a page's end lands on the next page's last
+tile, up past the top empties the grid, the third row at tile 16 shows two tiles, and after a category switch (the
+panel counted 0 columns) up / down do nothing. The panel finds and makes rows from its estimate of one tile
+(+0x1D8 width, +0x1DC height, from +0x1C4 measured tiles): ui.log/shop.log `dev: grid: the wrap panel's tile W x H
+from N measured ...` (12 at most); `[Developer] tile_grid_fix_sizes=1` writes the real tile (width / columns, 236 px)
+there before the panel counts.
+
 **The setting:** `[ExtendedShops] shop_grid` (5, 3 or 0, Settings > Shop tiles) runs all parts (`1022`) with width
 1200 or 712, height 708 and 30 tiles made ahead, read at the start. With `developer=1` a non-zero `tile_grid_test`
 and `tile_grid_width` / `_height` / `_ahead` still override it for research.

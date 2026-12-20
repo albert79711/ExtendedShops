@@ -1282,6 +1282,8 @@ void write_grid_view_raw(const void* element)
 }
 } // namespace
 
+float tile_grid_tile_step() { return kGridTileStep; }
+
 int tile_grid_columns(float width)
 {
     if (!(g_tile_grid_test.load() & kGridFixedWidth))
