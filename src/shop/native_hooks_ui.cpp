@@ -434,6 +434,49 @@ void tell_and_fix_tile_size(void* panel, float width, int columns)
     }
 }
 
+// Developer research (barber, Nico 2026-12-20): up / down do nothing in the second category opened in one visit, the
+// one whose panel counted 0 columns at first. Its members +0x100..+0x240 are written when that happens, once it has
+// measured again, and 3 s later, and those of a panel that never counted 0 once, to find what stays wrong.
+void dump_wrap_panel(const void* panel, const char* when)
+{
+    const auto* p = static_cast<const uint8_t*>(panel);
+    if (!g_log || !readable(p + 0x100, 0x140))
+        return;
+    std::string line = std::string("dev: grid: wrap panel ") + when + ":";
+    for (size_t at = 0x100; at < 0x240; at += 4) {
+        char word[20];
+        std::snprintf(word, sizeof word, "%s%zX=%08X", at % 0x40 == 0 ? " | +" : " ", at,
+                      *reinterpret_cast<const uint32_t*>(p + at));
+        line += word;
+    }
+    g_log(line);
+}
+
+void research_dead_panel(const void* panel, uint64_t columns)
+{
+    static const void* dead = nullptr;
+    static const void* reference = nullptr;
+    static int step = 0;
+    static uint64_t due = 0;
+    if (!developer())
+        return;
+    if (columns == 0 && panel != dead) {
+        dead = panel;
+        step = 1;
+        dump_wrap_panel(panel, "counted 0 columns");
+    } else if (panel == dead && columns > 0 && step == 1) {
+        step = 2;
+        due = GetTickCount64() + 3000;
+        dump_wrap_panel(panel, "measured again");
+    } else if (panel == dead && step == 2 && GetTickCount64() >= due) {
+        step = 3;
+        dump_wrap_panel(panel, "3 s later");
+    } else if (!reference && panel != dead && columns > 0) {
+        reference = panel;
+        dump_wrap_panel(panel, "that counted its columns (reference)");
+    }
+}
+
 uint64_t detour_wrap_panel_columns(void* panel)
 {
     const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
@@ -449,6 +492,7 @@ uint64_t detour_wrap_panel_columns(void* panel)
     const uint32_t count = *reinterpret_cast<const uint32_t*>(at);
     if (count == 0)
         return columns;
+    research_dead_panel(panel, columns);
     const uint64_t answer = own > 0 ? std::min<uint64_t>(static_cast<uint64_t>(own), count) : columns ? columns : 1;
     if (answer != columns && g_wrap_panel_lines++ < 6 && g_log)
         g_log("dev: grid: the wrap panel counted " + std::to_string(columns) + " columns for " + std::to_string(count) +
