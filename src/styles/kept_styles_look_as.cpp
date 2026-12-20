@@ -539,6 +539,7 @@ void body_request(EntityHandle player, uint32_t model, const std::vector<std::st
         write_body_pose(player);
     } else if (words[0] == "zones") {
         // "zones 1 2": garments that hide some of the body hide the body's zones 1 and 2 too; "zones" alone ends it
+        // "zones -40 -41": no garment of a big-body look hides zones 40 and 41
         std::vector<int> zones;
         for (size_t i = 1; i < words.size(); ++i)
             zones.push_back(std::atoi(words[i].c_str()));

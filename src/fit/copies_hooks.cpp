@@ -391,7 +391,8 @@ bool show_layers_in_levels(uint8_t* part)
 // the tee's hide list leaves the body's neck ring, zones 1 and 2, open): body zones that every part hiding any of the
 // body's zones hides too in a body copy look. Zone n is bit n & 7 of byte n >> 3.
 constexpr uint32_t kBodyLayer = 0xB4D9D470;
-std::atomic<uint64_t> g_extra_body_zones[4] = {};                   // 256 bits, empty = the game's lists
+std::atomic<uint64_t> g_extra_body_zones[4] = {}; // 256 bits, empty = the game's lists
+std::atomic<uint64_t> g_kept_body_zones[4] = {};  // developer research: zones no garment of a big-body look hides
 std::map<std::pair<uint64_t, uint32_t>, uint8_t*> g_big_zone_lists; // game list and count -> own list (g_shown_mutex)
 
 // Which zones of the lead's body lie under each zone of a big body (esconvert --reskin-list: "zones" lines), [rig]:
@@ -449,9 +450,24 @@ bool hide_big_body_zones(uint8_t* bits, int rig, bool lead_made)
                 byte |= add;
                 changed = true;
             }
+            const uint8_t keep = uint8_t(g_kept_body_zones[w].load(std::memory_order_relaxed) >> (8 * b));
+            if (byte & keep) {
+                byte &= uint8_t(~keep);
+                changed = true;
+            }
         }
     }
     return changed;
+}
+
+// Developer research: the zone numbers set in a zone set, for the log
+std::string zones_text(const uint8_t* bits)
+{
+    std::string text;
+    for (int z = 0; z < 256; ++z)
+        if (zone_bit(bits, z))
+            text += (text.empty() ? "" : " ") + std::to_string(z);
+    return text.empty() ? "none" : text;
 }
 
 // A part's body hides (+0x60 entries and the levels' items under +0x78) on a big body: those of a garment of the
@@ -463,6 +479,8 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig, bool lead_made)
         return false;
     bool any_extra = false;
     for (const auto& w : g_extra_body_zones)
+        any_extra = any_extra || w.load(std::memory_order_relaxed);
+    for (const auto& w : g_kept_body_zones)
         any_extra = any_extra || w.load(std::memory_order_relaxed);
     std::lock_guard<SafeMutex> g(g_shown_mutex);
     if (!any_extra && !(lead_made && g_zone_maps[rig].known))
@@ -484,8 +502,23 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig, bool lead_made)
                     uint8_t* const entry = list.data() + size_t(i) * kHideEntrySize;
                     uint32_t layer = 0;
                     std::memcpy(&layer, entry, 4);
-                    if (layer == kBodyLayer && hide_big_body_zones(entry + 4, rig, lead_made))
+                    if (layer != kBodyLayer)
+                        continue;
+                    uint8_t before[32];
+                    std::memcpy(before, entry + 4, sizeof before);
+                    if (hide_big_body_zones(entry + 4, rig, lead_made))
                         changed = true;
+                    // research (round 4161: Raina's belly still hidden): which zones a part hides, before and after
+                    if (log_wants(LogLevel::Debug, LogArea::Fit)) {
+                        uint64_t model = 0;
+                        std::memcpy(&model, part + 8, 8);
+                        char head[64];
+                        std::snprintf(head, sizeof head, "dev: copies: part model %016llX on body %d hides zones ",
+                                      static_cast<unsigned long long>(model), rig);
+                        log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                                  head + zones_text(before) + (lead_made ? " (lead's), drawn " : ", drawn ") +
+                                      zones_text(entry + 4));
+                    }
                 }
             own = changed ? lasting_bytes(list.size()) : reinterpret_cast<uint8_t*>(uintptr_t(list_at));
             if (changed && own)
@@ -1584,10 +1617,15 @@ bool copies_parts::body_zone_map_known(int rig)
 
 void copies_hide_body_zones(const std::vector<int>& zones)
 {
-    uint64_t words[4] = {};
+    // a zone with a minus: hidden by no garment of a big-body look (to find which zone is a piece of skin)
+    uint64_t words[4] = {}, kept[4] = {};
     for (int z : zones)
         if (z >= 0 && z < 256)
             words[z >> 6] |= uint64_t(1) << (z & 63);
+        else if (z < 0 && z > -256)
+            kept[-z >> 6] |= uint64_t(1) << (-z & 63);
+    for (int w = 0; w < 4; ++w)
+        copies_parts::g_kept_body_zones[w].store(kept[w]);
     {
         std::lock_guard<SafeMutex> g(copies_parts::g_shown_mutex);
         copies_parts::g_big_zone_lists.clear();

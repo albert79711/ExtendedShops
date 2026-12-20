@@ -48,6 +48,13 @@ them from its next build, `off` ends that.
 lead's inventory holds and wears; `wear <item> ...` also asks the game to put the held ones on (other garments to
 fit, without the wardrobe).
 
+Body zones in big-body looks: `show <layer hex> ...` (`show` alone ends it) lets no garment hide those layers (the
+body layer is `B4D9D470`); `zones <n> ...` hides zones n of the body under every garment that hides some of it,
+`zones -<n> ...` lets no garment hide zone n (zone 0 cannot be named so); `zones` alone ends both. Each part's body
+zones, as the garment has them and as drawn on the big body, are in fit.log ("dev: copies: part model ... hides
+zones"), once per list. The lead's garments are drawn by the map of the lead's zones onto the big body (the line
+`zones fb1 ...` in `body_copies.txt`, from esconvert).
+
 ## Handing a character to the feature
 
 `look_as_keep.request` with the character's name in it (state Dumped, the character spawned with `hidden`): the
