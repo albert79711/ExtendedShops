@@ -242,6 +242,32 @@ namespace {
 size_t g_fillout_item_info = SIZE_MAX;
 size_t g_children_in_slot_item = SIZE_MAX;
 size_t g_create_text = SIZE_MAX;
+// HUD::_CREATE_LOCALIZED_TEXT's first argument as the game passes it, and whether it ever changed.
+std::atomic<uint64_t> g_text_context{0};
+std::atomic<int> g_text_context_calls{0};
+std::atomic<bool> g_text_context_varies{false};
+
+void note_text_context(uint64_t context)
+{
+    const int calls = g_text_context_calls.load(std::memory_order_relaxed);
+    if (calls == 0) {
+        g_text_context.store(context, std::memory_order_relaxed);
+        if (g_dev_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "dev: the game's text calls pass %llX first",
+                          static_cast<unsigned long long>(context));
+            g_dev_log(line);
+        }
+    } else if (g_text_context.load(std::memory_order_relaxed) != context &&
+               !g_text_context_varies.exchange(true, std::memory_order_relaxed) && g_dev_log) {
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: the game's text calls pass %llX and %llX first: the mod makes no texts",
+                      static_cast<unsigned long long>(g_text_context.load()), static_cast<unsigned long long>(context));
+        g_dev_log(line);
+    }
+    if (calls < 1000)
+        g_text_context_calls.store(calls + 1, std::memory_order_relaxed);
+}
 size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
@@ -989,6 +1015,8 @@ bool is_own_code(const void* address)
         return;
     }
     if (I == g_create_text) {
+        if (c->arg_count >= 1 && c->args)
+            note_text_context(c->args[0]);
         g_orig[I](c);
         if (c->arg_count >= 2 && c->args && c->result) {
             remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
@@ -1573,9 +1601,11 @@ bool notify_ui_field_changed(uint64_t field)
 
 uint64_t create_localized_text(uint32_t label)
 {
-    if (g_create_text == SIZE_MAX || !g_orig[g_create_text])
+    // Its first argument is the game's own (0 faulted at -1, round 4135): only the one every game call passed.
+    if (g_create_text == SIZE_MAX || !g_orig[g_create_text] || g_text_context_calls.load() < 2 ||
+        g_text_context_varies.load())
         return 0;
-    uint64_t a[2] = {0, label}, res[4] = {};
+    uint64_t a[2] = {g_text_context.load(), label}, res[4] = {};
     NativeCallContext c{a, res, 2, 0};
     const GameCallMark mark("shop", "HUD::_CREATE_LOCALIZED_TEXT");
     g_orig[g_create_text](&c);
