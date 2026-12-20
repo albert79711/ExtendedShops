@@ -181,6 +181,17 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
         bool has_title = false;
         for (uint16_t i = 0; i < count; ++i)
             has_title = has_title || own[i].type == kUiTitle;
+        if (is_npc_garment(p.key)) {
+            // A garment: the name line gets its own name, the template's other lines (its colour) are emptied.
+            for (uint16_t i = 0; i < count; ++i) {
+                values[i] = own[i].type == kUiLine ? name_label_of(p.key) : kEmptyPromptLabel;
+                own[i].values = &values[i];
+                own[i].count = own[i].capacity = 1;
+            }
+            *reinterpret_cast<const UiLabel**>(e + 0x10) = own;
+            ++done;
+            continue;
+        }
         for (uint16_t i = 0; i < count; ++i) {
             // With a title (piercings: "Nose Ring"), the name label holds the material ("Silver") and stays.
             const bool named =
@@ -868,8 +879,9 @@ bool extend_tables_locked(uintptr_t image_base)
         std::vector<VirtualPair> added_here;
         if (k == kUiTable && now && readable(now, size_t(before) * t.stride))
             for (const VirtualPair& p : pairs)
-                if (!is_npc_garment(p.key) && !find_entry(now, before, t.stride, p.key))
-                    added_here.push_back(p); // a garment keeps the name of the game garment it copies (for now)
+                if ((!is_npc_garment(p.key) || is_own_text_label(name_label_of(p.key))) &&
+                    !find_entry(now, before, t.stride, p.key))
+                    added_here.push_back(p); // a garment without a name of its own keeps its template's
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
         if (a)

@@ -71,7 +71,7 @@ typedef struct ES_StyleInfo {
     uint32_t page;      /* the style page within the kind (docs/mod-api.md) */
     uint32_t flags;     /* ES_STYLE_* */
     uint32_t same_as;   /* see the flags; 0 = none */
-    char name[96];      /* UTF-8, as the shops show it: "NPC Hairstyle 17", "NPC Beard 4", "White Panels" */
+    char name[96];      /* UTF-8, as the shops show it: "Wavy Lob", "Curly Goatee 3", "White Panels" */
     char kind_name[32]; /* UTF-8: "NPC Hairstyle", "NPC Hair Color", "NPC Tattoo", ... */
 } ES_StyleInfo;
 
