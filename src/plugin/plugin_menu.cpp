@@ -160,11 +160,11 @@ const GuiSwitch kGuiSwitches[] = {
     {"colours", &extshops::RuleSettings::clothing_colour_groups, "Clothing colors as variants",
      "A clothing rack shows one tile per cut of the NPC clothing; up and down step through its colors and prints. "
      "Takes a game restart.",
-     true},
+     false},
     {"looks", &extshops::RuleSettings::clothing_look_tabs, "Clothing racks with tabs",
      "A rack with NPC clothing gets tabs: Store first, then Casual, Sport, Swim, Going Out, Work, Street and Story. "
      "Takes a game restart.",
-     true},
+     false},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
      "(see Fit NPC styles).",

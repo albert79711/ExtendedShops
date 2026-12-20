@@ -34,23 +34,23 @@ namespace extshops {
 
 struct RuleSettings {
     bool enabled = true;
-    bool unlock_locked_styles = true;   // magazine, chapter, edition and pack styles
-    bool whole_shop_lists = true;       // items of every shop of the same kind, not only known ones
-    bool cross_character = true;        // Jason's styles in Lucia's shops and the other way round
-    bool all_styles_everywhere = true;  // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
-    bool prices = true;                 // NPC styles cost money like the game's own styles; 0: they are free
-    bool price_range = false;           // experimental: NPC style prices spread over the game's price range
-    bool npc_styles = true;             // NPC styles (kits without a shop item) as extra shop items
-    bool npc_clothing = true;           // NPC clothing on the clothing stores' racks (off with Wardrobe Studio)
-    bool clothing_colour_groups = true; // a rack shows one tile per NPC garment model, its colours as variants
-    bool clothing_look_tabs = true;     // a rack with NPC garments gets tabs: Store, then one per look
-    bool mod_symbol = false;            // NPC style tiles: symbol.png laid over the logo (bottom right corner)
-    bool logo = true;                   // tiles of NPC styles show logo.png from the mod's folder
-    bool tile_numbers = true;           // tiles of the mod's styles show their place in the tab (bottom right)
-    bool npc_tab = true;                // NPC hairstyles in a tab of their own instead of the Special tab
-    bool hair_variants_tab = true;      // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
-    bool hair_variant_native = true;    // The game's own variant groups (menu tree) for those tiles
-    bool hair_variant_tiles = true;     // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
+    bool unlock_locked_styles = true;    // magazine, chapter, edition and pack styles
+    bool whole_shop_lists = true;        // items of every shop of the same kind, not only known ones
+    bool cross_character = true;         // Jason's styles in Lucia's shops and the other way round
+    bool all_styles_everywhere = true;   // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
+    bool prices = true;                  // NPC styles cost money like the game's own styles; 0: they are free
+    bool price_range = false;            // experimental: NPC style prices spread over the game's price range
+    bool npc_styles = true;              // NPC styles (kits without a shop item) as extra shop items
+    bool npc_clothing = true;            // NPC clothing on the clothing stores' racks (off with Wardrobe Studio)
+    bool clothing_colour_groups = false; // a rack shows one tile per NPC garment model, its colours as variants
+    bool clothing_look_tabs = false;     // a rack with NPC garments gets tabs: Store, then one per look
+    bool mod_symbol = false;             // NPC style tiles: symbol.png laid over the logo (bottom right corner)
+    bool logo = true;                    // tiles of NPC styles show logo.png from the mod's folder
+    bool tile_numbers = true;            // tiles of the mod's styles show their place in the tab (bottom right)
+    bool npc_tab = true;                 // NPC hairstyles in a tab of their own instead of the Special tab
+    bool hair_variants_tab = true;       // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
+    bool hair_variant_native = true;     // The game's own variant groups (menu tree) for those tiles
+    bool hair_variant_tiles = true;      // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
     bool compare_hair = false;      // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
     bool compare_identical = false; // NPC styles with identical kit data side by side, tiles named with the group
     bool npc_kind_tabs = true;      // NPC hair colours, make-up, tattoos and piercings in tabs of their own

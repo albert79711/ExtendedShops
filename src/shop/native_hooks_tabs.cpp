@@ -561,8 +561,17 @@ void prepare_shop_trees()
     times.run("remove entry", add_reset_entry);
     times.run("logo", load_logo_now);
     times.run("clothing racks", [] {
-        if (prepare_racks(g_game_base, g_log) && g_log && developer())
-            g_log("dev: clothing store trees:\n" + describe_clothing_trees(g_game_base));
+        // Developer: the clothing trees as the game made them (once, before the mod changes them), for the racks'
+        // research (1.2.2-dev.4049: tabs on a rack crashed the game, colour groups were not drawn).
+        static bool described = false;
+        if (!described && g_log && developer()) {
+            const std::string trees = describe_clothing_trees(g_game_base);
+            if (trees.find(" kind ") != std::string::npos) {
+                described = true;
+                g_log("dev: clothing store trees:\n" + trees);
+            }
+        }
+        prepare_racks(g_game_base, g_log);
     });
     if (g_log && times.total_ms() >= 5.0)
         g_log("dev: shop trees prepared at a menu's tabs in " + times.text());

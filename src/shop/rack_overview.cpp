@@ -212,7 +212,7 @@ std::string describe_clothing_trees(uintptr_t image_base)
     for (uint32_t type : kClothingTypes) {
         char head[40];
         std::snprintf(head, sizeof head, "%08X: ", type);
-        out += head + describe_shop_tree(image_base, type) + "\n";
+        out += head + std::string("\n") + describe_shop_tree_deep(image_base, type);
     }
     return out;
 }
