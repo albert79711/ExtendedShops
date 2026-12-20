@@ -520,7 +520,15 @@ uint32_t worn_garment_of(uint32_t model)
 {
     std::lock_guard<SafeMutex> g(g_mutex);
     const auto it = g_worn_garment.find(model);
-    return it != g_worn_garment.end() ? it->second : 0;
+    if (it == g_worn_garment.end())
+        return 0;
+    if (is_virtual_item(it->second)) {
+        // 1.2.2-dev.4145 took an NPC piercing for a garment worn again: such a line is dropped.
+        g_worn_garment.erase(it);
+        g_dirty = true;
+        return 0;
+    }
+    return it->second;
 }
 
 void forget_worn_garment(uint32_t model)
@@ -539,19 +547,18 @@ GarmentRecheck g_garment_recheck;
 // worn mark was asked for; round 4143 lost it at the next load) becomes the one kept on, as a purchase does.
 void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 {
-    std::vector<uint32_t> owned;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit)
             return; // a purchase is being marked
-        if (const auto it = g_kept.find(model); it != g_kept.end())
-            for (uint32_t kit : it->second)
-                if (is_npc_garment(kit))
-                    owned.push_back(kit);
     }
-    const EntityHandle ped = current_player_ped();
-    for (uint32_t kit : owned) {
-        if (!inventory_item_count(inv, kit) || !style_on_ped(ped, kit))
+    // What the lead wears, not the kept list: an NPC garment is not kept there (round 4146 found 092A9973 missing).
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(current_player_ped(), on, parts))
+        return;
+    for (uint32_t kit : on) {
+        // An NPC piercing in the garment table (0E00FD4D, round 4145) is a style the mod keeps itself.
+        if (!is_npc_garment(kit) || is_virtual_item(kit) || !inventory_item_count(inv, kit))
             continue;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit)
