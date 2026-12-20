@@ -8,8 +8,9 @@
 //
 // Nico 2026-12-20: a rack of NPC garments held up to ~2,300 tiles in one row (Lucia's crop tops). The garments draw
 // only ~1,700 3D models, the rest are other colours and prints of the same cut. A rack reads its list only when it
-// opens and draws no variant groups (1.2.2-dev.4049 / 4051), so a cut's colours stand side by side (ini
-// clothing_sort_by_cut). With ini clothing_look_tabs the racks with the most garments become a category with tabs,
+// opens and draws no variant groups (1.2.2-dev.4049 / 4051). With ini clothing_colours_in_tile a cut is one tile
+// and Page Up / Down write its other colours into the store script's copy of the tile (rack_colours.hpp); else a
+// cut's colours stand side by side (ini clothing_sort_by_cut). With ini clothing_look_tabs the racks with the most garments become a category with tabs,
 // as the game's own rack E03EC1CD: the store's own items first ("Store"), then one tab per look of the NPCs that wear
 // the garments (Casual, Sport, Swim, Going Out, Work, Street, Story). The store script makes an array entry per tab
 // node when a store is entered and stopped the game with tabs on all 249 racks, so the tabs have a budget.
@@ -28,8 +29,9 @@
 namespace extshops {
 
 struct RackSettings {
-    bool cuts_together = true; // ini clothing_sort_by_cut
-    bool look_tabs = false;    // ini clothing_look_tabs
+    bool cuts_together = true;   // ini clothing_sort_by_cut
+    bool colours_in_tile = true; // ini clothing_colours_in_tile
+    bool look_tabs = false;      // ini clothing_look_tabs
 };
 void set_rack_settings(const RackSettings& s);
 
@@ -46,9 +48,13 @@ std::string describe_clothing_trees(uintptr_t image_base);
 // mod unloads. Script thread, under the tree lock.
 const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 
-// The answered list that holds `item` and its place there (developer probe: find the rack's tiles in the store
-// script's memory). nullptr: no rack answer holds it. Script thread.
+// The answered list that holds `item` as a tile and its place there, the rack asked for last first. nullptr: no
+// rack answer holds it. Script thread.
 const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);
+
+// With the colours in one tile: all colours of the cut `kit` belongs to (the tile's item first) and the tile's item.
+// nullptr: a garment without other colours on a rack. Script thread.
+const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile);
 
 // The title of a look tab (label = the tab's node key), nullptr for any other label. Any thread.
 const char* rack_tab_title(uint32_t label);

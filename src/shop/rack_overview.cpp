@@ -31,10 +31,17 @@ constexpr const char* kLookTitles[kGarmentLookCount] = {"Casual", "Sport",  "Swi
 constexpr const char* kOwnTabTitle = "Store";
 
 std::atomic<bool> g_cuts_together{true};
+std::atomic<bool> g_colours_in_tile{true};
 std::atomic<bool> g_look_tabs{false};
 
 // The answers, by shop type << 32 | node key. Made once, read by the set-entries hook.
 std::unordered_map<uint64_t, std::vector<TabItem>> g_answers;
+
+// With the colours in one tile: the colours of the cut a rack shows as one tile (by its first colour, the tile's
+// item), and the tile of each colour.
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_cut_colours;
+std::unordered_map<uint32_t, uint32_t> g_tile_of_colour;
+uint64_t g_last_asked = 0; // the rack list the game asked for last
 
 uint64_t answer_key(uint32_t type, uint32_t node) { return (static_cast<uint64_t>(type) << 32) | node; }
 
@@ -66,6 +73,31 @@ void sort_by_cut(std::vector<uint32_t>& kits)
         first.emplace(garment_group(kits[i]), i);
     std::stable_sort(kits.begin(), kits.end(),
                      [&](uint32_t a, uint32_t b) { return first.at(garment_group(a)) < first.at(garment_group(b)); });
+}
+
+// One tile per cut: the first colour stands for the cut; the others are stepped in that tile (rack_colours.hpp).
+void keep_one_per_cut(std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> tiles;
+    std::unordered_map<uint16_t, uint32_t> tile_of_group;
+    std::unordered_map<uint32_t, std::vector<uint32_t>> colours;
+    for (uint32_t kit : kits) {
+        const uint16_t group = garment_group(kit);
+        if (group == 0xFFFF) {
+            tiles.push_back(kit); // a garment without a cut is a tile of its own
+            continue;
+        }
+        const auto [it, first] = tile_of_group.emplace(group, kit);
+        if (first)
+            tiles.push_back(kit);
+        colours[it->second].push_back(kit);
+    }
+    for (auto& [tile, list] : colours) { // a cut on two racks (or in two loads) has the same colours
+        for (uint32_t kit : list)
+            g_tile_of_colour[kit] = tile;
+        g_cut_colours.emplace(tile, std::move(list));
+    }
+    kits = std::move(tiles);
 }
 
 // The racks of a store type: nodes with items that are not the mod's, and the Store tabs an earlier load made (their
@@ -101,11 +133,15 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         for (uint32_t kit : garments_for_rack(type, keys.data(), keys.size())) {
             const uint8_t look = tabs ? std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1) : 0;
             r.by_look[look].push_back(kit);
-            ++r.garments;
         }
-        if (g_cuts_together.load())
+        if (g_cuts_together.load() || g_colours_in_tile.load())
             for (std::vector<uint32_t>& kits : r.by_look)
                 sort_by_cut(kits);
+        if (g_colours_in_tile.load())
+            for (std::vector<uint32_t>& kits : r.by_look)
+                keep_one_per_cut(kits);
+        for (const std::vector<uint32_t>& kits : r.by_look)
+            r.garments += kits.size();
     }
     return out;
 }
@@ -152,13 +188,15 @@ std::vector<NewNode> tabs_of(uint32_t type, const Rack& rack)
 void set_rack_settings(const RackSettings& s)
 {
     g_cuts_together.store(s.cuts_together);
+    g_colours_in_tile.store(s.colours_in_tile);
     g_look_tabs.store(s.look_tabs);
 }
 
 bool prepare_racks(uintptr_t image_base, void (*log)(const std::string&))
 {
     static bool done = false;
-    if (done || !image_base || !npc_clothing_on() || (!g_cuts_together.load() && !g_look_tabs.load()))
+    if (done || !image_base || !npc_clothing_on() ||
+        (!g_cuts_together.load() && !g_colours_in_tile.load() && !g_look_tabs.load()))
         return false;
     std::vector<Rack> racks[std::size(kClothingTypes)];
     for (size_t t = 0; t < std::size(kClothingTypes); ++t) {
@@ -198,11 +236,13 @@ bool prepare_racks(uintptr_t image_base, void (*log)(const std::string&))
         if (log) {
             char line[240];
             std::snprintf(line, sizeof line,
-                          "clothing racks of %08X: %zu racks, %zu garments on %zu of them%s; look tabs on %zu racks "
-                          "(%zu tabs, %zu from an earlier load, %zu failed)",
+                          "clothing racks of %08X: %zu racks, %zu tiles of garments on %zu of them%s; look tabs on "
+                          "%zu racks (%zu tabs, %zu from an earlier load, %zu failed)",
                           type, racks[t].size(), garments, order.size(),
-                          g_cuts_together.load() ? ", a cut's colours side by side" : "", with_tabs + again, tab_nodes,
-                          again, failed);
+                          g_colours_in_tile.load() ? ", a cut's colours in one tile"
+                          : g_cuts_together.load() ? ", a cut's colours side by side"
+                                                   : "",
+                          with_tabs + again, tab_nodes, again, failed);
             log(line);
         }
     }
@@ -223,17 +263,40 @@ std::string describe_clothing_trees(uintptr_t image_base)
 const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
 {
     const auto it = g_answers.find(answer_key(type, node));
-    return it == g_answers.end() ? nullptr : &it->second;
+    if (it == g_answers.end())
+        return nullptr;
+    g_last_asked = it->first;
+    return &it->second;
+}
+
+const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile)
+{
+    const auto t = g_tile_of_colour.find(kit);
+    if (t == g_tile_of_colour.end())
+        return nullptr;
+    const auto c = g_cut_colours.find(t->second);
+    if (c == g_cut_colours.end() || c->second.size() < 2)
+        return nullptr;
+    *tile = t->second;
+    return &c->second;
 }
 
 const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index)
 {
-    for (const auto& [key, list] : g_answers)
+    const auto holds = [&](const std::vector<TabItem>& list) {
         for (size_t i = 0; i < list.size(); ++i)
             if (list[i].item == item) {
                 *index = i;
-                return &list;
+                return true;
             }
+        return false;
+    };
+    const auto last = g_answers.find(g_last_asked); // the open rack first: a cut can stand on two racks
+    if (last != g_answers.end() && holds(last->second))
+        return &last->second;
+    for (const auto& [key, list] : g_answers)
+        if (holds(list))
+            return &list;
     return nullptr;
 }
 

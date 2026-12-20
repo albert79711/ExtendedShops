@@ -19,7 +19,6 @@
 #include "fit/face_sets.hpp"
 #include "dev/item_kit_probe.hpp"
 #include "dev/shop_menu_probe.hpp"
-#include "dev/rack_probe.hpp"
 #include "dev/interaction_probe.hpp"
 #include "dev/shop_open_probe.hpp"
 #include "dev/sound_probe.hpp"
@@ -30,6 +29,7 @@
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
+#include "shop/rack_colours.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
@@ -49,7 +49,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4056";
+constexpr const char* kVersion = "1.2.2-dev.4061";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -748,7 +748,7 @@ void VISE_CALL on_tick(void*, double dt)
     run_npc_outfits(s, npc_styles, dt);
     extshops::tick_step("NPC garments");
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
-    extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_look_tabs});
+    extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");
@@ -776,7 +776,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::store_trace_tick(dt);
     extshops::item_kit_probe_tick(dt);
     extshops::shop_menu_probe_tick(vise::Host(g_host), dt);
-    extshops::rack_probe_tick(vise::Host(g_host), dt);
+    extshops::rack_colours_tick(vise::Host(g_host));
     extshops::shop_open_probe_tick(vise::Host(g_host), dt);
     extshops::interaction_probe_tick(vise::Host(g_host), dt);
     extshops::tick_step("converter");

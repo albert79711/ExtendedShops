@@ -17,7 +17,6 @@
 #include "shop/look_layers.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
-#include "dev/rack_probe.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -530,19 +529,6 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 
 namespace {
 
-// Developer research (dev/rack_probe.hpp): 1 leaves every second NPC garment out, 2 swaps the first two.
-void apply_rack_probe(std::vector<uint32_t>& garments, int probe)
-{
-    if (probe == 1) {
-        size_t kept = 0;
-        for (size_t i = 0; i < garments.size(); i += 2)
-            garments[kept++] = garments[i];
-        garments.resize(kept);
-    } else if (probe == 2 && garments.size() >= 2) {
-        std::swap(garments[0], garments[1]);
-    }
-}
-
 // A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
 // The store's stock list decides which of them this store sells. Made again when the game hands another list.
 void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
@@ -563,28 +549,24 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         const SetEntry* from = nullptr;
         uint32_t from_count = 0;
         bool on = false;
-        int probe = 0;
         std::vector<SetEntry> list;
         ULONGLONG told = 0;
     };
     static std::unordered_map<uint64_t, Made> made;
     const bool on = npc_clothing_on();
-    const int probe = developer() ? g_rack_probe_mode.load() : 0;
     std::lock_guard<SafeMutex> g(g_merged_mutex);
     Made& m = made[(static_cast<uint64_t>(type) << 32) | node];
-    if (developer() && g_log && GetTickCount64() - m.told >= 1000) { // rack research (dev/rack_probe.hpp)
+    if (developer() && g_log && GetTickCount64() - m.told >= 1000) { // when racks ask (once on opening, 1.2.2-dev.4051)
         m.told = GetTickCount64();
         char line[120];
-        std::snprintf(line, sizeof line, "dev: rack asked: node %08X of %08X, %u game items, probe %d", node, type,
-                      span->count, probe);
+        std::snprintf(line, sizeof line, "dev: rack asked: node %08X of %08X, %u game items", node, type, span->count);
         g_log(line);
     }
-    if (m.from != span->entries || m.from_count != span->count || m.on != on || m.probe != probe) {
+    if (m.from != span->entries || m.from_count != span->count || m.on != on) {
         std::vector<uint32_t> items(span->count);
         for (uint32_t i = 0; i < span->count; ++i)
             items[i] = span->entries[i].item;
         std::vector<uint32_t> garments = garments_for_rack(type, items.data(), items.size());
-        apply_rack_probe(garments, probe);
         std::vector<SetEntry> list(span->entries, span->entries + span->count);
         list.reserve(list.size() + garments.size());
         for (uint32_t kit : garments) {
@@ -608,7 +590,6 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         m.from = span->entries;
         m.from_count = span->count;
         m.on = on;
-        m.probe = probe;
     }
     span->entries = m.list.data();
     span->count = static_cast<uint32_t>(m.list.size());

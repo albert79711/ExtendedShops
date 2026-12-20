@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // Random mode's controls: the pad thread, the keyboard, the side panel's rows and their value changes.
 #include "styles/kept_styles_internal.hpp"
+#include "shop/rack_colours.hpp"
 
 #include "dev/dev_triggers.hpp"
 #include "game/thread_stop.hpp"
@@ -148,6 +149,8 @@ void keyboard_keys(WORD pad_now)
     const int up = hair_variant_page_keys() ? 13 : 0, down_key = hair_variant_page_keys() ? 14 : 1;
     if (!on && hair_variant_keys() && (edge(up) || edge(down_key)))
         hair_variant_pad(edge(up) ? +1 : -1);
+    else if (!on && (edge(13) || edge(14)))
+        rack_colour_key(edge(13) ? +1 : -1); // a clothing rack's tile with colours (nothing elsewhere)
     if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);

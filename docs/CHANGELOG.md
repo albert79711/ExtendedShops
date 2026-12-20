@@ -62,7 +62,7 @@ Restart needed: yes
   body they fit. Bought pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
   of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
-  rack the colors of one cut stand side by side.</i></sub>
+  rack each cut is one tile: Page Up / Page Down switch its colors and prints.</i></sub>
   </details>
 - <details><summary>NPC styles and clothes have real names</summary>
   <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly

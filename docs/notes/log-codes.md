@@ -24,6 +24,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W06` | no longer written (up to 1.2.2-dev.4030: style pictures, the game's window read as one colour) | kept so the code is never used again | - |
 | `SHOP-W07` | no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store) | kept so the code is never used again | - |
 | `SHOP-W08` | tile numbers: a numbered logo could not be put into the game's picture store; tiles from that number on show the plain logo | the game's texture code or memory | `src/shop/tile_numbers.cpp` |
+| `SHOP-W09` | rack colours: the store script's copy of the rack list was not found; the tile keeps its colour | the store script keeps its tiles elsewhere (game update) or the rack closed during the search | `src/shop/rack_colours.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |

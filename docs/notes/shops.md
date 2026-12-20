@@ -137,3 +137,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `rack_tiles.request` (developer=1) searches the script's private memory for that copy (the focused garment with its
   list neighbours), writes the next colour of its cut into the tile and hops the focus (`dev: rack tiles: ...`): if
   the preview and the purchase follow, a rack can show one tile per cut and step its colours in place.
+  Answer (dev.4055): they do (preview, name and purchase take the written colour). 8 copies at stride 24 in several
+  regions, found in 8 s at 3 ms per tick; an open rack keeps the written colour after close and reopen in the same
+  visit (no new GET_ITEM_SET_ENTRIES). Built as `shop/rack_colours` (ini clothing_colours_in_tile).
+- Look tabs (dev.4054, budget 400 tab nodes): opening the crop top rack stopped the game in the script allocator
+  (+0x690555 from +0x51A437C, A6A8h bytes asked; 4049: 14FA8h) - the store script's memory runs out with long lists.

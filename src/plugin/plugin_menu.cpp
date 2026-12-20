@@ -159,6 +159,8 @@ const GuiSwitch kGuiSwitches[] = {
      true},
     {"cuts", &extshops::RuleSettings::clothing_sort_by_cut, "Clothing colors side by side",
      "On a clothing rack the colors and prints of one cut of the NPC clothing stand next to each other.", true},
+    {"colors", &extshops::RuleSettings::clothing_colours_in_tile, "Clothing colors in one tile",
+     "A cut of the NPC clothing is one tile on the rack; Page Up and Page Down switch its colors and prints.", true},
     {"looks", &extshops::RuleSettings::clothing_look_tabs, "Clothing racks with tabs",
      "The racks with the most NPC clothing get tabs: Store first, then Casual, Sport, Swim, Going Out, Work, Street "
      "and Story. Takes a game restart.",
