@@ -183,6 +183,11 @@ void try_register_menu(double dt)
                          "extra shop items",
                          s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Shops sell NPC styles"),
                          next_handle());
+    ext->register_toggle(page, "Stores sell NPC clothing",
+                         "Clothing only NPCs wear, on the clothing stores' racks of its kind. Off by itself while "
+                         "Wardrobe Studio is loaded",
+                         s.npc_clothing, &on_toggle<&S::npc_clothing>, const_cast<char*>("Stores sell NPC clothing"),
+                         next_handle());
     ext->register_toggle(page, "Shops sell the other character's styles",
                          "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can "
                          "look wrong",

@@ -12,6 +12,7 @@
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -611,6 +612,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (k != std::end(kShopItemKinds) && k->item == kit && k->kind == PriceKind::Grillz)
             g_grill_previewed = true;
     }
+    if (kit && is_npc_garment(kit))
+        npc_garment_holder_wanted(garment_holder_model(kit), false); // a garment on a clothing store's rack
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
         if (coll && in_style_shop())

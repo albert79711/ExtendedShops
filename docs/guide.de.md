@@ -490,6 +490,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `missing_tabs` | 1 | Mit `cross_character`: ein Shop bekommt auch die Tabs, die nur der Shop der anderen Figur hat |
 | `partner_tab` | 1 | Mit `missing_tabs`: die Styles der anderen Figur kommen in einen eigenen Tab pro Reihe (**Jason** / **Lucia**) statt dazwischen |
 | `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
+| `npc_clothing` | 1 | Kleidung, die nur NPCs tragen, an den Kleiderständern ihrer Art in den Kleidungsläden, für die Hauptfigur, deren Körper sie passt (Uniformen und Arbeitskleidung in den Secondhand-Läden). Mit `all_styles_everywhere` `0` verkauft ein Laden die Teile, die zu seinem Stil passen. Schaltet sich selbst ab, solange Wardrobe Studio geladen ist |
 | `npc_tab` | 1 | NPC-Frisuren (Friseur: Short, Medium, Long, Dreads) und NPC-Nägel (Nagelstudio) bekommen eigene Tabs; `0` packt sie unter *Special* bzw. in die Tabs des Nagelstudios |
 | `hair_variant_tiles` | 1 | NPC-Frisuren mit demselben 3D-Modell sind eine Kachel; Steuerkreuz hoch / runter (Pfeiltasten) wechselt zwischen ihren Varianten. `0`: jede Frisur eine eigene Kachel. Braucht einen Neustart |
 | `hair_variant_native` | 1 | Mit `hair_variant_tiles`: die Varianten-Kacheln nutzen die Varianten-Gruppen des Spiels, wie im Tattoostudio |

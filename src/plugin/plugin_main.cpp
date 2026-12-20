@@ -28,6 +28,7 @@
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/remove_prompt.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
@@ -736,6 +737,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("NPC outfits");
     extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
     run_npc_outfits(s, npc_styles, dt);
+    extshops::tick_step("NPC garments");
+    extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
+    extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");
     extshops::kept_styles_tick(vise::Host(g_host), dt);

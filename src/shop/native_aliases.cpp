@@ -8,6 +8,7 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
@@ -1018,6 +1019,13 @@ bool is_own_code(const void* address)
         // mod brings (only NPCs nearby do) was listed while an NPC wore it; once that NPC left, the menu's purchase
         // check asked again, the kit did not exist any more and the tile read "Sold Out". A style seen in the kit
         // store this session stays "there".
+        // An NPC garment on a clothing store's rack is "there" like an NPC style: its kit is only in the kit store
+        // while the outfit of an NPC that wears it is loaded, which is asked for when its tile is looked at.
+        if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF) && is_npc_garment(low(c->args[1])) &&
+            npc_clothing_on()) {
+            c->result[0] = 1;
+            return;
+        }
         static SafeMutex seen_mutex;
         static std::unordered_set<uint32_t> seen;
         if (c->arg_count >= 2 && c->args && c->result && (c->result[0] & 0xFF)) {

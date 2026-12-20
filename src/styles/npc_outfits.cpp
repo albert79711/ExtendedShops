@@ -17,6 +17,7 @@
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
 
+#include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 
 #include <windows.h>
@@ -593,6 +594,58 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
             " outfit requests of the mod's last copy (hot reload) given back to the game");
 }
 
+// The outfits of NPC models that wear a garment the player looks at on a clothing store's rack (or bought). Kept
+// apart from the NPC styles' models: a rack is walked tile by tile, so only the last few are held.
+constexpr size_t kMostGarmentHolders = 2;
+constexpr uint64_t kGarmentHolderKeepMs = 20000;
+
+struct GarmentHold {
+    uint64_t model = 0;
+    Request request{};
+    bool held = false;
+    bool for_session = false;
+    int asks = 0;
+    uint64_t asked_ms = 0;
+    uint64_t wanted_ms = 0;
+};
+
+SafeMutex g_garment_mutex;
+std::vector<GarmentHold> g_garment_holds; // under g_garment_mutex; requests made and given back on the script thread
+
+// Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
+// asks for the others until the game takes them.
+void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*log)(const std::string&))
+{
+    std::lock_guard<SafeMutex> g(g_garment_mutex);
+    auto& holds = g_garment_holds;
+    std::sort(holds.begin(), holds.end(),
+              [](const GarmentHold& a, const GarmentHold& b) { return a.wanted_ms > b.wanted_ms; }); // newest first
+    size_t kept = 0;
+    for (auto it = holds.begin(); it != holds.end();) {
+        if (it->for_session || (kept < kMostGarmentHolders && now_ms - it->wanted_ms < kGarmentHolderKeepMs)) {
+            kept += it->for_session ? 0 : 1;
+            ++it;
+            continue;
+        }
+        if (it->held)
+            release_request(it->request);
+        it = holds.erase(it);
+    }
+    for (GarmentHold& h : holds) {
+        if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
+            continue;
+        h.asked_ms = now_ms;
+        ++h.asks;
+        h.held = request_outfit(base, h.model, &h.request);
+        if (log && (h.held || h.asks == kMostAsksPerModel)) {
+            char line[160];
+            std::snprintf(line, sizeof line, "NPC garments: the outfit of model %016llX %s",
+                          static_cast<unsigned long long>(h.model), h.held ? "is loaded" : "is not taken by the game");
+            log(line);
+        }
+    }
+}
+
 // The outfits of the characters a lead plays as: asked for until the game takes the request, a few times at most.
 void ask_for_held_characters(uintptr_t base, uint64_t now_ms, void (*log)(const std::string&))
 {
@@ -624,6 +677,25 @@ void npc_outfit_hold_model(uint64_t model)
     g_characters.push_back(c);
 }
 
+void npc_garment_holder_wanted(uint64_t model, bool for_session)
+{
+    if (!model)
+        return;
+    std::lock_guard<SafeMutex> g(g_garment_mutex);
+    const uint64_t now = GetTickCount64();
+    for (GarmentHold& h : g_garment_holds)
+        if (h.model == model) {
+            h.wanted_ms = now;
+            h.for_session = h.for_session || for_session;
+            return;
+        }
+    GarmentHold h;
+    h.model = model;
+    h.wanted_ms = now;
+    h.for_session = for_session;
+    g_garment_holds.push_back(h);
+}
+
 void npc_outfits_configure(const std::wstring& dir) { g_dir = dir; }
 
 void npc_outfits_shutdown()
@@ -635,6 +707,9 @@ void npc_outfits_shutdown()
         requests += h.size();
     for (const HeldCharacter& c : g_characters)
         requests += c.held ? 1 : 0;
+    std::lock_guard<SafeMutex> g(g_garment_mutex);
+    for (const GarmentHold& h : g_garment_holds)
+        requests += h.held ? 1 : 0;
     if (!requests) {
         DeleteFileW(held_file().c_str());
         return;
@@ -649,6 +724,9 @@ void npc_outfits_shutdown()
     for (const HeldCharacter& c : g_characters)
         if (c.held)
             std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(c.request.lo), c.request.hi);
+    for (const GarmentHold& h : g_garment_holds)
+        if (h.held)
+            std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(h.request.lo), h.request.hi);
     put_new_version(f, held_file());
 }
 
@@ -660,7 +738,12 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     static int asks[kModels];
     static size_t last_count = SIZE_MAX, last_face = SIZE_MAX, last_face_all = 0;
     static TabLoad tab_load;
-    if (!base || code_ok == 0 || (!wishes.all && !wishes.face_tattoos && g_characters.empty()))
+    bool garments = false;
+    {
+        std::lock_guard<SafeMutex> g(g_garment_mutex);
+        garments = !g_garment_holds.empty();
+    }
+    if (!base || code_ok == 0 || (!wishes.all && !wishes.face_tattoos && g_characters.empty() && !garments))
         return;
     if (code_ok < 0) {
         code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
@@ -680,6 +763,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     const uint64_t now_ms = GetTickCount64();
     ask_for_held_characters(base, now_ms, log);
+    hold_garment_outfits(base, now_ms, log);
     if (!wishes.all && !wishes.face_tattoos)
         return;
     clock += dt;

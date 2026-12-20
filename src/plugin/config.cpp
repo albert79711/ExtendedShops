@@ -44,6 +44,9 @@ constexpr Switch kSwitches[] = {
     {L"npc_styles", L"npc_hair", &RuleSettings::npc_styles,
      "1: NPC styles (kits no shop sells) as extra shop items: hairstyles in the barbers' Special section, tattoos,\n"
      ";    beards, make-up, brows, nails, piercings, grillz and hair colours next to the items of the same kind."},
+    {L"npc_clothing", nullptr, &RuleSettings::npc_clothing,
+     "1: clothing only NPCs wear (no store sells it) on the clothing stores' racks of its kind, for the lead\n"
+     ";    whose body it is made for. Off by itself while Wardrobe Studio is loaded."},
     {L"all_styles_everywhere", nullptr, &RuleSettings::all_styles_everywhere,
      "0: like in the game itself, every shop has its own range: a fixed part of the styles the mod adds, the\n"
      ";    same in every game session. 1: every shop offers all of them. The game's own styles are not changed."},
