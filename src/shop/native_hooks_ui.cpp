@@ -233,6 +233,8 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
+                if (g_rules && g_rules->settings().tile_numbers)
+                    mark_tile_quantity(value);
                 badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
             }
         }
