@@ -330,6 +330,8 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
 // the preview (the racks put a garment on the preview without the outfit collection the style shops use).
+constexpr size_t kGarmentsAhead = 4;
+
 void want_focused_garment(const vise::Host& host, EntityHandle player)
 {
     static uint32_t last = 0;
@@ -339,8 +341,14 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     }
     static bool waits = false; // the focused garment's kit was not there when the tile was looked at
     const uint32_t focused = focused_tile(host, player);
-    if (!focused || !is_npc_garment(focused))
+    // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
+    if (focused && focused != last)
+        for (uint32_t ahead : garments_near(focused, kGarmentsAhead))
+            npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
+    if (!focused || !is_npc_garment(focused)) {
+        last = focused;
         return;
+    }
     npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
     const bool there = kit_in_store_now(focused);
     if (focused != last) {

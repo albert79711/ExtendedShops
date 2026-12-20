@@ -7,6 +7,7 @@
 // ExtendedShops - NPC clothing on the clothing store racks (see npc_garments.hpp).
 #include "shop/npc_garments.hpp"
 
+#include "game/safe_lock.hpp"
 #include "generated/npc_garments.hpp"
 
 #include <windows.h>
@@ -14,6 +15,8 @@
 #include <algorithm>
 #include <atomic>
 #include <iterator>
+#include <mutex>
+#include <unordered_map>
 
 namespace extshops {
 namespace {
@@ -166,6 +169,34 @@ std::vector<uint32_t> garments_sold_in(uint32_t list)
     for (const NpcGarment& g : kNpcGarments)
         if (garment_sold_at(g.kit, list) == 1)
             out.push_back(g.kit);
+    return out;
+}
+
+namespace {
+SafeMutex g_racks_mutex;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_racks; // rack node -> items in tile order
+} // namespace
+
+void note_rack_list(uint32_t node, std::vector<uint32_t> items)
+{
+    std::lock_guard<SafeMutex> g(g_racks_mutex);
+    g_racks[node] = std::move(items);
+}
+
+std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead)
+{
+    std::vector<uint32_t> out;
+    std::lock_guard<SafeMutex> g(g_racks_mutex);
+    for (const auto& [node, items] : g_racks) {
+        const auto it = std::find(items.begin(), items.end(), focused);
+        if (it == items.end())
+            continue;
+        const size_t at = static_cast<size_t>(it - items.begin());
+        for (size_t i = at ? at - 1 : 0; i < items.size() && i <= at + ahead; ++i)
+            if (i != at && is_npc_garment(items[i]))
+                out.push_back(items[i]);
+        break;
+    }
     return out;
 }
 

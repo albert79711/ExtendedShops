@@ -598,7 +598,7 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
 
 // The outfits of NPC models that wear a garment the player looks at on a clothing store's rack (or bought). Kept
 // apart from the NPC styles' models: a rack is walked tile by tile, so only the last few are held.
-constexpr size_t kMostGarmentHolders = 2;
+constexpr size_t kMostGarmentHolders = 8; // the focused tile and the ones ahead of it
 constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
 struct GarmentHold {
