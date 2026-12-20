@@ -528,6 +528,12 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             g_wear_mark = {};
             return;
         }
+        // A rack previews on the lead itself, so whether the lead wears a bought garment shows only once the menu
+        // has closed and the game has dressed the lead (buy and wear keeps it on, a plain buy takes it off).
+        if (g_wear_mark.only_if_on_ped && shop_menu_open()) {
+            g_wear_mark.due_ms = GetTickCount64() + 1000;
+            return;
+        }
         g_wear_mark.due_ms = GetTickCount64() + 700;
         ++g_wear_mark.pass;
         job = g_wear_mark;
@@ -537,13 +543,16 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
         return;
     const uint32_t count = inventory_item_count(inv, job.kit);
     const bool worn = count && inventory_item_worn(inv, job.kit);
+    // A garment bought without wearing it (the rack's plain buy) gets no mark: the lead does not wear it.
+    const bool on_ped = !job.only_if_on_ped || style_on_ped(current_player_ped(), job.kit);
     int64_t answer = -1;
-    const bool asked = count && !worn && put_on_inventory_item(inv, job.kit, &answer);
+    const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8)
-        log("bought NPC piercing or grill %08X, pass %d: inventory %08X holds %u, %s%s (the game answered %lld)",
-            job.kit, job.pass, inv, count, worn ? "marked worn" : "not marked worn", asked ? ", asked to be worn" : "",
-            static_cast<long long>(answer));
-    if (worn || !count || job.pass >= 8) {
+        log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
+            job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
+            worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
+            asked ? ", asked to be worn" : "", static_cast<long long>(answer));
+    if (worn || !count || !on_ped || job.pass >= 8) {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit == job.kit)
             g_wear_mark = {};
