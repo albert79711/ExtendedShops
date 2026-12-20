@@ -585,7 +585,8 @@ void mark_newest_garment_after_own_dressing(uint32_t model)
 }
 
 // Round 4148: a shirt picked in the wardrobe over the kept garment brought no dressing of the mod, so the garment stayed
-// kept and came back with the next look. A closed shop or wardrobe is looked at too.
+// kept and came back with the next look. A closed shop or wardrobe is looked at too (a rack's close is seen since
+// watch_shop_ped watches its ped until it is gone).
 void recheck_garment_after_shop(uint32_t model)
 {
     static bool was_closed = true;

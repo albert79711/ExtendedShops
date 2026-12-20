@@ -30,7 +30,10 @@ std::atomic<uint64_t> g_shop_ped_gone_ms{0};
 
 void watch_shop_ped()
 {
-    if (ms_since_last_preview() >= kShopQuietMs)
+    // Watched until it is gone, not only while previews come (round 4149: a rack left 8 s after WEAR was seen closed
+    // only when the next menu opened, so the check after a shop never ran), at most as long as the purchase guard.
+    const uint64_t quiet = ms_since_last_preview();
+    if (quiet >= 15 * 60 * 1000 || (quiet >= kShopQuietMs && !g_shop_ped_alive_ms.load(std::memory_order_relaxed)))
         return;
     const EntityHandle other = shop_ped();
     if (!other.valid())
