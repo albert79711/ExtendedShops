@@ -55,13 +55,14 @@ uint32_t copies_game_kit_of(uint32_t kit);
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which
 // only the lead wears then) draws the lead's garments from their copies for `body` (3 fb1 for Lucia, 4 mb1 for Jason,
-// see reskin.txt); body 0 ends it. Any thread.
-void copies_set_lead_body(uint32_t marker_kit, int body);
+// see reskin.txt); body 0 ends it. Each lead (`lead_rig` 1 Lucia, 2 Jason) has its own. Any thread.
+void copies_set_lead_body(int lead_rig, uint32_t marker_kit, int body);
 // The lead plays as a character: every look that asks for the first kit of a pair (a face or body kit of the lead)
 // draws the second (the character's) instead; the look's list keeps the lead's kit. `drawn` false: looks built from
 // now on draw the lead's own kit again, the looks built before still find theirs (the way back). Empty ends it.
 // Any thread.
-// `lead_rig`: the lead's own body, 1 female, 2 male (its looks name none while they are built).
+// `lead_rig`: the lead's own body, 1 female (Lucia), 2 male (Jason) (its looks name none while they are built); each
+// lead has its own pairs.
 void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig);
 // The player's ped: only a copy of its look goes into the save, so only such a copy gets the game's kits in place of
 // the own kits of playing as a character (a shop's preview ped keeps drawing the character)

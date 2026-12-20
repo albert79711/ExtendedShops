@@ -387,6 +387,9 @@ void ask_for_dressing(const char* why, bool after_a_load = false)
     g_retries_left = kMaxRetries;
 }
 
+// The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.
+int lead_rig_of(uint32_t model) { return is_lucia_model(model) ? 1 : 2; }
+
 // A moment after the mod's dressing put the character's look on (or the lead's own back): body controls and height,
 // once, and the clothes the lead wears now are fitted to a big body where they are not yet.
 void settle_look(EntityHandle ped, uint32_t model)
@@ -400,8 +403,8 @@ void settle_look(EntityHandle ped, uint32_t model)
             set_ped_body_controls(ped, own_controls_back(p));
         if (p.has_size)
             write_size(ped, p.own_size, p);
-        copies_set_lead_body(0, 0);
-        copies_set_lead_aliases({}, false, 0);
+        copies_set_lead_body(lead_rig_of(model), 0, 0);
+        copies_set_lead_aliases({}, false, lead_rig_of(model));
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
         overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
         g_played.erase(it);
@@ -478,8 +481,8 @@ void mark_lead_body(uint32_t model, Played& p)
         // With the aliases on, the kits already in the store drew the character and the rest the lead, and the big
         // body's marker sized the lead's own kits: Lucia as Raina stood without head, skin and arms after a
         // character switch (round 25, 2026-12-19 23:19:15, 2 of 5 kits not there yet).
-        copies_set_lead_aliases({}, false, 0);
-        copies_set_lead_body(0, 0);
+        copies_set_lead_aliases({}, false, lead_rig_of(model));
+        copies_set_lead_body(lead_rig_of(model), 0, 0);
         return;
     }
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
@@ -487,9 +490,9 @@ void mark_lead_body(uint32_t model, Played& p)
     for (const auto& [own, theirs] : aliases)
         if (!p.body.empty() && theirs == p.body.front())
             own_torso = own; // the torso is the first body kit (play_as_keep)
-    copies_set_lead_aliases(aliases, !p.leaving, is_lucia_model(model) ? 1 : 2);
+    copies_set_lead_aliases(aliases, !p.leaving, lead_rig_of(model));
     const bool big = p.big_body && g_options.play_as_body && !p.leaving && own_torso;
-    copies_set_lead_body(big ? own_torso : 0, big ? p.big_body : 0);
+    copies_set_lead_body(lead_rig_of(model), big ? own_torso : 0, big ? p.big_body : 0);
 }
 
 // ---- the pick per save -------------------------------------------------------------------------------------------

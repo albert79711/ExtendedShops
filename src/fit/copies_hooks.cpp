@@ -99,26 +99,40 @@ Fn game_fn(Fn hooked, uint32_t rva)
 // The lead plays as a character of the big body type (copies_set_lead_body): a look whose kit list holds the marker
 // kit (the character's head, worn only by the lead then) is built for that body's rig. Nothing links a look to its ped
 // (round 18, 2026-12-18: no pointer either way within a hop), but the lead's look lists 40 of the 42 kits it wears.
-std::atomic<uint32_t> g_lead_marker{0};
-std::atomic<int> g_lead_body{0};
+// Both leads can play as a character at once (Lucia as Raina, Jason as Cal): each has its own marker, body and
+// aliases. One shared set was overwritten by the other lead's dressing (round 4130: after Jason's dressing as Cal,
+// no look of Lucia was known as Raina's big body, her rack tops kept the lead's shape). Index 0 Lucia, 1 Jason.
+constexpr int kLeads = 2;
+std::atomic<uint32_t> g_lead_marker[kLeads]{};
+std::atomic<int> g_lead_bodies[kLeads]{};
+std::atomic<int> g_lead_body{0}; // the big body of either lead (0: none), for the checks that only ask "any"
 std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
 std::atomic<bool> g_body_copy_waited{false};  // ... or one whose copy was listed and not registered yet
-// The lead plays as a character (copies_set_lead_aliases): a look that asks for one of the lead's own face or body
+// A lead plays as a character (copies_set_lead_aliases): a look that asks for one of the lead's own face or body
 // kits gets the character's kit object in its place. The look's list and the save keep the lead's own kits.
+struct LeadAliases {
+    std::vector<std::pair<uint32_t, uint32_t>> pairs;
+    bool drawn = false; // false: only looks built before still name them (the way back)
+};
 SafeMutex g_alias_mutex;
-std::vector<std::pair<uint32_t, uint32_t>> g_lead_aliases;
+LeadAliases g_lead_aliases[kLeads]; // under g_alias_mutex
 std::atomic<bool> g_has_aliases{false};
-std::atomic<bool> g_aliases_drawn{false}; // false: only looks built before still name them (the way back)
-std::atomic<int> g_alias_rig{0};          // the lead's own body (1 female, 2 male) while it plays as a character
 
-uint32_t lead_alias_of(uint32_t kit)
+int lead_index(int lead_rig) { return lead_rig == 2 ? 1 : 0; }
+
+// The character's kit for one of a lead's own kits (0: none); `drawn`: the lead's looks draw the character now.
+uint32_t lead_alias_of(uint32_t kit, bool* drawn = nullptr)
 {
     if (!g_has_aliases.load(std::memory_order_relaxed))
         return 0;
     std::lock_guard<SafeMutex> g(g_alias_mutex);
-    for (const auto& [own, theirs] : g_lead_aliases)
-        if (own == kit)
-            return theirs;
+    for (const LeadAliases& lead : g_lead_aliases)
+        for (const auto& [own, theirs] : lead.pairs)
+            if (own == kit) {
+                if (drawn)
+                    *drawn = lead.drawn;
+                return theirs;
+            }
     return 0;
 }
 
@@ -162,23 +176,37 @@ uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
 // own hash, and is of the lead's body.
 int rig_of_alias_look(const uint8_t* look)
 {
-    const int rig = g_alias_rig.load(std::memory_order_relaxed);
-    if (!rig || !g_has_aliases.load(std::memory_order_relaxed))
+    if (!g_has_aliases.load(std::memory_order_relaxed))
         return 0;
-    // Asked at every kit object of every look while the lead plays as someone: the own kits are copied out of the lock
+    // Asked at every kit object of every look while a lead plays as someone: the own kits are copied out of the lock
     // and the look is read through remembered regions. A VirtualQuery per read, under the lock, made every look build
     // take about a second and the game run at a few frames a second (2026-12-19).
-    std::array<uint32_t, 32> own_kits{};
-    size_t count = 0;
-    {
-        std::lock_guard<SafeMutex> g(g_alias_mutex);
-        for (const auto& pair : g_lead_aliases)
-            if (count < own_kits.size())
-                own_kits[count++] = pair.first;
+    for (int lead = 0; lead < kLeads; ++lead) {
+        const int rig = lead + 1;
+        std::array<uint32_t, 32> own_kits{};
+        size_t count = 0;
+        {
+            std::lock_guard<SafeMutex> g(g_alias_mutex);
+            for (const auto& pair : g_lead_aliases[lead].pairs)
+                if (count < own_kits.size())
+                    own_kits[count++] = pair.first;
+        }
+        for (size_t i = 0; i < count; ++i)
+            if (look_lists_kit(look, own_kits[i]) || look_lists_kit(look, own_kit_hash(own_kits[i], rig)))
+                return rig;
     }
-    for (size_t i = 0; i < count; ++i)
-        if (look_lists_kit(look, own_kits[i]) || look_lists_kit(look, own_kit_hash(own_kits[i], rig)))
-            return rig;
+    return 0;
+}
+
+// The big body whose lead's marker the look lists, 0 for none.
+int marked_body_of(const uint8_t* look)
+{
+    for (int lead = 0; lead < kLeads; ++lead) {
+        const int body = g_lead_bodies[lead].load(std::memory_order_relaxed);
+        const uint32_t marker = g_lead_marker[lead].load();
+        if (body && (look_lists_kit(look, marker) || look_lists_kit(look, own_kit_hash(marker, body))))
+            return body;
+    }
     return 0;
 }
 
@@ -186,11 +214,10 @@ int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
     const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
-    const int body = g_lead_body.load(std::memory_order_relaxed);
     // the marker is one of the lead's own kits while it plays as a character: its entry is swapped for the own kit
     // of the body once its kit object is made, and the look is still the lead's
-    const uint32_t marker = g_lead_marker.load();
-    if (!body || (!look_lists_kit(look, marker) && !look_lists_kit(look, own_kit_hash(marker, body))))
+    const int body = g_lead_body.load(std::memory_order_relaxed) ? marked_body_of(look) : 0;
+    if (!body)
         return rig ? rig : rig_of_alias_look(look);
     // developer research (round 21): which body key the lead's look carries with the character's kits on
     static std::atomic<uint64_t> told{0};
@@ -1123,7 +1150,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     if (t_look && t_look_rig > 2 && game_record(store & 0xFF, kit ^ kOwnKitBits[t_look_rig]))
         kit ^= kOwnKitBits[t_look_rig];
     // on the way back from a character the lead's kits are drawn as the game holds them again
-    const bool plain = !g_aliases_drawn.load(std::memory_order_relaxed) && lead_alias_of(kit);
+    bool drawn = false;
+    const bool plain = lead_alias_of(kit, &drawn) && !drawn;
     if (t_look && !plain)
         if (const CopyList* list = list_now())
             if (t_look_rig > 0)
@@ -1425,10 +1453,15 @@ bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.
 
 bool copies_take_body_copy_waited() { return copies_parts::g_body_copy_waited.exchange(false); }
 
-void copies_set_lead_body(uint32_t marker_kit, int body)
+void copies_set_lead_body(int lead_rig, uint32_t marker_kit, int body)
 {
-    copies_parts::g_lead_marker.store(body ? marker_kit : 0);
-    copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+    const int lead = copies_parts::lead_index(lead_rig);
+    copies_parts::g_lead_marker[lead].store(body ? marker_kit : 0);
+    copies_parts::g_lead_bodies[lead].store(body > 2 && body < copies_parts::kRigs ? body : 0);
+    int any = 0;
+    for (const auto& b : copies_parts::g_lead_bodies)
+        any = any ? any : b.load();
+    copies_parts::g_lead_body.store(any);
 }
 
 void copies_set_player_ped(uint64_t lo, uint64_t hi)
@@ -1440,10 +1473,13 @@ void copies_set_player_ped(uint64_t lo, uint64_t hi)
 void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig)
 {
     std::lock_guard<SafeMutex> g(copies_parts::g_alias_mutex);
-    copies_parts::g_lead_aliases = aliases;
-    copies_parts::g_alias_rig.store(aliases.empty() ? 0 : lead_rig);
-    copies_parts::g_has_aliases.store(!aliases.empty());
-    copies_parts::g_aliases_drawn.store(drawn && !aliases.empty());
+    copies_parts::LeadAliases& lead = copies_parts::g_lead_aliases[copies_parts::lead_index(lead_rig)];
+    lead.pairs = aliases;
+    lead.drawn = drawn && !aliases.empty();
+    bool any = false;
+    for (const auto& l : copies_parts::g_lead_aliases)
+        any = any || !l.pairs.empty();
+    copies_parts::g_has_aliases.store(any);
 }
 
 void copies_show_layers(const std::vector<uint32_t>& layers)
