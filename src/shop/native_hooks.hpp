@@ -85,6 +85,9 @@ std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who = 0);
 // Developer: watch the game's menu layout parser (ui_research.hpp). Call before the hooks are installed.
 void set_layout_research(bool on);
 void set_pause_research(bool on); // Pause menu list research (ui_research.cpp)
+// Developer: the grid test's wrap panel gets one column instead of none before it has measured a tile (a crash at a
+// category switch otherwise). Call before the hooks are installed.
+void set_wrap_panel_guard(bool on);
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();

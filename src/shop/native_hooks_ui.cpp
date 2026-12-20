@@ -9,7 +9,9 @@
 #include "shop/native_hooks_internal.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
 #include "dev/recorder.hpp"
+#include <atomic>
 #include <optional>
 
 namespace extshops::shop_hooks {
@@ -333,9 +335,54 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
 
 } // namespace
 
+namespace {
+
+// ---- the grid's wrap panel (ui_research.cpp, [Developer] tile_grid_test) --------------------------------------------
+
+// The game's wrapping panel (rage__fwuiVirtualizingWrapPanel) counts its columns as the viewer's width over the width
+// of a tile it last measured, which it keeps as the measured width over the tiles it measured (+0x1C4). When it has
+// measured none (a new category's tiles, not made yet) the tile width is 0 and so are the columns; its row count then
+// divides by them (C0000094 at +0x2A38B55) and the game stops itself (80000003 at +0x22106E0) when a second category
+// opens with five columns (rounds 29, 30, 4081). One column until it has measured again keeps it going.
+constexpr uint32_t kWrapPanelColumnsRva = 0x02A38B70u;
+constexpr uint8_t kWrapPanelColumnsCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30,
+                                             0x8B, 0xB1, 0xE0, 0x01, 0x00, 0x00}; // push..; mov esi, [rcx+0x1E0]
+constexpr size_t kWrapPanelItemCount = 0x1E0;                                     // u32, the tiles in its list
+
+using WrapPanelColumnsFn = uint64_t (*)(void* panel);
+WrapPanelColumnsFn g_orig_wrap_panel_columns = nullptr;
+bool g_wrap_panel_guard = false;
+std::atomic<unsigned> g_wrap_panel_saves{0};
+
+uint64_t detour_wrap_panel_columns(void* panel)
+{
+    const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
+    const uint64_t columns = g_orig_wrap_panel_columns(panel);
+    if (columns != 0)
+        return columns;
+    const auto* count = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
+    if (!readable(count, sizeof(uint32_t)) || *reinterpret_cast<const uint32_t*>(count) == 0)
+        return columns;
+    if (g_wrap_panel_saves++ < 3 && g_log)
+        g_log("dev: grid: the wrap panel had measured no tile yet (0 columns for " +
+              std::to_string(*reinterpret_cast<const uint32_t*>(count)) + " tiles): one column until it measures");
+    return 1;
+}
+
+void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
+{
+    if (g_wrap_panel_guard)
+        r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
+                          &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "grid wrap panel columns (developer)",
+                          r.details));
+}
+
+} // namespace
+
 // install_hooks: the developer research on the menu layout parser, when one of the two is switched on.
 void hook_layout_research(uintptr_t image_base, HookReport& r)
 {
+    hook_wrap_panel_guard(image_base, r);
     if (g_layout_research) {
         r.count(hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode, &detour_layout_parse,
                           &g_orig_layout_parse, "menu layout parser (developer)", r.details));
@@ -373,6 +420,8 @@ bool game_text(uint32_t label, std::string& out)
 }
 
 void set_layout_research(bool on) { g_layout_research = on; }
+
+void set_wrap_panel_guard(bool on) { g_wrap_panel_guard = on; }
 
 void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 
