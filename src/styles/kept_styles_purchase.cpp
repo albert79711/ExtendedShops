@@ -332,6 +332,7 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
 // the preview (the racks put a garment on the preview without the outfit collection the style shops use).
 constexpr size_t kGarmentsAhead = 4;
+constexpr uint64_t kStayBeforeHopMs = 400; // a late kit's tile is shown anew only once the player stays on it
 
 void want_focused_garment(const vise::Host& host, EntityHandle player)
 {
@@ -359,6 +360,9 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     }
     npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
     const bool there = kit_in_store_now(focused);
+    static uint64_t focused_since = 0;
+    if (focused != last)
+        focused_since = GetTickCount64();
     if (focused != last) {
         waits = !there;
         if (g_options.developer)
@@ -372,16 +376,19 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // garments are asked for when the rack opens (rack_colours.cpp).
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        const bool hop = held && rack_hop(focused, focused);
+        // Only once the player stays on the tile: a hop while they browse swallowed their presses (round 4102: 20
+        // presses right ended 5 tiles short). The next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeHopMs;
+        const bool hop = held && stays && rack_hop(focused, focused);
         if (held && !hop) // a hop is running (round 4071: polo 0013BAB1 showed the tank top before it): the next tick
             hold_garment_preview_again(focused);
         static uint32_t told_no_hop = 0; // retried every tick while a hop runs: told once
-        if ((held && (hop || told_no_hop != focused)) || waits)
+        if ((held && stays && (hop || told_no_hop != focused)) || waits)
             log("rack tile %08X: its kit came, %s", focused,
                 hop    ? "the tile is shown anew"
                 : held ? "no hop now, tried again after the running one"
                        : "no preview was held for it");
-        told_no_hop = held && !hop ? focused : 0;
+        told_no_hop = held && stays && !hop ? focused : 0;
         waits = false;
     }
     last = focused;

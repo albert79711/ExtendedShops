@@ -522,19 +522,61 @@ namespace {
 // The game keeps one worn garment per body place: a garment marked worn beside the one worn before lost its mark again,
 // and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The places
 // are not the kit categories (round 4071: polo 0013BAB1, category B7174333, lost its mark to tank top 0E00FD4D,
-// category 3F50F104). The lead is already dressed in the bought garment, so the garments marked worn that the lead no
-// longer wears are the ones it replaced: they lose their mark first, as the game's own equip does.
-void take_off_garments_no_longer_on_ped(uint32_t inv, uint32_t kit, EntityHandle ped)
+// category 3F50F104). The garments it replaced are the ones marked worn that the look the lead bought leaves out. That
+// look is read while the rack still shows it: once the shop closed, a dressing of the mod (a fit run's) may have put
+// the old ones back from their marks (round 4102: 0E00FD4D on again 0.7 s before the mark, 153B5956 lost it again).
+std::vector<uint32_t> garments_the_bought_look_left_out(uint32_t inv, uint32_t kit, EntityHandle ped)
 {
-    for (uint32_t item : all_garment_items()) {
-        if (item == kit || inventory_item_equipped(inv, item) != 1 || style_on_ped(ped, item))
+    std::vector<uint32_t> out;
+    for (uint32_t item : all_garment_items())
+        if (item != kit && inventory_item_equipped(inv, item) == 1 && !style_on_ped(ped, item))
+            out.push_back(item);
+    return out;
+}
+
+void take_off_replaced_garments(uint32_t inv, uint32_t kit, const std::vector<uint32_t>& replaced)
+{
+    for (uint32_t item : replaced) {
+        if (inventory_item_equipped(inv, item) != 1)
             continue;
         int64_t answer = -1;
         const TakeOff done = take_off_inventory_item(inv, item, &answer);
-        log("bought NPC garment %08X: the garment %08X marked worn but no longer on the lead %s (the game answered "
-            "%lld)",
+        log("bought NPC garment %08X: the garment %08X marked worn but left out of the bought look %s (the game "
+            "answered %lld)",
             kit, item, done == TakeOff::Asked ? "is taken off" : "could not be taken off",
             static_cast<long long>(answer));
+    }
+}
+
+// While the rack still shows the look just bought (on the lead itself): which marked garments it left out.
+void read_what_the_bought_garment_replaced(uint32_t model)
+{
+    uint32_t kit = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_wear_mark.kit || !g_wear_mark.only_if_on_ped || g_wear_mark.replaced_read || g_wear_mark.model != model)
+            return;
+        kit = g_wear_mark.kit;
+    }
+    const uint32_t inv = inventory_of_model(model);
+    if (!inv || !inventory_calls_ready())
+        return;
+    const EntityHandle ped = current_player_ped();
+    if (!style_on_ped(ped, kit))
+        return; // not shown (yet): read on a later tick
+    std::vector<uint32_t> replaced = garments_the_bought_look_left_out(inv, kit, ped);
+    std::string names;
+    for (uint32_t item : replaced) {
+        char part[12];
+        std::snprintf(part, sizeof part, " %08X", item);
+        names += part;
+    }
+    log("bought NPC garment %08X: marked worn but left out of the bought look:%s", kit,
+        names.empty() ? " none" : names.c_str());
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_wear_mark.kit == kit) {
+        g_wear_mark.replaced = std::move(replaced);
+        g_wear_mark.replaced_read = true;
     }
 }
 
@@ -543,6 +585,7 @@ void take_off_garments_no_longer_on_ped(uint32_t inv, uint32_t kit, EntityHandle
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
     WearMark job;
+    bool reading = false;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (!g_wear_mark.kit || GetTickCount64() < g_wear_mark.due_ms)
@@ -554,13 +597,20 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
         // A rack previews on the lead itself, so whether the lead wears a bought garment shows only once the menu
         // has closed and the game has dressed the lead (buy and wear keeps it on, a plain buy takes it off).
         if (g_wear_mark.only_if_on_ped && shop_menu_open()) {
-            g_wear_mark.due_ms = GetTickCount64() + 1000;
-            return;
+            g_wear_mark.due_ms = GetTickCount64() + (g_wear_mark.replaced_read ? 1000 : 100);
+            reading = !g_wear_mark.replaced_read;
+        } else {
+            g_wear_mark.due_ms = GetTickCount64() + 700;
+            ++g_wear_mark.pass;
+            job = g_wear_mark;
         }
-        g_wear_mark.due_ms = GetTickCount64() + 700;
-        ++g_wear_mark.pass;
-        job = g_wear_mark;
     }
+    if (reading) {
+        read_what_the_bought_garment_replaced(model);
+        return;
+    }
+    if (!job.kit)
+        return;
     const uint32_t inv = inventory_of_model(model);
     if (!inv || !inventory_calls_ready())
         return;
@@ -570,7 +620,9 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
     const bool on_ped = !job.only_if_on_ped || style_on_ped(current_player_ped(), job.kit);
     int64_t answer = -1;
     if (count && !worn && on_ped && job.only_if_on_ped)
-        take_off_garments_no_longer_on_ped(inv, job.kit, current_player_ped());
+        take_off_replaced_garments(
+            inv, job.kit,
+            job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, current_player_ped()));
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8)
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",

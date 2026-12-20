@@ -10,6 +10,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
+#include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -289,6 +290,16 @@ constexpr size_t kHeldPreviewsKept = 64;
 // preview is not put on: only the tile's own shows (Nico 2026-12-20: no other garment flashing between).
 std::atomic<uint32_t> g_hop_target{0};
 std::atomic<uint64_t> g_hop_until{0};
+
+std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
+
+void note_rack_preview_ped(const NativeCallContext* c)
+{
+    if (c->arg_count < 4 || !c->args || (c->args[1] >> 32) != kKitRefTag)
+        return;
+    g_rack_ped_lo.store(c->args[2], std::memory_order_relaxed);
+    g_rack_ped_hi.store(c->args[3], std::memory_order_relaxed);
+}
 
 bool skip_neighbour_preview(NativeCallContext* c)
 {
@@ -975,8 +986,10 @@ bool is_own_code(const void* address)
     }
     // The barber's remove prompt (remove_prompt.hpp): two UI natives the menus call often, so they only pass by.
     if (I == g_notify_field) {
-        if (c->arg_count >= 1 && c->args)
+        if (c->arg_count >= 1 && c->args) {
             remove_prompt_on_field_notified(c->args[0]);
+            rack_colours_field_notified(c->args[0]);
+        }
         g_orig[I](c);
         return;
     }
@@ -1405,8 +1418,11 @@ bool is_own_code(const void* address)
         if (by && std::strncmp(kAliasSites[I].name, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0)
             before_other_mod_look(c->args, c->arg_count, by);
     }
-    if (I == g_apply_with_overrides && (skip_neighbour_preview(c) || hold_garment_preview_without_kit(c)))
-        return;
+    if (I == g_apply_with_overrides) {
+        note_rack_preview_ped(c);
+        if (skip_neighbour_preview(c) || hold_garment_preview_without_kit(c))
+            return;
+    }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
     if (watched)
@@ -1629,6 +1645,12 @@ void show_only_rack_preview_of(uint32_t kit, uint64_t ms)
 {
     g_hop_target.store(kit, std::memory_order_relaxed);
     g_hop_until.store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+
+void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
+{
+    *lo = g_rack_ped_lo.load(std::memory_order_relaxed);
+    *hi = g_rack_ped_hi.load(std::memory_order_relaxed);
 }
 
 void forget_held_garment_previews()
