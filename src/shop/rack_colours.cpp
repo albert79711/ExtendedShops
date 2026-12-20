@@ -144,7 +144,15 @@ InPlace g_in_place;
 // the menu closed, round 4125). So the default changes the store's own look of the tile (old colour out, new in) and
 // puts it on the store's ped again, as the mod does for a barber tile whose kit came late. Developer
 // [Developer] rack_dress_way picks another way to compare (read at every dress).
-enum class DressWay { AfterLoad = 0, PlainAfterLoad = 1, LikeTheStore = 2, Inventory = 3, StoreLook = 4 };
+enum class DressWay {
+    AfterLoad = 0,
+    PlainAfterLoad = 1,
+    LikeTheStore = 2,
+    Inventory = 3,
+    StoreLook = 4,
+    StorePedCopy = 5
+};
+const char* g_dress_refusal = ""; // why the last dress could not start (for the log)
 int (*g_read_dress_way)() = nullptr;
 
 struct Dress {
@@ -156,7 +164,7 @@ struct Dress {
     EntityHandle ped;
     OutfitRequest request; // asked for once the game took the look (empty until then)
     uint64_t since = 0;
-    DressWay way = DressWay::StoreLook;
+    DressWay way = DressWay::StorePedCopy;
     bool own_look = true; // the mod's own collection (let go afterwards), else the store's look of the tile
 };
 Dress g_dress;
@@ -198,7 +206,7 @@ int relabel_fields(uint32_t from, uint32_t to)
 // The preview ped's look with `was` out and `kit` in, handed to the game's own load like the mod's dressing of the
 // leads (hair_look_of): asked for before that load, the request never came in (round 4122: every colour "did not
 // load" after 3 s).
-uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load)
+uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load, uint32_t also_out = 0)
 {
     const uint32_t coll = request_outfit_collection();
     if (!coll)
@@ -206,8 +214,9 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load)
     const bool marked = mark_own_collection_calls(true);
     bool ok = copy_ped_to_collection(ped, coll);
     if (ok) {
-        if (was && was != kit)
-            remove_collection_item(coll, was);
+        for (const uint32_t out : {was, also_out})
+            if (out && out != kit)
+                remove_collection_item(coll, out);
         ok = insert_kit(coll, kit) && (!load || load_outfit_collection(coll));
     }
     mark_own_collection_calls(marked);
@@ -221,7 +230,7 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load)
 DressWay dress_way()
 {
     const int way = g_read_dress_way ? g_read_dress_way() : -1;
-    return way >= 0 && way <= 4 ? static_cast<DressWay>(way) : DressWay::StoreLook;
+    return way >= 0 && way <= 5 ? static_cast<DressWay>(way) : DressWay::StorePedCopy;
 }
 
 // The store builds its look and calls the preview at once, then lets the look go (shared.cs func_75FA62).
@@ -248,39 +257,76 @@ bool change_store_look(Dress& d)
 {
     EntityHandle shop;
     const uint32_t coll = store_look_shown(&shop.lo, &shop.hi);
-    if (!coll || !shop.valid() || shop == d.ped)
-        return false; // no look of the store's own ped noted (it dressed only the lead)
+    if (!coll || !shop.valid() || shop == d.ped) {
+        g_dress_refusal = "no look of the store's own ped noted";
+        return false;
+    }
     const bool marked = mark_own_collection_calls(true);
     if (d.was && d.was != d.kit)
         remove_collection_item(coll, d.was);
-    const bool in = insert_kit(coll, d.kit);
+    // Loaded again: asked for without it, the request was the look's old one (round 4128: nothing changed, 0-16 ms).
+    const bool in = insert_kit(coll, d.kit) && load_outfit_collection(coll);
     mark_own_collection_calls(marked);
-    if (!in)
+    if (!in) {
+        g_dress_refusal = "the store's look did not take the colour";
         return false;
+    }
     d.coll = coll;
     d.ped = shop;
     d.own_look = false;
     return true;
 }
 
+// The store's own ped (the one the player sees): a copy of its look with the old colour out and `d.kit` in, loaded
+// and put on that ped; the store's look of the tile stays as it is (the store builds it anew from its copies of the
+// list when the tile comes back, round 4128).
+bool copy_store_ped_look(Dress& d)
+{
+    EntityHandle shop;
+    store_look_shown(&shop.lo, &shop.hi);
+    if (!shop.valid() || shop == d.ped) {
+        g_dress_refusal = "no store ped noted";
+        return false;
+    }
+    // The tile's own colour too: the ped may still wear it when the step before was given up for this one.
+    d.coll = look_with(shop, d.was, d.kit, true, d.step ? d.focus : 0);
+    if (!d.coll) {
+        g_dress_refusal = "the store ped's look could not be copied or loaded";
+        return false;
+    }
+    d.ped = shop;
+    d.own_look = true;
+    return true;
+}
+
+void drop_dress();
+
 bool start_dress(Dress d)
 {
+    // A newer step takes the place of one still loading (round 4128: three fast presses, the 2nd and 3rd refused).
     if (g_dress.active)
-        return false;
+        drop_dress();
     last_rack_preview_ped(&d.ped.lo, &d.ped.hi);
-    if (!d.ped.valid() || !kit_in_store_now(d.kit))
+    if (!d.ped.valid() || !kit_in_store_now(d.kit)) {
+        g_dress_refusal = d.ped.valid() ? "the colour's kit is not in the store" : "no rack preview seen yet";
         return false;
+    }
     d.way = dress_way();
     if (d.way == DressWay::LikeTheStore)
         return dress_like_the_store(d);
     if (d.way == DressWay::StoreLook) {
         if (!change_store_look(d))
             return false;
+    } else if (d.way == DressWay::StorePedCopy) {
+        if (!copy_store_ped_look(d))
+            return false;
     } else {
         d.own_look = true;
         d.coll = look_with(d.ped, d.was, d.kit, true);
-        if (!d.coll)
+        if (!d.coll) {
+            g_dress_refusal = "the lead's look could not be copied or loaded";
             return false;
+        }
     }
     d.active = true;
     d.request = {};
@@ -336,7 +382,7 @@ void dress_tick()
     // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED stayed on Lucia after the menu closed (round 4125): developer only.
     uint64_t answer = 0;
     bool on = false;
-    if (loaded && (d.way == DressWay::Inventory || d.way == DressWay::StoreLook)) {
+    if (loaded && (d.way == DressWay::Inventory || d.way == DressWay::StoreLook || d.way == DressWay::StorePedCopy)) {
         const bool marked = mark_own_collection_calls(true);
         on = apply_outfit_request(d.ped, d.request); // on the store's own ped (StoreLook): gone with it at the close
         mark_own_collection_calls(marked);
@@ -396,7 +442,11 @@ void write_step(const Step& s, const std::vector<uintptr_t>& places, const char*
     mine = places;
     // The ped is dressed first: a step that cannot be put on changes nothing (no hop, the tile keeps its colour).
     if (!show_in_place(s)) {
-        log_text_line(LogArea::Shop, "rack colours: the preview ped cannot be dressed now, the tile keeps its colour");
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "rack colours: the preview cannot be dressed now (%s), the tile keeps its colour",
+                      g_dress_refusal);
+        log_text_line(LogArea::Shop, line);
         return;
     }
     size_t written = 0;

@@ -32,7 +32,7 @@ void rack_colours_tick(const vise::Host& h); // script thread, every tick
 bool rack_show_in_place(uint32_t kit);
 // Developer: how the mod puts a colour on the preview ped, read at every dress (0 after the look loaded, 1 the same
 // with the plain preview call, 2 the store's preview call at once, 3 the inventory apply that stays on the lead,
-// 4 the store's own tile look on the store's ped (default)).
+// 4 the store's own tile look on the store's ped, 5 a copy of the store ped's look on it (default)).
 // Null: the default. Script thread at the start.
 void rack_colours_read_dress_way(int (*read)());
 // The hook of UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED: a field that holds one of the mod's text labels (a garment's
