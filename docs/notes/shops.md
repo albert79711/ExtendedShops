@@ -225,5 +225,11 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   (top of the input scope stack [+0x60], count [+0x5C]) -> +0x22BEE30 (listener lists; another mod hooks it) ->
   +0x22BF0F0 per listener ([entry] object, byte [entry+8] kind); the first non-zero answer keeps the message. The
   adjustable hotkey (vtable 61B99F0, +0x2332A60) answers 1 while off (+0x2329DC0: [+0x3C] bit 0 and ([+0x50] bit 1
-  or owner +0x153)). Suspect: one stays listed after the first opening. The developer build logs the listener that
-  takes each message after an arrow key; [Developer] grid_pass_off_hotkeys=1 passes on what an off one took.
+  or owner +0x153)). Suspect: one stays listed after the first opening.
+- Round 4155: not a listener: from the second opening the arrow key arrives as an ADJUST message (vtable 63187D0,
+  type F7864769, ctor +0x2A4FC40, byte +8 = 1 down / -1 up), the binding of the shop's vertical adjust hotkey
+  (61B99F0, made at every register +0x2332FF0 without looking at Enabled), instead of the move message (63179F0,
+  type C80B7BDC: 0x18 bytes, x +0x10, y +0x11); no listener takes it. Vanilla's barber is one row, where up / down
+  have no other use. Bindings: made +0x2A26360 (rcx manager, edx context, r8 number out, r9d type), freed
+  +0x2A25F50. The developer build logs both; [Developer] grid_adjust_to_move=1 sends an untaken adjust message
+  once more as a move.

@@ -550,7 +550,22 @@ constexpr uint8_t kInputListenerCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x
 constexpr uint32_t kAdjustableHotkeyVtableRva = 0x061B99F0u;
 GameCall8Fn g_orig_input_scope_message = nullptr;
 GameCall8Fn g_orig_input_listener = nullptr;
-bool g_pass_off_hotkeys = false;
+// Round 4155: from the second opening on the arrow key arrives as an adjust message (vtable 63187D0, type F7864769,
+// byte +8 = 1 down / -1 up: what the shop's vertical adjust hotkey 61B99F0 binds) instead of the move message
+// (63179F0, type C80B7BDC), and no listener takes it. Both bind the same key; which binding wins changes after a
+// BACK. The bindings made (+0x2A26360) and freed (+0x2A25F50) are logged to see the order.
+constexpr uint32_t kAdjustMessageVtableRva = 0x063187D0u;
+constexpr uint32_t kInputBindRva = 0x02A26360u;
+constexpr uint8_t kInputBindCode[] = {0x48, 0x83, 0xEC, 0x28, 0x89, 0xD0, 0x4C, 0x8D, 0x54,
+                                      0x24, 0x24, 0x4C, 0x89, 0xC2, 0x45, 0x89, 0x0A};
+constexpr uint32_t kInputUnbindRva = 0x02A25F50u;
+constexpr uint8_t kInputUnbindCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20};
+GameCall8Fn g_orig_input_bind = nullptr;
+GameCall8Fn g_orig_input_unbind = nullptr;
+bool g_adjust_to_move = false;
+thread_local bool t_message_taken = false;
+thread_local bool t_resending = false;
+std::atomic<int> g_bind_lines{0};
 uintptr_t g_ui_image_base = 0;
 std::atomic<int> g_move_lines{0};
 std::atomic<uint32_t> g_move_sequence{0};
@@ -731,19 +746,71 @@ bool arrow_key_moment()
     return last_press && GetTickCount64() - last_press < 400;
 }
 
+// [Developer] grid_adjust_to_move: an adjust message nobody took while a shop menu is open goes out once more as
+// the move message the first opening made of the same key (built as +0x2A4F570 builds it: 0x18 bytes, x +0x10,
+// y +0x11).
+uint64_t resend_as_move(void* scopes, const void* adjust, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                        uint64_t a8)
+{
+    alignas(16) uint8_t move[0x18]{};
+    *reinterpret_cast<uintptr_t*>(move) = g_ui_image_base + kMoveMessageVtableRva;
+    move[0x11] = static_cast<uint8_t>(field<uint8_t>(adjust, 8));
+    t_resending = true;
+    const uint64_t answer = g_orig_input_scope_message(scopes, move, a3, a4, a5, a6, a7, a8);
+    t_resending = false;
+    return answer;
+}
+
 uint64_t detour_input_scope_message(void* scopes, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6,
                                     uint64_t a7, uint64_t a8)
 {
     const GameCallMark mark("shop hook", "detour_input_scope_message");
-    const uint64_t answer = g_orig_input_scope_message(scopes, message, a3, a4, a5, a6, a7, a8);
+    t_message_taken = false;
+    uint64_t answer = g_orig_input_scope_message(scopes, message, a3, a4, a5, a6, a7, a8);
+    const bool resend = g_adjust_to_move && !t_resending && !t_message_taken &&
+                        vtable_rva(message) == kAdjustMessageVtableRva && shop_menu_open_for_guard();
     if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
         char line[200];
-        std::snprintf(line, sizeof line, "dev: grid: input message vtable %X, +8 %08llX, +10 %08llX -> %llX",
-                      vtable_rva(message), field<uint32_t>(message, 8), field<uint32_t>(message, 0x10),
-                      static_cast<unsigned long long>(answer));
+        std::snprintf(line, sizeof line, "dev: grid: input message vtable %X, +8 %08llX, %s%s", vtable_rva(message),
+                      field<uint32_t>(message, 8), t_message_taken ? "taken" : "not taken",
+                      resend ? ", sent again as a move" : "");
         g_log(line);
     }
+    if (resend)
+        answer = resend_as_move(scopes, message, a3, a4, a5, a6, a7, a8);
     return answer;
+}
+
+void tell_binding(const char* what, uint64_t context, uint64_t number, uint64_t type, uintptr_t caller)
+{
+    if (!developer() || !g_log || !shop_menu_open_for_guard() || g_bind_lines++ >= 300)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: grid: input %s: context %08llX, number %08llX, type %08llX, from %llX", what,
+                  static_cast<unsigned long long>(context), static_cast<unsigned long long>(number),
+                  static_cast<unsigned long long>(type),
+                  static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller));
+    g_log(line);
+}
+
+uint64_t detour_input_bind(void* bindings, void* context, void* number, void* type, uint64_t a5, uint64_t a6,
+                           uint64_t a7, uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_input_bind");
+    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    const uint64_t answer = g_orig_input_bind(bindings, context, number, type, a5, a6, a7, a8);
+    tell_binding("bound", reinterpret_cast<uintptr_t>(context) & 0xFFFFFFFFu, field<uint32_t>(number, 0),
+                 reinterpret_cast<uintptr_t>(type) & 0xFFFFFFFFu, caller);
+    return answer;
+}
+
+uint64_t detour_input_unbind(void* bindings, void* context, void* number, void* a4, uint64_t a5, uint64_t a6,
+                             uint64_t a7, uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_input_unbind");
+    tell_binding("freed", reinterpret_cast<uintptr_t>(context) & 0xFFFFFFFFu, field<uint32_t>(number, 0), 0,
+                 reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
+    return g_orig_input_unbind(bindings, context, number, a4, a5, a6, a7, a8);
 }
 
 // The adjustable hotkey's own "on" test (+0x2329DC0): [+0x3C] bit 0 and ([+0x50] bit 1 or its owner's +0x153).
@@ -758,28 +825,26 @@ uint64_t detour_input_listener(void* entry, void* message, void* a3, void* a4, u
                                uint64_t a8)
 {
     const GameCallMark mark("shop hook", "detour_input_listener");
-    uint64_t answer = g_orig_input_listener(entry, message, a3, a4, a5, a6, a7, a8);
+    const uint64_t answer = g_orig_input_listener(entry, message, a3, a4, a5, a6, a7, a8);
     if (static_cast<uint32_t>(answer) == 0)
         return answer;
+    t_message_taken = true;
     const auto* listener = reinterpret_cast<const uint8_t*>(field<uint64_t>(entry, 0));
     const bool off_hotkey = vtable_rva(listener) == kAdjustableHotkeyVtableRva && is_hotkey_off(listener);
-    const bool passed = off_hotkey && g_pass_off_hotkeys && static_cast<uint32_t>(answer) == 1;
     if (move_lines_wanted() && arrow_key_moment() && g_move_lines++ < 400) {
         const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
         char line[300];
         std::snprintf(line, sizeof line,
                       "dev: grid: listener %p vtable %X kind %llu took message vtable %X: +3C %08llX, +50 %08llX, "
-                      "+90 %08llX, +94 %08llX, +98 %08llX%s, from %llX -> %llX%s",
+                      "+90 %08llX, +94 %08llX, +98 %08llX%s, from %llX -> %llX",
                       static_cast<const void*>(listener), vtable_rva(listener), field<uint8_t>(entry, 8),
                       vtable_rva(message), field<uint32_t>(listener, 0x3C), field<uint32_t>(listener, 0x50),
                       field<uint32_t>(listener, 0x90), field<uint32_t>(listener, 0x94), field<uint32_t>(listener, 0x98),
                       off_hotkey ? " (hotkey off)" : "",
                       static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller),
-                      static_cast<unsigned long long>(answer), passed ? ", passed on" : "");
+                      static_cast<unsigned long long>(answer));
         g_log(line);
     }
-    if (passed)
-        answer &= ~0xFFFFFFFFull;
     return answer;
 }
 
@@ -846,6 +911,10 @@ void hook_focus_move_research(uintptr_t image_base, HookReport& r)
                       r.details));
     r.count(hook_code(image_base, kInputListenerRva, kInputListenerCode, sizeof kInputListenerCode,
                       &detour_input_listener, &g_orig_input_listener, "menu input listener (developer)", r.details));
+    r.count(hook_code(image_base, kInputBindRva, kInputBindCode, sizeof kInputBindCode, &detour_input_bind,
+                      &g_orig_input_bind, "menu input bind (developer)", r.details));
+    r.count(hook_code(image_base, kInputUnbindRva, kInputUnbindCode, sizeof kInputUnbindCode, &detour_input_unbind,
+                      &g_orig_input_unbind, "menu input unbind (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
@@ -909,9 +978,9 @@ bool game_text(uint32_t label, std::string& out)
 
 void set_layout_research(bool on) { g_layout_research = on; }
 
-void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool pass_off_hotkeys)
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes, bool adjust_to_move)
 {
-    g_pass_off_hotkeys = pass_off_hotkeys;
+    g_adjust_to_move = adjust_to_move;
     g_wrap_panel_guard = on;
     g_fix_tile_sizes = fix_tile_sizes;
 }
