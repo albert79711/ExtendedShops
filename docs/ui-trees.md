@@ -57,8 +57,12 @@ counter sits above the grid's right edge instead of the row's. `256` renames the
 (round 13). So part `256` also turns it off with a second leaf the row lacks: the left arrow's numeric
 `IgnoreWidthConstraintOnRawSize` leaf is renamed to `scrollHorizontally`, set to no and moved (relinked) under the
 viewer's `ScrollViewerParams`. `512` sets the panel's `VirtualizationThreshold` (6 in the row) to
-`[Developer] tile_grid_ahead` (0 = 10): five columns stopped at tile 18 with 6 (round 15); 60 and 10 got past it but
-stopped the game (80000003) when a second category opened in the same visit (rounds 29, 30). `tile_grid_width`,
+`[Developer] tile_grid_ahead` (0 = 30): five columns stopped at tile 18 with 6 (round 15); 60 and 10 got past it but
+stopped the game (80000003) when a second category opened in the same visit (rounds 29, 30; 4081: 6 stays at 18, 15
+and 30 get past it, 30 shows three rows, all three stopped at the second category). The cause is the game's wrap
+panel: before it has measured a tile of the new list it counts 0 columns and divides by them (C0000094 at
++0x2A38B55), then hits its own trap. With part `2` the mod hooks its column count (+0x2A38B70) and answers one column
+instead of none until it has measured again. `tile_grid_width`,
 `tile_grid_height` and `tile_grid_ahead` are read anew at every shop open, so a round can try values without a
 restart. While the game's own full-list grid (`WRAP_Shops_Grid_View`) is read, ui.log gets
 `dev: game grid: tiles made ahead ...; viewer width ...; padding ...` (its values, for comparison). With
