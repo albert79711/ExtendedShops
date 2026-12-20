@@ -161,3 +161,16 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - 0x3E20F10 keeps references to new objects only for 16 MB from [0xABCE1E8]: a bigger block is unsafe.
 - `game/script_heap` reads the table (never writes it): rack lists are handed out only while the store script's copies
   fit (SHOP-W10 otherwise), and the rack colour search walks this block first.
+
+## What opens a shop (2026-12-20, 1.2.2-dev.4037 to 4082)
+- A barber, studio or clothing rack opens through an interaction option: `_REGISTER_INTERACTION_GROUP(AF7C55A7, x, y, z)`
+  at a place in the world (the arguments are float coordinates), `_ADD_INTERACTION_OPTION(group, 86466347)`,
+  `_REGISTER_INTERACTION_ON_TRIGGERED(option, script delegate)`, `_INCLUDE_INTERACTION` and `_GRANT_INTERACTION` by the
+  shop script itself. A clothing store makes one such group per rack (about 20). Groups `40D33625` with option
+  `63364687` belong to the player ped, not to a shop.
+- When the key is held, the engine calls the delegate; the script calls no native in between. At the open it sets the
+  player's blackboard `6F330D45` to the activity (barber `B0F66050`, studio `3AB37BA4`), `669F81FA` = 1, inhibits its
+  groups and announces the activity (`_ANNOUNCE_ACTIVITY_START`).
+- `_GRANT_INTERACTION`, `_HOLD_INTERACTION` (+ `_HOLD_INTERACTION_CLEAR`) and `_GRANT_INTERACTION_GROUP` on the shop's
+  ready option (prompt shown) do not set it off: it stays not active and the menu stays closed (dev.4082, barber and
+  studio). Next: `shop_trigger_probe.request` (docs/shop-trigger-probe.md) looks for the code that does.
