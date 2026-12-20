@@ -776,7 +776,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::store_trace_tick(dt);
     extshops::item_kit_probe_tick(dt);
     extshops::shop_menu_probe_tick(vise::Host(g_host), dt);
-    extshops::rack_probe_tick(dt);
+    extshops::rack_probe_tick(vise::Host(g_host), dt);
     extshops::shop_open_probe_tick(vise::Host(g_host), dt);
     extshops::interaction_probe_tick(vise::Host(g_host), dt);
     extshops::tick_step("converter");

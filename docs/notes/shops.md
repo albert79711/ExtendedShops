@@ -127,3 +127,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   garments are answered (0 as always, 1 every second one left out, 2 the first two swapped), and every
   `GET_ITEM_SET_ENTRIES` call of a clothing store is logged once a second per node (`dev: rack asked: ...`). It tells
   whether a rack reads its list again while the store is open or at a reopen, and whether a tile takes another item.
+  Answer (dev.4051): a rack reads its list only when it opens; an open rack keeps its tiles and their items.
+- The shop script writes the focused tile's item into the player's blackboard key `CC31EF4A`
+  (`PED::_SET_PED_BLACKBOARD_HASH`, seen at a rack too). `rack_colour.request` (developer=1) writes the next garment
+  of the focused NPC garment's 3D model group into that key (`dev: rack colour: ...`), to see whether the preview and
+  a purchase follow it.

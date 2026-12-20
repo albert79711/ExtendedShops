@@ -5,8 +5,14 @@
 // file "rack_probe.request" beside the ini (developer=1) cycles how the racks' NPC garments are answered:
 // 0 as always, 1 every second NPC garment left out (does the rack read its list again, and when?), 2 the first NPC
 // garment swapped with the second (does a tile take another item in place?). Each call of GET_ITEM_SET_ENTRIES for
-// a clothing store is logged ("dev: rack asked ..."), at most once a second per node. Removed once answered.
+// a clothing store is logged ("dev: rack asked ..."), at most once a second per node.
+// A file "rack_colour.request" (Page Down style step, developer=1) writes the next garment of the focused NPC
+// garment's 3D model group into the player's focus key of the shop (blackboard CC31EF4A, which the shop script writes
+// on each tile focus, shared.cs func_78577E): does the preview, and does a purchase, follow the key? Logs
+// "dev: rack colour: ...". Removed once answered.
 #pragma once
+
+#include <vise.hpp>
 
 #include <atomic>
 
@@ -14,6 +20,6 @@ namespace extshops {
 
 inline std::atomic<int> g_rack_probe_mode{0};
 
-void rack_probe_tick(double dt); // script thread
+void rack_probe_tick(const vise::Host& host, double dt); // script thread
 
 } // namespace extshops

@@ -267,6 +267,30 @@ uint16_t garment_group(uint32_t kit)
     return of ? of->group : 0xFFFF;
 }
 
+uint32_t garment_in_group(uint32_t kit, int step, size_t* size)
+{
+    static const auto members = [] {
+        std::vector<std::vector<uint32_t>> v(kGarmentGroupCount);
+        for (const NpcGarment& g : kNpcGarments)
+            if (const GarmentGroupOf* of = find_group_of(g.kit); of && of->group < v.size())
+                v[of->group].push_back(g.kit);
+        return v;
+    }();
+    const GarmentGroupOf* of = find_group_of(kit);
+    const std::vector<uint32_t>* list = of && of->group < members.size() ? &members[of->group] : nullptr;
+    const auto at = list ? std::find(list->begin(), list->end(), kit) : std::vector<uint32_t>::const_iterator{};
+    if (!list || at == list->end()) {
+        if (size)
+            *size = 1;
+        return kit;
+    }
+    const long n = static_cast<long>(list->size());
+    const long i = ((at - list->begin() + step) % n + n) % n;
+    if (size)
+        *size = list->size();
+    return (*list)[static_cast<size_t>(i)];
+}
+
 uint8_t garment_look(uint32_t kit)
 {
     const GarmentGroupOf* of = find_group_of(kit);
