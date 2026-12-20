@@ -63,6 +63,9 @@ bool is_clothing_stock_list(uint32_t list);
 // The NPC garments of one 3D model and body form a group: a rack shows one tile per group and its garments (other
 // colours and prints of the same cut) as the tile's variants. 0xFFFF = not an NPC garment.
 uint16_t garment_group(uint32_t kit);
+// The garment `step` places after `kit` in its group (in table order, round), and the group's size; `kit` itself
+// with size 1 when it has none.
+uint32_t garment_in_group(uint32_t kit, int step, size_t* size = nullptr);
 // The look of a garment's group (generated/garment_groups.hpp: Casual ... Story), for the rack tabs.
 uint8_t garment_look(uint32_t kit);
 

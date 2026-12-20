@@ -193,12 +193,14 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
                 }
                 g_log(line);
             }
-            // A garment: its title (the template's kind of piece, "Long Sleeve Crop Top"; without a title the name
-            // lines) gets its own name, the template's other lines (its colour) are emptied. 1.2.2-dev.4049: with the
-            // name on the line only, the rack tiles' name field was empty (it shows the title).
+            // A garment: its title and line (the template's kind of piece, "Long Sleeve Crop Top") get its own name,
+            // its name label (the template's colour) is emptied. 1.2.2-dev.4049: with the name on the line only, the
+            // rack tiles' name field was empty (it shows the title).
             for (uint16_t i = 0; i < count; ++i) {
+                // The game's garments carry the same text on title and line (dev.4050: with the line emptied, the
+                // name covered the tile counter).
                 const bool named =
-                    has_title ? own[i].type == kUiTitle : own[i].type == kUiLine || own[i].type == kUiName;
+                    own[i].type == kUiTitle || own[i].type == kUiLine || (own[i].type == kUiName && !has_title);
                 values[i] = named ? name_label_of(p.key) : kEmptyPromptLabel;
                 own[i].values = &values[i];
                 own[i].count = own[i].capacity = 1;
