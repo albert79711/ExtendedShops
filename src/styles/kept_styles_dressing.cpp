@@ -1087,6 +1087,7 @@ void poll_dressing(double dt)
             g_look_event_ms = GetTickCount64();
             note_player_look_event("the mod's own dressing", "the mod");
             play_as_note_dressed(g_dress_ped);
+            mark_newest_makeup_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
         }
         finish_dressing();
         return;

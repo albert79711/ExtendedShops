@@ -979,6 +979,7 @@ std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, boug
 bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
+extern bool g_mark_only;
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
@@ -1060,6 +1061,9 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model);
 void clear_styles_the_shop_used_up(EntityHandle ped);
 void take_off_unbought_previews(EntityHandle ped, uint32_t model);
 void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
+// After the mod's own dressing of the player: the make-up bought last gets the inventory's one worn mark (the tile's
+// tick) again; the dressing gave it to the make-up it put on last.
+void mark_newest_makeup_after_own_dressing(uint32_t model);
 void mark_bought_piercing_or_grill_worn(uint32_t model);
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);

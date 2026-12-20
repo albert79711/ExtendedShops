@@ -457,6 +457,8 @@ uint64_t g_mark_ms = 0;
 
 int g_mark_pass = 0;
 
+bool g_mark_only = false; // the mark comes after the mod's own dressing, not a purchase: nothing is used up
+
 WearMark g_wear_mark; // a bought NPC piercing or grill still to be marked worn (guarded by g_mutex)
 
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
@@ -505,6 +507,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             g_mark_model = model;
             g_mark_ms = GetTickCount64() + 1500;
             g_mark_pass = 0;
+            g_mark_only = false;
         }
         // One set of nails, one make-up of each category at a time (Nico, 2026-12-11; categories 2026-12-15): the
         // kept ones of the KIND go, whatever slot their kits name. They stayed on the kept list before, so every look
