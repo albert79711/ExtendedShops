@@ -878,7 +878,9 @@ constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
 constexpr int kGridDownScroll = 256;
 constexpr int kGridRealizeMore = 512;
-constexpr int kGridRealized = 60;                    // tiles the virtualizing panel keeps made ahead (the row has 6)
+// Tiles the virtualizing panel keeps made ahead (the row has 6). 60 skipped tiles 18-28 and crashed (80000003) when a
+// second category opened in one visit (round 29); two rows of five next.
+constexpr int kGridRealized = 10;
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
