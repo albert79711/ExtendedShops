@@ -869,6 +869,19 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             put_extra.insert(put_extra.end(), own.begin(), own.end());
         }
     }
+    bool tank_top_out = false;
+    if (ped_read) {
+        std::vector<uint32_t> look = on_ped;
+        look.insert(look.end(), kits.begin(), kits.end());
+        look.insert(look.end(), put_extra.begin(), put_extra.end());
+        for (uint32_t kit : tank_tops_under_npc_top(ped, model, look)) {
+            tank_top_out = tank_top_out || wears(on_ped, ped_parts, kit);
+            std::erase(kits, kit);
+            std::erase(put_extra, kit);
+            if (std::find(take_off.begin(), take_off.end(), kit) == take_off.end())
+                take_off.push_back(kit);
+        }
+    }
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
@@ -937,8 +950,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::erase_if(renew, [](uint32_t kit) {
         return std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end();
     });
-    const bool taken =
-        (put_on || face_out || played || !renew.empty() || (refresh && copied)) && load_outfit_collection(coll);
+    const bool taken = (put_on || face_out || played || tank_top_out || !renew.empty() || (refresh && copied)) &&
+                       load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.
@@ -1127,7 +1140,6 @@ void poll_dressing(double dt)
             play_as_note_dressed(g_dress_ped);
             mark_newest_makeup_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
             mark_newest_garment_after_own_dressing(g_player_model.load(std::memory_order_relaxed));
-            take_tank_top_off_under_npc_top(g_player_model.load(std::memory_order_relaxed));
         }
         finish_dressing();
         return;
