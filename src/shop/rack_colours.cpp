@@ -8,9 +8,11 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 #include "game/script_heap.hpp"
 #include "game/log.hpp"
 #include "shop/native_aliases.hpp"
+#include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "styles/hair_variants.hpp"
@@ -24,6 +26,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -76,6 +79,7 @@ struct Copies {
 Copies g_copies;
 
 struct Step {
+    uint32_t bound = 0; // the item the store's focus key names
     uint32_t shown = 0, next = 0, tile = 0;
     TabItem entry{};   // the tile's entry in our list: what a copy holds beside the item
     bool write = true; // false: only find the copies (when a rack opens)
@@ -125,6 +129,122 @@ void remember_region(uintptr_t region)
         g_copies.regions.push_back(region);
 }
 
+// --- a colour shown in place ---
+//
+// The store previews a tile only when the focus comes to it, and its own preview call made again by the mod puts
+// nothing on (round 4069: the look it names is a temporary one the store releases right after, shared.cs func_7E46DC).
+// So the mod dresses the preview ped itself, the way it dresses the leads (a look copied from the ped, the old colour
+// out, the new one in, asked for and put on once loaded), and the tile's name and colour line get the new colour's
+// labels in the store's own UI fields, which are then read again. The focus stays (Nico 2026-12-20: no hop).
+struct InPlace {
+    uint32_t bound = 0; // the item the store's focus key names (what the tile was focused with)
+    uint32_t shown = 0; // the colour on the ped and in the copies now
+};
+InPlace g_in_place;
+
+struct Dress {
+    bool active = false;
+    uint32_t coll = 0, kit = 0;
+    EntityHandle ped;
+    OutfitRequest request;
+    uint64_t since = 0;
+};
+Dress g_dress;
+constexpr uint64_t kDressWaitMs = 3000;
+
+// UI fields the store filled with one of the mod's text labels (a garment's name and colour line), newest last.
+struct LabelField {
+    uintptr_t field = 0;
+    uint32_t label = 0;
+};
+constexpr size_t kLabelFieldsKept = 16;
+SafeMutex g_label_fields_mutex;
+LabelField g_label_fields[kLabelFieldsKept];
+size_t g_label_fields_next = 0;
+
+// The fields holding `from`'s name and colour line labels get `to`'s and are read again. Returns how many.
+int relabel_fields(uint32_t from, uint32_t to)
+{
+    const uint32_t pairs[2][2] = {{colour_line_label(from), colour_line_label(to)},
+                                  {name_label_of(from), name_label_of(to)}};
+    std::vector<uintptr_t> told;
+    {
+        std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+        for (LabelField& f : g_label_fields)
+            for (const auto& pair : pairs)
+                if (f.field && f.label == pair[0] && readable(reinterpret_cast<const void*>(f.field), 4, true) &&
+                    u32_at(f.field) == pair[0]) {
+                    *reinterpret_cast<uint32_t*>(f.field) = pair[1];
+                    f.label = pair[1];
+                    told.push_back(f.field);
+                }
+    }
+    for (uintptr_t field : told)
+        notify_ui_field_changed(field);
+    return static_cast<int>(told.size());
+}
+
+bool start_dress(const Step& s)
+{
+    if (g_dress.active)
+        return false;
+    EntityHandle ped;
+    last_rack_preview_ped(&ped.lo, &ped.hi);
+    if (!ped.valid() || !kit_in_store_now(s.next))
+        return false;
+    const uint32_t coll = request_outfit_collection();
+    if (!coll)
+        return false;
+    bool ok = copy_ped_to_collection(ped, coll);
+    if (ok) {
+        remove_collection_item(coll, s.shown);
+        ok = insert_kit(coll, s.next);
+    }
+    const OutfitRequest request = ok ? outfit_request(coll) : OutfitRequest{};
+    if (!ok || (request.lo == 0 && request.hi == 0)) {
+        release_outfit_collection(coll);
+        return false;
+    }
+    g_dress = {true, coll, s.next, ped, request, GetTickCount64()};
+    return true;
+}
+
+void dress_tick()
+{
+    Dress& d = g_dress;
+    if (!d.active)
+        return;
+    const bool loaded = outfit_request_loaded(d.request);
+    if (!loaded && GetTickCount64() - d.since < kDressWaitMs)
+        return;
+    const bool on = loaded && apply_outfit_request(d.ped, d.request);
+    release_outfit_collection(d.coll);
+    char line[160];
+    std::snprintf(line, sizeof line, "rack colours: colour %08X put on the preview in place after %llu ms%s", d.kit,
+                  static_cast<unsigned long long>(GetTickCount64() - d.since),
+                  on       ? ""
+                  : loaded ? " (the game refused it)"
+                           : " (its look did not load)");
+    log_text_line(LogArea::Shop, line);
+    d = {};
+}
+
+bool show_in_place(const Step& s)
+{
+    if (!start_dress(s))
+        return false;
+    const int fields = relabel_fields(s.shown, s.next);
+    g_in_place = {s.bound, s.next};
+    static int lines = 0;
+    if (lines++ < 30) {
+        char line[160];
+        std::snprintf(line, sizeof line, "rack colours: %08X shown in place, %d text fields relabelled", s.next,
+                      fields);
+        log_text_line(LogArea::Shop, line);
+    }
+    return true;
+}
+
 void write_step(const Step& s, const std::vector<uintptr_t>& places, const char* how)
 {
     size_t written = 0;
@@ -139,7 +259,7 @@ void write_step(const Step& s, const std::vector<uintptr_t>& places, const char*
     log_text_line(LogArea::Shop, line);
     std::vector<uintptr_t>& mine = g_copies.places[s.tile];
     mine = places;
-    if (written)
+    if (written && !show_in_place(s))
         rack_hop(s.shown, s.next);
 }
 
@@ -420,7 +540,9 @@ void apply_step(const Step& s)
 void take_step(const vise::Host& host, int keys)
 {
     Step s;
-    s.shown = focused_item(host);
+    s.bound = focused_item(host);
+    // A colour shown in place leaves the focus key on the item the tile was focused with.
+    s.shown = g_in_place.bound && g_in_place.bound == s.bound ? g_in_place.shown : s.bound;
     const std::vector<uint32_t>* colours = cut_colours(s.shown, &s.tile);
     if (!colours)
         return; // not a garment tile with other colours (also every other shop: Page Up / Down stay the game's)
@@ -467,6 +589,22 @@ void waiting_tick()
 
 void rack_colour_key(int step) { g_keys.fetch_add(step); }
 
+void rack_colours_field_notified(uint64_t field)
+{
+    if ((field & 3) || field < 0x10000 || !readable(reinterpret_cast<const void*>(field), 4))
+        return;
+    const uint32_t label = u32_at(static_cast<uintptr_t>(field));
+    if (!label || !is_own_text_label(label))
+        return;
+    std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+    for (LabelField& f : g_label_fields)
+        if (f.field == field) {
+            f.label = label;
+            return;
+        }
+    g_label_fields[g_label_fields_next++ % kLabelFieldsKept] = {static_cast<uintptr_t>(field), label};
+}
+
 bool rack_hop(uint32_t from, uint32_t target)
 {
     if (g_hop_state.stage || !menu_hop_key(true))
@@ -479,6 +617,9 @@ bool rack_hop(uint32_t from, uint32_t target)
 void rack_colours_tick(const vise::Host& host)
 {
     hop_tick(host);
+    dress_tick();
+    if (g_in_place.bound && focused_item(host) != g_in_place.bound)
+        g_in_place = {}; // the focus moved: the store read the tile's copy anew
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();

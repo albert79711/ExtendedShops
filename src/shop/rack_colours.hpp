@@ -29,5 +29,8 @@ void rack_colours_tick(const vise::Host& h); // script thread, every tick
 // neighbour and back, the key back as soon as the store's focus key leaves `from`; only `target`'s preview is put on
 // meanwhile. False while a hop runs. Script thread.
 bool rack_hop(uint32_t from, uint32_t target);
+// The hook of UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED: a field that holds one of the mod's text labels (a garment's
+// name or colour line) is noted, so a colour shown in place can put the new colour's label there. Any thread.
+void rack_colours_field_notified(uint64_t field);
 
 } // namespace extshops
