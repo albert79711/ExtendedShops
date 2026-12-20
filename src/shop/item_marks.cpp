@@ -323,6 +323,14 @@ void badge_bound(void* cell)
 std::atomic<unsigned> g_tiles_seen{0}, g_tiles_other_shape{0}, g_tiles_with_picture{0}, g_tiles_switch{0},
     g_tiles_had_logo{0}, g_tiles_logo_set{0};
 
+namespace {
+// How the numbers went (log line of tile_picture_counts): written at the picture's bind, no place known for the
+// item, the counter's own bind of the quantity seen, the last value the game had there before the mod's.
+std::atomic<unsigned> g_numbers_written{0}, g_numbers_without_place{0}, g_quantity_binds{0};
+std::atomic<uint32_t> g_quantity_before{0};
+
+} // namespace
+
 std::string tile_picture_counts()
 {
     char line[200];
@@ -331,7 +339,11 @@ std::string tile_picture_counts()
                   "picture %u, other shape %u, switch byte %u)",
                   g_tiles_seen.load(), g_tiles_logo_set.load(), g_tiles_had_logo.load(), g_tiles_with_picture.load(),
                   g_tiles_other_shape.load(), g_tiles_switch.load());
-    return line;
+    char numbers[160];
+    std::snprintf(
+        numbers, sizeof numbers, "; numbers written %u (the game had %u there), no place known %u, counter bound %u",
+        g_numbers_written.load(), g_quantity_before.load(), g_numbers_without_place.load(), g_quantity_binds.load());
+    return std::string(line) + numbers;
 }
 
 namespace {
@@ -356,23 +368,51 @@ std::unordered_map<uint32_t, uint32_t> g_places; // the mod's items: place in th
 // The tile shows it in its bottom right corner while it is not 0.
 constexpr size_t kQuantityBeforeKey = 0x7C;
 
+uint32_t place_of(uint32_t key)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    const auto it = g_places.find(key);
+    return it != g_places.end() ? it->second : 0;
+}
+
 void put_place_on_tile(uint8_t* model, uint32_t key)
 {
-    uint32_t place = 0;
-    {
-        std::lock_guard<SafeMutex> g(g_places_mutex);
-        if (const auto it = g_places.find(key); it != g_places.end())
-            place = it->second;
+    const uint32_t place = place_of(key);
+    if (!place) {
+        ++g_numbers_without_place;
+        return;
     }
     uint8_t* const quantity = model - kQuantityBeforeKey;
-    if (!place || !writable_pages(reinterpret_cast<uintptr_t>(quantity), 4))
+    if (!writable_pages(reinterpret_cast<uintptr_t>(quantity), 4))
         return;
     uint32_t current;
     std::memcpy(&current, quantity, 4);
-    if (current != place)
+    if (current != place) {
+        g_quantity_before.store(current, std::memory_order_relaxed);
         std::memcpy(quantity, &place, 4);
+        ++g_numbers_written;
+    }
 }
 } // namespace
+
+void mark_tile_quantity(void* value)
+{
+    // A tile model holds the item's key 0x7C bytes on. The quantity can be bound before the picture (then the logo
+    // is not there yet), so the key alone decides, and only for an item with a place in a list.
+    const auto at = reinterpret_cast<uintptr_t>(value);
+    if (at < 0x10000 || (at & 3) || !readable_remembered(value, kQuantityBeforeKey + 4))
+        return;
+    uint32_t key;
+    std::memcpy(&key, static_cast<const uint8_t*>(value) + kQuantityBeforeKey, 4);
+    if (!is_virtual_item(key))
+        return;
+    const uint32_t place = place_of(key);
+    if (!place)
+        return;
+    ++g_quantity_binds;
+    if (writable_pages(at, 4))
+        std::memcpy(value, &place, 4);
+}
 
 void note_tile_places(const void* entries, uint32_t count, size_t stride)
 {

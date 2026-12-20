@@ -53,6 +53,9 @@ void badge_bound(void* cell);
 // shows in its bottom right corner (the counter the game's tiles have for an amount).
 // Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
 int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number);
+// Called before a 32-bit value is bound while tile numbers are on: when it is the quantity of a tile of the mod's
+// items, the tile's place goes in (round 29: a place written only at the picture's bind showed on no tile).
+void mark_tile_quantity(void* value);
 // The items of a shop list in the order the menu gets them (the first is place 1): each of the mod's items keeps
 // its place for the number on its tile. An item in several lists keeps its place in the list asked last.
 // `entries`: `count` records of `stride` bytes, each starting with an item's key.
