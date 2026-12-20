@@ -287,6 +287,11 @@ std::vector<uint32_t> g_held_previews; // kits
 constexpr size_t kHeldPreviewsKept = 64;
 
 std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
+// The rack's last preview call as the store made it: the mod's own look is put on the same way (the store's preview
+// is undone when the menu closes; INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED stayed on the lead after it, round 4125).
+SafeMutex g_rack_call_mutex;
+uint64_t g_rack_call_args[8] = {};
+int g_rack_call_count = 0;
 // The garment the last rack preview that went through put on (a held one leaves the one before on the ped).
 std::atomic<uint32_t> g_rack_shown_kit{0};
 
@@ -296,6 +301,11 @@ void note_rack_preview_ped(const NativeCallContext* c)
         return;
     g_rack_ped_lo.store(c->args[2], std::memory_order_relaxed);
     g_rack_ped_hi.store(c->args[3], std::memory_order_relaxed);
+    if (c->arg_count > 8)
+        return;
+    std::lock_guard<SafeMutex> g(g_rack_call_mutex);
+    std::memcpy(g_rack_call_args, c->args, sizeof(uint64_t) * static_cast<size_t>(c->arg_count));
+    g_rack_call_count = c->arg_count;
 }
 
 bool hold_garment_preview_without_kit(NativeCallContext* c)
@@ -1623,6 +1633,28 @@ void hold_garment_preview_again(uint32_t kit)
     if (held.size() >= kHeldPreviewsKept)
         held.erase(held.begin());
     held.push_back(kit);
+}
+
+bool put_rack_look_on(uint32_t coll, uint32_t kit)
+{
+    if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides])
+        return false;
+    uint64_t args[8] = {};
+    int count = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_rack_call_mutex);
+        count = g_rack_call_count;
+        std::memcpy(args, g_rack_call_args, sizeof args);
+    }
+    if (count < 4)
+        return false;
+    args[0] = coll;
+    args[1] = (args[1] & 0xFFFFFFFF00000000ull) | kit;
+    uint64_t res[4] = {};
+    NativeCallContext c{args, res, count, 0};
+    const GameCallMark mark("shop", "a rack garment put on the preview in place");
+    g_orig[g_apply_with_overrides](&c);
+    return true;
 }
 
 uint32_t last_rack_preview_kit() { return g_rack_shown_kit.load(std::memory_order_relaxed); }

@@ -590,10 +590,6 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         span->entries = mine->empty() ? nullptr : reinterpret_cast<const SetEntry*>(mine->data());
         span->count = fitting_rack_count(node, static_cast<uint32_t>(mine->size()));
         span->stride = sizeof(SetEntry);
-        // The garments' numbers on their tiles: one number per garment, its place in the rack's "All" (a look tab
-        // asked after it gave the same garments their place in the tab, round 4124: 106 and 107 read 29 and 30).
-        if (!is_look_tab(node))
-            note_tile_places(span->entries, span->count, sizeof(SetEntry));
         if (developer() && g_log) { // which of the mod's rack lists a store asks for, and when (research)
             static ULONGLONG told = 0;
             static uint32_t last_node = 0;
@@ -1051,6 +1047,10 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
 // The list as the menu gets it: the places of the mod's items for the numbers on their tiles.
 void note_list_places(NativeCallContext* c)
 {
+    // One number per garment, its place in the rack's "All": a look tab asked after it gave the same garments their
+    // place in the tab (rounds 4124/4125: All's 106 and 107 read 29 and 30).
+    if (is_look_tab(arg_u32(c, 1)))
+        return;
     const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;

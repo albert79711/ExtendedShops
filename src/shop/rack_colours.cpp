@@ -260,7 +260,8 @@ void dress_tick()
     const bool loaded = has_request(d.request) && outfit_request_loaded(d.request);
     if (!loaded && GetTickCount64() - d.since < kDressWaitMs)
         return;
-    const bool on = loaded && apply_outfit_request(d.ped, d.request);
+    // Never INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED here: it stayed on Lucia after the menu closed (round 4125).
+    const bool on = loaded && put_rack_look_on(d.coll, d.kit);
     release_outfit_collection(d.coll);
     char line[180];
     std::snprintf(line, sizeof line, "rack colours: %08X put on the preview in place after %llu ms%s", d.kit,
