@@ -203,10 +203,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - The tile grid is a wrap panel (`rage__fwuiVirtualizingWrapPanel`, columns at +0x2A38B70). Its focus step
   (+0x2A39790, vtable slot 308; request: [0] focus context, +0x0C step x, +0x10 step y, +0x1C mode) moves across
   from the focused widget and up / down from the index the context remembers ([ctx+0xD8], tile [ctx+0xDC]); panel
-  +0x16C made children, +0x1E0 tiles, +0x208 rows in view.
+  +0x16C made children, +0x1E0 tiles, +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row (setter +0x2A3A2B0).
 - Round 4151: in the first category opened up / down reach that step and work. After a switch to the second category
   only a step right reaches it; up / down never do, and the remembered index is right. Working it out anew
   (+0x230B610) changed nothing. The key is lost before the panel.
+- Round 4153: not the category: the FIRST opening of any category in a visit works, every further opening in the
+  same visit loses up / down (right / left work) until the shop is left. The grid's tree is parsed once per visit
+  and reused. No adjust / variants key hint shows. The developer build logs the component message gate +0x232F820
+  (vtable 61B9F10 +0xA8: [msg+8] == [component+0x1AC]) with its caller.
 - Way there (read from the image): a move message (+0x2A29A20 / twin +0x232FE90) calls Move(component, dx, dy)
   (+0x2A29B60 / +0x232FFC0; 2 moved, 1 same target, 0 nothing), which hands the step first to the focused child
   (children: word +0x60 / +0x68) and then takes it itself; a leaf with [+0x198] / [+0x1A8] set goes through

@@ -531,6 +531,13 @@ constexpr uint32_t kGridStepClampRva = 0x02A35A40u;
 constexpr uint8_t kGridStepClampCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
                                           0x28, 0x48, 0x8B, 0x01, 0x4C, 0x89, 0xC6};
 GameCall8Fn g_orig_grid_step_clamp = nullptr;
+// The component's message gate (vtable 61B9F10 +0xA8): [msg+8] == [component+0x1AC], else 0 without a word, then
+// on to the move message. Round 4153: up / down die from the second opening of a category in one visit on.
+constexpr uint32_t kMessageGateRva = 0x0232F820u;
+constexpr uint8_t kMessageGateCode[] = {0x8B, 0x42, 0x08, 0x3B, 0x81, 0xAC, 0x01, 0x00,
+                                        0x00, 0x0F, 0x84, 0x61, 0x06, 0x00, 0x00};
+constexpr uint32_t kMoveMessageVtableRva = 0x063179F0u;
+GameCall8Fn g_orig_message_gate = nullptr;
 uintptr_t g_ui_image_base = 0;
 std::atomic<int> g_move_lines{0};
 std::atomic<uint32_t> g_move_sequence{0};
@@ -656,9 +663,8 @@ uint64_t detour_focus_message_twin(void* component, void* message, void* a3, voi
     return answer;
 }
 
-// Round 4152 also showed "rows in view 1" for the second category (3 in the first). The grid's own clamp of a step
-// (+0x2A35A40, panel slot 320: x to columns - 1, y to rows - 1) can turn a step down into 0 / 0, and the message
-// handler then drops it without a word. Logged with the panel fields it may read.
+// The grid's own clamp of a step (+0x2A35A40, panel slot 320: x to columns - 1, y to rows - 1). Round 4153: not
+// called on the lost keys (nor on the working ones), so it is not the cause; kept until the cause is found.
 int read_int(const void* at) { return readable(at, 4) ? *static_cast<const int32_t*>(at) : -9999; }
 
 uint64_t detour_grid_step_clamp(void* panel, void* x, void* y, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
@@ -673,10 +679,31 @@ uint64_t detour_grid_step_clamp(void* panel, void* x, void* y, void* a4, uint64_
     char line[300];
     std::snprintf(line, sizeof line,
                   "dev: grid: clamp on panel %p vtable %X: %d %d -> %d %d, made %d of %d, +1C4 %d, +200 %d, +204 %d, "
-                  "rows in view %d, answered %llX",
+                  "tiles in last row %d, answered %llX",
                   panel, vtable_rva(panel), x_before, y_before, read_int(x), read_int(y), read_int(p + 0x16C),
                   read_int(p + 0x1E0), read_int(p + 0x1C4), read_int(p + 0x200), read_int(p + 0x204),
                   read_int(p + 0x208), static_cast<unsigned long long>(answer));
+    g_log(line);
+    return answer;
+}
+
+uint64_t detour_message_gate(void* component, void* message, void* a3, void* a4, uint64_t a5, uint64_t a6, uint64_t a7,
+                             uint64_t a8)
+{
+    const GameCallMark mark("shop hook", "detour_message_gate");
+    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    const uint64_t answer = g_orig_message_gate(component, message, a3, a4, a5, a6, a7, a8);
+    if (vtable_rva(message) != kMoveMessageVtableRva || !move_lines_wanted() || g_move_lines++ >= 400)
+        return answer;
+    char line[260];
+    std::snprintf(line, sizeof line,
+                  "dev: grid: gate: component %p vtable %X, +1AC %08llX, message +8 %08llX, step %d %d, from %llX -> "
+                  "%llX",
+                  component, vtable_rva(component), field<uint32_t>(component, 0x1AC), field<uint32_t>(message, 8),
+                  static_cast<int8_t>(field<uint8_t>(message, 0x10)),
+                  static_cast<int8_t>(field<uint8_t>(message, 0x11)),
+                  static_cast<unsigned long long>(caller > g_ui_image_base ? caller - g_ui_image_base : caller),
+                  static_cast<unsigned long long>(answer));
     g_log(line);
     return answer;
 }
@@ -687,7 +714,7 @@ std::string focus_step_state(const uint8_t* panel, const uint8_t* request)
     const uint8_t* const context = readable(request, 0x20) ? *reinterpret_cast<uint8_t* const*>(request) : nullptr;
     if (!readable(panel + 0x16C, 4) || !readable(panel + 0x208, 4) || !context || !readable(context + 0xD8, 8))
         return text;
-    std::snprintf(text, sizeof text, "index %d tile %d, made %u of %u, rows in view %u, step %08X %08X mode %08X",
+    std::snprintf(text, sizeof text, "index %d tile %d, made %u of %u, tiles in last row %u, step %08X %08X mode %08X",
                   *reinterpret_cast<const int32_t*>(context + 0xD8), *reinterpret_cast<const int32_t*>(context + 0xDC),
                   *reinterpret_cast<const uint32_t*>(panel + 0x16C), *reinterpret_cast<const uint32_t*>(panel + 0x1E0),
                   *reinterpret_cast<const uint32_t*>(panel + 0x208), *reinterpret_cast<const uint32_t*>(request + 0x0C),
@@ -737,6 +764,8 @@ void hook_focus_move_research(uintptr_t image_base, HookReport& r)
                       r.details));
     r.count(hook_code(image_base, kGridStepClampRva, kGridStepClampCode, sizeof kGridStepClampCode,
                       &detour_grid_step_clamp, &g_orig_grid_step_clamp, "shop grid step clamp (developer)", r.details));
+    r.count(hook_code(image_base, kMessageGateRva, kMessageGateCode, sizeof kMessageGateCode, &detour_message_gate,
+                      &g_orig_message_gate, "menu message gate (developer)", r.details));
 }
 
 void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
