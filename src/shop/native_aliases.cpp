@@ -243,6 +243,8 @@ size_t g_create_text = SIZE_MAX;
 size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
+size_t g_apply_with_overrides = SIZE_MAX; // MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED
+
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
 size_t g_compare_guids = SIZE_MAX;
@@ -273,6 +275,45 @@ thread_local uint32_t t_reset_tile_checked = 0;    // set while a list check run
 thread_local uint32_t t_unloaded_tile_checked = 0; // set while a list check runs (note_unloaded_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
+
+// A clothing rack builds each tile's preview with _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(look,
+// 44E21C90'kit, ped ...) and keeps what it got: a garment whose kit was not in the store then stayed empty for the
+// rest of the visit (round 2026-12-20, tile 4 at Slinger; it showed after the rack was opened again). Such a call is
+// held back until the kit came (its holder outfit is asked for at once) and made then for the tile the menu shows.
+struct HeldPreview {
+    uint32_t kit = 0;
+    uint64_t args[8] = {};
+    int32_t count = 0;
+};
+SafeMutex g_held_previews_mutex;
+std::vector<HeldPreview> g_held_previews;
+constexpr size_t kHeldPreviewsKept = 64;
+
+bool hold_garment_preview_without_kit(NativeCallContext* c)
+{
+    if (c->arg_count < 2 || c->arg_count > 8 || !c->args || (c->args[1] >> 32) != kKitRefTag)
+        return false;
+    const uint32_t kit = low(c->args[1]);
+    if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit))
+        return false;
+    npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
+    HeldPreview h;
+    h.kit = kit;
+    h.count = c->arg_count;
+    std::memcpy(h.args, c->args, sizeof(uint64_t) * static_cast<size_t>(c->arg_count));
+    {
+        std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+        auto& held = g_held_previews;
+        held.erase(std::remove_if(held.begin(), held.end(), [&](const HeldPreview& p) { return p.kit == kit; }),
+                   held.end());
+        if (held.size() >= kHeldPreviewsKept)
+            held.erase(held.begin());
+        held.push_back(h);
+    }
+    if (c->result)
+        c->result[0] = 1;
+    return true;
+}
 
 // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003); the menu's own checks at
 // highlighting carry 1 or 2 in the high half.
@@ -1353,6 +1394,8 @@ bool is_own_code(const void* address)
         if (by && std::strncmp(kAliasSites[I].name, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0)
             before_other_mod_look(c->args, c->arg_count, by);
     }
+    if (I == g_apply_with_overrides && hold_garment_preview_without_kit(c))
+        return;
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
     if (watched)
@@ -1432,6 +1475,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_fillout_item_by_name = i;
         else if (std::strcmp(name, "MISC::_INSERT_OUTFIT_COLLECTION_ITEM") == 0)
             g_insert_outfit_item = i;
+        else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED") == 0)
+            g_apply_with_overrides = i;
         else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
@@ -1545,6 +1590,33 @@ void set_npc_style_prices(bool on, bool range)
 {
     g_npc_prices.store(on, std::memory_order_relaxed);
     g_price_range.store(range, std::memory_order_relaxed);
+}
+
+bool put_on_held_garment_preview(uint32_t kit)
+{
+    HeldPreview h;
+    {
+        std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+        auto& held = g_held_previews;
+        const auto it = std::find_if(held.begin(), held.end(), [&](const HeldPreview& p) { return p.kit == kit; });
+        if (it == held.end())
+            return false;
+        h = *it;
+        held.erase(it);
+    }
+    if (g_apply_with_overrides == SIZE_MAX || !g_orig[g_apply_with_overrides] || !kit_in_store_now(kit))
+        return false;
+    uint64_t res[4] = {};
+    NativeCallContext c{h.args, res, h.count, 0};
+    const GameCallMark mark("shop", "a rack tile's preview held back until its kit came");
+    g_orig[g_apply_with_overrides](&c);
+    return true;
+}
+
+void forget_held_garment_previews()
+{
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    g_held_previews.clear();
 }
 
 } // namespace extshops

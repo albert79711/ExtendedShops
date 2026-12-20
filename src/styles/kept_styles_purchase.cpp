@@ -336,6 +336,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
 {
     static uint32_t last = 0;
     if (!shop_menu_open() || !player.valid()) {
+        if (last)
+            forget_held_garment_previews();
         last = 0;
         return;
     }
@@ -357,10 +359,12 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
             log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
                 static_cast<unsigned long long>(garment_holder_model(focused)),
                 there ? "in the store" : "not in the store yet");
-    } else if (waits && there && menu_rehop(true)) {
-        // The rack previewed it without its kit: one tile hop has it put on again.
+    } else if (waits && there) {
+        // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): made now.
         waits = false;
-        log("rack tile %08X: its kit came, the preview is drawn again", focused);
+        const bool made = put_on_held_garment_preview(focused);
+        log("rack tile %08X: its kit came, %s", focused,
+            made ? "the held preview is put on now" : "no preview was held for it");
     }
     last = focused;
 }

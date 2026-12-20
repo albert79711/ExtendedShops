@@ -66,5 +66,10 @@ uint32_t shown_cash_price(uint32_t item);
 uint32_t last_camera_tattoo(uint64_t* at_ms);
 // The kit (or item) whose kit properties any script read last, and when (GetTickCount64 ms).
 uint32_t last_kit_property_read(uint64_t* at_ms);
+// A clothing rack's preview of an NPC garment held back while its kit was missing: made now that the kit is there
+// (game script thread). False when none was held for this kit.
+bool put_on_held_garment_preview(uint32_t kit);
+// The rack menu closed: the held previews are dropped (their looks may be gone).
+void forget_held_garment_previews();
 
 } // namespace extshops
