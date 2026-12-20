@@ -83,6 +83,45 @@ uint32_t arg_u32(const NativeCallContext* c, int i) { return static_cast<uint32_
 
 namespace {
 
+// Which lists the game asks about NPC garments (developer=1): one line per list, to find the stores' filter.
+void note_garment_list_query(uint32_t list, bool game_answer)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> lists;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (lists.size() >= 64 || !lists.insert(list).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line,
+                  "dev: NPC garments asked for in source list %08X (game: %s, clothing store list: %s)", list,
+                  game_answer ? "yes" : "no", is_clothing_stock_list(list) ? "yes" : "no");
+    g_log(line);
+}
+
+// Source lists that hold game garments (developer=1): one line per list, to find the stores' own lists.
+void note_garment_list(uint32_t list, const ListEntry* entries, uint32_t count)
+{
+    uint32_t garments = 0;
+    for (uint32_t i = 0; i < count && i < 4096; ++i)
+        garments += is_game_garment(static_cast<uint32_t>(entries[i])) ? 1 : 0;
+    if (!garments)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> lists;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (lists.size() >= 200 || !lists.insert(list).second)
+            return;
+    }
+    char line[180];
+    std::snprintf(line, sizeof line,
+                  "dev: source list %08X holds %u game garments of %u items (clothing store list: %s)", list, garments,
+                  count, is_clothing_stock_list(list) ? "yes" : "no");
+    g_log(line);
+}
+
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
@@ -91,6 +130,8 @@ void detour_source_list(NativeCallContext* c)
     g_orig_source_list(c);
     if (c->arg_count < 2)
         return;
+    if (developer() && is_npc_garment(arg_u32(c, 0)))
+        note_garment_list_query(arg_u32(c, 1), answer(c));
     // A clothing store's stock list: the NPC garments of the store's style (or every store's, all_styles_everywhere).
     if (const int sold = is_npc_garment(arg_u32(c, 0)) ? garment_sold_at(arg_u32(c, 0), arg_u32(c, 1)) : -1;
         sold >= 0) {
@@ -160,6 +201,8 @@ void detour_get_list(NativeCallContext* c)
     if (out->stride != sizeof(ListEntry) || !out->entries)
         return;
     const uint32_t list = arg_u32(c, 0);
+    if (developer())
+        note_garment_list(list, out->entries, out->count);
     if (const std::vector<ListEntry>* with = clothing_stock_list(list, out->entries, out->count)) {
         out->entries = with->data();
         out->count = static_cast<uint32_t>(with->size());
@@ -174,7 +217,14 @@ void detour_get_list(NativeCallContext* c)
 // UNLOCK_IS_UNLOCKED / UNLOCK_IS_VISIBLE(u32 unlock_id, u32) -> bool. For an item, the unlock id is its key.
 void force_unlock(NativeCallContext* c)
 {
-    if (c->arg_count >= 1 && g_rules->on_unlock_query(arg_u32(c, 0), answer(c)))
+    if (c->arg_count < 1)
+        return;
+    // An NPC garment carries the lock flags of the game garment it copies: on the racks it is always for sale.
+    if (!answer(c) && is_npc_garment(arg_u32(c, 0)) && npc_clothing_on()) {
+        c->result[0] = 1;
+        return;
+    }
+    if (g_rules->on_unlock_query(arg_u32(c, 0), answer(c)))
         c->result[0] = 1;
 }
 

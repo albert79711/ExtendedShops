@@ -57,6 +57,8 @@ int garment_sold_at(uint32_t kit, uint32_t list);
 
 // Every NPC garment a store's stock list sells (empty for a list that is no clothing store's), in table order.
 std::vector<uint32_t> garments_sold_in(uint32_t list);
+// A garment the game's stores sell (developer diagnostics).
+bool is_game_garment(uint32_t item);
 // Whether a stock list is a clothing store's.
 bool is_clothing_stock_list(uint32_t list);
 

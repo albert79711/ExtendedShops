@@ -775,6 +775,8 @@ std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintp
     cut = 0;
     if (find_wardrobe_studio())
         return pairs;
+    // Once a table is extended its count holds the garments already: measured only before the first.
+    static size_t take_once = SIZE_MAX;
     size_t largest = 0;
     for (const DbTable& t : kDbTables) {
         const auto* db = *reinterpret_cast<uint8_t* const*>(image_base + t.global_rva);
@@ -784,8 +786,11 @@ std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintp
     const std::vector<GarmentPair>& garments = garment_pairs();
     const size_t used = largest + pairs.size() + kTableReserve;
     const size_t room = used < 0xFFFF ? 0xFFFF - used : 0;
-    const size_t take = std::min(room, garments.size());
-    cut = garments.size() - take;
+    if (take_once == SIZE_MAX && !g_tables[0].db) {
+        take_once = std::min(room, garments.size());
+        cut = garments.size() - take_once;
+    }
+    const size_t take = std::min(take_once, garments.size());
     std::vector<VirtualPair> out;
     out.reserve(pairs.size() + take);
     size_t i = 0, j = 0;

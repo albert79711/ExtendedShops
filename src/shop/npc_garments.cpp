@@ -157,6 +157,8 @@ std::vector<uint32_t> garments_sold_in(uint32_t list)
     return out;
 }
 
+bool is_game_garment(uint32_t item) { return kind_of_game_item(item) != 0xFFFF; }
+
 bool is_clothing_stock_list(uint32_t list) { return find_stock_list(list) != nullptr; }
 
 bool find_wardrobe_studio()
