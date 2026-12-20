@@ -512,6 +512,33 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
     }
 }
 
+namespace {
+// The NPC garment bought last per lead, once the inventory marked it worn. The mod's own dressing takes that mark off
+// again (rounds 4137-4139: marked at pass 3, unmarked right after the next "dressing step", the save put the old top
+// back): it gets the mark back after each of them, as the newest make-up does.
+std::unordered_map<uint32_t, uint32_t> g_newest_garment;
+
+} // namespace
+
+void mark_newest_garment_after_own_dressing(uint32_t model)
+{
+    uint32_t kit = 0;
+    if (const auto it = g_newest_garment.find(model); it != g_newest_garment.end())
+        kit = it->second;
+    const uint32_t inv = kit ? inventory_of_model(model) : 0;
+    if (!inv || !inventory_calls_ready() || inventory_item_count(inv, kit) == 0) {
+        g_newest_garment.erase(model);
+        return;
+    }
+    if (inventory_item_worn(inv, kit) || !style_on_ped(current_player_ped(), kit))
+        return; // still marked, or the player took it off since
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_wear_mark.kit)
+        return; // a purchase is being marked
+    g_wear_mark = {kit, model, GetTickCount64() + 700, 0, true, true, {}};
+    log("NPC garment %08X bought last gets the worn mark back after the mod's dressing", kit);
+}
+
 // A bought NPC piercing or grill keeps its place on the player through its "worn" mark in the inventory, like the
 // game's own. The game marks it at the purchase, and 150 ms later, dressing the player from the shop's look, takes the
 // mark off again (round 7, 2026-12-18 09:59:13 piercing 03E5BAAB, 10:02:49 grill F7B9C418): the tile then read
@@ -532,7 +559,7 @@ std::string worn_garments_text(uint32_t inv, EntityHandle ped)
 }
 
 // The game keeps one worn garment per body place: a garment marked worn beside the one worn before lost its mark again,
-// and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the white tank top 0E00FD4D stayed 1). The places
+// and the save kept the old one (round 4068: 00A89220 bit 1, then 0, the garment 0E00FD4D stayed 1). The places
 // are not the kit categories (round 4071: polo 0013BAB1, category B7174333, lost its mark to tank top 0E00FD4D,
 // category 3F50F104). The garments it replaced are the ones marked worn that the look the lead bought leaves out. That
 // look is read while the rack still shows it: once the shop closed, a dressing of the mod (a fit run's) may have put
@@ -684,6 +711,8 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
             worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
             asked ? ", asked to be worn" : "", static_cast<long long>(answer));
+    if (worn && job.only_if_on_ped)
+        g_newest_garment[model] = job.kit;
     if (worn || !count || !on_ped || job.pass >= 8) {
         if (job.only_if_on_ped && g_options.developer) {
             const uint64_t now = GetTickCount64();
