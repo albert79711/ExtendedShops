@@ -83,6 +83,13 @@ bool find_wardrobe_studio();
 void note_rack_list(uint32_t node, std::vector<uint32_t> items);
 std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead);
 
+// The NPC garments a saved game's inventory holds: the game looks them up while it reads the save, before their
+// holders' outfits are loaded, so a worn one is not drawn after the load. Noted from the definition lookup between a
+// loading screen's start (`forget_garments_read`) and the dressing after it (`take_garments_read`). Any thread.
+bool note_garment_read(uint32_t key); // true when it is noted now (the first time)
+void forget_garments_read();
+std::vector<uint32_t> take_garments_read();
+
 // The garments' tick: every few seconds until it is found, whether Wardrobe Studio is loaded.
 void garments_tick(void (*log)(const std::string&));
 
