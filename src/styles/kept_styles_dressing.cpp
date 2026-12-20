@@ -17,6 +17,7 @@
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -915,6 +916,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             g_log("dev: dressing step: styles (" + std::to_string(kits.size()) + "):" + list);
         }
         for (uint32_t kit : kits) {
+            // A garment the ped wears stays in the copy as it is: taken out and put in again it came back in its
+            // base way of wearing (the kit's "base" parts), not in the one the game put it on with (round 4162: the
+            // knotted Alpha Gas Shirt then hid the whole belly, on Lucia herself too).
+            if (ped_read && wears(on_ped, ped_parts, kit) && (is_npc_garment(kit) || is_game_garment(kit))) {
+                ++worn;
+                continue;
+            }
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
             if (!was_on)

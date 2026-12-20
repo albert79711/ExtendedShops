@@ -512,9 +512,12 @@ bool hide_big_body_zones_in_part(uint8_t* part, int rig, bool lead_made)
                     if (log_wants(LogLevel::Debug, LogArea::Fit)) {
                         uint64_t model = 0;
                         std::memcpy(&model, part + 8, 8);
-                        char head[64];
-                        std::snprintf(head, sizeof head, "dev: copies: part model %016llX on body %d hides zones ",
-                                      static_cast<unsigned long long>(model), rig);
+                        uint32_t tag = 0;
+                        std::memcpy(&tag, part, 4);
+                        char head[96];
+                        std::snprintf(head, sizeof head,
+                                      "dev: copies: part model %016llX (tag %08X) on body %d hides zones ",
+                                      static_cast<unsigned long long>(model), tag, rig);
                         log_write(LogLevel::Debug, LogArea::Fit, nullptr,
                                   head + zones_text(before) + (lead_made ? " (lead's), drawn " : ", drawn ") +
                                       zones_text(entry + 4));
