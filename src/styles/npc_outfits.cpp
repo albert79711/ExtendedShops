@@ -103,7 +103,7 @@ size_t kits_in_store(const NpcKitModel& m)
 
 // Asks the game to load the first outfit of a model: that brings all of the model's kits. Returns whether the game
 // took the request (false also when its model data is not there yet); the request is written to `taken`.
-bool request_outfit(uintptr_t base, uint64_t model, Request* taken)
+bool request_outfit(uintptr_t base, uint64_t model, Request* taken, uint32_t index = 0, uint32_t* count = nullptr)
 {
     const auto model_info = reinterpret_cast<ModelInfoFn>(base + kModelInfoRva);
     const auto outfit_id = reinterpret_cast<OutfitIdFn>(base + kOutfitIdRva);
@@ -116,7 +116,9 @@ bool request_outfit(uintptr_t base, uint64_t model, Request* taken)
     if (!info || !info->outfit_count || !info->outfits)
         return false;
     Request id{};
-    outfit_id(&id, model, info->outfits[0]);
+    if (count)
+        *count = info->outfit_count;
+    outfit_id(&id, model, info->outfits[(index % info->outfit_count) * 8]); // 32-byte entries, outfit hash first
     Request loading{};
     request_load(&loading, &id, kRequestOwner, zero, on_loaded, on_failed);
     const bool ok = loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
@@ -601,6 +603,10 @@ constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
 struct GarmentHold {
     uint64_t model = 0;
+    uint32_t kit = 0;     // the garment last wanted of this model
+    uint32_t outfit = 0;  // which of the model's outfits is asked for
+    uint32_t outfits = 1; // how many the model has
+    uint64_t held_ms = 0;
     Request request{};
     bool held = false;
     bool for_session = false;
@@ -632,15 +638,26 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*log)(const std
         it = holds.erase(it);
     }
     for (GarmentHold& h : holds) {
+        // The garment's kit is not in every outfit of a model: one held for 3 s without it is given back and the
+        // model's next outfit asked for, until the kit came or every outfit was tried.
+        if (h.held && h.kit && now_ms - h.held_ms > 3000 && !kit_in_store_now(h.kit) && h.outfit + 1 < h.outfits &&
+            h.outfit < 15) {
+            release_request(h.request);
+            h.held = false;
+            ++h.outfit;
+            h.asks = 0;
+        }
         if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
             continue;
         h.asked_ms = now_ms;
         ++h.asks;
-        h.held = request_outfit(base, h.model, &h.request);
+        h.held = request_outfit(base, h.model, &h.request, h.outfit, &h.outfits);
+        h.held_ms = now_ms;
         if (log && (h.held || h.asks == 1 || h.asks == kMostAsksPerModel)) {
-            char line[160];
-            std::snprintf(line, sizeof line, "NPC garments: the outfit of model %016llX %s",
-                          static_cast<unsigned long long>(h.model), h.held ? "is loaded" : "is not taken by the game");
+            char line[200];
+            std::snprintf(line, sizeof line, "NPC garments: outfit %u of %u of model %016llX %s (for %08X)",
+                          h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
+                          h.held ? "asked for" : "is not taken by the game", h.kit);
             log(line);
         }
     }
@@ -677,7 +694,7 @@ void npc_outfit_hold_model(uint64_t model)
     g_characters.push_back(c);
 }
 
-void npc_garment_holder_wanted(uint64_t model, bool for_session)
+void npc_garment_holder_wanted(uint64_t model, uint32_t kit, bool for_session)
 {
     if (!model)
         return;
@@ -687,10 +704,13 @@ void npc_garment_holder_wanted(uint64_t model, bool for_session)
         if (h.model == model) {
             h.wanted_ms = now;
             h.for_session = h.for_session || for_session;
+            if (kit)
+                h.kit = kit;
             return;
         }
     GarmentHold h;
     h.model = model;
+    h.kit = kit;
     h.wanted_ms = now;
     h.for_session = for_session;
     g_garment_holds.push_back(h);

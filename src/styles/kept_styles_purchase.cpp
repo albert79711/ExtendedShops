@@ -337,14 +337,23 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         last = 0;
         return;
     }
+    static bool waits = false; // the focused garment's kit was not there when the tile was looked at
     const uint32_t focused = focused_tile(host, player);
     if (!focused || !is_npc_garment(focused))
         return;
-    npc_garment_holder_wanted(garment_holder_model(focused), false);
-    if (focused != last && g_options.developer)
-        log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
-            static_cast<unsigned long long>(garment_holder_model(focused)),
-            kit_in_store_now(focused) ? "in the store" : "not in the store yet");
+    npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
+    const bool there = kit_in_store_now(focused);
+    if (focused != last) {
+        waits = !there;
+        if (g_options.developer)
+            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
+                static_cast<unsigned long long>(garment_holder_model(focused)),
+                there ? "in the store" : "not in the store yet");
+    } else if (waits && there && menu_rehop(true)) {
+        // The rack previewed it without its kit: one tile hop has it put on again.
+        waits = false;
+        log("rack tile %08X: its kit came, the preview is drawn again", focused);
+    }
     last = focused;
 }
 
@@ -634,9 +643,9 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             g_grill_previewed = true;
     }
     if (kit && is_npc_garment(kit)) {
-        npc_garment_holder_wanted(garment_holder_model(kit), false); // a garment on a clothing store's rack
-        if (coll)
-            note_tile_look(coll, kit); // put on again once the holder's outfit brought the kit
+        // The racks preview without an outfit collection: a garment here is one the player wears (bought), whose
+        // kit must stay for the session.
+        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
     }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
