@@ -294,6 +294,26 @@ void start_search(const Step& step)
         show_busy(kBusyKey, "Finding the colors of this cut...");
 }
 
+// The keys, each time a rack with colours opens (Nico 2026-12-20: nothing said how to switch colours, "always").
+// A prompt in the game's own key bar would be the vanilla way (the denim shirts' "Show tank top (1/2)"): researched.
+constexpr const char* kHintKey = "rack colour keys";
+constexpr uint64_t kHintMs = 6000;
+uint64_t g_hint_since = 0;
+
+void show_colour_hint()
+{
+    g_hint_since = GetTickCount64();
+    show_while_it_holds(kHintKey, "Page Up / Page Down: other colors of this piece (the number after the name)");
+}
+
+void end_colour_hint()
+{
+    if (g_hint_since && GetTickCount64() - g_hint_since >= kHintMs) {
+        g_hint_since = 0;
+        clear_busy(kHintKey);
+    }
+}
+
 // A rack opened: the copies of its first tile with colours are found right away, so that the regions are known and
 // the first key press needs only a short search.
 void find_copies_of_opened_rack()
@@ -305,6 +325,7 @@ void find_copies_of_opened_rack()
         uint32_t tile = 0;
         if (!cut_colours(e.item, &tile))
             continue;
+        show_colour_hint();
         Step s;
         s.shown = s.tile = e.item;
         s.entry = e;
@@ -394,6 +415,7 @@ void rack_colour_key(int step) { g_keys.fetch_add(step); }
 
 void rack_colours_tick(const vise::Host& host)
 {
+    end_colour_hint();
     if (g_copies.asks != rack_list_asks()) {
         g_copies.places.clear(); // the regions stay: the next search tries them first
         g_copies.asks = rack_list_asks();

@@ -49,7 +49,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4065";
+constexpr const char* kVersion = "1.2.2-dev.4066";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -749,6 +749,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("NPC garments");
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
     extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
+    extshops::item_marks_research(s.developer, &log_shop);
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");
@@ -954,7 +955,8 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
                                       &log_shop);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
-                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical);
+                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical,
+                                   s.npc_clothing && s.clothing_colours_in_tile);
     extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
     extshops::item_texts_add(extshops::kNpcHairVariantTabNode,
                              extshops::load_text(g_ini, L"variants_tab", L"Variants"));

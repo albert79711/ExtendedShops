@@ -395,6 +395,38 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride)
     tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open
 }
 
+namespace {
+// Developer research: a game tile with a switch group (the denim shirts' "Show tank top (1/2)") is the game's own
+// way to show a variant count and key on a tile; its model bytes tell which fields drive it.
+std::atomic<bool> g_tile_research{false};
+void (*g_tile_log)(const std::string&) = nullptr;
+bool developer_tile_research() { return g_tile_research.load(std::memory_order_relaxed); }
+
+void log_switch_tile(uint32_t key, const uint8_t* model)
+{
+    static std::atomic<int> lines{0};
+    if (!g_tile_log || !readable(model, 0x60) || lines.fetch_add(1) >= 20)
+        return;
+    std::string line = "dev: tile with a switch group, item ";
+    char word[16];
+    std::snprintf(word, sizeof word, "%08X:", key);
+    line += word;
+    for (size_t i = 0; i < 0x60; i += 4) {
+        uint32_t v;
+        std::memcpy(&v, model + i, 4);
+        std::snprintf(word, sizeof word, " %08X", v);
+        line += word;
+    }
+    g_tile_log(line);
+}
+} // namespace
+
+void item_marks_research(bool on, void (*log)(const std::string&))
+{
+    g_tile_research.store(on);
+    g_tile_log = log;
+}
+
 int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
@@ -413,6 +445,8 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&key, model, 4);
     std::memcpy(&second, model + 4, 4);
     std::memcpy(&current, model + kPictureAfterKey, 8);
+    if (model[kSwitchAfterKey] > 1 && developer_tile_research())
+        log_switch_tile(key, model);
     // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
     const bool garment = is_npc_garment(key);
     if (!is_virtual_item(key) && !garment)

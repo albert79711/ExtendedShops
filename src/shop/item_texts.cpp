@@ -192,7 +192,7 @@ uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
 void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups,
-                          const std::string& variant_word, bool identical_groups)
+                          const std::string& variant_word, bool identical_groups, bool garment_colours)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
@@ -295,9 +295,14 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             texts.push_back({mix(v.hash), name + identical_suffix(identical, v.hash), {}});
         }
     // NPC garments: a name of their own instead of the game garment they copy (item_tables.cpp gives them the label).
+    // With a cut's colours in one tile the name says which colour is shown and how many there are.
     for (const GarmentPair& g : garment_pairs())
-        if (std::string garment = generated_name(g.key); !garment.empty())
+        if (std::string garment = generated_name(g.key); !garment.empty()) {
+            size_t index = 0, count = 0;
+            if (garment_colours && garment_colour_place(g.key, &index, &count))
+                garment += "  " + std::to_string(index + 1) + "/" + std::to_string(count);
             texts.push_back({mix(g.key), std::move(garment), {}});
+        }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);
     // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.

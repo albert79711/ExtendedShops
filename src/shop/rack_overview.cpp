@@ -131,8 +131,13 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         keys.reserve(r.items.size());
         for (const TabItem& t : r.items)
             keys.push_back(t.item);
+        // With the colours in one tile a cut stays in one look tab (its first garment's), so a tile has all its
+        // colours and the "3/12" in the names counts right.
+        std::unordered_map<uint16_t, uint8_t> look_of_cut;
         for (uint32_t kit : garments_for_rack(type, keys.data(), keys.size())) {
-            const uint8_t look = tabs ? std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1) : 0;
+            uint8_t look = tabs ? std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1) : 0;
+            if (g_colours_in_tile.load() && garment_group(kit) != 0xFFFF)
+                look = look_of_cut.emplace(garment_group(kit), look).first->second;
             r.by_look[look].push_back(kit);
         }
         if (g_cuts_together.load() || g_colours_in_tile.load())

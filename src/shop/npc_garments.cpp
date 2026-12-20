@@ -267,7 +267,8 @@ uint16_t garment_group(uint32_t kit)
     return of ? of->group : 0xFFFF;
 }
 
-uint32_t garment_in_group(uint32_t kit, int step, size_t* size)
+namespace {
+const std::vector<std::vector<uint32_t>>& group_members()
 {
     static const auto members = [] {
         std::vector<std::vector<uint32_t>> v(kGarmentGroupCount);
@@ -276,6 +277,27 @@ uint32_t garment_in_group(uint32_t kit, int step, size_t* size)
                 v[of->group].push_back(g.kit);
         return v;
     }();
+    return members;
+}
+} // namespace
+
+bool garment_colour_place(uint32_t kit, size_t* index, size_t* count)
+{
+    const GarmentGroupOf* of = find_group_of(kit);
+    if (!of || of->group >= group_members().size())
+        return false;
+    const std::vector<uint32_t>& list = group_members()[of->group];
+    const auto at = std::find(list.begin(), list.end(), kit);
+    if (list.size() < 2 || at == list.end())
+        return false;
+    *index = static_cast<size_t>(at - list.begin());
+    *count = list.size();
+    return true;
+}
+
+uint32_t garment_in_group(uint32_t kit, int step, size_t* size)
+{
+    const auto& members = group_members();
     const GarmentGroupOf* of = find_group_of(kit);
     const std::vector<uint32_t>* list = of && of->group < members.size() ? &members[of->group] : nullptr;
     const auto at = list ? std::find(list->begin(), list->end(), kit) : std::vector<uint32_t>::const_iterator{};

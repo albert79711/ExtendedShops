@@ -53,6 +53,9 @@ void badge_bound(void* cell);
 // (shop/tile_numbers.hpp).
 // Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
 int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number);
+// Developer research: logs the model bytes of up to 20 game tiles with a switch group ("dev: tile with a switch
+// group ..."). Script thread at the start.
+void item_marks_research(bool on, void (*log)(const std::string&));
 // The items of a shop list in the order the menu gets them (the first is place 1): each of the mod's items keeps
 // its place for the number on its tile. An item in several lists keeps its place in the list asked last.
 // `entries`: `count` records of `stride` bytes, each starting with an item's key.
