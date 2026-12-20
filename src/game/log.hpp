@@ -113,6 +113,9 @@ void log_watch_crashes();
 // game call (1.1.3: the body fit guard notes whether the crash came while a converted file was loading). It must
 // take no lock another thread may hold.
 using CrashHandler = void (*)(const char* where, const char* last_call);
+// Developer: the first few traps (int3) the game hits itself, with place and callers, as Debug lines in
+// ExtendedShops.log before the game's own handler runs; off again at the unload.
+void log_watch_game_traps(bool on);
 void log_on_crash(CrashHandler handler);
 
 bool log_wants(LogLevel level, LogArea area);

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "game/log.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
 
 #include "game/log_codes.hpp"
 #include "game/state_file.hpp"
@@ -623,6 +624,7 @@ void log_header(const std::vector<std::pair<std::string, std::string>>& lines)
 
 void log_close(bool clean)
 {
+    log_watch_game_traps(false); // the handler is code of this copy, which goes away
     char t[16];
     time_now(t);
     log_info(LogArea::Core, "the mod is unloaded (hot reload or the game is closing)",
@@ -771,7 +773,58 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
     return g_previous_filter ? g_previous_filter(e) : EXCEPTION_CONTINUE_SEARCH;
 }
 
+// Developer: the game stops itself on a trap of its own (int3, exception 80000003; the grid's crash at a category
+// switch, 12-20) and its handler ends the process without reaching the filter above. The first traps in the game
+// are written with their callers before any handler runs; the game then goes on exactly as without the mod.
+PVOID g_trap_watch = nullptr;
+std::atomic<int> g_traps_told{0};
+
+LONG WINAPI on_game_trap(EXCEPTION_POINTERS* e)
+{
+    if (!e || !e->ExceptionRecord || e->ExceptionRecord->ExceptionCode != EXCEPTION_BREAKPOINT ||
+        g_traps_told.load() >= 4)
+        return EXCEPTION_CONTINUE_SEARCH;
+    HMODULE module = nullptr;
+    static const HMODULE game = [] {
+        HMODULE m = nullptr;
+        if (const uintptr_t base = find_game_image())
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCSTR>(base), &m);
+        return m;
+    }();
+    if (!game ||
+        !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCSTR>(e->ExceptionRecord->ExceptionAddress), &module) ||
+        module != game)
+        return EXCEPTION_CONTINUE_SEARCH;
+    ++g_traps_told;
+    if (TryEnterCriticalSection(&g_lock.cs)) {
+        if (g_open) {
+            char t[16];
+            time_now(t);
+            LogFile& f = g_files[0];
+            flush_repeat(f);
+            write_raw(f, std::string(t) + " | DEBUG | core    | -        | dev: the game hit its own trap | " +
+                             crash_place(*e) + " | last_call=\"" + last_game_call_text(GetCurrentThreadId()) + "\" | " +
+                             crash_trail(*e));
+            FlushFileBuffers(f.handle);
+        }
+        LeaveCriticalSection(&g_lock.cs);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 } // namespace
+
+void log_watch_game_traps(bool on)
+{
+    if (on && !g_trap_watch)
+        g_trap_watch = AddVectoredExceptionHandler(1, &on_game_trap);
+    else if (!on && g_trap_watch) {
+        RemoveVectoredExceptionHandler(g_trap_watch);
+        g_trap_watch = nullptr;
+    }
+}
 
 void log_on_crash(CrashHandler handler) { g_crash_handler.store(handler); }
 

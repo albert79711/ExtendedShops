@@ -56,8 +56,14 @@ counter sits above the grid's right edge instead of the row's. `256` renames the
 (round 12, 4 columns). Alone that left sideways scrolling on: one long row again and a stop (80000003) seconds later
 (round 13). So part `256` also turns it off with a second leaf the row lacks: the left arrow's numeric
 `IgnoreWidthConstraintOnRawSize` leaf is renamed to `scrollHorizontally`, set to no and moved (relinked) under the
-viewer's `ScrollViewerParams`. `512` sets the panel's `VirtualizationThreshold` (6 in the row) to 60: five
-columns stopped at tile 18 (round 15). `1023` does all (part `1` is then left out); a session that already ran part `1` or
+viewer's `ScrollViewerParams`. `512` sets the panel's `VirtualizationThreshold` (6 in the row) to
+`[Developer] tile_grid_ahead` (0 = 10): five columns stopped at tile 18 with 6 (round 15); 60 and 10 got past it but
+stopped the game (80000003) when a second category opened in the same visit (rounds 29, 30). `tile_grid_width`,
+`tile_grid_height` and `tile_grid_ahead` are read anew at every shop open, so a round can try values without a
+restart. While the game's own full-list grid (`WRAP_Shops_Grid_View`) is read, ui.log gets
+`dev: game grid: tiles made ahead ...; viewer width ...; padding ...` (its values, for comparison). With
+`developer=1` the first traps the game hits itself (int3, 80000003, which its own handler turns into an exit) are
+written to ExtendedShops.log as `dev: the game hit its own trap | ... | stack ...`, with the callers. `1023` does all (part `1` is then left out); a session that already ran part `1` or
 `256` needs a restart. `[Developer] tile_grid_height` sets
 the height (0 = 708, three rows; 472 showed two). With `63` (1.2.2-dev.4018) the grid showed in all three shops, 3 x 2,
 but down went to the next tile and the counter stayed at the row's right edge. Up and down also switch a tile's

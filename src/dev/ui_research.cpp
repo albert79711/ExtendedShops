@@ -878,9 +878,12 @@ constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
 constexpr int kGridDownScroll = 256;
 constexpr int kGridRealizeMore = 512;
-// Tiles the virtualizing panel keeps made ahead (the row has 6). 60 skipped tiles 18-28 and crashed (80000003) when a
-// second category opened in one visit (round 29); two rows of five next.
+// Tiles the virtualizing panel keeps made ahead (the row has 6). 60 skipped tiles 18-28 and 60 and 10 both crashed
+// (80000003) when a second category opened in one visit (rounds 29, 30); [Developer] tile_grid_ahead tries others.
 constexpr int kGridRealized = 10;
+std::atomic<int> g_tile_grid_ahead{0};
+std::atomic<TileGridSizesReader> g_read_grid_sizes{nullptr};
+int g_game_grid_lines = 0;
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
@@ -1276,13 +1279,47 @@ void write_grid_view_raw(const void* element)
 }
 } // namespace
 
-void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_height)
+void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
 {
-    g_tile_grid_height = grid_height;
-    g_tile_grid_width = grid_width;
+    g_read_grid_sizes = read_sizes;
     g_tile_row_dump = dump;
     g_tile_grid_test = grid_test;
 }
+
+namespace {
+void read_grid_sizes()
+{
+    const TileGridSizesReader read = g_read_grid_sizes.load();
+    if (!read)
+        return;
+    const TileGridSizes s = read();
+    g_tile_grid_width = s.width;
+    g_tile_grid_height = s.height;
+    g_tile_grid_ahead = s.ahead;
+}
+
+// The game's own full-list grid (WRAP_Shops_Grid_View), which wraps five or more tiles without trouble: what it
+// keeps made ahead and how wide it is, so the row can take the same values (Debug, a few times per session).
+void tell_game_grid(const void* element)
+{
+    if (g_game_grid_lines >= 4)
+        return;
+    const void* const holder = item_named(element, "GRD_List_and_ScrollBar");
+    const void* const scroll = holder ? item_named(child_called(holder, "Children"), "SV_List") : nullptr;
+    const void* const panel = scroll ? item_named(child_called(scroll, "Children"), "WRAP_Shops_Grid_View") : nullptr;
+    if (!panel)
+        return;
+    ++g_game_grid_lines;
+    const void* const layout = child_called(scroll, "LayoutParams");
+    const void* width = child_called(layout, "width");
+    if (!width)
+        width = child_called(layout, "maxWidth");
+    const void* const params = child_called(panel, "SpecializedLayoutParams");
+    log_debug(LogArea::Ui, "dev: game grid: tiles made ahead " +
+                               describe_leaf(child_called(panel, "VirtualizationThreshold")) + "; viewer width " +
+                               describe_leaf(width) + "; padding " + describe_leaf(child_called(params, "padding")));
+}
+} // namespace
 
 namespace {
 // The outermost parser call of this thread, for the line of the call that holds the tile row.
@@ -1348,6 +1385,9 @@ void tile_row_note_outer_call(void* parser, void* destination)
     c.parser = parser;
     c.destination = destination;
     c.told = false;
+    // before any element of this menu is read, so the counter and the row take the same sizes
+    if (g_tile_grid_test.load())
+        read_grid_sizes();
 }
 
 void tile_row_before_parse(void* element)
@@ -1358,6 +1398,8 @@ void tile_row_before_parse(void* element)
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
+    if (g_tile_grid_test.load())
+        tell_game_grid(element);
     if (g_tile_grid_test.load() & kGridCounter)
         narrow_counter_container(element, g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
@@ -1454,10 +1496,11 @@ void tile_row_before_parse(void* element)
                     threshold = child_called(child_called(panel, holder_name), "VirtualizationThreshold");
             if (!threshold)
                 threshold = child_called(panel, "VirtualizationThreshold");
-            done += std::string(", tiles made ahead ") + (set_whole_number_leaf(threshold, kGridRealized)
-                                                              ? std::to_string(kGridRealized)
-                                                          : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
-                                                                      : std::string("NOT found"));
+            const int ahead = g_tile_grid_ahead.load() > 0 ? g_tile_grid_ahead.load() : kGridRealized;
+            done +=
+                std::string(", tiles made ahead ") + (set_whole_number_leaf(threshold, ahead) ? std::to_string(ahead)
+                                                      : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
+                                                                  : std::string("NOT found"));
         }
         line += ", grid test " + std::to_string(parts) + done;
     }
