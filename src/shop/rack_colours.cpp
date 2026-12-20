@@ -6,10 +6,13 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "shop/rack_colours.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "styles/hair_variants.hpp"
+#include "styles/npc_outfits.hpp"
 #include "ui/notify.hpp"
 
 #include <windows.h>
@@ -32,6 +35,12 @@ constexpr uintptr_t kChunk = uintptr_t{1} << 20;
 constexpr uint64_t kBudgetMs = 3;
 constexpr size_t kMostCopies = 16; // 8 were found at a rack (1.2.2-dev.4055)
 constexpr const char* kBusyKey = "rack colours";
+// After a hop the focus key holds the tile again a moment later; a key read during the hop names the neighbour
+// (1.2.2-dev.4061: presses 0.3 s apart stepped the next tile).
+constexpr uint64_t kAfterHopMs = 150;
+// A colour whose kit is not in the game's kit store yet is previewed as the store's own garment: its holder's outfit
+// is asked for and the step waits for it this long at most.
+constexpr uint64_t kKitWaitMs = 4000;
 
 std::atomic<int> g_keys{0};
 
@@ -40,6 +49,7 @@ struct Copies {
     const std::vector<TabItem>* list = nullptr;
     std::vector<uintptr_t> bases;   // address of the list's first entry in each copy
     std::vector<uintptr_t> regions; // the regions they were in: searched first at the next visit
+    uint32_t asks = 0;              // rack_list_asks() when they were found: a rack that opens again has new ones
 };
 Copies g_copies;
 
@@ -48,6 +58,13 @@ struct Step {
     size_t slot = 0;
     const std::vector<TabItem>* list = nullptr;
 };
+
+struct Waiting { // a step whose colour's kit is not in yet
+    bool active = false;
+    Step step;
+    uint64_t since = 0;
+};
+Waiting g_waiting;
 
 struct Search {
     bool active = false;
@@ -178,6 +195,7 @@ void finish_search()
     g_copies.list = s.step.list;
     g_copies.bases = s.bases;
     g_copies.regions = s.regions;
+    g_copies.asks = rack_list_asks();
     write_step(s.step, s.bases, how);
 }
 
@@ -223,6 +241,38 @@ void start_search(const Step& step)
 
 // --- a key press ---
 
+void want_kit(uint32_t kit) { npc_garment_holder_wanted(garment_holder_model(kit), kit, false); }
+
+// The colours beside the shown one: their kits are asked for ahead, so the next press shows at once.
+void want_neighbours(const std::vector<uint32_t>& colours, size_t at)
+{
+    const size_t n = colours.size();
+    want_kit(colours[(at + 1) % n]);
+    want_kit(colours[(at + n - 1) % n]);
+}
+
+// The copies found before still hold the shown colour at the tile, every one: else the rack opened again since
+// (1.2.2-dev.4061: an old copy still held it and took the write, the new one did not).
+bool copies_still_hold(const Step& s)
+{
+    if (g_copies.list != s.list || g_copies.bases.empty())
+        return false;
+    for (uintptr_t base : g_copies.bases) {
+        const uintptr_t place = base + s.slot * kStride;
+        if (!readable(reinterpret_cast<const void*>(place), 4) || u32_at(place) != s.shown)
+            return false;
+    }
+    return true;
+}
+
+void apply_step(const Step& s)
+{
+    if (copies_still_hold(s))
+        write_step(s, g_copies.bases, "");
+    else
+        start_search(s);
+}
+
 void take_step(const vise::Host& host, int keys)
 {
     Step s;
@@ -237,18 +287,29 @@ void take_step(const vise::Host& host, int keys)
     const auto n = static_cast<int>(colours->size());
     const int now = ((static_cast<int>(at - colours->begin()) + keys) % n + n) % n;
     s.next = (*colours)[now];
-    if (g_copies.list == s.list) {
-        bool still_there = false;
-        for (uintptr_t base : g_copies.bases) {
-            const uintptr_t place = base + s.slot * kStride;
-            still_there |= readable(reinterpret_cast<const void*>(place), 4) && u32_at(place) == s.shown;
-        }
-        if (still_there) {
-            write_step(s, g_copies.bases, "");
-            return;
-        }
+    want_neighbours(*colours, static_cast<size_t>(now));
+    if (kit_in_store_now(s.next) || !is_npc_garment(s.next)) {
+        apply_step(s);
+        return;
     }
-    start_search(s);
+    want_kit(s.next);
+    g_waiting = {true, s, GetTickCount64()};
+    show_busy(kBusyKey, "Loading this color...");
+}
+
+void waiting_tick()
+{
+    Waiting& w = g_waiting;
+    const bool in = kit_in_store_now(w.step.next);
+    if (!in && GetTickCount64() - w.since < kKitWaitMs) {
+        want_kit(w.step.next);
+        return;
+    }
+    w.active = false;
+    clear_busy(kBusyKey);
+    if (!in)
+        log_text_line(LogArea::Shop, "rack colours: the colour's kit did not come in time, it is shown anyway");
+    apply_step(w.step);
 }
 
 } // namespace
@@ -257,11 +318,26 @@ void rack_colour_key(int step) { g_keys.fetch_add(step); }
 
 void rack_colours_tick(const vise::Host& host)
 {
+    if (g_copies.asks != rack_list_asks()) {
+        g_copies.bases.clear(); // the regions stay: the next search tries them first
+        g_copies.asks = rack_list_asks();
+    }
     if (g_search.active) {
-        g_keys.store(0); // keys pressed while the copies are searched are dropped: the found step shows first
         search_tick();
         return;
     }
+    if (g_waiting.active) {
+        waiting_tick();
+        return;
+    }
+    // Keys wait while a hop runs and a moment after it: the focus key names the neighbour tile then.
+    static uint64_t hop_seen = 0;
+    if (menu_hop_running()) {
+        hop_seen = GetTickCount64();
+        return;
+    }
+    if (GetTickCount64() - hop_seen < kAfterHopMs)
+        return;
     const int keys = g_keys.exchange(0);
     if (keys)
         take_step(host, keys);

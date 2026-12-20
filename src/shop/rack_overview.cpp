@@ -42,6 +42,7 @@ std::unordered_map<uint64_t, std::vector<TabItem>> g_answers;
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_cut_colours;
 std::unordered_map<uint32_t, uint32_t> g_tile_of_colour;
 uint64_t g_last_asked = 0; // the rack list the game asked for last
+uint32_t g_asks = 0;
 
 uint64_t answer_key(uint32_t type, uint32_t node) { return (static_cast<uint64_t>(type) << 32) | node; }
 
@@ -266,8 +267,11 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
     if (it == g_answers.end())
         return nullptr;
     g_last_asked = it->first;
+    ++g_asks;
     return &it->second;
 }
+
+uint32_t rack_list_asks() { return g_asks; }
 
 const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile)
 {

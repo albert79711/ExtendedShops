@@ -265,6 +265,8 @@ bool menu_rehop(bool menu_known_open)
     return true;
 }
 
+bool menu_hop_running() { return g_rehop != 0 || g_hop.stage != 0; }
+
 void hair_variants_tick(const vise::Host&)
 {
     g_sent_key.release_tick();

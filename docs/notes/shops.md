@@ -140,5 +140,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   Answer (dev.4055): they do (preview, name and purchase take the written colour). 8 copies at stride 24 in several
   regions, found in 8 s at 3 ms per tick; an open rack keeps the written colour after close and reopen in the same
   visit (no new GET_ITEM_SET_ENTRIES). Built as `shop/rack_colours` (ini clothing_colours_in_tile).
+  dev.4061: Lucia's racks 4983 tiles (of ~14.5k garments) on 249 racks; first search 5.7 s over 14 GB (2 copies,
+  one region), later 16 ms from the known region. While a focus hop runs the focus key names the neighbour tile;
+  a reopened rack left an old copy holding the colour; a colour whose holder outfit is not loaded previews the
+  store's own garment.
 - Look tabs (dev.4054, budget 400 tab nodes): opening the crop top rack stopped the game in the script allocator
   (+0x690555 from +0x51A437C, A6A8h bytes asked; 4049: 14FA8h) - the store script's memory runs out with long lists.

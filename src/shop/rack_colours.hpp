@@ -12,7 +12,9 @@
 // written there is previewed, named and bought). So a cut is one tile (rack_overview.hpp) and a key writes its next
 // colour into the copies of that tile and moves the focus off and back, so that the store shows it.
 // The copies are found once per rack visit by a walk over the script's memory (a little per tick, the places of the
-// last visit first) and kept; each later step checks the place still holds the shown colour before writing.
+// last visit first) and kept until the rack asks for its list again; a step writes only while every copy still
+// holds the shown colour, else it searches again. A colour whose kit is not loaded yet waits for it (its holder's
+// outfit is asked for), and keys wait while the focus hops, which reads the neighbour tile.
 #pragma once
 
 #include <vise.hpp>
