@@ -406,6 +406,16 @@ void note_watched_item_answer(const char* name, const NativeCallContext* c)
 // fillout_as_template.request beside the ini (read by the lookup watch's tick), cell 2 of an NPC garment's record
 // is the one of its template for the rest of the session: shows whether that hash is the wardrobe's filter.
 std::atomic<bool> g_fillout_as_template{false};
+constexpr uint32_t kListedGameShirt = 0xF40317DB;
+
+bool fill_item_info_of(uint32_t key, const NativeCallContext* c, uint64_t (&record)[32])
+{
+    uint64_t args[4] = {key, reinterpret_cast<uint64_t>(record), c->arg_count > 2 ? c->args[2] : 0, 0};
+    uint64_t res[4] = {};
+    NativeCallContext t{args, res, c->arg_count, 0};
+    g_orig[g_fillout_item_info](&t);
+    return (res[0] & 0xFF) != 0;
+}
 
 void try_garment_name_as_template(NativeCallContext* c)
 {
@@ -413,22 +423,24 @@ void try_garment_name_as_template(NativeCallContext* c)
         !c->result || !(c->result[0] & 0xFF) || !is_npc_garment(low(c->args[0])))
         return;
     const uint32_t tmpl = garment_template(low(c->args[0]));
-    if (!tmpl || g_fillout_item_info == SIZE_MAX)
+    if (g_fillout_item_info == SIZE_MAX)
         return;
+    // A template that is no item of the database (round 4174: the blouse's) lends nothing; then a game shirt
+    // the wardrobe does list (Vintage Alpha Gas) lends its cell instead.
     uint64_t record[32] = {};
-    uint64_t args[4] = {tmpl, reinterpret_cast<uint64_t>(record), c->arg_count > 2 ? c->args[2] : 0, 0};
-    uint64_t res[4] = {};
-    NativeCallContext t{args, res, c->arg_count, 0};
-    g_orig[g_fillout_item_info](&t);
-    if (!(res[0] & 0xFF))
-        return;
+    uint32_t donor = tmpl;
+    if (!fill_item_info_of(donor, c, record)) {
+        donor = kListedGameShirt;
+        if (!fill_item_info_of(donor, c, record))
+            return;
+    }
     auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
     cells[2] = record[2];
     static std::atomic<int> lines{0};
-    if (g_dev_log && lines.fetch_add(1, std::memory_order_relaxed) < 20) {
+    if (g_dev_log && lines.fetch_add(1, std::memory_order_relaxed) < 60) {
         char line[160];
         std::snprintf(line, sizeof line, "dev: fillout as template: garment %08X got cell 2 %016llX of %08X",
-                      low(c->args[0]), static_cast<unsigned long long>(record[2]), tmpl);
+                      low(c->args[0]), static_cast<unsigned long long>(record[2]), donor);
         g_dev_log(line);
     }
 }
