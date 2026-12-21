@@ -284,8 +284,8 @@ Restart needed: yes
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
     big, grillz at the neck). The lead's own part comes back at the next load or switch. This also goes for the other
     lead: Jason no longer comes out of a switch with the face, brows or top Lucia played as, and Lucia no longer
-    gets Jason's head, eyes or body back after playing as someone. NPC styles a character neither bought nor
-    keeps (grillz under Jason's chin) come off.</i></sub>
+    gets Jason's head, eyes or body back after playing as someone. NPC styles the other lead bought and this one
+    does not own (Lucia's grillz under Jason's chin) come off.</i></sub>
     </details>
 
 ## [1.2.1] - 2026-12-16

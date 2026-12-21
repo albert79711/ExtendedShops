@@ -767,21 +767,26 @@ void free_newest_makeup_mark(std::vector<uint32_t>& kits, uint32_t model, bool p
         newest, t == TakeOff::Asked ? "asked" : "not asked");
 }
 
-// An NPC style (not a hairstyle) on a lead that neither its kept list nor its inventory holds: the game keeps the
-// mod's styles on only through the inventory, so it came in with a look of someone else. LarpCity 2026-12-21: Lucia's
-// grillz 11E6C54D, fitted to her face, were in Jason's saved look too and hung under his chin. It comes off. Not in a
-// shop (previews), not during a random look, not in a slot another mod filled, never the leads' own brows and lashes
-// or a kit of the character played now.
+// An NPC style (not a hairstyle) on a lead that the OTHER lead bought and this lead neither keeps nor holds in its
+// inventory came in with the other lead's look. LarpCity 2026-12-21: Lucia's grillz 11E6C54D, fitted to her face, were
+// in Jason's saved look too and hung under his chin. It comes off. Only what the other lead owns: a style of this
+// lead's own the kept list or the inventory check misses (round of 1.2.2-dev.4206 took off Jason's bought tattoo
+// 0EBBF0D0 and lashes DE1AA885) stays. Not in a shop (previews), not during a random look, not in a slot another mod
+// filled, never the leads' own brows and lashes or a kit of the character played now.
 size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off)
 {
     const uint32_t inv = inventory_of_model(model);
-    if (!inv || !inventory_calls_ready() || g_random_on.load() || shop_menu_open())
+    const uint32_t other_model = model_of(other_lead(lead_of_model(model)));
+    const uint32_t other_inv = inventory_of_model(other_model);
+    if (!inv || !other_inv || !inventory_calls_ready() || g_random_on.load() || shop_menu_open())
         return 0;
-    std::vector<uint32_t> kept, other_mod;
+    std::vector<uint32_t> kept, other_kept, other_mod;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end())
             kept = it->second;
+        if (const auto it = g_kept.find(other_model); it != g_kept.end())
+            other_kept = it->second;
         if (const auto it = g_other_mod_slots.find(model); it != g_other_mod_slots.end())
             other_mod = it->second;
     }
@@ -792,12 +797,22 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
     for (uint32_t k : on_ped) {
         AppearanceItem a{};
         if (!is_virtual_item(k) || is_base_face_kit(k) || !describe(k, a) || a.group == StyleGroup::Hair ||
-            has(kept, k) || has(other_mod, k) || has(take_off, k) || is_played_character_kit(model, k) ||
-            inventory_item_count(inv, k))
+            has(kept, k) || has(other_mod, k) || has(take_off, k) || is_played_character_kit(model, k))
+            continue;
+        const uint32_t own_count = count_in_save(inv, k);
+        const uint32_t other_count = count_in_save(other_inv, k);
+        const bool others = has(other_kept, k) || other_count;
+        if (g_options.developer)
+            log("dev: dressing: NPC style %08X on model %08X not kept: own inventory %u, other lead kept %d, "
+                "inventory %u",
+                k, model, own_count, int(has(other_kept, k)), other_count);
+        if (own_count || !others)
             continue;
         take_off.push_back(k);
         ++changed;
-        log("dressing: NPC style %08X is on model %08X without being kept or in its inventory: it comes off", k, model);
+        log("dressing: NPC style %08X of the other lead is on model %08X without being kept or in its inventory: it "
+            "comes off",
+            k, model);
     }
     return changed;
 }
