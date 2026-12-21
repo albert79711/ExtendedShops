@@ -29,3 +29,7 @@ and `hold probe: N owned NPC garments held`.
 
 The stored look of a big body (playing as a character) is researched in `logs\fit.log` (Debug):
 `dev: copies: stored kit X, ped entry ...` shows the ped's list entry of each own kit the save gets as the game's kit.
+
+`lookup_callers.request` with up to four item keys (hex) logs in `logs\shop.log`, for 3 minutes, each code place
+that looks one of them up in the item tables: `dev: lookup callers: A|B lookup of X from RVA`, once per place and
+key. With a game garment the wardrobe lists, opening the wardrobe names the code that builds its list.

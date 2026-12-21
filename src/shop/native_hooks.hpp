@@ -123,4 +123,7 @@ bool game_text(uint32_t label, std::string& out);
 // Empty while the shop tree is not loaded. Cached once found.
 std::vector<uint32_t> studio_row_categories(uint32_t row);
 
+// Developer: lookup_callers.request (see native_hooks.cpp).
+void watch_item_lookup_callers(const std::vector<uint32_t>& keys);
+
 } // namespace extshops

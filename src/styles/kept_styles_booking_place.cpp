@@ -11,6 +11,7 @@
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "styles/npc_outfits.hpp"
 
@@ -274,6 +275,19 @@ void hold_owned_garments_probe_tick()
             ++held;
         }
     log("hold probe: %d owned NPC garments held", held);
+}
+
+// Developer: plugins\ExtendedShops\lookup_callers.request with item keys (hex): see watch_item_lookup_callers.
+void lookup_callers_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    const std::vector<uint32_t> keys = read_request_kits(L"lookup_callers.request");
+    if (!keys.empty())
+        watch_item_lookup_callers(keys);
 }
 
 } // namespace extshops

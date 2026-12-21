@@ -503,6 +503,36 @@ bool is_hidden_kit_of_worn_game_item(uint32_t key)
     return false;
 }
 
+// Developer (round 4166: bought NPC garments are not listed in the wardrobe, which never looks them up): a file
+// lookup_callers.request beside the ini with item keys (hex) logs, for 3 minutes, each code place that looks one of
+// them up in the item tables, once per place and key. With a game garment the wardrobe lists, it names the code
+// that builds the wardrobe's list.
+std::atomic<uint32_t> g_watched_lookups[4]{};
+std::atomic<uint64_t> g_watch_lookups_until{0};
+
+void note_watched_lookup(const char* table, uint32_t key, uintptr_t caller)
+{
+    if (!key || GetTickCount64() > g_watch_lookups_until.load(std::memory_order_relaxed))
+        return;
+    bool watched = false;
+    for (const auto& w : g_watched_lookups)
+        watched = watched || w.load(std::memory_order_relaxed) == key;
+    if (!watched || !g_log)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint64_t> seen;
+    const uint64_t rva = caller - g_game_base;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (seen.size() >= 256 || !seen.insert(rva << 32 | key).second)
+            return;
+    }
+    char line[160];
+    std::snprintf(line, sizeof line, "dev: lookup callers: %s lookup of %08X from %08llX", table, key,
+                  static_cast<unsigned long long>(rva));
+    g_log(line);
+}
+
 constexpr uintptr_t kPurchaseLookupCaller = 0x03EA879Eu; // return address inside the purchase (transaction) code
 
 const void* detour_item_lookup(const void* db, uint32_t key)
@@ -510,6 +540,7 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     const GameCallMark mark("shop hook", "detour_item_lookup");
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
+    note_watched_lookup("A", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
     // 0.32.261 (log 10:05:25: the purchase of the Clean Shaven tile goes through the game's whole transaction, yet
     // the inventory holds 0 of E57D5A3E afterwards; the barber's tick for a beard is nothing but "the inventory
     // holds the item and it is equipped", shared.cs func_605A5B / func_605414): this very line told the purchase
@@ -563,6 +594,7 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     body_fit_early_hook(); // Converted files on while the save is read, before its look streams
     extend_tables_on_game_thread(g_game_base);
     const void* entry = g_orig_item_def_lookup(db, key);
+    note_watched_lookup("B", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
     if (entry && key && is_hidden_kit_of_worn_game_item(key))
         return nullptr;
     if (!entry && db && (is_virtual_item(key) || is_npc_garment(key)) && extend_tables_on_lookup(g_game_base, key)) {
@@ -621,6 +653,16 @@ void set_wide_trace(bool on) { g_wide_trace = on; }
 // Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
 bool studio_head_neck_open() { return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed); }
+
+void watch_item_lookup_callers(const std::vector<uint32_t>& keys)
+{
+    for (size_t i = 0; i < std::size(g_watched_lookups); ++i)
+        g_watched_lookups[i].store(i < keys.size() ? keys[i] : 0, std::memory_order_relaxed);
+    g_watch_lookups_until.store(GetTickCount64() + 180000, std::memory_order_relaxed);
+    if (g_log)
+        g_log("dev: lookup callers: watching " + std::to_string(std::min<size_t>(keys.size(), 4)) +
+              " item keys for 3 minutes");
+}
 
 // Nico 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:
 // the new copy knew no studio and no list.
