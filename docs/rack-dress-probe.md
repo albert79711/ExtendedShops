@@ -18,3 +18,14 @@ Lines in `logs\shop.log`: `rack colours: X put on the preview the store's way, c
 
 The ped the player sees at a rack is the store's own, made at every opening; the lead gets only a hidden
 `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` (round 4127: ways 0, 1 and 2 changed nothing on screen).
+
+## Owned garments in the wardrobe (developer)
+
+With `developer=1`, an empty file `hold_owned_garments.request` beside the ini makes the mod hold, for the rest of
+the session, the NPC outfits that bring the kits of every NPC garment the played character owns. It answers whether
+the wardrobe leaves bought garments out only because their kits are not in the game's kit store. Lines in
+`logs\styles.log`: `hold probe: owned NPC garment X, its outfit is held for the session (kit in store now: yes/no)`
+and `hold probe: N owned NPC garments held`.
+
+The stored look of a big body (playing as a character) is researched in `logs\fit.log` (Debug):
+`dev: copies: stored kit X, ped entry ...` shows the ped's list entry of each own kit the save gets as the game's kit.

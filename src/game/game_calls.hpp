@@ -140,6 +140,9 @@ bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
 // The same as the ped's look names them: a kit that draws the mod's copies under its own hash (fit/copies.hpp).
 bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
+// Developer research (round 4165: a garment's wear style lost in the stored look): the 0x28 bytes of the ped's list
+// entry of a kit it draws under `kit`. False: ped or kit not found.
+bool ped_kit_entry_bytes(EntityHandle ped, uint32_t kit, uint8_t (&out)[0x28]);
 // A ped's body controls: the shape values (keyed by hash) that make one face or body out of the shared base head and
 // body, e.g. a story character's face on the lead's head. Read only. False: ped, its body or the code not found.
 struct BodyControl {

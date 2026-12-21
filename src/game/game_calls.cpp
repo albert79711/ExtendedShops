@@ -635,6 +635,27 @@ bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<u
     return read_worn_kits(ped, kits, parts, false);
 }
 
+bool ped_kit_entry_bytes(EntityHandle ped, uint32_t kit, uint8_t (&out)[0x28])
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.wearer || !kit)
+        return false;
+    const uint8_t* list = w.wearer + 0xC8;
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(list + 0x98);
+    for (uint32_t i = 0; i < count && i < 1024; ++i) {
+        const uint8_t* chunk = *reinterpret_cast<uint8_t* const*>(list + 0xA0 + (i / 3) * 8);
+        if (!chunk)
+            break;
+        const uint8_t* entry = chunk + (i % 3) * 0x28;
+        const uint8_t* object = *reinterpret_cast<uint8_t* const*>(entry);
+        if (object && *reinterpret_cast<const uint32_t*>(object + 0x50) == kit && readable(entry, sizeof out)) {
+            std::memcpy(out, entry, sizeof out);
+            return true;
+        }
+    }
+    return false;
+}
+
 namespace {
 // Body controls, found through the offsets another mod (Modmee) uses for its "body controls" (credited in
 // THIRD_PARTY_NOTICES): id (+0x9C) -> 0x4D9FA40 -> the entity's object. Three slot bytes at 0xABC3B18, 0x99A9FE8 and

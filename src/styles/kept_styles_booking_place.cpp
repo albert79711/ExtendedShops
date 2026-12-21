@@ -11,6 +11,8 @@
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "shop/npc_garments.hpp"
+#include "styles/npc_outfits.hpp"
 
 #include <windows.h>
 
@@ -244,6 +246,34 @@ void remove_item_probe_tick()
     }
     items = asked;
     check_at = now + 1500;
+}
+
+// Developer: plugins\ExtendedShops\hold_owned_garments.request (any content): the outfits that bring the kits of
+// every NPC garment the played character owns are held for the session. Answers whether the wardrobe leaves out
+// bought garments only because their kits are not in the kit store (round 4165: owned, not worn, not listed).
+void hold_owned_garments_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    const std::wstring path = mod_folder() + L"hold_owned_garments.request";
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return;
+    DeleteFileW(path.c_str());
+    const uint32_t inventory = inventory_of_model(g_player_model.load());
+    if (!inventory || !inventory_calls_ready())
+        return;
+    int held = 0;
+    for (const GarmentPair& p : garment_pairs())
+        if (inventory_item_equipped(inventory, p.key) >= 0) {
+            npc_garment_holder_wanted(garment_holder_model(p.key), p.key, true);
+            log("hold probe: owned NPC garment %08X, its outfit is held for the session (kit in store now: %s)", p.key,
+                kit_in_store_now(p.key) ? "yes" : "no");
+            ++held;
+        }
+    log("hold probe: %d owned NPC garments held", held);
 }
 
 } // namespace extshops

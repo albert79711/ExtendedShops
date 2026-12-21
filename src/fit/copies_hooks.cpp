@@ -1296,6 +1296,35 @@ uint32_t game_kit_for_save(uint32_t kit)
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0};
 
+// Research (round 4165: the wardrobe's first look of a big body hid the belly under a knotted shirt): the ped's list
+// entry of each own kit stored as the game's kit, to find the wear style the re-insert below loses. Once per bytes.
+void note_stored_kit_entry(EntityHandle player, uint32_t kit)
+{
+    if (!log_wants(LogLevel::Debug, LogArea::Fit))
+        return;
+    uint8_t entry[0x28];
+    if (!ped_kit_entry_bytes(player, kit, entry))
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<std::string> seen;
+    std::string text;
+    char word[12];
+    for (size_t i = 0; i < sizeof entry; i += 4) {
+        uint32_t value = 0;
+        std::memcpy(&value, entry + i, 4);
+        std::snprintf(word, sizeof word, " %08X", value);
+        text += word;
+    }
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (seen.size() >= 64 || !seen.insert(std::to_string(kit) + text).second)
+            return;
+    }
+    char head[64];
+    std::snprintf(head, sizeof head, "dev: copies: stored kit %08X, ped entry", kit);
+    log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + text);
+}
+
 // Own kits of the player's look found in the collection, swapped for the game's kits: the pairs (own, game).
 std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll)
 {
@@ -1309,6 +1338,7 @@ std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll)
     int refused = 0;
     for (uint32_t kit : kits)
         if (const uint32_t game = game_kit_for_save(kit); game && remove_collection_item(coll, kit)) {
+            note_stored_kit_entry(player, kit);
             if (insert_kit(coll, game))
                 swapped.emplace_back(kit, game);
             else if (!insert_kit(coll, kit))

@@ -514,7 +514,8 @@ std::string booking_places_text(uint32_t inventory, uint32_t item); // developer
 void log_slot_children(uint32_t inventory, const char* when);       // developer research
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items);
 void tattoo_alone_tick();
-void remove_item_probe_tick(); // developer: remove_item.request
+void remove_item_probe_tick();         // developer: remove_item.request
+void hold_owned_garments_probe_tick(); // developer: hold_owned_garments.request
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
 // 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
