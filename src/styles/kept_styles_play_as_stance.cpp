@@ -23,6 +23,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -47,9 +48,15 @@ struct Stance {
     std::vector<Item> stack;
     std::vector<const uint8_t*> seen; // sorted
     std::vector<float*> places;
+    std::vector<std::pair<float*, float>> written; // places written since the ped was made, and what they got
     size_t blocks = 0;
 };
 Stance g_stance;
+
+// 1.0 is in far too many places near a ped to tell its height from them: a character of height 1.000 (Vicki) found
+// 25 places, more than kMostPlaces, so nothing was written going there or back (2026-12-21). Places that hold 1.0
+// because the mod wrote it are found again through `written`.
+bool is_common(float v) { return std::fabs(v - 1.0f) < kSame; }
 
 bool is_known(float v)
 {
@@ -95,13 +102,43 @@ void look_at(const Item& item)
     }
 }
 
+void note_written(float* at)
+{
+    for (auto& [place, value] : g_stance.written)
+        if (place == at) {
+            value = g_stance.wanted;
+            return;
+        }
+    g_stance.written.push_back({at, g_stance.wanted});
+}
+
 void write_places()
 {
     size_t written = 0;
     for (float* at : g_stance.places)
-        if (holds_known(at) && write_game_memory(at, &g_stance.wanted, 4))
+        if (holds_known(at) && write_game_memory(at, &g_stance.wanted, 4)) {
+            note_written(at);
             ++written;
+        }
     log("play as: stance %.3f written to %zu of %zu places", g_stance.wanted, written, g_stance.places.size());
+}
+
+// The places the mod wrote before get the new factor while they still hold what it wrote (1.0 is not looked for)
+void write_written_places()
+{
+    size_t written = 0;
+    for (auto& [at, value] : g_stance.written) {
+        float v = 0.0f;
+        if (!readable_remembered(at, 4, true))
+            continue;
+        std::memcpy(&v, at, 4);
+        if (std::fabs(v - value) < kSame && write_game_memory(at, &g_stance.wanted, 4)) {
+            value = g_stance.wanted;
+            ++written;
+        }
+    }
+    if (written)
+        log("play as: stance %.3f written to %zu places written before", g_stance.wanted, written);
 }
 
 void start_walk(EntityHandle ped)
@@ -123,7 +160,7 @@ void start_walk(EntityHandle ped)
 void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> lead_factors)
 {
     for (float v : lead_factors)
-        if (!is_known(v))
+        if (!is_known(v) && !is_common(v))
             g_stance.values.push_back(v);
     g_stance.wanted = factor;
     // the places found before get it at once (each while it still holds a factor of the lead); the walk runs every
@@ -131,6 +168,7 @@ void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> 
     // spawn, 9 to 13 a few seconds later, and the feet stayed up)
     if (!g_stance.walking && !g_stance.places.empty())
         write_places();
+    write_written_places();
     start_walk(ped);
 }
 
@@ -139,6 +177,7 @@ void stance_tick(bool loading)
     if (loading) {
         g_stance.walking = false; // the ped may be made anew: its places are looked for again at the next write
         g_stance.places.clear();
+        g_stance.written.clear();
         return;
     }
     if (!g_stance.walking)
@@ -161,6 +200,27 @@ void stance_tick(bool loading)
         return;
     }
     write_places();
+}
+
+void stance_hand_over(std::vector<uint64_t>& out)
+{
+    for (const auto& [at, value] : g_stance.written) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &value, 4);
+        out.push_back(reinterpret_cast<uintptr_t>(at));
+        out.push_back(bits);
+    }
+}
+
+size_t stance_take_over(const std::vector<uint64_t>& in)
+{
+    for (size_t i = 0; i + 1 < in.size(); i += 2) {
+        float value = 0.0f;
+        const auto bits = static_cast<uint32_t>(in[i + 1]);
+        std::memcpy(&value, &bits, 4);
+        g_stance.written.push_back({reinterpret_cast<float*>(static_cast<uintptr_t>(in[i])), value});
+    }
+    return in.size() / 2;
 }
 
 } // namespace extshops

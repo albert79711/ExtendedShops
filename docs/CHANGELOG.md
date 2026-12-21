@@ -279,6 +279,7 @@ Restart needed: yes
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki
+  - Fixed the stance not following when playing as a character of another height whose factor is exactly 1 (Vicki)
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
   - Fixed Ctrl+M also opening the game's map

@@ -378,6 +378,9 @@ void stance_tick(bool loading);
 void play_as_pick_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 void play_as_pick_hand_over(std::vector<uint64_t>& out);
 size_t play_as_pick_take_over(const std::vector<uint64_t>& in);
+// the stance places the mod wrote (kept_styles_play_as_stance.cpp): place, then the factor's bits
+void stance_hand_over(std::vector<uint64_t>& out);
+size_t stance_take_over(const std::vector<uint64_t>& in);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

@@ -65,6 +65,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     skin_probe_hand_over(out["skin_probe"]);
     look_as_hand_over(out["look_as"]);
     play_as_pick_hand_over(out["play_as_pick"]);
+    stance_hand_over(out["stance_written"]);
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         out["removed_in_shop"].assign(g_removed_in_shop.begin(), g_removed_in_shop.end());
@@ -123,7 +124,8 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t skin_probe = skin_probe_take_over(list("skin_probe"));
     const size_t look_as = look_as_take_over(list("look_as"));
     const size_t play_as_pick = play_as_pick_take_over(list("play_as_pick"));
-    char line[832];
+    const size_t stance = stance_take_over(list("stance_written"));
+    char line[880];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
     std::snprintf(
         line, sizeof line,
@@ -133,12 +135,12 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
         "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
         "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles, "
-        "%zu play-as picks",
+        "%zu play-as picks, %zu stance places written",
         static_cast<unsigned long long>(visit[kOtherPedLo]), static_cast<unsigned long long>(visit[kOtherPedHi]),
         seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
-        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick);
+        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance);
     return line;
 }
 
