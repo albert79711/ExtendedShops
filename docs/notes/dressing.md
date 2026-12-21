@@ -288,7 +288,7 @@ before that build.
   (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
   `readable_remembered()` and holds no lock while it reads the game's memory.
 
-### A watch of the lead on a big body lies at the ped's root (2026-12-21, 1.2.2-dev.4206 to dev.4210, open)
+### A watch of the lead on a big body lies at the ped's root (2026-12-21, 1.2.2-dev.4206 to dev.4211)
 
 - Lucia playing as Raina: her watch `147077F4` (`s01_watchcrowex_fr1_002`) drawn from its `fb1` body copy lies flat on
   the floor between the feet, at the ped's root. Found by taking kits out of the look one by one
@@ -297,8 +297,9 @@ before that build.
   original all null); rigid pieces have none and draw anyway.
 - Not vertices left without bones: the converter reports 16 bones dropped and no bare vertex (esconvert 1301).
 - The converter treats the watch as cloth (`hangs_on_own_bones`: about half its weight is on bones outside the ped
-  skeleton) and reskins every vertex to the big body's surface. Next suspect: those own bones are what attaches the
-  watch to the wrist; reskinned to body bones it loses that and is drawn at the root.
+  skeleton) and reskinned every vertex to the big body's surface: those own bones are what holds it at the wrist, and
+  reskinned it was drawn at the root. esconvert 1302 keeps the skin of jewellery (`is_jewellery`, by the kind word of
+  the model's name): the watch left the floor (round 22, dev.4211).
 
 ## Characters the player has met (2026-12-19, 1.2.2-dev.2371 to dev.2581)
 
