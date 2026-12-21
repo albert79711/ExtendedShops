@@ -17,7 +17,9 @@ Inputs:
                          garment kit of the game's character kit files and its kit store that no store sells
   <runtime hashes data>  data/ of github.com/shyncf-source/gta6-runtime-hashes (Xbox build 1.0.2.1):
                          items/clothing.tsv, item_links/stock_items.tsv, item_links/stores.tsv
-usage: gen_npc_garments.py <npc_garments_all.tsv> <runtime hashes data folder> <out .hpp>
+usage: gen_npc_garments.py <npc_garments_all.tsv> <runtime hashes data folder> <out .hpp> [<docs folder>]
+With the docs folder, the tables of what hangs on which rack in which stores are written into docs/guide.md and
+docs/guide.de.md too (between the npc-racks marks), so the guide and the wiki always match the build.
 """
 import csv
 import os
@@ -85,17 +87,56 @@ def read_tsv(path):
         return list(csv.DictReader(f, delimiter="\t"))
 
 
-# Kinds no store of that lead sells go on the rack of the nearest kind there is (same body part).
-# Garment types no store sells, and the racks they go on instead: the first sold type of the list that this rig has
-# (a whole name), else the first sold type starting with a family name. Hats of any kind, helmets and headphones go
-# on the cap racks (the most common hat rack), socks with the sneakers, work vests and armour with the jackets.
-FAMILIES = [("helmet", ("hatcapcasual", "hat")), ("headphones", ("hatcapcasual", "hat")),
-            ("hat", ("hatcapcasual", "hat")), ("goggles", ("shades", "specs")), ("specs", ("specs", "shades")),
-            ("shades", ("shades",)), ("gloves", ("bracelet", "watch")), ("watch", ("watch", "bracelet")),
-            ("socks", ("shoessneakers", "shoes")), ("gilet", ("jacketbomber", "jacket")),
+# Garment types no store sells go on the rack of the nearest sold type (same body part), in this order:
+#  1. PLACES: accessories and costumes whose name says where they belong; the first rack of the list that this lead
+#     has in at least kMinStores stores (a rack in one store only is hard to find), else the one in the most stores.
+#  2. The sold type of the nearest name (tshirtpolo -> tshirtcrewneck).
+#  3. FAMILIES: the first sold type of the list that this rig has (a whole name), else the first starting with it.
+# LEFT_OUT_PREFIXES are no clothing (mannequin parts, old ped models, hidden helper meshes) or sold as styles already.
+MIN_STORES = 3
+LEFT_OUT_PREFIXES = ("mannequin", "legacy", "scextrahiddenpoly", "piercing", "earrings", "fingernails", "toenails")
+
+# (name in the guide EN, DE), type name starts, racks in order of preference. The first match wins.
+PLACES = [
+    (("Bags, backpacks, fanny packs, belt buckles, suspenders", "Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, "
+      "Hosenträger"), ("bagstrap", "backpack", "beltattachmentfannypack", "beltattachmentnovelty", "beltbuckles",
+                       "suspenders"),
+     ("giletcasual", "jacketfield", "jacketrack", "jackettrack", "hoodiezip")),
+    (("Holsters, badges, name tags, patches, tool belts, SWAT and protective gear, bandages",
+      "Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände"),
+     ("beltattachment", "holsters", "badge", "patch", "pins", "tagname", "armorarm", "armorleg", "armorloadout",
+      "gunstraps", "medicaldressing", "slingsmedical"),
+     ("shirttactical", "shortstactical", "bootstactical", "pantswork", "jacketbomber")),
+    (("Ties, bow ties, cravats", "Krawatten, Fliegen, Halstücher"), ("neckwear",), ("jacketsuit", "jacketblazer")),
+    (("Suit jackets", "Anzugjacken"), ("jacketsuit",), ("jacketsuit", "jacketblazer")),
+    (("Gloves", "Handschuhe"), ("gloves",),
+     ("braceletwoven", "braceletdisposable", "braceletbeaded", "braceletchain", "braceletbangle")),
+    (("Anklets", "Fußkettchen"), ("anklets",), ("braceletwoven", "braceletchain", "braceletbeaded")),
+    (("Body chains", "Körperketten"), ("bodychains",), ("necklacebeaded", "necklacebead", "necklacechain")),
+    (("Socks", "Socken"), ("socks",), ("basebottomstights", "basebottomssports", "shortssports")),
+    (("Headphones", "Kopfhörer"), ("headphones",), ("bandanaheadband", "wrapbandana", "hatbeanie", "hatbucket")),
+    (("Hair bands and wigs", "Haarbänder und Perücken"), ("hairacc", "wigs"),
+     ("bandanaheadband", "hatbeanie", "hatbucket")),
+    (("Helmets, head lamps, helmet cameras, sports lights", "Helme, Stirnlampen, Helmkameras, Sportlichter"),
+     ("helmet", "camerahelmet", "fittedheadlamp", "lightssports"), ("hatcaparmy", "hatbucket")),
+    (("Goggles", "Schutz-, Sport- und Taucherbrillen"), ("goggles",),
+     ("shadessafety", "shadesnovelty", "specssafety", "shadesround")),
+    (("Square glasses", "Eckige Brillen"), ("specssquare",), ("specssquare", "specsrectangle")),
+    (("Towels and shower caps", "Handtücher und Duschhauben"), ("towel", "fittedshowercap"),
+     ("shortsboard", "swimsuitsport", "shortsswim")),
+    (("Costumes (animal, demon, hero) and their parts", "Kostüme (Tier, Dämon, Held) und ihre Teile"),
+     ("costume", "capehero", "sc"), ("fullbodybodysuit", "dresscocktail", "hoodiezip", "hoodiepullover")),
+    (("Nipple tape", "Nippel-Tape"), ("tapepasties",), ("brabalcony", "brastrapless", "undiesswimming")),
+    (("Swimsuits", "Badeanzüge"), ("swimsuit",), ("swimsuitsport", "shortsswim")),
+]
+
+FAMILIES = [("hat", ("hatcapcasual", "hat")), ("shades", ("shades",)), ("specs", ("specs", "shades")),
+            ("watch", ("watch", "bracelet")), ("gilet", ("jacketbomber", "jacket")),
             ("vest", ("jacketbomber", "jacket")), ("armortorso", ("jacketbomber", "jacket")),
             ("coat", ("jacketbomber", "jacket")), ("apron", ("jacketbomber", "jacket")), ("bra", ("bra", "swimsuit")),
-            ("undies", ("undies", "shorts")), ("fullbody", ("dress", "pants")), ("mask", ("wrap",))]
+            ("undies", ("undies", "shorts")), ("fullbody", ("dress", "pants")), ("mask", ("wrap",)),
+            ("dress", ("dress", "shirtcasual")),
+            ("bodysuit", ("fullbodybodysuit", "swimsuit")), ("skirt", ("skirt", "shortscargo"))]
 
 
 def kind_of_story_type(kind):
@@ -103,13 +144,113 @@ def kind_of_story_type(kind):
     return kind.rsplit("_", 1)[-1]
 
 
-def rack_kind(kind, rig, sold_types):
-    """The sold garment type (of this rig) whose racks a garment type goes on, None = none fits."""
+# The racks' names in the guide (English | German), by the game's garment type of the store's own pieces on them.
+RACK_NAMES = {
+    "bandanaheadband": "Headbands|Stirnbänder", "bandanapirate": "Headscarves|Kopftücher",
+    "basebottomssports": "Sports leggings and base shorts|Sport-Leggings und Basis-Shorts",
+    "basebottomstights": "Leggings (base layer)|Leggings (Unterschicht)",
+    "basetopssports": "Sports base tops|Sport-Basisoberteile", "bodicebustier": "Bustiers|Bustiers",
+    "bodicecorset": "Corsets|Korsetts", "bootsankle": "Ankle boots|Stiefeletten",
+    "bootscasual": "Casual boots|Freizeitstiefel", "bootschelsea": "Chelsea boots|Chelsea-Boots",
+    "bootscowboy": "Cowboy boots|Cowboystiefel", "bootskneehigh": "Knee-high boots|Kniehohe Stiefel",
+    "bootslogger": "Logger boots|Holzfällerstiefel", "bootstactical": "Tactical boots|Taktische Stiefel",
+    "bootswork": "Work boots|Arbeitsstiefel", "brabalcony": "Balcony bras|Balconette-BHs",
+    "brabikini": "Bikini tops|Bikini-Oberteile", "brabustier": "Bustier bras|Bustier-BHs",
+    "braceletbangle": "Bangles|Armreifen", "braceletbeaded": "Beaded bracelets|Perlenarmbänder",
+    "braceletchain": "Chain bracelets|Kettenarmbänder", "braceletdisposable": "Wristbands|Einweg-Armbänder",
+    "braceletwoven": "Woven bracelets|Geflochtene Armbänder", "brasports": "Sports bras|Sport-BHs",
+    "brastrapless": "Strapless tops|Trägerlose Tops",
+    "dresscocktail": "Cocktail and maxi dresses|Cocktail- und Maxikleider", "dressjumpsuit": "Jumpsuits|Jumpsuits",
+    "dressmini": "Mini dresses|Minikleider", "dresssun": "Sun dresses|Sommerkleider",
+    "dresstunic": "T-shirt dresses|T-Shirt-Kleider", "fullbodybodysuit": "Bodysuits|Bodys und Ganzkörperanzüge",
+    "fullbodyromper": "Rompers|Overalls (kurz)", "giletcasual": "Gilets|Westen", "hatbeanie": "Beanies|Mützen",
+    "hatbucket": "Bucket hats|Fischerhüte", "hatcaparmy": "Army caps|Army-Caps",
+    "hatcapcasual": "Baseball caps|Baseballcaps", "hatcowboy": "Cowboy hats|Cowboyhüte", "hatfedora": "Fedoras|Fedoras",
+    "hatsun": "Sun hats|Sonnenhüte", "hatvisor": "Visors|Visoren", "hoodiepullover": "Hoodies|Kapuzenpullis",
+    "hoodiezip": "Zip hoodies|Kapuzenjacken", "jacketbaseball": "Baseball jackets|Baseballjacken",
+    "jacketbiker": "Biker jackets|Bikerjacken", "jacketblazer": "Blazers|Blazer", "jacketblouson": "Blousons|Blousons",
+    "jacketbomber": "Bomber jackets|Bomberjacken", "jacketcardigan": "Cardigans|Strickjacken",
+    "jacketchore": "Chore jackets|Arbeitsjacken", "jacketcoaching": "Coach jackets|Coach-Jacken",
+    "jacketdenim": "Denim jackets|Jeansjacken", "jacketfield": "Field jackets|Feldjacken",
+    "jacketfur": "Fur jackets|Pelzjacken", "jacketharrington": "Harrington jackets|Harrington-Jacken",
+    "jacketracer": "Leather racer jackets|Leder-Racerjacken",
+    "jacketrack": "Track jackets (sports stores)|Trainingsjacken (Sportläden)",
+    "jacketshacket": "Shirt jackets|Hemdjacken", "jacketsuit": "Suit jackets|Anzugjacken",
+    "jackettrack": "Track jackets|Trainingsjacken", "lingeriebodysuit": "Lingerie bodysuits|Dessous-Bodys",
+    "maskstactical": "Sports and tactical masks|Sport- und taktische Masken",
+    "necklacebead": "Bead necklaces|Perlenketten", "necklacebeaded": "Beaded necklaces|Perlen-Halsketten",
+    "necklacechain": "Chain necklaces|Halsketten", "necklacependant": "Pendants|Anhänger",
+    "pantscargo": "Cargo pants|Cargohosen", "pantschinos": "Chinos|Chinos", "pantsdress": "Suit pants|Anzughosen",
+    "pantsjeans": "Jeans|Jeans", "pantsleggings": "Leggings|Leggings", "pantstrack": "Track pants|Jogginghosen",
+    "pantswork": "Work pants|Arbeitshosen", "piercingsdangle": "Dangle earrings|Hängeohrringe",
+    "piercingsdrop": "Drop earrings|Tropfenohrringe", "piercingshoop": "Hoop earrings|Creolen",
+    "ringsassort": "Rings|Ringe", "ringssignet": "Signet rings|Siegelringe",
+    "shadesaviators": "Aviator sunglasses|Pilotenbrillen", "shadescateye": "Cat-eye sunglasses|Cat-Eye-Sonnenbrillen",
+    "shadesnovelty": "Novelty sunglasses|Spaßbrillen",
+    "shadesrectangle": "Rectangle sunglasses|Rechteckige Sonnenbrillen",
+    "shadesround": "Round sunglasses|Runde Sonnenbrillen", "shadessafety": "Safety sunglasses|Schutz-Sonnenbrillen",
+    "shadessquare": "Square sunglasses|Eckige Sonnenbrillen", "shadeswrap": "Wrap sunglasses|Sport-Sonnenbrillen",
+    "shirtcasual": "Casual shirts|Freizeithemden", "shirtcrop": "Crop shirts|Kurze Hemden",
+    "shirtcuban": "Cuban shirts|Kubahemden", "shirtdress": "Dress shirts|Businesshemden",
+    "shirtduty": "Duty shirts|Diensthemden", "shirttactical": "Tactical shirts|Taktische Hemden",
+    "shoesbrogues": "Brogues|Budapester", "shoescanvas": "Canvas shoes|Stoffschuhe",
+    "shoesclogs": "Clogs and espadrilles|Clogs und Espadrilles", "shoescourts": "Heels|Pumps",
+    "shoesflipflops": "Flip-flops|Flip-Flops", "shoesloafers": "Loafers|Loafer", "shoesmoccasin": "Moccasins|Mokassins",
+    "shoesmonk": "Monk shoes|Monk-Schuhe", "shoessandals": "Sandals|Sandalen",
+    "shoesslippers": "Ballet flats|Ballerinas", "shoessneakers": "Sneakers|Sneaker",
+    "shortsboard": "Board shorts|Boardshorts", "shortscargo": "Cargo shorts|Cargoshorts",
+    "shortscasual": "Lounge shorts|Freizeitshorts", "shortschinos": "Chino shorts|Chinoshorts",
+    "shortshotpants": "Hot pants|Hotpants", "shortsjeans": "Denim shorts|Jeansshorts",
+    "shortsports": "Sports shorts (few)|Sportshorts (wenige)", "shortssports": "Sports shorts|Sportshorts",
+    "shortsswim": "Swim shorts|Badeshorts", "shortstactical": "Tactical shorts|Taktische Shorts",
+    "shortstrack": "Track shorts|Trainingsshorts", "shortswork": "Work shorts|Arbeitsshorts",
+    "skirtpencil": "Pencil skirts|Bleistiftröcke", "skirttube": "Tube skirts|Schlauchröcke",
+    "specsrectangle": "Rectangle glasses|Rechteckige Brillen", "specssafety": "Safety glasses|Schutzbrillen",
+    "specssquare": "Square glasses|Eckige Brillen", "sweatshirtcrewneck": "Sweatshirts|Sweatshirts",
+    "sweatshirtvneck": "V-neck sweatshirts|Sweatshirts mit V-Ausschnitt",
+    "sweatshirtzipneck": "Zip-neck sweatshirts|Sweatshirts mit Reißverschluss",
+    "swimsuithalter": "Halter swimsuits|Neckholder-Badeanzüge",
+    "swimsuitplunge": "Plunge swimsuits|Badeanzüge mit tiefem Ausschnitt",
+    "swimsuitsport": "Sports swimsuits|Sport-Badeanzüge", "tanktopcasual": "Tank tops|Tanktops",
+    "tanktopcropped": "Cropped tank tops|Kurze Tanktops", "tanktopsports": "Basketball jerseys|Basketballtrikots",
+    "tshirtcrewneck": "T-shirts|T-Shirts", "tshirtcrop": "Crop T-shirts|Bauchfreie T-Shirts",
+    "tshirthenley": "Henley shirts|Henley-Shirts", "tshirtpolo": "Polo shirts|Poloshirts",
+    "tshirtraglan": "Raglan tops|Raglan-Shirts", "tshirtsports": "Sports jerseys|Sporttrikots",
+    "undiesgstring": "G-strings|Strings", "undiesswimming": "Swim briefs and bikini bottoms|Badehosen und Bikinihosen",
+    "undiesthong": "Thongs|Tangas", "watchcasual": "Casual watches|Freizeituhren",
+    "watchdress": "Dress watches|Elegante Uhren", "wrapbalaclava": "Balaclavas|Sturmhauben",
+    "wrapbandana": "Bandanas|Bandanas", "wrapneckgaiter": "Neck gaiters|Schlauchschals",
+}
+
+
+def place_of(kind):
+    """The PLACES entry a garment type belongs to, None = none."""
+    for place in PLACES:
+        if kind.startswith(place[1]):
+            return place
+    return None
+
+
+def is_left_out_type(kind):
+    return kind.startswith(LEFT_OUT_PREFIXES)
+
+
+def rack_kind(kind, rig, sold_types, stores_of):
+    """The sold garment type (of this rig) whose racks a garment type goes on, None = none fits.
+    stores_of: (type, rig) -> the clothing stores that sell it."""
     if (kind, rig) in sold_types:
         return kind
     plain = kind_of_story_type(kind)
     if (plain, rig) in sold_types:
         return plain
+    if is_left_out_type(plain):
+        return None
+    place = place_of(plain)
+    if place:
+        racks = [r for r in place[2] if (r, rig) in sold_types]
+        wide = [r for r in racks if len(stores_of.get((r, rig), ())) >= MIN_STORES]
+        if wide or racks:
+            return wide[0] if wide else max(racks, key=lambda r: len(stores_of.get((r, rig), ())))
     near = nearest_sold_type(plain, rig, sold_types)
     if near:
         return near
@@ -138,10 +279,116 @@ def nearest_sold_type(kind, rig, sold_types):
     return best
 
 
+def store_place(r):
+    """A store's place: setups of one store stand a few metres apart, some without a name."""
+    return round(float(r["x"]) / 50), round(float(r["y"]) / 50)
+
+
+def stores_by_type(stock, stores):
+    """(garment type, rig) -> the places of the clothing stores whose stock holds it."""
+    at = defaultdict(set)
+    for r in stores:
+        if r["shop_type"].startswith("st_clothing_"):
+            at[r["stock_list"]].add(store_place(r))
+    out = defaultdict(set)
+    for r in stock:
+        tr = garment_type_of_item(r["item"])
+        if tr and r["stock_list"] in at:
+            out[tr] |= at[r["stock_list"]]
+    return out
+
+
+def store_names(stores):
+    """Place -> the names of the clothing stores there."""
+    out = defaultdict(set)
+    for r in stores:
+        if r["shop_type"].startswith("st_clothing_"):
+            out[store_place(r)].add(r["store"].strip())
+    return out
+
+
+GUIDE_TEXT = {
+    "en": {"file": "guide.md", "what": "What", "jason": "Jason", "lucia": "Lucia", "none": "–",
+           "extras": "Accessories without a rack of their own", "racks": "{lead}'s racks", "rack": "Rack",
+           "count": "NPC pieces", "also": "Also there", "stores": "Stores with this rack",
+           "unnamed": "{n} more without a name"},
+    "de": {"file": "guide.de.md", "what": "Was", "jason": "Jason", "lucia": "Lucia", "none": "–",
+           "extras": "Accessoires ohne eigenen Ständer", "racks": "Ständer für {lead}", "rack": "Ständer",
+           "count": "NPC-Teile", "also": "Außerdem dort", "stores": "Läden mit diesem Ständer",
+           "unnamed": "{n} weitere ohne Namen"},
+}
+GUIDE_START = "<!-- npc-racks:start (written by tools/gen_npc_garments.py, do not edit by hand) -->"
+GUIDE_END = "<!-- npc-racks:end -->"
+
+
+def stores_line(places, names_at, t):
+    """The stores at these places: each name once, with the number of its places; unnamed places counted."""
+    count = Counter()
+    unnamed = 0
+    for p in places:
+        names = {n for n in names_at.get(p, ()) if n}
+        if not names:
+            unnamed += 1
+        for n in names:
+            count[n] += 1
+    parts = [f"{n} ({c})" if c > 1 else n for n, c in sorted(count.items(), key=lambda x: x[0].lower())]
+    if unnamed:
+        parts.append(t["unnamed"].format(n=unnamed))
+    return ", ".join(parts) or t["none"]
+
+
+def rack_name(kind, lang):
+    return RACK_NAMES.get(kind, kind + "|" + kind).split("|")[0 if lang == "en" else 1]
+
+
+def guide_tables(lang, by_kit, stores_of, names_at):
+    t = GUIDE_TEXT[lang]
+    side = 0 if lang == "en" else 1
+    rigs = (("mr1", t["jason"]), ("fr1", t["lucia"]))
+    racks_of_place = defaultdict(Counter)
+    count = Counter()
+    also = defaultdict(set)
+    for g in by_kit.values():
+        count[(g["kind"], g["rig"])] += 1
+        if g["place"]:
+            racks_of_place[(g["place"][0], g["rig"])][g["kind"]] += 1
+            also[(g["kind"], g["rig"])].add(g["place"][0][side])
+    lines = [f"#### {t['extras']}", "", f"| {t['what']} | {rigs[0][1]} | {rigs[1][1]} |", "|---|---|---|"]
+    for names, _starts, _racks in PLACES:
+        cells = []
+        for rig, _lead in rigs:
+            got = racks_of_place.get((names, rig))
+            cells.append(", ".join(rack_name(k, lang) for k, _n in got.most_common()) if got else t["none"])
+        if any(c != t["none"] for c in cells):
+            lines.append(f"| {names[side]} | {cells[0]} | {cells[1]} |")
+    for rig, lead in rigs:
+        lines += ["", f"#### {t['racks'].format(lead=lead)}", "",
+                  f"| {t['rack']} | {t['count']} | {t['also']} | {t['stores']} |", "|---|---:|---|---|"]
+        racks = sorted((k for (k, r) in count if r == rig), key=lambda k: rack_name(k, lang).lower())
+        for k in racks:
+            extra = ", ".join(sorted(also.get((k, rig), ()))) or t["none"]
+            lines.append(f"| {rack_name(k, lang)} | {count[(k, rig)]} | {extra} | "
+                         f"{stores_line(stores_of.get((k, rig), ()), names_at, t)} |")
+    return "\n".join(lines) + "\n"
+
+
+def write_guide_tables(docs, by_kit, stores_of, names_at):
+    for lang, t in GUIDE_TEXT.items():
+        path = os.path.join(docs, t["file"])
+        text = open(path, encoding="utf-8").read()
+        start, end = text.find(GUIDE_START), text.find(GUIDE_END)
+        if start < 0 or end < start:
+            sys.exit(f"{path}: the npc-racks marks are missing")
+        body = guide_tables(lang, by_kit, stores_of, names_at)
+        text = text[:start + len(GUIDE_START)] + "\n" + body + text[end:]
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+
+
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    garments_tsv, data, out = sys.argv[1:]
+    garments_tsv, data, out = sys.argv[1:4]
     clothing = read_tsv(os.path.join(data, "items", "clothing.tsv"))
     stock = read_tsv(os.path.join(data, "item_links", "stock_items.tsv"))
     stores = read_tsv(os.path.join(data, "item_links", "stores.tsv"))
@@ -178,6 +425,7 @@ def main():
             if re.search(pattern, r["store"]):
                 list_styles[key] |= style
         list_styles.setdefault(key, 0)
+    stores_of = stores_by_type(stock, stores)
 
     kinds = sorted({t for (t, _r) in sold_types})
     kind_id = {k: i for i, k in enumerate(kinds)}
@@ -200,16 +448,17 @@ def main():
             continue
         kit = int(r["kit"], 16)
         kind = r["garment_type"]
-        target = rack_kind(kind, rig, sold_set)
+        target = rack_kind(kind, rig, sold_set, stores_of)
         if not target:
-            left_out["no rack of its kind"] += 1
+            left_out["no clothing" if is_left_out_type(kind_of_story_type(kind)) else "no rack of its kind"] += 1
             continue
         styles = 0
         for n in names:
             styles |= style_of_holder(n)
         if r["wardrobe_category"] in THRIFT_KINDS:
             styles |= THRIFT
-        by_kit[kit] = {"kind": target, "rig": rig, "styles": styles or CHAIN, "tmpl": templates[(target, rig)]}
+        by_kit[kit] = {"kind": target, "rig": rig, "styles": styles or CHAIN, "tmpl": templates[(target, rig)],
+                       "place": place_of(kind_of_story_type(kind)) if target != kind_of_story_type(kind) else None}
         holders_of[kit] = names
 
     # As few models as possible: the model that brings the most kits not yet covered first.
@@ -251,7 +500,7 @@ def main():
         w(f"inline constexpr GameGarment kGameGarments[{len(game_kind)}] = {{\n")
         for item in sorted(game_kind):
             t, _rig = game_kind[item]
-            t2 = rack_kind(t, _rig, sold_set)
+            t2 = rack_kind(t, _rig, sold_set, stores_of)
             kid = kind_id[t2] if t2 else 0xFFFF
             w(f"    {{0x{item:08X}u, {kid}}},\n")
         w("};\n\n")
@@ -277,6 +526,8 @@ def main():
         for key in sorted(list_styles):
             w(f"    {{0x{key:08X}u, {list_styles[key]}, {'true' if list_female[key] else 'false'}}},\n")
         w("};\n\n} // namespace extshops\n")
+    if len(sys.argv) == 5:
+        write_guide_tables(sys.argv[4], by_kit, stores_of, store_names(stores))
     print(f"{len(kits)} NPC garments ({sum(1 for k in kits if by_kit[k]['rig'] == 'fr1')} Lucia), "
           f"{len(chosen)} holder models, {len(kinds)} kinds, {len(game_kind)} game garments, "
           f"{len(list_styles)} stock lists; left out: {dict(left_out)}")

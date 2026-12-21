@@ -74,6 +74,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   as planned, without dates; the mod's page takes the English list. A feature that ships leaves the list.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
+- The guide's tables of NPC clothing racks (between the `npc-racks` marks, both languages) are written by
+  `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
   in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
   toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
