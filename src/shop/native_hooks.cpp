@@ -240,6 +240,20 @@ void detour_get_list(NativeCallContext* c)
 }
 
 // UNLOCK_IS_UNLOCKED / UNLOCK_IS_VISIBLE(u32 unlock_id, u32) -> bool. For an item, the unlock id is its key.
+// Research (wardrobe, developer): a lock test of a watched key with the game's answer and the one handed on.
+void note_watched_lock_test(const char* name, const NativeCallContext* c, uint64_t game)
+{
+    static std::atomic<int> lines{0};
+    if (!g_log || !item_lookup_watch_running() || !is_watched_lookup_key(arg_u32(c, 0)) ||
+        lines.fetch_add(1, std::memory_order_relaxed) >= 300)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: watched lock test %s(%08X, %llX): game %llX, handed on %llX", name,
+                  arg_u32(c, 0), static_cast<unsigned long long>(c->arg_count > 1 ? c->args[1] : 0),
+                  static_cast<unsigned long long>(game), static_cast<unsigned long long>(c->result[0]));
+    g_log(line);
+}
+
 void force_unlock(NativeCallContext* c)
 {
     if (c->arg_count < 1)
@@ -258,7 +272,9 @@ void detour_unlocked(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_unlocked");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_unlocked(c);
+    const uint64_t game = c->arg_count > 0 ? c->result[0] : 0;
     force_unlock(c);
+    note_watched_lock_test("UNLOCK_IS_UNLOCKED", c, game);
 }
 
 void detour_visible(NativeCallContext* c)
@@ -266,7 +282,9 @@ void detour_visible(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_visible");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_visible(c);
+    const uint64_t game = c->arg_count > 0 ? c->result[0] : 0;
     force_unlock(c);
+    note_watched_lock_test("UNLOCK_IS_VISIBLE", c, game);
 }
 
 // UNLOCK_IS_UNLOCK_FLAG_SET / _UNLOCK_IS_LOOTABLE(u32 unlock_id, u32) -> bool: the other two lock reasons a
@@ -276,7 +294,9 @@ void detour_flag_set(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_flag_set");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_flag_set(c);
+    const uint64_t game = c->arg_count > 0 ? c->result[0] : 0;
     force_unlock(c);
+    note_watched_lock_test("UNLOCK_IS_UNLOCK_FLAG_SET", c, game);
 }
 
 void detour_lootable(NativeCallContext* c)
@@ -284,7 +304,9 @@ void detour_lootable(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_lootable");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_lootable(c);
+    const uint64_t game = c->arg_count > 0 ? c->result[0] : 0;
     force_unlock(c);
+    note_watched_lock_test("_UNLOCK_IS_LOOTABLE", c, game);
 }
 
 // A purchase the game refuses in _INVENTORY_VALIDATE_ITEM_LIST (pack and edition styles, NPC styles): let it go
