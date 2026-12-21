@@ -280,6 +280,7 @@ Restart needed: yes
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
+  - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too

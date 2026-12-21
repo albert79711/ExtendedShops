@@ -77,6 +77,16 @@ using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_
 
 TextLookupFn g_orig_text_lookup = nullptr;
 
+// A tab of the mod's own or the other character's tab: their titles are the text of the node's key
+bool is_own_tab_label(uint32_t label)
+{
+    if (is_mod_row_tab(label))
+        return true;
+    std::lock_guard<SafeMutex> g(g_partner_mutex);
+    return std::any_of(g_partner_tabs.tabs.begin(), g_partner_tabs.tabs.end(),
+                       [label](const PartnerTab& t) { return t.key == label; });
+}
+
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
     const GameCallMark mark("shop hook", "detour_text_lookup");
@@ -138,7 +148,9 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     if (own) {
         // The alert screen takes a text only from a table it counts as loaded: the game's "any table" id says so
         // (VISE's text hook does the same for its pages).
-        if (is_alert_label(label)) {
+        // A tab's title above the list ("PIERCINGS / ...") is the same label, and stayed empty after the slash on
+        // the mod's tabs (self-test 2026-12-21: Piercing Sets, Lucia's "Jason" tab) while the tab row showed it.
+        if (is_alert_label(label) || is_own_tab_label(label)) {
             constexpr uint64_t kAnyTable = 0xFFFFFFFEA5B67FD4ull;
             if (selector)
                 *selector = kAnyTable;
