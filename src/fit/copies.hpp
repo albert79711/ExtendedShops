@@ -113,7 +113,4 @@ std::vector<std::pair<uintptr_t, int>> copies_recent_looks();
 // The mod shuts down (hot reload or the game closing): the counters go to the log.
 void copies_shutdown();
 
-// Developer research: copy_data.request names a big-body copy answered with its original's model data.
-void copies_data_probe_tick();
-
 } // namespace extshops

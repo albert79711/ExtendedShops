@@ -888,7 +888,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     hold_owned_garments_probe_tick();
     lookup_callers_probe_tick();
     look_without_probe_tick();
-    copies_data_probe_tick();
     skin_probe_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");

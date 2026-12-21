@@ -17,8 +17,6 @@
 #include "game/hook_code.hpp"
 #include "game/played_body.hpp"
 #include "game/log.hpp"
-#include "game/mod_files.hpp"
-#include "dev/dev_triggers.hpp"
 #include "game/safe_lock.hpp"
 #include "shop/native_hooks.hpp"
 
@@ -1054,39 +1052,9 @@ uint64_t* detour_asset_lookup(uint32_t groups, void* table, uint64_t hash)
     return value;
 }
 
-// Developer research (2026-12-21: Lucia's watch 147077F4 drawn from its big-body copy lies on the floor at the ped's
-// root, the copy registered "without model data of its own"): the copy named in copy_data.request is answered with
-// its original's model data, and what each answer would have been is logged once. Goes once the cause is in
-// docs/notes/dressing.md.
-std::atomic<uint64_t> g_data_probe{0};
-std::atomic<bool> g_data_probe_told{false};
-
-uint8_t* answer_data_probe(const CopyList& list, uint32_t index, uint64_t hash, uint32_t flags)
-{
-    const uint64_t original = list.models[index].original;
-    uint8_t* const own = g_orig_model_data(hash, flags);
-    uint8_t* const made = body_copy_model_data(list, index);
-    uint8_t* const of_original = g_orig_model_data(original, flags);
-    if (!g_data_probe_told.exchange(true)) {
-        char line[200];
-        std::snprintf(line, sizeof line,
-                      "dev: copy data probe: copy %016llX (original %016llX, body %d): own data %p, made %p, the "
-                      "original's %p: the original's is answered",
-                      static_cast<unsigned long long>(hash), static_cast<unsigned long long>(original),
-                      list.models[index].rig, static_cast<void*>(own), static_cast<void*>(made),
-                      static_cast<void*>(of_original));
-        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
-    }
-    return of_original ? of_original : own;
-}
-
 uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
 {
     GameCallMark mark("fit", "copies: model data");
-    if (const uint64_t probe = g_data_probe.load(std::memory_order_relaxed); probe && probe == hash)
-        if (const CopyList* list = list_now())
-            if (const auto it = list->model_of_copy.find(hash); it != list->model_of_copy.end())
-                return answer_data_probe(*list, it->second, hash, flags);
     if (const CopyList* list = list_now()) {
         const auto it = list->model_of_copy.find(hash);
         if (it != list->model_of_copy.end())
@@ -1894,27 +1862,6 @@ std::vector<std::pair<uintptr_t, int>> copies_recent_looks()
         if (const uint64_t word = seen.load(std::memory_order_relaxed))
             out.push_back({uintptr_t(word & ~uint64_t(3)), int(word & 3)});
     return out;
-}
-
-void copies_data_probe_tick()
-{
-    static uint64_t last = 0;
-    const uint64_t now = GetTickCount64();
-    if (!dev_triggers() || now - last < 1000)
-        return;
-    last = now;
-    const std::wstring path = mod_folder() + L"copy_data.request";
-    FILE* f = _wfopen(path.c_str(), L"r");
-    if (!f)
-        return;
-    unsigned long long copy = 0;
-    const int got = std::fscanf(f, "%llx", &copy);
-    std::fclose(f);
-    DeleteFileW(path.c_str());
-    g_data_probe.store(got == 1 ? copy : 0, std::memory_order_relaxed);
-    g_data_probe_told.store(false);
-    log_write(LogLevel::Debug, LogArea::Fit, nullptr,
-              "dev: copy data probe: " + std::string(got == 1 && copy ? "on for the copy named" : "off"));
 }
 
 } // namespace extshops
