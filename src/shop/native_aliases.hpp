@@ -86,4 +86,7 @@ void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
 
+// Developer (fillout_as_template.request): an NPC garment's item info carries its template's cell 2.
+void set_fillout_as_template(bool on);
+
 } // namespace extshops

@@ -401,6 +401,38 @@ void note_watched_item_answer(const char* name, const NativeCallContext* c)
     g_dev_log(head + (has_record ? hex_words(reinterpret_cast<const void*>(c->args[1]), 0x80) : std::string(" -")));
 }
 
+// Research (round 4173): the wardrobe drops a bought NPC garment after ITEMDATABASE_FILLOUT_ITEM_INFO, whose record
+// differs from a game garment's only in cells 0 and 3 (the key) and cell 2 (a 64-bit hash). With the file
+// fillout_as_template.request beside the ini (read by the lookup watch's tick), cell 2 of an NPC garment's record
+// is the one of its template for the rest of the session: shows whether that hash is the wardrobe's filter.
+std::atomic<bool> g_fillout_as_template{false};
+
+void try_garment_name_as_template(NativeCallContext* c)
+{
+    if (!g_fillout_as_template.load(std::memory_order_relaxed) || !c->args || c->arg_count < 2 || !c->args[1] ||
+        !c->result || !(c->result[0] & 0xFF) || !is_npc_garment(low(c->args[0])))
+        return;
+    const uint32_t tmpl = garment_template(low(c->args[0]));
+    if (!tmpl || g_fillout_item_info == SIZE_MAX)
+        return;
+    uint64_t record[32] = {};
+    uint64_t args[4] = {tmpl, reinterpret_cast<uint64_t>(record), c->arg_count > 2 ? c->args[2] : 0, 0};
+    uint64_t res[4] = {};
+    NativeCallContext t{args, res, c->arg_count, 0};
+    g_orig[g_fillout_item_info](&t);
+    if (!(res[0] & 0xFF))
+        return;
+    auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
+    cells[2] = record[2];
+    static std::atomic<int> lines{0};
+    if (g_dev_log && lines.fetch_add(1, std::memory_order_relaxed) < 20) {
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: fillout as template: garment %08X got cell 2 %016llX of %08X",
+                      low(c->args[0]), static_cast<unsigned long long>(record[2]), tmpl);
+        g_dev_log(line);
+    }
+}
+
 bool hold_garment_preview_without_kit(NativeCallContext* c)
 {
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
@@ -1518,6 +1550,8 @@ bool is_own_code(const void* address)
         note_item_collection_call(I == g_collection_with_filter, c);
     if (c->args && c->arg_count >= 1 && item_lookup_watch_running() && is_watched_lookup_key(low(c->args[0])))
         note_watched_item_answer(kAliasSites[I].name, c);
+    if (I == g_fillout_item_info)
+        try_garment_name_as_template(c);
     if (watched)
         log_watched_call(I, c, watched);
     // _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out record) -> found. The game's dressing
@@ -1784,5 +1818,7 @@ void forget_held_garment_previews()
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();
 }
+
+void set_fillout_as_template(bool on) { g_fillout_as_template.store(on, std::memory_order_relaxed); }
 
 } // namespace extshops

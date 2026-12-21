@@ -11,6 +11,7 @@
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "shop/native_aliases.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "styles/npc_outfits.hpp"
@@ -288,6 +289,12 @@ void lookup_callers_probe_tick()
     const std::vector<uint32_t> keys = read_request_kits(L"lookup_callers.request");
     if (!keys.empty())
         watch_item_lookup_callers(keys);
+    const std::wstring as_template = mod_folder() + L"fillout_as_template.request";
+    if (GetFileAttributesW(as_template.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        DeleteFileW(as_template.c_str());
+        set_fillout_as_template(true);
+        log("dev: fillout as template: on for this session");
+    }
 }
 
 } // namespace extshops
