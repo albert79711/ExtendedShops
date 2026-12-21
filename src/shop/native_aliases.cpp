@@ -417,10 +417,18 @@ bool fill_item_info_of(uint32_t key, const NativeCallContext* c, uint64_t (&reco
     return (res[0] & 0xFF) != 0;
 }
 
+// Cell 2 of the listed game shirt as the game itself filled it out last (round 4175: the mod's own fill-out of it
+// in the middle of the wardrobe's answered nothing).
+std::atomic<uint64_t> g_listed_shirt_cell{0};
+
 void try_garment_name_as_template(NativeCallContext* c)
 {
     if (!g_fillout_as_template.load(std::memory_order_relaxed) || !c->args || c->arg_count < 2 || !c->args[1] ||
-        !c->result || !(c->result[0] & 0xFF) || !is_npc_garment(low(c->args[0])))
+        !c->result || !(c->result[0] & 0xFF))
+        return;
+    if (low(c->args[0]) == kListedGameShirt)
+        g_listed_shirt_cell.store(reinterpret_cast<const uint64_t*>(c->args[1])[2], std::memory_order_relaxed);
+    if (!is_npc_garment(low(c->args[0])))
         return;
     const uint32_t tmpl = garment_template(low(c->args[0]));
     if (g_fillout_item_info == SIZE_MAX)
@@ -431,8 +439,13 @@ void try_garment_name_as_template(NativeCallContext* c)
     uint32_t donor = tmpl;
     if (!fill_item_info_of(donor, c, record)) {
         donor = kListedGameShirt;
-        if (!fill_item_info_of(donor, c, record))
+        record[2] = g_listed_shirt_cell.load(std::memory_order_relaxed);
+        if (!record[2] && !fill_item_info_of(donor, c, record)) {
+            static std::atomic<int> failed{0};
+            if (g_dev_log && failed.fetch_add(1, std::memory_order_relaxed) < 10)
+                g_dev_log("dev: fillout as template: garment " + hex_words(c->args, 8) + " found no donor");
             return;
+        }
     }
     auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
     cells[2] = record[2];
