@@ -55,6 +55,8 @@ bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& fo
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
 // Developer: an item's entry in each item table the mod extends, as hex (wardrobe research).
 void developer_dump_item_entries(uintptr_t image_base, uint32_t key);
+// Research: where the shop catalog's table item key -> wardrobe shelf group sits (developer).
+void developer_find_shelf_table(uintptr_t image_base, uint32_t key, uint32_t group);
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);

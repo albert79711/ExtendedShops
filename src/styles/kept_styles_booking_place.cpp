@@ -320,9 +320,11 @@ void lookup_callers_probe_tick()
     if (!keys.empty()) {
         watch_item_lookup_callers(keys);
         log_wardrobe_slots(keys);
-        if (const uintptr_t base = find_game_image())
+        if (const uintptr_t base = find_game_image()) {
             for (const uint32_t key : keys)
                 developer_dump_item_entries(base, key);
+            developer_find_shelf_table(base, 0xF40317DB, 0x8ED27279); // Vintage Alpha Gas -> Shirts > Casual
+        }
     }
     const std::wstring as_template = mod_folder() + L"fillout_as_template.request";
     if (GetFileAttributesW(as_template.c_str()) != INVALID_FILE_ATTRIBUTES) {

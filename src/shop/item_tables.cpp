@@ -1181,6 +1181,47 @@ void developer_dump_item_entries(uintptr_t image_base, uint32_t key)
     }
 }
 
+// Research (round 4186): the wardrobe lists a shelf's garments from the shop catalog's sorted table item key ->
+// shelf group (catalog_shop_sp: 8-byte pairs, Vintage Alpha Gas F40317DB -> 8ED27279 = Shirts > Casual); a bought
+// NPC garment has no pair there. Looks for that table behind the fields of the two item database objects: an array
+// pointer followed by a count, 8-byte pairs, sorted, holding `key` -> `group`. Logs every place it is found.
+void developer_find_shelf_table(uintptr_t image_base, uint32_t key, uint32_t group)
+{
+    if (!g_log)
+        return;
+    int found = 0;
+    for (const uint32_t global : {0x0ABB9AA8u, 0x0ABB75A0u}) {
+        auto* db = *reinterpret_cast<const uint8_t**>(image_base + global);
+        if (!db || !readable(db, 0x800))
+            continue;
+        for (size_t off = 0; off + 0x10 <= 0x800; off += 8) {
+            const uint64_t q = *reinterpret_cast<const uint64_t*>(db + off);
+            const size_t n = *reinterpret_cast<const uint16_t*>(db + off + 8);
+            if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 3) || n < 100)
+                continue;
+            const auto* arr = reinterpret_cast<const uint8_t*>(q);
+            if (!readable(arr, n * 8))
+                continue;
+            const uint8_t* e = find_entry(arr, n, 8, key);
+            char line[200];
+            std::snprintf(line, sizeof line,
+                          "dev: shelf table? object %08X +%03zX: %zu pairs, %s, %08X -> %08X (looked for %08X)", global,
+                          off, n, sorted(arr, n, 8) ? "sorted" : "not sorted", key,
+                          e ? *reinterpret_cast<const uint32_t*>(e + 4) : 0u, group);
+            if (e && *reinterpret_cast<const uint32_t*>(e + 4) == group) {
+                ++found;
+                g_log(line);
+            }
+        }
+    }
+    if (!found) {
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: shelf table: no pair %08X -> %08X behind the two item objects", key,
+                      group);
+        g_log(line);
+    }
+}
+
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
 {
     auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
