@@ -16,6 +16,7 @@
 
 #include <MinHook.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
@@ -277,9 +278,11 @@ DWORD g_scan_started = 0;
 uint64_t g_scan_bytes = 0;
 
 // A line with two 32-bit words "KEY VALUE" asks for KEY with VALUE at most 64 bytes before or after it, whatever
-// lies between (round 4187: the wardrobe's item -> shelf table is not the catalog file's 8-byte pairs).
+// lies between (round 4187: the wardrobe's item -> shelf table is not the catalog file's 8-byte pairs); a third
+// number (decimal, at most 1024) sets another distance (round 4189: two garments of one shelf's list).
 struct ScanPair {
     uint32_t key_inverted, value_inverted;
+    size_t window;
 };
 std::array<ScanPair, kScanHashes> g_scan_pairs{};
 size_t g_scan_pair_count = 0;
@@ -295,9 +298,11 @@ bool read_scan_request()
     char line[128];
     while (fgets(line, sizeof line, f)) {
         unsigned long long h = 0, value = 0;
-        const int got = sscanf(line, "%llx %llx", &h, &value);
-        if (got == 2 && h && value && g_scan_pair_count < kScanHashes)
-            g_scan_pairs[g_scan_pair_count++] = {~static_cast<uint32_t>(h), ~static_cast<uint32_t>(value)};
+        unsigned window = 64;
+        const int got = sscanf(line, "%llx %llx %u", &h, &value, &window);
+        if (got >= 2 && h && value && g_scan_pair_count < kScanHashes)
+            g_scan_pairs[g_scan_pair_count++] = {~static_cast<uint32_t>(h), ~static_cast<uint32_t>(value),
+                                                 std::min<size_t>(window & ~3u, 1024)};
         else if (got == 1 && h && g_scan_count < kScanHashes)
             g_scan_inverted[g_scan_count++] = ~static_cast<uint64_t>(h);
     }
@@ -313,15 +318,17 @@ uint32_t word_at(const uint8_t* d, size_t i)
     return w;
 }
 
-// The pair asked for at `i` (its key word there), with its value within 64 bytes: the value's distance, else -1.
-int pair_value_distance(const uint8_t* d, size_t got, size_t i, const ScanPair& p)
+// The pair asked for at `i` (its key word there) with its value within the pair's distance: true, and where.
+bool find_pair_value(const uint8_t* d, size_t got, size_t i, const ScanPair& p, int& distance)
 {
     if (~word_at(d, i) != p.key_inverted)
-        return -1;
-    for (size_t j = i >= 64 ? i - 64 : i % 4; j + 4 <= got && j <= i + 64; j += 4)
-        if (j != i && ~word_at(d, j) == p.value_inverted)
-            return static_cast<int>(j) - static_cast<int>(i) + 64;
-    return -1;
+        return false;
+    for (size_t j = i >= p.window ? i - p.window : i % 4; j + 4 <= got && j <= i + p.window; j += 4)
+        if (j != i && ~word_at(d, j) == p.value_inverted) {
+            distance = static_cast<int>(j) - static_cast<int>(i);
+            return true;
+        }
+    return false;
 }
 
 void tell_scan_hit(uintptr_t at, uint64_t hash, const uint8_t* data, size_t from, size_t to, size_t pos,
@@ -361,11 +368,11 @@ void scan_chunk(uintptr_t at, size_t size, const MEMORY_BASIC_INFORMATION& mbi)
                 tell_scan_hit(at + i, v, d, i >= 48 ? i - 48 : 0, i + 56 <= got ? i + 56 : got, i, mbi);
             }
         for (size_t k = 0; k < g_scan_pair_count; ++k) {
-            const int distance = pair_value_distance(d, got, i, g_scan_pairs[k]);
-            if (distance < 0 || g_scan_hits >= kScanHitMax)
+            int distance = 0;
+            if (!find_pair_value(d, got, i, g_scan_pairs[k], distance) || g_scan_hits >= kScanHitMax)
                 continue;
             ++g_scan_hits;
-            log("hash scan: pair, value at " + std::to_string(distance - 64) + " bytes from the key");
+            log("hash scan: pair, value at " + std::to_string(distance) + " bytes from the key");
             tell_scan_hit(at + i, v, d, i >= 80 ? i - 80 : 0, i + 88 <= got ? i + 88 : got, i, mbi);
         }
     }
