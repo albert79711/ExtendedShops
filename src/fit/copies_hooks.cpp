@@ -283,6 +283,36 @@ uint8_t* copy_game_record(const uint8_t* game, uint32_t own_name)
 }
 
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting);
+const uint8_t* game_record(uint32_t store, uint32_t kit);
+
+// Every part slot (part +0) of the base kit's record is one this record's own parts fill: the game draws none of the
+// base's parts then. LarpCity 2026-12-21: Lucia's courts E89C5F5F (61A3B7F3, base 6FD1581B with flat slippers in the
+// same three slots) drew both shoes on Raina's big body once the base had an own record of its copies: the slippers
+// lay on the floor between her feet. Such a base stays the game's record.
+bool base_parts_all_replaced(uint32_t store, uint32_t base, const std::vector<uint8_t>& own_parts)
+{
+    const uint8_t* const game = own_parts.empty() ? nullptr : game_record(store, base);
+    uint8_t rec[kRecordSize];
+    if (!game || !read_record(game, kRecordSize, rec))
+        return false;
+    uint32_t count = 0;
+    uint64_t parts = 0;
+    std::memcpy(&count, rec + 8, 4);
+    std::memcpy(&parts, rec + 0x10, 8);
+    if (!count || count > 32 || !parts)
+        return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t slot = 0;
+        if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &slot))
+            return false;
+        bool filled = false;
+        for (size_t at = 0; at + kPartSize <= own_parts.size() && !filled; at += kPartSize)
+            filled = !std::memcmp(own_parts.data() + at, &slot, 4);
+        if (!filled)
+            return false;
+    }
+    return true;
+}
 // Developer research (2026-12-18: skin under a T-shirt's collar when a jacket is worn over it on a big body): a kit
 // part lists, per layer, which zones of that layer it hides (+0x60: entries of a layer hash and 32 bytes of zone
 // bits, u16 count at +0x68). The layers named here are hidden by no garment of a body copy look.
@@ -662,7 +692,8 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
         }
     }
     bool base_waiting = false;
-    if (base && base != kit && depth < 4 && own_record_locked(list, store, base, rig, depth + 1, &base_waiting)) {
+    if (base && base != kit && depth < 4 && !base_parts_all_replaced(store, base, own_parts) &&
+        own_record_locked(list, store, base, rig, depth + 1, &base_waiting)) {
         const uint32_t own_base = own_kit_hash(base, rig);
         std::memcpy(rec + 4, &own_base, 4);
         drawn = true;
