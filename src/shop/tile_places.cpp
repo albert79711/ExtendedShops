@@ -91,7 +91,13 @@ void TilePlaces::note_bound(uint32_t item)
 {
     int i = -1;
     View* v = holding(item, &i);
-    if (!v || v->state[i] != kGameUnseen)
+    if (!v)
+        return;
+    if (static_cast<uint32_t>(i) < v->first_bound) {
+        v->first_bound = static_cast<uint32_t>(i);
+        v->places_valid = false;
+    }
+    if (v->state[i] != kGameUnseen)
         return;
     v->state[i] = kGameSeen;
     v->places_valid = false;
@@ -103,7 +109,7 @@ void TilePlaces::count_places(View& v)
     v.places.assign(v.count, 0);
     uint32_t n = 0;
     for (uint32_t i = 0; i < v.count; ++i)
-        if (v.state[i] != kGameUnseen || !any_game_seen)
+        if (v.state[i] != kGameUnseen || (!any_game_seen && (v.first_bound == UINT32_MAX || i > v.first_bound)))
             v.places[i] = ++n;
     v.places_valid = true;
 }

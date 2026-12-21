@@ -1364,6 +1364,12 @@ void tile_places_count_per_view()
     places.note_list(all.data(), uint32_t(all.size()), sizeof(Entry), false);
     places.note_list(tab.data(), uint32_t(tab.size()), sizeof(Entry), true);
     CHECK(places.place(1601) == 3);
+    // A view whose first tile is a garment: the game items before it are not stocked (crop tops, round 4213).
+    std::vector<Entry> crop = {{30, {}}, {31, {}}, {1700, {}}, {1701, {}}, {32, {}}, {1702, {}}};
+    places.note_list(crop.data(), uint32_t(crop.size()), sizeof(Entry), false);
+    places.note_bound(1700);
+    CHECK(places.place(1700) == 1);
+    CHECK(places.place(1702) == 4); // game item 32 after the first tile still counts until game tiles are seen
 }
 
 int main()

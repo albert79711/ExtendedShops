@@ -282,6 +282,7 @@ Restart needed: yes
   - Fixed the stance not following when playing as a character of another height whose factor is exactly 1 (Vicki)
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
+  - Fixed numbers on clothing rack tiles starting high (the first crop top read 70)
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too

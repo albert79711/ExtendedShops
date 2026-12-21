@@ -11,7 +11,9 @@
 // only when it opens the first time in a visit, so "the list asked last" is not the list on screen. The view is the
 // list holding the tiles the menu binds: a tile of another list switches to the list asked last that holds it.
 // A store leaves out the game items it does not stock (round 4124: tile 5 read 8): a game item counts only once its
-// tile was bound (the tiles of a view bind from its first), unless no game tile of the list was ever seen bound.
+// tile was bound (the tiles of a view bind from its first), unless no game tile of the list was ever seen bound; then
+// the game items before the first tile bound at all are still left out (round 4213: the crop tops' "All" tab starts
+// with 69 game items the store does not stock, its first tile, a garment, read 70).
 #pragma once
 
 #include <cstddef>
@@ -47,6 +49,7 @@ private:
         std::vector<uint8_t> state;                   // per entry: kMod, kGameUnseen, kGameSeen
         std::vector<uint32_t> places;
         bool places_valid = false;
+        uint32_t first_bound = UINT32_MAX; // the first entry the menu bound a tile of: the view starts there
         uint64_t asked = 0;
         int find(uint32_t item) const;
     };
