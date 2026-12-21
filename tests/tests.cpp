@@ -27,6 +27,7 @@
 #include "generated/npc_garments.hpp"
 #include "generated/item_names.hpp"
 #include "shop/style_copies.hpp"
+#include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
 #include "game/game_call_mark.hpp"
@@ -1317,6 +1318,54 @@ void npc_garments_of_one_model_go_together()
     set_garment_settings({});
 }
 
+// Numbers on the mod's tiles count per view (Nico 2026-12-21: the 7th tile of a rack read 1225).
+void tile_places_count_per_view()
+{
+    using extshops::TilePlaces;
+    const auto is_mod = [](uint32_t item) { return item >= 1000; };
+    const auto tile_of = [](uint32_t item) { return item == 5000 ? 1001u : item; };
+    TilePlaces places(is_mod, tile_of);
+    struct Entry {
+        uint32_t item;
+        uint8_t rest[20];
+    };
+    // Rack A: 6 game items, then the garments; rack B holds the same garments after 1224 others.
+    std::vector<Entry> a, b;
+    for (uint32_t i = 1; i <= 6; ++i)
+        a.push_back({i, {}});
+    for (uint32_t i = 0; i < 1224; ++i)
+        b.push_back({2000 + i, {}});
+    for (uint32_t i = 1001; i <= 1003; ++i) {
+        a.push_back({i, {}});
+        b.push_back({i, {}});
+    }
+    CHECK(places.note_list(a.data(), uint32_t(a.size()), sizeof(Entry), false) == a.size());
+    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false);
+    // B was asked last, but rack A is shown: its game tiles bind first (reopened, A asks no more).
+    CHECK(places.place(1001) == 1225);
+    for (uint32_t i = 1; i <= 6; ++i)
+        places.note_bound(i);
+    CHECK(places.place(1001) == 7);
+    CHECK(places.place(1003) == 9);
+    CHECK(places.place(5000) == 7); // a colour stepped in tile 1001
+    // A list asked again (same span) is the view again; bound values of no list change nothing.
+    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false);
+    places.note_bound(0xDEADBEEF);
+    CHECK(places.place(1002) == 1226);
+    // A game item the store does not stock is never bound: the tiles after it move up.
+    std::vector<Entry> c = {{10, {}}, {11, {}}, {12, {}}, {1500, {}}};
+    places.note_list(c.data(), uint32_t(c.size()), sizeof(Entry), false);
+    CHECK(places.place(1500) == 4); // no game tile seen yet: every one counts
+    places.note_bound(10);
+    places.note_bound(12);
+    CHECK(places.place(1500) == 3);
+    // A look tab asked after its "All" does not take the view.
+    std::vector<Entry> all = {{20, {}}, {1600, {}}, {1601, {}}}, tab = {{1601, {}}};
+    places.note_list(all.data(), uint32_t(all.size()), sizeof(Entry), false);
+    places.note_list(tab.data(), uint32_t(tab.size()), sizeof(Entry), true);
+    CHECK(places.place(1601) == 3);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -1339,6 +1388,7 @@ int main()
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
     update_test_source_reads_only_its_folder();
+    tile_places_count_per_view();
     markdown_reads_like_github();
     sha256_matches_the_known_values();
     model_hash_matches_the_games_names();

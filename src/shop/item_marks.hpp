@@ -49,17 +49,17 @@ void badge_bound(void* cell);
 // A tile's model holds its item's key (4 bytes), 0x1C bytes on the key of its picture (8 bytes, 0: none) and 0x24
 // bytes on the switch "no picture" (1 byte). Call before a value of 8 bytes or of 1 byte is bound: when it is the
 // picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`. With `number` an NPC
-// style's tile gets the logo with its place in the list (note_tile_places) once that picture is made
+// style's tile gets the logo with its place in the view (note_tile_places) once that picture is made
 // (shop/tile_numbers.hpp).
 // Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
 int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number);
 // Developer research: logs the model bytes of up to 20 game tiles with a switch group ("dev: tile with a switch
 // group ..."). Script thread at the start.
 void item_marks_research(bool on, void (*log)(const std::string&));
-// The items of a shop list in the order the menu gets them (the first is place 1): each of the mod's items keeps
-// its place for the number on its tile. An item in several lists keeps its place in the list asked last.
-// `entries`: `count` records of `stride` bytes, each starting with an item's key.
-void note_tile_places(const void* entries, uint32_t count, size_t stride);
+// The items of a shop list in the order the menu gets them: the number on a mod item's tile is its place in the
+// view the menu shows (shop/tile_places.hpp). `entries`: `count` records of `stride` bytes, each starting with an
+// item's key; `look_tab`: a look tab of a rack, asked with the rack's "All".
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab);
 // NPC styles whose tile the menu bound for the first time since the last call (log: which list styles are shown).
 std::vector<uint32_t> take_new_tile_styles();
 std::string tile_picture_counts(); // log line: how the tiles of the mod's styles were found when bound

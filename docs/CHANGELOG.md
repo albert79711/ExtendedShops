@@ -79,7 +79,8 @@ Restart needed: yes
   no longer carry the name of the game piece they copy.</i></sub>
   </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
-  <sub><i>Top left on each tile, so tiles with the same logo can be told apart. Setting "Numbers on the tiles".
+  <sub><i>Top left on each tile, so tiles with the same logo can be told apart: the tile's place in the tab, the
+  same number as the game's own count above the tiles. Setting "Numbers on the tiles".
   The logo now fills the whole tile.</i></sub>
   </details>
 - <details><summary>Added the brows and lashes of all NPCs at the barber</summary>

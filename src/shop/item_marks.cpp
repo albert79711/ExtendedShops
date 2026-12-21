@@ -17,6 +17,7 @@
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/tile_numbers.hpp"
+#include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -363,49 +364,41 @@ std::vector<uint32_t> take_new_tile_styles()
 
 namespace {
 SafeMutex g_places_mutex;
-std::unordered_map<uint32_t, uint32_t> g_places; // the mod's items: place in the list asked last (1 = first)
+bool is_numbered_item(uint32_t item) { return is_virtual_item(item) || is_npc_garment(item); }
+TilePlaces g_places(is_numbered_item, rack_tile_of); // the mod's items: their place in the view the menu shows
 
 uint32_t place_of(uint32_t key)
 {
     // A colour stepped in a rack tile has the tile's number (Nico 2026-12-20 14:01: the logo changed while stepping:
     // the colour had no place and got the plain logo instead of the numbered one).
     std::lock_guard<SafeMutex> g(g_places_mutex);
-    auto it = g_places.find(key);
-    if (it == g_places.end())
-        it = g_places.find(rack_tile_of(key));
-    return it != g_places.end() ? it->second : 0;
+    return g_places.place(key);
+}
+
+void note_bound_tile(uint32_t key)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    g_places.note_bound(key);
 }
 
 } // namespace
 
-void note_tile_places(const void* entries, uint32_t count, size_t stride)
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab)
 {
-    // Menus ask for the same lists again and again: a list seen last time is skipped.
-    static const void* last_entries = nullptr;
-    static uint32_t last_count = 0;
-    std::lock_guard<SafeMutex> g(g_places_mutex);
-    if (entries == last_entries && count == last_count)
-        return;
-    last_entries = entries;
-    last_count = count;
+    uint32_t highest = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_places_mutex);
+        highest = g_places.note_list(entries, count, stride, look_tab);
+    }
+    bool wheels = false;
     const auto* at = static_cast<const uint8_t*>(entries);
-    uint32_t highest = 0, highest_wheel = 0;
-    uint32_t garments = 0;
-    for (uint32_t i = 0; i < count; ++i, at += stride) {
+    for (uint32_t i = 0; i < count && !wheels; ++i, at += stride) {
         uint32_t item;
         std::memcpy(&item, at, 4);
-        // NPC garments count among themselves: the store leaves out the game garments it does not stock, so a place
-        // in the list skipped numbers (round 4124, denim shirts: tile 5 read 8).
-        const uint32_t number = is_npc_garment(item) ? ++garments : i + 1;
-        if (is_virtual_item(item) || is_npc_garment(item)) {
-            g_places[item] = number;
-            highest = std::max(highest, number);
-            if (rack_tile_has_colours(item))
-                highest_wheel = std::max(highest_wheel, number);
-        }
+        wheels = is_npc_garment(item) && rack_tile_has_colours(item);
     }
     tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open
-    tile_wheels_want(highest_wheel);
+    tile_wheels_want(wheels ? highest : 0);
 }
 
 namespace {
@@ -467,6 +460,8 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&current, model + kPictureAfterKey, 8);
     if (model[kSwitchAfterKey] > 1 && developer_tile_research())
         log_switch_tile(key, model);
+    if (size == 8 && number)
+        note_bound_tile(key); // the view follows the tiles the menu binds, the game's as the mod's
     // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
     const bool garment = is_npc_garment(key);
     if (!is_virtual_item(key) && !garment)

@@ -1047,14 +1047,10 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
 // The list as the menu gets it: the places of the mod's items for the numbers on their tiles.
 void note_list_places(NativeCallContext* c)
 {
-    // One number per garment, its place in the rack's "All": a look tab asked after it gave the same garments their
-    // place in the tab (rounds 4124/4125: All's 106 and 107 read 29 and 30).
-    if (is_look_tab(arg_u32(c, 1)))
-        return;
     const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
-    note_tile_places(span->entries, span->count, sizeof(SetEntry));
+    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(arg_u32(c, 1)));
 }
 
 } // namespace
