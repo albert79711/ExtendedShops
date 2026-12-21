@@ -283,7 +283,8 @@ Restart needed: yes
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
     big, grillz at the neck). The lead's own part comes back at the next load or switch. This also goes for the other
-    lead: Jason no longer comes out of a switch with the face, brows or top Lucia played as.</i></sub>
+    lead: Jason no longer comes out of a switch with the face, brows or top Lucia played as, and Lucia no longer
+    gets Jason's head back after playing as someone.</i></sub>
     </details>
 
 ## [1.2.1] - 2026-12-16
