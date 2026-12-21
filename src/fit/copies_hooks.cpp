@@ -1215,11 +1215,47 @@ void tell_lookups_while_hung()
 
 uint8_t* answer_kit_lookup(uint32_t store, uint32_t hash);
 
+// Playing as Vicki on Lucia (dev.4201) the game asked own kit 951CA62F (Lucia's brows EA56DA3A for a man's body)
+// about 20 million times a second, each time answered, until its watchdog ended it. A kit asked this often in a row
+// on one thread is answered with nothing once, which ends such a loop as for a kit not in the store; its record is
+// written to the log (once per kit, ten at most) to find why the game did not take it.
+constexpr uint32_t kLoopAsks = 1000000;
+
+void tell_lookup_loop(uint32_t hash, const uint8_t* answer)
+{
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1, std::memory_order_relaxed) >= 10)
+        return;
+    char line[160];
+    std::snprintf(line, sizeof line,
+                  "copies: kit %08X asked %u times in a row on one thread: answered with nothing once to end the "
+                  "game's loop; its record: ",
+                  hash, kLoopAsks);
+    std::string text = line;
+    uint8_t head[0x30] = {};
+    if (answer && read_record(answer, sizeof head, head))
+        for (size_t i = 0; i < sizeof head; i += 4) {
+            uint32_t word = 0;
+            std::memcpy(&word, head + i, 4);
+            std::snprintf(line, sizeof line, " %08X", word);
+            text += line;
+        }
+    log_write(LogLevel::Info, LogArea::Fit, nullptr, text);
+}
+
 uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
 {
     GameCallMark mark("fit", "copies: kit lookup");
     uint8_t* const answer = answer_kit_lookup(store, hash);
     note_lookup(hash, answer != nullptr);
+    thread_local uint32_t last = 0, in_a_row = 0;
+    in_a_row = hash == last ? in_a_row + 1 : 1;
+    last = hash;
+    if (in_a_row >= kLoopAsks && answer) {
+        in_a_row = 0;
+        tell_lookup_loop(hash, answer);
+        return nullptr;
+    }
     return answer;
 }
 
