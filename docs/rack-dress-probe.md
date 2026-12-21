@@ -50,5 +50,10 @@ The request also writes each key's entry in the four item tables the mod extends
 The collection lines and `dev: watched item` name the calling script (`by script X`, its program hash).
 `dev: watched word` lines are written once each (a repeat with the same arguments and answer is left out), at most 5000 per loaded copy; any word of up to eight given (for example both halves of a record's cell 2) is watched, not only item keys. `dev: watched item` shows 0x100 bytes of the filled record.
 The request also looks for the shop catalog's table item key -> wardrobe shelf group (Vintage Alpha Gas F40317DB -> 8ED27279, Shirts > Casual) behind the two item database objects: `dev: shelf table? object X +OFF: N pairs ...`, or `dev: shelf table: no pair ...`.
+`look_trail.request` (up to eight kits, hex) runs the same watch for as long as the file is there (it is not deleted),
+so it also covers a game start and a save load: put it in, restart, load. A collection a watched kit goes into is
+watched from then on: `dev: look trail: kit X goes into collection C ...` in `logs\styles.log`, its copy into a
+character's stored outfit `dev: look trail: collection C copied to a stored outfit (...)` in `logs\fit.log`, and every
+call that names it (applied to a ped, items taken out) as a `dev: watched word` line. Delete the file to end it.
 `hash_scan.request` (one value per line, hex) walks the game's readable memory once and logs every place of a 64-bit value; a line with two 32-bit words `KEY VALUE` logs every KEY with VALUE at most 64 bytes (or a third, decimal number of bytes, up to 1024) before or after it (`hash scan: pair, value at N bytes from the key`), for tables whose layout is not known.
 While the request watches, every bundle native the game's scripts call (`_ITEMDATABASE_IS_BUNDLE_VALID`, `_GET_BUNDLE_INFO`, `_GET_BUNDLE_ITEM_COUNT`, `_GET_BUNDLE_ITEM_DATA`, ...) is logged once per distinct call with the 0x40 bytes behind each pointer argument: `dev: bundle call ...`.

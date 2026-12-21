@@ -13,6 +13,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/remove_prompt.hpp"
@@ -683,6 +684,11 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
+    // look_trail.request (developer): the look a watched kit goes into is followed from here on
+    if (coll && item_lookup_watch_running() && is_watched_lookup_key(kit) && !is_watched_lookup_key(coll))
+        log("dev: look trail: kit %08X goes into collection %08X (in a style shop: %s), %s", kit, coll,
+            in_style_shop() ? "yes" : "no",
+            add_watched_lookup_key(coll) ? "the collection is watched from now on" : "no watch slot left for it");
     if (coll && kit && in_style_shop())
         note_focus_kit(coll, kit);
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {

@@ -686,14 +686,27 @@ bool is_watched_lookup_key(uint32_t key)
 
 bool item_lookup_watch_running() { return GetTickCount64() <= g_watch_lookups_until.load(std::memory_order_relaxed); }
 
-void watch_item_lookup_callers(const std::vector<uint32_t>& keys)
+void watch_item_lookup_callers(const std::vector<uint32_t>& keys, uint64_t for_ms)
 {
     for (size_t i = 0; i < std::size(g_watched_lookups); ++i)
         g_watched_lookups[i].store(i < keys.size() ? keys[i] : 0, std::memory_order_relaxed);
-    g_watch_lookups_until.store(GetTickCount64() + 180000, std::memory_order_relaxed);
-    if (g_log)
+    g_watch_lookups_until.store(for_ms ? GetTickCount64() + for_ms : 0, std::memory_order_relaxed);
+    if (g_log && for_ms)
         g_log("dev: lookup callers: watching " +
-              std::to_string(std::min<size_t>(keys.size(), std::size(g_watched_lookups))) + " item keys for 3 minutes");
+              std::to_string(std::min<size_t>(keys.size(), std::size(g_watched_lookups))) + " item keys for " +
+              std::to_string(for_ms / 1000) + " s");
+}
+
+bool add_watched_lookup_key(uint32_t key)
+{
+    if (!key || is_watched_lookup_key(key))
+        return key != 0;
+    for (auto& w : g_watched_lookups) {
+        uint32_t empty = 0;
+        if (w.compare_exchange_strong(empty, key, std::memory_order_relaxed))
+            return true;
+    }
+    return false;
 }
 
 // Nico 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:

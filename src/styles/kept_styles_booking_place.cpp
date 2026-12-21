@@ -123,7 +123,7 @@ struct TattooTest {
 
 TattooTest g_tattoo_test;
 
-std::vector<uint32_t> read_request_kits(const wchar_t* name)
+std::vector<uint32_t> read_request_kits(const wchar_t* name, bool keep_file = false)
 {
     const std::wstring path = mod_folder() + name; // developer request files stay at the top
     std::vector<uint32_t> kits;
@@ -135,7 +135,8 @@ std::vector<uint32_t> read_request_kits(const wchar_t* name)
         if (v)
             kits.push_back(v);
     std::fclose(f);
-    DeleteFileW(path.c_str());
+    if (!keep_file)
+        DeleteFileW(path.c_str());
     return kits;
 }
 
@@ -309,6 +310,29 @@ void log_wardrobe_slots(const std::vector<uint32_t>& keys)
 }
 
 // Developer: plugins\ExtendedShops\lookup_callers.request with item keys (hex): see watch_item_lookup_callers.
+namespace {
+
+// Developer (Nico 2026-12-21: Lucia's G-String 41102F7B showed on Jason's chest; the game put it into his look while a
+// save was loaded, and the recorder missed those calls): look_trail.request with up to eight kits (hex) runs the
+// lookup_callers watch for as long as the file is there, so it also covers a game start and a load. A collection a
+// watched kit goes into is watched from then on (on_preview_collection): its copy into a character's stored outfit
+// and its apply to a ped are written too.
+void look_trail_probe_step()
+{
+    static std::vector<uint32_t> watching;
+    std::vector<uint32_t> keys = read_request_kits(L"look_trail.request", true);
+    if (keys.size() > 8)
+        keys.resize(8);
+    if (keys == watching)
+        return;
+    watching = keys;
+    constexpr uint64_t kWholeSessionMs = 24ull * 3600 * 1000;
+    watch_item_lookup_callers(keys, keys.empty() ? 0 : kWholeSessionMs);
+    log("dev: look trail: %s", keys.empty() ? "off (the file is gone)" : "on until look_trail.request is deleted");
+}
+
+} // namespace
+
 void lookup_callers_probe_tick()
 {
     static uint64_t last = 0;
@@ -316,6 +340,7 @@ void lookup_callers_probe_tick()
     if (!dev_triggers() || now - last < 2000)
         return;
     last = now;
+    look_trail_probe_step();
     const std::vector<uint32_t> keys = read_request_kits(L"lookup_callers.request");
     if (!keys.empty()) {
         watch_item_lookup_callers(keys);

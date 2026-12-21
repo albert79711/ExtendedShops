@@ -123,8 +123,10 @@ bool game_text(uint32_t label, std::string& out);
 // Empty while the shop tree is not loaded. Cached once found.
 std::vector<uint32_t> studio_row_categories(uint32_t row);
 
-// Developer: lookup_callers.request (see native_hooks.cpp).
-void watch_item_lookup_callers(const std::vector<uint32_t>& keys);
+// Developer: lookup_callers.request (see native_hooks.cpp); look_trail.request watches for `for_ms` (0 ends it).
+void watch_item_lookup_callers(const std::vector<uint32_t>& keys, uint64_t for_ms = 180000);
+// Adds a word to that watch while it runs (a collection a watched kit went into), false when all eight are taken
+bool add_watched_lookup_key(uint32_t key);
 // While that watch runs (3 minutes), the wardrobe's item collections are logged too (native_aliases.cpp).
 bool item_lookup_watch_running();
 bool is_watched_lookup_key(uint32_t key); // one of the keys that watch names

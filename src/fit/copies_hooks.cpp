@@ -17,6 +17,7 @@
 #include "game/hook_code.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
+#include "shop/native_hooks.hpp"
 
 #include <map>
 #include <windows.h>
@@ -1398,6 +1399,15 @@ void detour_copy_to_stored(NativeCallContext* c)
 {
     const GameCallMark mark("fit", "copies: look stored for the save");
     const uint32_t coll = c->arg_count >= 3 ? static_cast<uint32_t>(c->args[1]) : 0;
+    if (coll && item_lookup_watch_running() && is_watched_lookup_key(coll)) {
+        // look_trail.request (developer): a look that took a watched kit goes into a character's stored outfit
+        char line[160];
+        std::snprintf(line, sizeof line,
+                      "dev: look trail: collection %08X copied to a stored outfit (%llX, %llX, %llX)", coll,
+                      static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+                      static_cast<unsigned long long>(c->args[2]));
+        copies_log(line);
+    }
     const auto swapped = put_game_kits_into(coll);
     g_orig_copy_to_stored(c);
     put_own_kits_back(coll, swapped);
