@@ -654,6 +654,14 @@ void set_wide_trace(bool on) { g_wide_trace = on; }
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
 bool studio_head_neck_open() { return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed); }
 
+bool is_watched_lookup_key(uint32_t key)
+{
+    for (const auto& w : g_watched_lookups)
+        if (key && w.load(std::memory_order_relaxed) == key)
+            return true;
+    return false;
+}
+
 bool item_lookup_watch_running() { return GetTickCount64() <= g_watch_lookups_until.load(std::memory_order_relaxed); }
 
 void watch_item_lookup_callers(const std::vector<uint32_t>& keys)

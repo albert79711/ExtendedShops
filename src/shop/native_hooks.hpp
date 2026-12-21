@@ -127,5 +127,6 @@ std::vector<uint32_t> studio_row_categories(uint32_t row);
 void watch_item_lookup_callers(const std::vector<uint32_t>& keys);
 // While that watch runs (3 minutes), the wardrobe's item collections are logged too (native_aliases.cpp).
 bool item_lookup_watch_running();
+bool is_watched_lookup_key(uint32_t key); // one of the keys that watch names
 
 } // namespace extshops

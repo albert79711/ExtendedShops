@@ -337,7 +337,7 @@ void note_look_overrides(const NativeCallContext* c)
 
 // Research (round 4169: the wardrobe lists an inventory item collection made with a filter, and bought NPC garments
 // are never in it): the filter's bytes and answer, and the records the script reads out of such collections. Debug
-// (developer=1), while lookup_callers.request watches, at most 300 lines a session.
+// (developer=1), while lookup_callers.request watches, at most 600 lines a session.
 std::string hex_words(const void* at, size_t size)
 {
     std::string text;
@@ -357,20 +357,33 @@ void note_item_collection_call(bool create, const NativeCallContext* c)
 {
     static std::atomic<int> lines{0};
     if (!g_dev_log || !item_lookup_watch_running() || !c->args || c->arg_count < 3 ||
-        lines.load(std::memory_order_relaxed) >= 300)
+        lines.load(std::memory_order_relaxed) >= 600)
         return;
-    lines.fetch_add(1, std::memory_order_relaxed);
     char head[160];
     const uint64_t answer = c->result ? c->result[0] : 0;
     if (create) {
+        lines.fetch_add(1, std::memory_order_relaxed);
         std::snprintf(head, sizeof head, "dev: item collection made with filter: inventory %08X, answer %llX, filter",
                       low(c->args[0]), static_cast<unsigned long long>(answer));
         g_dev_log(head + hex_words(reinterpret_cast<const void*>(c->args[1]), 0x40));
         return;
     }
-    std::snprintf(head, sizeof head, "dev: item from collection %08X index %u: answer %llX, record", low(c->args[0]),
-                  low(c->args[1]), static_cast<unsigned long long>(answer));
-    g_dev_log(head + hex_words(reinterpret_cast<const void*>(c->args[2]), 0x40));
+    // A record: instance (16 bytes) whose last word is the item, then the parent instance (16 bytes) whose last word
+    // is the parent's key (round 4170: the wardrobe reads the whole inventory this way). Only the records of watched
+    // keys and of NPC garments are written, and every 100th index as a mark of how far the list went.
+    const auto* record = reinterpret_cast<const uint8_t*>(c->args[2]);
+    if (reinterpret_cast<uintptr_t>(record) < 0x10000 || !readable(record, 0x28))
+        return;
+    uint32_t item = 0;
+    std::memcpy(&item, record + 0x10, 4);
+    const uint32_t index = low(c->args[1]);
+    if (!is_watched_lookup_key(item) && !is_npc_garment(item) && index % 100 != 0)
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    std::snprintf(head, sizeof head, "dev: item from collection %08X index %u: answer %llX, item %08X%s, record",
+                  low(c->args[0]), index, static_cast<unsigned long long>(answer), item,
+                  is_npc_garment(item) ? " (NPC garment)" : "");
+    g_dev_log(head + hex_words(record, 0x40));
 }
 
 bool hold_garment_preview_without_kit(NativeCallContext* c)
