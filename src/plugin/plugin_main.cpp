@@ -37,6 +37,7 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
+#include "shop/wardrobe_shelves.hpp"
 #include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
 #include "ui/folder_pick.hpp"
@@ -49,7 +50,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4190";
+constexpr const char* kVersion = "1.2.2-dev.4191";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -827,6 +828,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
         g_since_tables = 0.0;
         extshops::item_tables_tick(g_image_base);
+        extshops::wardrobe_shelves_tick();
     }
     if (g_dump_requested) {
         g_dump_requested = false;

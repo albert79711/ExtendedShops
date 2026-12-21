@@ -63,6 +63,10 @@ inline constexpr LogCode kLogCodes[] = {
     {"SHOP-W10", "clothing rack: the game's script memory was nearly full, the rack showed only its first tiles",
      "other mods or scripts filling the game's 13 MB script memory, or very long rack lists",
      "shop/native_hooks_lists.cpp"},
+    {"SHOP-W11",
+     "wardrobe shelves: the game's shop catalog was not found in memory, bought NPC clothing stays out of "
+     "the wardrobe",
+     "a game update moved or changed the catalog (catalog_shop_sp)", "shop/wardrobe_shelves.cpp"},
     {"SHOP-W07", "no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store)",
      "kept so the code is never used again", "-"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",

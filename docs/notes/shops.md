@@ -216,3 +216,17 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   -> +0x22BF0F0 per listener; the first non-zero answer keeps a message. Move(component, dx, dy) +0x232FFC0 /
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
   wrap panel +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row.
+
+## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
+
+- The wardrobe (script Story000, 5B5EEFFE) does not list what the player owns. Each shelf (Tops > Shirts > Casual ...)
+  walks a fixed list of item keys and asks the inventory for each one (`_GET_ALL_INVENTORY_ITEMS_FOR_SLOT`,
+  `INVENTORY_GET_GUID_FROM_ITEMID`); an owned key gets a tile. A bought item in no list never gets one.
+- The lists are in the loaded shop catalog `catalog_shop_sp` (a PSIN image in the streaming heap, never moved while the
+  game runs). Header "PSIN", from +0x18 sections `{u32 id, u32 size, u64 at}`. Section `2A3854F6`: entries of 0x18
+  bytes (item key, `D3B360C4`, 16 bytes), one shelf's items after each other (Casual: 15 shirts from Vintage Alpha Gas
+  `F40317DB`). Section `89140876`: 0x38-byte nodes; a shelf's node holds its group hash (Casual `8ED27279`) and at
+  +0x28 `{entries*, u16 count, u16 count, u32 0}`. The script reads the entries directly, no native in between.
+- A sorted table item key -> group (2480 pairs) in the same file is not what the wardrobe reads.
+- `wardrobe_shelves.cpp` gives every shelf that lists an NPC garment's template a list of its own with the garment
+  appended (the template's entry, key changed).
