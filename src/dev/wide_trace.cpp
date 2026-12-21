@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -211,42 +212,63 @@ bool watched(size_t i)
 // While lookup_callers.request watches (round 4171: the wardrobe drops a bought NPC garment it read from the
 // inventory without a call the recorder kept): every call of a traced native whose arguments, or the first 0x20
 // bytes an argument points to, hold one of the watched words. At most 400 lines a session.
-bool holds_watched_word(uint64_t arg)
+// The watched word an argument holds as a value or in the first 0x20 bytes it points to (an out record after the
+// call), 0 for none.
+uint32_t watched_word_in(uint64_t arg)
 {
-    if (is_watched_lookup_key(static_cast<uint32_t>(arg)) || is_watched_lookup_key(static_cast<uint32_t>(arg >> 32)))
-        return true;
+    for (const uint32_t w : {static_cast<uint32_t>(arg), static_cast<uint32_t>(arg >> 32)})
+        if (is_watched_lookup_key(w))
+            return w;
     if (arg < 0x10000 || arg > 0x7FFFFFFFFFFFull || (arg & 7) ||
         !readable_remembered(reinterpret_cast<void*>(arg), 0x20))
-        return false;
+        return 0;
     uint32_t words[8];
     std::memcpy(words, reinterpret_cast<const void*>(arg), sizeof words);
     for (uint32_t w : words)
         if (is_watched_lookup_key(w))
-            return true;
-    return false;
+            return w;
+    return 0;
 }
 
+// Research (rounds 4172-4178, the wardrobe): a call whose arguments hold a watched word, with the word, the
+// argument it sat in and, after the call, the answer and the 0x20 bytes that argument points to. Collection reads
+// have their own lines (native_aliases). At most 1500 lines per loaded copy.
 void note_watched_word_call(const char* name, const uint64_t* a, int n, bool after, uint64_t result)
 {
     static std::atomic<int> lines{0};
-    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 400)
+    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 1500 ||
+        std::strstr(name, "GET_ITEM_FROM_COLLECTION_INDEX"))
         return;
-    bool hit = false;
-    for (int i = 0; i < n && i < 6 && !hit; ++i)
-        hit = holds_watched_word(a[i]);
-    if (!hit)
+    uint32_t word = 0;
+    int at_arg = 0;
+    for (int i = 0; i < n && i < 6 && !word; ++i)
+        if ((word = watched_word_in(a[i])) != 0)
+            at_arg = i;
+    if (!word)
         return;
     lines.fetch_add(1, std::memory_order_relaxed);
-    char line[320];
-    int at = std::snprintf(line, sizeof line, "dev: watched word in %s(", name);
-    for (int i = 0; i < n && i < 6 && at > 0 && at < int(sizeof line); ++i)
-        at += std::snprintf(line + at, sizeof line - size_t(at), "%s%llX", i ? "," : "",
-                            static_cast<unsigned long long>(a[i]));
-    if (at > 0 && at < int(sizeof line)) {
-        if (after)
-            std::snprintf(line + at, sizeof line - size_t(at), ") -> %llX", static_cast<unsigned long long>(result));
-        else
-            std::snprintf(line + at, sizeof line - size_t(at), ") (before it ran)");
+    std::string line = "dev: watched word " + std::string(name) + "(";
+    char part[64];
+    for (int i = 0; i < n && i < 6; ++i) {
+        std::snprintf(part, sizeof part, "%s%llX", i ? "," : "", static_cast<unsigned long long>(a[i]));
+        line += part;
+    }
+    if (after)
+        std::snprintf(part, sizeof part, ") -> %llX, word %08X in arg %d", static_cast<unsigned long long>(result),
+                      word, at_arg);
+    else
+        std::snprintf(part, sizeof part, ") (before it ran), word %08X in arg %d", word, at_arg);
+    line += part;
+    const uint64_t arg = a[at_arg];
+    if (after && arg >= 0x10000 && arg <= 0x7FFFFFFFFFFFull && !(arg & 7) &&
+        readable_remembered(reinterpret_cast<void*>(arg), 0x20)) {
+        uint32_t words[8];
+        std::memcpy(words, reinterpret_cast<const void*>(arg), sizeof words);
+        line += ", points to";
+        for (uint32_t w : words) {
+            std::snprintf(part, sizeof part, " %08X", w);
+            line += part;
+        }
     }
     g_log(line);
 }
@@ -346,11 +368,17 @@ void wide_trace_arm_focus(const std::wstring& dir)
         g_log("focus trace: armed for 20 minutes (studio tile focus -> natives of the next 1.5 s)");
 }
 
+void wide_trace_alias_answered(const char* name, const NativeCallContext* c, uintptr_t caller)
+{
+    if (c && c->args && c->arg_count > 0 && caller >= g_game_lo && caller < g_game_hi)
+        note_watched_word_call(name, c->args, c->arg_count, true, c->result ? c->result[0] : 0);
+}
+
 bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kOff; }
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
-    if (c && c->args && caller >= g_game_lo && caller < g_game_hi)
+    if (c && c->args && caller >= g_game_lo && caller < g_game_hi && !item_lookup_watch_running())
         note_watched_word_call(name, c->args, c->arg_count, false, 0);
     if (recorder_on() && alias_index < kAliases && caller >= g_game_lo && caller < g_game_hi) {
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;

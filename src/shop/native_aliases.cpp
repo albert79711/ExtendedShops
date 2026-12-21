@@ -1569,6 +1569,8 @@ bool is_own_code(const void* address)
     }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
+    if (item_lookup_watch_running())
+        wide_trace_alias_answered(kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     if (I == g_collection_with_filter || I == g_item_from_collection)
         note_item_collection_call(I == g_collection_with_filter, c);
     if (c->args && c->arg_count >= 1 && item_lookup_watch_running() && is_watched_lookup_key(low(c->args[0])))

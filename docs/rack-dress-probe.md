@@ -38,7 +38,7 @@ While that watch runs, `logs\shop.log` also gets the wardrobe's inventory item c
 words>` (only watched keys, NPC garments and every 100th index; at most 600 lines a session).
 The watch takes up to eight words (item keys or the low word of an inventory instance) and also writes every call
 of a traced native (wide trace / recorder hooks) whose arguments, or the first 0x20 bytes an argument points to,
-hold one of them: `dev: watched word in NATIVE(args) -> answer` (at most 400 lines a session).
+hold one of them: `dev: watched word NATIVE(args) -> answer, word W in arg N, points to ...` (item natives after they ran, with the 0x20 bytes the argument points to; collection reads left out; at most 1500 lines a session).
 An alias-hooked native whose first argument is a watched key also writes its answer and the record it filled out:
 `dev: watched item X: NATIVE -> answer, record <32 words>` (at most 200 lines a session).
 `fillout_as_template.request` (any content) gives, for the rest of the session, an NPC garment's
