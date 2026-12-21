@@ -27,6 +27,8 @@ std::atomic<uint64_t> g_tick_began_ms{0}; // 0 = no tick running
 std::atomic<const char*> g_tick_step{""};
 std::atomic<bool> g_watch_on{false};
 std::atomic<bool> g_watch_reported{false};
+std::atomic<void (*)()> g_hang_reporter{nullptr};
+constexpr int kHangReports = 8;
 HANDLE g_watch_thread = nullptr;
 
 DWORD WINAPI watch_loop(void*)
@@ -34,6 +36,13 @@ DWORD WINAPI watch_loop(void*)
     while (g_watch_on.load(std::memory_order_relaxed)) {
         Sleep(500);
         const uint64_t began = g_tick_began_ms.load(std::memory_order_relaxed);
+        static uint64_t reported_for = 0;
+        static int reports = 0;
+        if (began && began == reported_for && reports < kHangReports) {
+            ++reports;
+            if (void (*const report)() = g_hang_reporter.load(std::memory_order_relaxed))
+                report();
+        }
         if (!began || g_watch_reported.load(std::memory_order_relaxed))
             continue;
         const uint64_t ms = GetTickCount64() - began;
@@ -45,6 +54,8 @@ DWORD WINAPI watch_loop(void*)
                       "HANG WATCH: the mod's tick has been running for %.1f s (step: %s); the game waits for it",
                       ms / 1000.0, g_tick_step.load(std::memory_order_relaxed));
         log_warn(LogArea::Core, "CORE-W04", line, {{"last_call", last_game_call_text()}});
+        reported_for = began;
+        reports = 0;
     }
     return 0;
 }
@@ -52,6 +63,8 @@ DWORD WINAPI watch_loop(void*)
 } // namespace
 
 void set_safe_lock_log(void (*log)(const char* text)) { g_log.store(log, std::memory_order_relaxed); }
+
+void set_hang_reporter(void (*report)()) { g_hang_reporter.store(report, std::memory_order_relaxed); }
 
 void note_safe_lock_reentry(const char* what, const char* file, int line_no)
 {

@@ -1179,27 +1179,38 @@ void tell_own_lock_busy(uint32_t kit, int rig)
     log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
 }
 
-// Playing as Vicki the tick stood in a game call (copy of the player's look) that asked this lookup on the same thread
-// again and again until the game's watchdog ended it (4 of 4 times, dump of dev.4199). Which kit it asks for, and what
-// it gets, is said once per kit asked kRepeatedAsks times within a second.
-constexpr uint32_t kRepeatedAsks = 2000;
+// Playing as Vicki the tick stood in a game call (a copy of the player's look) whose kit lookups on the same thread
+// went on until the game's watchdog ended it (4 of 4 times, dumps of dev.4199 and 4200), slower than 2000 asks of one
+// kit a second. The last lookups, with their thread and answer, are written while the tick hangs (hang watch).
+constexpr size_t kRecentLookups = 24;
+std::atomic<uint64_t> g_recent_lookups[kRecentLookups]; // thread id << 40 | answered << 32 | kit
+std::atomic<uint32_t> g_lookups{0};
 
-void tell_repeated_kit_ask(uint32_t store, uint32_t hash, const uint8_t* answer, uint32_t asks)
+void note_lookup(uint32_t hash, bool answered)
 {
-    static std::atomic<int> told{0};
-    if (told.fetch_add(1, std::memory_order_relaxed) >= 10)
-        return;
-    int own_rig = 0;
-    for (int rig = 1; rig < kRigs && !own_rig; ++rig)
-        if (game_record(store & 0xFF, hash ^ kOwnKitBits[rig]))
-            own_rig = rig;
-    char line[240];
-    std::snprintf(
-        line, sizeof line,
-        "copies: kit %08X (store %02X) asked %u times within a second on one thread, answered %s; own kit of %s", hash,
-        store & 0xFF, asks, answer ? "with a record" : "with nothing",
-        own_rig ? body_word(own_rig) : "no body (a kit of the game)");
-    log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
+    const uint32_t n = g_lookups.fetch_add(1, std::memory_order_relaxed);
+    g_recent_lookups[n % kRecentLookups].store(
+        uint64_t(GetCurrentThreadId() & 0xFFFFFF) << 40 | uint64_t(answered) << 32 | hash, std::memory_order_relaxed);
+}
+
+void tell_lookups_while_hung()
+{
+    static uint32_t before = 0;
+    const uint32_t n = g_lookups.load(std::memory_order_relaxed);
+    std::string text;
+    char word[32];
+    for (size_t i = 0; i < kRecentLookups && i < n; ++i) {
+        const uint64_t e = g_recent_lookups[(n - 1 - i) % kRecentLookups].load(std::memory_order_relaxed);
+        std::snprintf(word, sizeof word, " %u:%08X%s", static_cast<unsigned>(e >> 40), static_cast<uint32_t>(e),
+                      (e >> 32) & 1 ? "" : "-");
+        text += word;
+    }
+    char head[160];
+    std::snprintf(head, sizeof head,
+                  "copies: while the tick hangs: %u kit lookups since the last line, newest first (thread:kit, - = "
+                  "no answer):",
+                  n - std::exchange(before, n));
+    log_write(LogLevel::Info, LogArea::Fit, nullptr, head + text);
 }
 
 uint8_t* answer_kit_lookup(uint32_t store, uint32_t hash);
@@ -1208,27 +1219,7 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
 {
     GameCallMark mark("fit", "copies: kit lookup");
     uint8_t* const answer = answer_kit_lookup(store, hash);
-    // counted per thread and second: the game can ask for a few kits by turns
-    thread_local std::unordered_map<uint32_t, uint32_t> asks;
-    thread_local uint64_t since = 0;
-    thread_local uint32_t all = 0;
-    if (const uint64_t now = GetTickCount64(); now - since >= 1000) {
-        since = now;
-        asks.clear();
-        all = 0;
-    }
-    if (++asks[hash] == kRepeatedAsks)
-        tell_repeated_kit_ask(store, hash, answer, kRepeatedAsks);
-    if (++all == 20 * kRepeatedAsks) {
-        static std::atomic<int> told{0};
-        if (told.fetch_add(1, std::memory_order_relaxed) < 5) {
-            char line[160];
-            std::snprintf(line, sizeof line,
-                          "copies: %u kit lookups within a second on one thread, %zu different kits, the last %08X",
-                          all, asks.size(), hash);
-            log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
-        }
-    }
+    note_lookup(hash, answer != nullptr);
     return answer;
 }
 
@@ -1649,6 +1640,7 @@ HookTally copies_hook(uintptr_t image_base, std::string& details)
                          &g_orig_model_data, "copies: model data", details));
     placed.add(hook_code(image_base, kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode, &detour_strand_lods,
                          &g_orig_strand_lods, "copies: strand LODs", details));
+    set_hang_reporter(&tell_lookups_while_hung);
     placed.add(hook_code(image_base, kKitLookupRva, kKitLookupCode, sizeof kKitLookupCode, &detour_kit_lookup,
                          &g_orig_kit_lookup, "copies: kit lookup", details));
     placed.add(hook_code(image_base, kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
