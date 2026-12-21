@@ -53,7 +53,9 @@ def kind_word(group, page):
     if group == "Brows":
         return {8: "Brow Color", 9: "Lashes"}.get(page, "Brows")
     if group == "Makeup":
-        return {11: "Face Makeup", 12: "Eye Makeup", 13: "Lipstick", 14: "Blush"}.get(page, "Makeup")
+        # The appearance table's make-up pages, as the barber's tabs name them (shop/shop_tabs.hpp).
+        return {11: "Lipstick", 12: "Eyeshadow", 13: "Eyeliner", 14: "Blush", 15: "Brow Makeup",
+                16: "Lash Makeup"}.get(page, "Makeup")
     if group == "Nails":
         return "Nail Art" if page == 19 else "Nails"
     if group == "Tattoos":

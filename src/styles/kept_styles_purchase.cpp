@@ -1912,8 +1912,10 @@ int npc_style_applied(uint32_t kit)
 }
 
 // A beard colour of the game's that look does not wear, 0 when none is found: its outfit's kits stand in for an
-// NPC style's when a shop asks which kits a style puts on (the answer must name kits the ped does not wear).
-uint32_t unworn_game_beard_colour()
+// NPC style's when a shop asks which kits a style puts on (the answer must name kits the ped does not wear). A colour
+// whose outfit holds `asked` itself is passed over: the shop finds the style among the kits it was answered with and
+// asks for it again, in a loop (SHOP-W01 D78B3D56 at the barber, self-test 2026-12-21).
+uint32_t unworn_game_beard_colour(uint32_t asked)
 {
     constexpr uint32_t kColours[] = {0x0F893530u, 0x30808F68u, 0x0A583C2Eu, 0xFF32A24Au, 0x4C110104u};
     std::lock_guard<SafeMutex> g(g_shop_look_mutex);
@@ -1922,7 +1924,7 @@ uint32_t unworn_game_beard_colour()
         return 0;
     for (uint32_t item : kColours) {
         const std::vector<uint32_t> kits = kits_of_item(item);
-        if (kits.empty())
+        if (kits.empty() || std::find(kits.begin(), kits.end(), asked) != kits.end())
             continue;
         bool worn = false;
         for (uint32_t kit : kits)

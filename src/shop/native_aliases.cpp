@@ -1377,7 +1377,7 @@ bool is_own_code(const void* address)
             }
             if (key && !looping && is_virtual_item(key) && (!is_reset_item(key) || key == kBeardOffTile)) {
                 const int worn = npc_style_applied(key);
-                const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
+                const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour(key) : 0;
                 if (stand_in)
                     call_as(I, c, stand_in);
                 else if (worn == 0 && !asked)
