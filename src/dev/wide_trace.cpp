@@ -10,6 +10,7 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/shop_trigger_probe.hpp"
 #include "dev/recorder.hpp"
+#include "shop/native_hooks.hpp"
 
 #include <windows.h>
 
@@ -204,11 +205,55 @@ bool watched(size_t i)
     return g_probe_site[i] || g_box_on.load(std::memory_order_relaxed) ||
            g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
-           recorder_on() || anim_probe_on();
+           recorder_on() || anim_probe_on() || item_lookup_watch_running();
+}
+
+// While lookup_callers.request watches (round 4171: the wardrobe drops a bought NPC garment it read from the
+// inventory without a call the recorder kept): every call of a traced native whose arguments, or the first 0x20
+// bytes an argument points to, hold one of the watched words. At most 400 lines a session.
+bool holds_watched_word(uint64_t arg)
+{
+    if (is_watched_lookup_key(static_cast<uint32_t>(arg)) || is_watched_lookup_key(static_cast<uint32_t>(arg >> 32)))
+        return true;
+    if (arg < 0x10000 || arg > 0x7FFFFFFFFFFFull || (arg & 7) ||
+        !readable_remembered(reinterpret_cast<void*>(arg), 0x20))
+        return false;
+    uint32_t words[8];
+    std::memcpy(words, reinterpret_cast<const void*>(arg), sizeof words);
+    for (uint32_t w : words)
+        if (is_watched_lookup_key(w))
+            return true;
+    return false;
+}
+
+void note_watched_word_call(const char* name, const uint64_t* a, int n, bool after, uint64_t result)
+{
+    static std::atomic<int> lines{0};
+    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 400)
+        return;
+    bool hit = false;
+    for (int i = 0; i < n && i < 6 && !hit; ++i)
+        hit = holds_watched_word(a[i]);
+    if (!hit)
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    char line[320];
+    int at = std::snprintf(line, sizeof line, "dev: watched word in %s(", name);
+    for (int i = 0; i < n && i < 6 && at > 0 && at < int(sizeof line); ++i)
+        at += std::snprintf(line + at, sizeof line - size_t(at), "%s%llX", i ? "," : "",
+                            static_cast<unsigned long long>(a[i]));
+    if (at > 0 && at < int(sizeof line)) {
+        if (after)
+            std::snprintf(line + at, sizeof line - size_t(at), ") -> %llX", static_cast<unsigned long long>(result));
+        else
+            std::snprintf(line + at, sizeof line - size_t(at), ") (before it ran)");
+    }
+    g_log(line);
 }
 
 void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
 {
+    note_watched_word_call(kWideSites[i].name, a, n, true, result);
     recorder_call(i, kWideSites[i].name, a, n, true, result);
     if (g_probe_site[i])
         shop_trigger_probe_note(kWideSites[i].name, a, n, result, g_game_lo, g_game_hi);
@@ -305,6 +350,8 @@ bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kO
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
+    if (c && c->args && caller >= g_game_lo && caller < g_game_hi)
+        note_watched_word_call(name, c->args, c->arg_count, false, 0);
     if (recorder_on() && alias_index < kAliases && caller >= g_game_lo && caller < g_game_hi) {
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
         recorder_call(kSites + alias_index, name, c && c->args ? c->args : nullptr, n, false, 0);

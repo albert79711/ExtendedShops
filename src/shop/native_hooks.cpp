@@ -507,7 +507,7 @@ bool is_hidden_kit_of_worn_game_item(uint32_t key)
 // lookup_callers.request beside the ini with item keys (hex) logs, for 3 minutes, each code place that looks one of
 // them up in the item tables, once per place and key. With a game garment the wardrobe lists, it names the code
 // that builds the wardrobe's list.
-std::atomic<uint32_t> g_watched_lookups[4]{};
+std::atomic<uint32_t> g_watched_lookups[8]{};
 std::atomic<uint64_t> g_watch_lookups_until{0};
 
 void note_watched_lookup(const char* table, uint32_t key, uintptr_t caller)
@@ -670,8 +670,8 @@ void watch_item_lookup_callers(const std::vector<uint32_t>& keys)
         g_watched_lookups[i].store(i < keys.size() ? keys[i] : 0, std::memory_order_relaxed);
     g_watch_lookups_until.store(GetTickCount64() + 180000, std::memory_order_relaxed);
     if (g_log)
-        g_log("dev: lookup callers: watching " + std::to_string(std::min<size_t>(keys.size(), 4)) +
-              " item keys for 3 minutes");
+        g_log("dev: lookup callers: watching " +
+              std::to_string(std::min<size_t>(keys.size(), std::size(g_watched_lookups))) + " item keys for 3 minutes");
 }
 
 // Nico 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:
