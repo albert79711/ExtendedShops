@@ -575,10 +575,9 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 
 } // namespace
 
-// Nico 2026-12-21: Lucia's NPC G-String 41102F7B came into Jason's look at a save load and drew as a white bra-shaped
-// piece through his shirt (it is no item of his inventory, so no removal reaches it). A lead's look draws the lead's
-// own body even while it plays as someone (a big body is of the lead's sex too), so a garment of the other body never
-// belongs there.
+// 2026-12-21: Lucia's NPC G-String 41102F7B came into Jason's look at a save load (it is no item of his inventory, so no
+// removal reaches it). A lead's look draws the lead's own body even while it plays as someone (a big body is of the
+// lead's sex too), so a garment of the other body never belongs there.
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn)
 {
     std::vector<uint32_t> out;
@@ -608,10 +607,17 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
     for (uint32_t kit : look)
         if (is_main_top(kit) && std::find(tops.begin(), tops.end(), kit) == tops.end())
             tops.push_back(kit);
+    // Nico 2026-12-21: a crop T-shirt (the game's C0AF643D) in Jason's look under his casual shirt drew as a white
+    // bra-shaped band through it, also while playing as someone: a crop top has no way of being worn under another top,
+    // so beside one it stays out.
+    const bool other_top = std::any_of(tops.begin(), tops.end(), [](uint32_t k) { return !is_crop_top(k); });
+    for (uint32_t kit : tops)
+        if (other_top && is_crop_top(kit))
+            out.push_back(kit);
+    std::erase_if(tops, [&](uint32_t k) { return std::find(out.begin(), out.end(), k) != out.end(); });
     const auto npc = std::find_if(tops.begin(), tops.end(), is_npc_top_without_under_top);
-    if (npc == tops.end())
-        return out;
-    if (tops.size() > 1) {
+    const bool npc_top = npc != tops.end();
+    if (npc_top && tops.size() > 1) {
         // a garment being bought or worn again right now is the newest, before its mark makes it the one worn last
         uint32_t newest = 0;
         {
@@ -631,7 +637,7 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
             out.pop_back(); // no game top among them and none put on last: one of them stays
     }
     for (uint32_t kit : look)
-        if (is_tank_top(kit) && std::find(out.begin(), out.end(), kit) == out.end())
+        if (npc_top && is_tank_top(kit) && std::find(out.begin(), out.end(), kit) == out.end())
             out.push_back(kit);
     const bool players = ped == current_player_ped();
     const uint32_t inv = players ? inventory_of_model(model) : 0;
@@ -640,8 +646,10 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
             int64_t answer = -1;
             take_off_inventory_item(inv, kit, &answer);
         }
-        log("NPC top: %08X stays out of the look (%s)", kit,
-            is_tank_top(kit) ? "a tank top, NPC tops are not made for one" : "another top was put on over it");
+        log("top: %08X stays out of the look (%s)", kit,
+            is_tank_top(kit)   ? "a tank top, NPC tops are not made for one"
+            : is_crop_top(kit) ? "a crop top under another top"
+                               : "another top was put on over it");
     }
     return out;
 }

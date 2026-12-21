@@ -88,6 +88,8 @@ bool is_tank_top(uint32_t kit);
 bool is_npc_top_without_under_top(uint32_t kit);
 // A shirt, t-shirt, sweatshirt or hoodie (the game's or an NPC's): the top a lead wears one of
 bool is_main_top(uint32_t kit);
+// A crop T-shirt (the game's or an NPC's): made to be worn alone, it shows through any top over it
+bool is_crop_top(uint32_t kit);
 
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();

@@ -405,6 +405,12 @@ bool is_main_top(uint32_t kit)
     return kind_starts_with(g ? g->kind : kind_of_game_item(kit), {"shirt", "tshirt", "sweatshirt", "hoodie"});
 }
 
+bool is_crop_top(uint32_t kit)
+{
+    const NpcGarment* g = find_garment(kit);
+    return kind_starts_with(g ? g->kind : kind_of_game_item(kit), {"tshirtcrop"});
+}
+
 bool is_npc_top_without_under_top(uint32_t kit)
 {
     const NpcGarment* g = find_garment(kit);
