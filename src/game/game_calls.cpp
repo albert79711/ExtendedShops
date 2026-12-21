@@ -1262,6 +1262,11 @@ bool insert_kit(uint32_t coll, uint32_t kit)
     return kit && call_bool(kInsertItem, {coll, (uint64_t(kKitRefTag) << 32) | kit});
 }
 
+bool insert_kit_with_tag(uint32_t coll, uint32_t kit, uint32_t tag)
+{
+    return kit && call_bool(kInsertItem, {coll, (uint64_t(tag ? tag : kKitRefTag) << 32) | kit});
+}
+
 bool remove_collection_item(uint32_t coll, uint32_t item)
 {
     uint32_t kits[1 + kMostOwnKits];

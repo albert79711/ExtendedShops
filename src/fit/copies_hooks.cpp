@@ -1214,6 +1214,25 @@ void detour_look_build(void* look)
     note_recent_look(static_cast<uint8_t*>(look)); // after the build: it names its body then
 }
 
+// The variant tag each own kit of a big body was last drawn with (a garment's wear style: knotted, open, sleeves
+// up ...). The look the game stores for the save gets the game's kit with the same tag: put in with the base tag, a
+// knotted shirt came back closed after every load and in the wardrobe's first look, hiding the belly (round 4167).
+SafeMutex g_own_tags_mutex;
+std::unordered_map<uint32_t, uint32_t> g_own_kit_tags; // own kit -> tag
+
+void note_own_kit_tag(uint32_t own, uint32_t tag)
+{
+    std::lock_guard<SafeMutex> g(g_own_tags_mutex);
+    g_own_kit_tags[own] = tag;
+}
+
+uint32_t own_kit_tag(uint32_t own)
+{
+    std::lock_guard<SafeMutex> g(g_own_tags_mutex);
+    const auto it = g_own_kit_tags.find(own);
+    return it != g_own_kit_tags.end() ? it->second : kKitRefTag;
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
@@ -1264,6 +1283,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
         return g_orig_fill_kit_object(store, kit, part, kit_object);
     }
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
+    if (t_look_rig > 2)
+        note_own_kit_tag(own, part);
     if (own != asked)
         swap_look_list_entry(t_look, asked, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
@@ -1345,9 +1366,10 @@ std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll)
     for (uint32_t kit : kits)
         if (const uint32_t game = game_kit_for_save(kit); game && remove_collection_item(coll, kit)) {
             note_stored_kit_entry(player, kit);
-            if (insert_kit(coll, game))
+            const uint32_t tag = own_kit_tag(kit);
+            if (insert_kit_with_tag(coll, game, tag))
                 swapped.emplace_back(kit, game);
-            else if (!insert_kit(coll, kit))
+            else if (!insert_kit_with_tag(coll, kit, tag))
                 ++refused;
         }
     // once per collection and count: the scripts store the look a few times after each change
@@ -1368,7 +1390,7 @@ void put_own_kits_back(uint32_t coll, const std::vector<std::pair<uint32_t, uint
 {
     for (const auto& [own, game] : swapped) {
         remove_collection_item(coll, game);
-        insert_kit(coll, own);
+        insert_kit_with_tag(coll, own, own_kit_tag(own));
     }
 }
 

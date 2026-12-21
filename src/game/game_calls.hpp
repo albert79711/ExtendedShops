@@ -65,7 +65,9 @@ uint32_t request_outfit_collection(); // MISC::_REQUEST_OUTFIT_COLLECTION
 // MISC::_COPY_PED_OUTFIT_TO_COLLECTION: clothes and appearance (hair, tattoos ...). _COPY_APPEARANCE_OF_PED_...
 // copies the appearance only, and a look made from that leaves the ped naked.
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
-bool insert_kit(uint32_t coll, uint32_t kit);              // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+bool insert_kit(uint32_t coll, uint32_t kit); // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+// The same with the kit's variant tag in place of kKitRefTag (a garment's wear style: knotted, open ...).
+bool insert_kit_with_tag(uint32_t coll, uint32_t kit, uint32_t tag);
 bool remove_collection_item(uint32_t coll, uint32_t item); // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
 // The outfit collection the game stores the player character's look in (PERSCHAR), 0 when it cannot be told.
 // `character` and `outfit` get the character's and the active outfit's hash.
