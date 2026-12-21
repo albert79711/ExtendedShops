@@ -386,6 +386,21 @@ void note_item_collection_call(bool create, const NativeCallContext* c)
     g_dev_log(head + hex_words(record, 0x40));
 }
 
+// Research (round 4172: the wardrobe asks _ITEMDATABASE_IS_KEY_VALID and ITEMDATABASE_FILLOUT_ITEM_INFO of a bought
+// NPC garment as of a game garment, then drops it): the answer and the filled-out record of an item-key native
+// whose first argument is a watched key. At most 200 lines a session.
+void note_watched_item_answer(const char* name, const NativeCallContext* c)
+{
+    static std::atomic<int> lines{0};
+    if (!g_dev_log || lines.fetch_add(1, std::memory_order_relaxed) >= 200)
+        return;
+    char head[200];
+    std::snprintf(head, sizeof head, "dev: watched item %08X: %s -> %llX, record", low(c->args[0]), name,
+                  static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    const bool has_record = c->arg_count >= 2 && c->args[1] >= 0x10000;
+    g_dev_log(head + (has_record ? hex_words(reinterpret_cast<const void*>(c->args[1]), 0x80) : std::string(" -")));
+}
+
 bool hold_garment_preview_without_kit(NativeCallContext* c)
 {
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
@@ -1501,6 +1516,8 @@ bool is_own_code(const void* address)
     call_with_alias(I, c);
     if (I == g_collection_with_filter || I == g_item_from_collection)
         note_item_collection_call(I == g_collection_with_filter, c);
+    if (c->args && c->arg_count >= 1 && item_lookup_watch_running() && is_watched_lookup_key(low(c->args[0])))
+        note_watched_item_answer(kAliasSites[I].name, c);
     if (watched)
         log_watched_call(I, c, watched);
     // _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out record) -> found. The game's dressing
