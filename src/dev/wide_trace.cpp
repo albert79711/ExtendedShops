@@ -382,10 +382,53 @@ void wide_trace_arm_focus(const std::wstring& dir)
         g_log("focus trace: armed for 20 minutes (studio tile focus -> natives of the next 1.5 s)");
 }
 
+namespace {
+
+// Research (round 4188): the wardrobe walks a fixed list of item keys per shelf and asks the inventory for each;
+// a bought NPC garment is in no list. The lists may come from the item database's bundles (each garment answers
+// _ITEMDATABASE_IS_BUNDLE_VALID): every bundle call of the game's scripts while lookup_callers watches, with its
+// arguments, answer and the 0x40 bytes behind each pointer argument. Each line once, at most 3000.
+void note_bundle_call(const char* name, const NativeCallContext* c)
+{
+    static std::atomic<int> lines{0};
+    if (!g_log || !std::strstr(name, "BUNDLE") || lines.load(std::memory_order_relaxed) >= 3000)
+        return;
+    char part[64];
+    std::snprintf(part, sizeof part, ") -> %llX", static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    std::string line = "dev: bundle call " + std::string(name) + "(";
+    for (int i = 0; i < c->arg_count && i < 6; ++i) {
+        char arg[24];
+        std::snprintf(arg, sizeof arg, "%s%llX", i ? "," : "", static_cast<unsigned long long>(c->args[i]));
+        line += arg;
+    }
+    line += part;
+    for (int i = 0; i < c->arg_count && i < 6; ++i) {
+        const uint64_t q = c->args[i];
+        if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 7) || !readable_remembered(reinterpret_cast<void*>(q), 0x40))
+            continue;
+        uint32_t words[16];
+        std::memcpy(words, reinterpret_cast<const void*>(q), sizeof words);
+        std::snprintf(part, sizeof part, "; arg %d ->", i);
+        line += part;
+        for (const uint32_t w : words) {
+            std::snprintf(part, sizeof part, " %08X", w);
+            line += part;
+        }
+    }
+    if (!is_new_watched_line(line))
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    g_log(line);
+}
+
+} // namespace
+
 void wide_trace_alias_answered(const char* name, const NativeCallContext* c, uintptr_t caller)
 {
-    if (c && c->args && c->arg_count > 0 && caller >= g_game_lo && caller < g_game_hi)
+    if (c && c->args && c->arg_count > 0 && caller >= g_game_lo && caller < g_game_hi) {
         note_watched_word_call(name, c->args, c->arg_count, true, c->result ? c->result[0] : 0);
+        note_bundle_call(name, c);
+    }
 }
 
 bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kOff; }
