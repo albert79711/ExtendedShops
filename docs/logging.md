@@ -71,6 +71,13 @@ sizes, open the folder, remove old logs, clear all logs).
 
 Moved to [notes/look-loss-log.md](notes/look-loss-log.md).
 
+## The test state line (developer=1 only)
+
+`logs\dev.log` gets `dev: test state: loading=0 model=3F959856 shop=1 tile=451662A6 kind=npc count=0 worn=0` whenever
+one of these changes: loading screen, played model, a shop's menu open, the tile with the focus, what it is (`npc`,
+`garment`, `remove`, `game`, `none`) and whether the played inventory holds and wears it. Test scripts wait for that line
+instead of a fixed time (`src/dev/test_state.cpp`).
+
 ## The developer recorder (developer=1 only)
 
 Moved to [notes/recorder.md](notes/recorder.md).
