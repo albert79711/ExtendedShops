@@ -738,6 +738,12 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
     return changed;
 }
 
+bool is_played_character_kit(uint32_t model, uint32_t kit)
+{
+    const Played* p = played(model);
+    return p && (has(p->face, kit) || has(p->body, kit));
+}
+
 size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
                             std::vector<uint32_t>& put_extra)
 {

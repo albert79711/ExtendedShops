@@ -343,6 +343,8 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
                             std::vector<uint32_t>& put_extra);
 // Face and body kits of a character the lead of `model` does not play as now (or of other people's heads) go, the
 // lead's own kit of that place comes back; also for the other lead's ped. Returns how many kits change.
+// A face or body kit of the character the lead of `model` plays as now.
+bool is_played_character_kit(uint32_t model, uint32_t kit);
 size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
                                       std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra);
 // Lashes (1) and brows (2) the played character's kits bring: the lead's own base kits stay out of the look.

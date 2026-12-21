@@ -766,6 +766,41 @@ void free_newest_makeup_mark(std::vector<uint32_t>& kits, uint32_t model, bool p
         "it back",
         newest, t == TakeOff::Asked ? "asked" : "not asked");
 }
+
+// An NPC style (not a hairstyle) on a lead that neither its kept list nor its inventory holds: the game keeps the
+// mod's styles on only through the inventory, so it came in with a look of someone else. LarpCity 2026-12-21: Lucia's
+// grillz 11E6C54D, fitted to her face, were in Jason's saved look too and hung under his chin. It comes off. Not in a
+// shop (previews), not during a random look, not in a slot another mod filled, never the leads' own brows and lashes
+// or a kit of the character played now.
+size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off)
+{
+    const uint32_t inv = inventory_of_model(model);
+    if (!inv || !inventory_calls_ready() || g_random_on.load() || shop_menu_open())
+        return 0;
+    std::vector<uint32_t> kept, other_mod;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept = it->second;
+        if (const auto it = g_other_mod_slots.find(model); it != g_other_mod_slots.end())
+            other_mod = it->second;
+    }
+    const auto has = [](const std::vector<uint32_t>& list, uint32_t k) {
+        return std::find(list.begin(), list.end(), k) != list.end();
+    };
+    size_t changed = 0;
+    for (uint32_t k : on_ped) {
+        AppearanceItem a{};
+        if (!is_virtual_item(k) || is_base_face_kit(k) || !describe(k, a) || a.group == StyleGroup::Hair ||
+            has(kept, k) || has(other_mod, k) || has(take_off, k) || is_played_character_kit(model, k) ||
+            inventory_item_count(inv, k))
+            continue;
+        take_off.push_back(k);
+        ++changed;
+        log("dressing: NPC style %08X is on model %08X without being kept or in its inventory: it comes off", k, model);
+    }
+    return changed;
+}
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -851,6 +886,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         return;
     }
     // playing as another character: its face (and body) go into every look of the player the mod loads
+    if (ped_read && is_lead_model(model))
+        take_off_unowned_npc_styles(model, on_ped, take_off);
     // the other lead's ped: a character's kits its stored outfit still holds go as well
     const size_t played = !ped_read || shop_menu_open() ? 0
                           : players                     ? add_played_character(model, on_ped, take_off, put_extra)
