@@ -341,6 +341,10 @@ size_t look_as_take_over(const std::vector<uint64_t>& in);
 // categories into `take_off` (the other way round on the way back). Returns how many kits change.
 size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
                             std::vector<uint32_t>& put_extra);
+// Face and body kits of a character the lead of `model` does not play as now (or of other people's heads) go, the
+// lead's own kit of that place comes back; also for the other lead's ped. Returns how many kits change.
+size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
+                                      std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra);
 // Lashes (1) and brows (2) the played character's kits bring: the lead's own base kits stay out of the look.
 uint8_t played_character_face_parts(uint32_t model);
 // The face the lead of `model` shows for the face sets (fit/face_sets.hpp): not playing, or the character's head kit

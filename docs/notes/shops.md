@@ -230,3 +230,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - A sorted table item key -> group (2480 pairs) in the same file is not what the wardrobe reads.
 - `wardrobe_shelves.cpp` gives every shelf that lists an NPC garment's template a list of its own with the garment
   appended (the template's entry, key changed).
+
+## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
+
+A remove tile the game does not book (Remove Mod Piercings, Tattoos, Grillz, Nails) stands on a game item and shows
+its price, although the mod refuses the purchase and removes for nothing. Answering its cost natives
+(`_GET_ACQUIRE_COSTS_COUNT`, `_GET_ACQUIRE_COST_BY_INDEX`) with the free salon item 8FFBF352 made the tile read
+"FREE" but "Currently sold out" with BUY greyed, with the price modifiers of 8FFBF352 (no entry: result 0) and also
+with those of the stand-in (result 1). `_GET_ITEM_SHOP_COST` (6 arguments) stayed the game's in both rounds and is
+the next suspect. Back to the stand-in's costs (buyable, its price shown) until a free answer the menu takes is found.

@@ -15,6 +15,7 @@
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
+#include "game/played_body.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
 #include "shop/native_hooks.hpp"
@@ -1358,6 +1359,7 @@ uint32_t game_kit_for_save(uint32_t kit)
 }
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0};
+std::atomic<uint32_t> g_player_model{0};
 
 // Research (round 4165: the wardrobe's first look of a big body hid the belly under a knotted shirt): the ped's list
 // entry of each own kit stored as the game's kit, to find the wear style the re-insert below loses. Once per bytes.
@@ -1389,11 +1391,27 @@ void note_stored_kit_entry(EntityHandle player, uint32_t kit)
 }
 
 // Own kits of the player's look found in the collection, swapped for the game's kits: the pairs (own, game).
-std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll)
+// `character`: whose stored outfit the collection goes into. Only the played lead's: the player's ped is the other
+// lead's at a switch of characters, and its kits went into this lead's stored outfit as the game's kits (LarpCity
+// self-test 2026-12-21: Jason came out of a switch with the face Lucia played as, her brows and her top).
+std::vector<std::pair<uint32_t, uint32_t>> put_game_kits_into(uint32_t coll, uint32_t character)
 {
     std::vector<std::pair<uint32_t, uint32_t>> swapped;
     if (!coll || (!g_has_aliases.load(std::memory_order_relaxed) && !g_lead_body.load(std::memory_order_relaxed)))
         return swapped;
+    if (const Lead lead = lead_of_character(character);
+        lead != Lead::None && lead != lead_of_model(g_player_model.load(std::memory_order_relaxed))) {
+        static uint32_t last = 0;
+        if (std::exchange(last, coll) != coll) {
+            char line[200];
+            std::snprintf(line, sizeof line,
+                          "copies: stored outfit of character %08X from collection %08X: the player's ped is the "
+                          "other lead's, its kits stay out",
+                          character, coll);
+            copies_log(line);
+        }
+        return swapped;
+    }
     std::vector<uint32_t> kits, parts;
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     if (!player.valid() || !ped_drawn_kits(player, kits, parts))
@@ -1434,6 +1452,7 @@ void detour_copy_to_stored(NativeCallContext* c)
 {
     const GameCallMark mark("fit", "copies: look stored for the save");
     const uint32_t coll = c->arg_count >= 3 ? static_cast<uint32_t>(c->args[1]) : 0;
+    const uint32_t character = c->arg_count >= 3 ? static_cast<uint32_t>(c->args[0]) : 0;
     if (coll && item_lookup_watch_running() && is_watched_lookup_key(coll)) {
         // look_trail.request (developer): a look that took a watched kit goes into a character's stored outfit
         char line[160];
@@ -1443,7 +1462,7 @@ void detour_copy_to_stored(NativeCallContext* c)
                       static_cast<unsigned long long>(c->args[2]));
         copies_log(line);
     }
-    const auto swapped = put_game_kits_into(coll);
+    const auto swapped = put_game_kits_into(coll, character);
     g_orig_copy_to_stored(c);
     put_own_kits_back(coll, swapped);
 }
@@ -1646,8 +1665,9 @@ void copies_set_lead_body(int lead_rig, uint32_t marker_kit, int body)
     copies_parts::g_lead_body.store(any);
 }
 
-void copies_set_player_ped(uint64_t lo, uint64_t hi)
+void copies_set_player_ped(uint64_t lo, uint64_t hi, uint32_t model)
 {
+    copies_parts::g_player_model.store(model, std::memory_order_relaxed);
     copies_parts::g_player_lo.store(lo, std::memory_order_relaxed);
     copies_parts::g_player_hi.store(hi, std::memory_order_relaxed);
 }

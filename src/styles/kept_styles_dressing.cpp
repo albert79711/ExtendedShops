@@ -851,8 +851,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         return;
     }
     // playing as another character: its face (and body) go into every look of the player the mod loads
-    const size_t played =
-        ped_read && players && !shop_menu_open() ? add_played_character(model, on_ped, take_off, put_extra) : 0;
+    // the other lead's ped: a character's kits its stored outfit still holds go as well
+    const size_t played = !ped_read || shop_menu_open() ? 0
+                          : players                     ? add_played_character(model, on_ped, take_off, put_extra)
+                          : other_char.on ? take_off_other_characters_kits(model, on_ped, take_off, put_extra)
+                                          : 0;
     if (coll && ped_read && !other_char.on)
         renew_worn_kits_fitted_now(on_ped, kits, put_extra, renew);
     // only what the ped wears now can be renewed; the rest goes on like any kit

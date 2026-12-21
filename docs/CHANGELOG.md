@@ -191,7 +191,6 @@ Restart needed: yes
 ### Bug Fixes
 
 - **Shops**
-  - Fixed prices on remove tiles that cost nothing (Remove Mod Piercings, Tattoos, Grillz, Nails)
   - <details><summary>Fixed bald first preview</summary>
     <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
     </details>
@@ -280,7 +279,8 @@ Restart needed: yes
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
-    big, grillz at the neck). The lead's own part comes back at the next load or switch.</i></sub>
+    big, grillz at the neck). The lead's own part comes back at the next load or switch. This also goes for the other
+    lead: Jason no longer comes out of a switch with the face, brows or top Lucia played as.</i></sub>
     </details>
 
 ## [1.2.1] - 2026-12-16

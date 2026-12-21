@@ -721,12 +721,6 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // hairstyle is free and has none, so the item the price comes from answers.
     if (g_modifier_site[site] && (!is_reset_item(key) || is_booked_reset_tile(key)) && is_virtual_item(key))
         tmpl = price_item(key, tmpl);
-    // A remove tile the game does not book is refused at the purchase and done by the mod for nothing: it showed the
-    // price of the game item it stands on (self-test 2026-12-21: "Remove Mod Piercings" read $1,260 and cost $0).
-    // Only the costs: the price modifiers stay the stand-in's, without an entry there the menu called the tile sold out
-    // (dev.4197 round: "FREE" and "Currently sold out", BUY greyed).
-    if (g_cost_site[site] && g_alias[site] && is_reset_item(key) && !is_booked_reset_tile(key))
-        tmpl = kFreeItem;
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
             static std::atomic<int> lines{0};

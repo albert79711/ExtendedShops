@@ -66,7 +66,7 @@ void copies_set_lead_body(int lead_rig, uint32_t marker_kit, int body);
 void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig);
 // The player's ped: only a copy of its look goes into the save, so only such a copy gets the game's kits in place of
 // the own kits of playing as a character (a shop's preview ped keeps drawing the character)
-void copies_set_player_ped(uint64_t lo, uint64_t hi);
+void copies_set_player_ped(uint64_t lo, uint64_t hi, uint32_t model);
 // Developer research: the layers (hashes of a kit part's hide list) no garment of a body copy look hides any more;
 // one 0 = every layer, empty = the game's lists again. Any thread.
 void copies_show_layers(const std::vector<uint32_t>& layers);
