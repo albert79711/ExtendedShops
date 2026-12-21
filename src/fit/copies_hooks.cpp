@@ -1151,6 +1151,33 @@ void detour_strand_lods(StrandLodList* out, uint64_t hash)
     g_orig_strand_lods(out, hash);
 }
 
+constexpr uint64_t kOwnLockWaitMs = 50;
+
+bool lock_within(std::unique_lock<SafeMutex>& lock, uint64_t ms)
+{
+    const uint64_t until = GetTickCount64() + ms;
+    while (!lock.try_lock()) {
+        if (GetTickCount64() >= until)
+            return false;
+        Sleep(0);
+    }
+    return true;
+}
+
+void tell_own_lock_busy(uint32_t kit, int rig)
+{
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1, std::memory_order_relaxed) >= 10)
+        return;
+    char line[200];
+    std::snprintf(
+        line, sizeof line,
+        "copies: own kit of %08X (%s body) asked while the mod's own kits were busy for %llu ms: not answered "
+        "this time",
+        kit, body_word(rig), static_cast<unsigned long long>(kOwnLockWaitMs));
+    log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
+}
+
 uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
 {
     GameCallMark mark("fit", "copies: kit lookup");
@@ -1170,7 +1197,15 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
             continue;
         bool first_plain = false;
         {
-            std::lock_guard<SafeMutex> g(g_own_mutex);
+            // Not waited for long: the script thread can hold this lock while it asks the game's kit store, and the
+            // game can ask this lookup on its own thread while it holds the store (the tick stood 3.4 s in the stored
+            // look's step, then the game's watchdog ended it, 2 of 2 times playing as Vicki, 2026-12-21). Unanswered
+            // here, the part is drawn the next time the look is built.
+            std::unique_lock<SafeMutex> g(g_own_mutex, std::defer_lock);
+            if (!lock_within(g, kOwnLockWaitMs)) {
+                tell_own_lock_busy(kit, rig);
+                return nullptr;
+            }
             if (list)
                 found = own_record_locked(*list, store, kit, rig, 0, nullptr);
             if (found)

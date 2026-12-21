@@ -93,6 +93,11 @@ uint32_t place_of(uint32_t kit)
     return category == kLeadHeadCategory ? kHeadCategory : category;
 }
 
+// A head of other people's category on a lead: never the lead's own (its head is of the leads' category), and never
+// drawn from the look while it plays as someone (the look holds the lead's kits, drawn as the character's). A leftover
+// of an older build or a way back cut short: two heads were drawn at once (self-test 2026-12-21, Lucia and Jason).
+bool is_foreign_head(uint32_t kit) { return kit_category(kit) == kHeadCategory; }
+
 std::wstring file_path() { return mod_file(ModPlace::Data, L"play_as.txt"); }
 
 void write_kits(std::FILE* f, const char* word, uint32_t model, const std::vector<uint32_t>& kits)
@@ -606,6 +611,18 @@ void follow_save(bool loading)
     }
 }
 
+size_t take_off_foreign_heads(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off)
+{
+    size_t changed = 0;
+    for (uint32_t k : on_ped)
+        if (is_foreign_head(k) && !has(take_off, k)) {
+            take_off.push_back(k);
+            ++changed;
+            log("play as: the lead of model %08X wore the head %08X of other people: it comes off", model, k);
+        }
+    return changed;
+}
+
 // The lead plays as nobody, yet its look holds a kit of a character it played as before (a save written by an older
 // build, or a way back that did not finish): the character's kit goes, the lead's own kit of that place comes back.
 // LarpCity self-test 2026-12-21: Lucia wore Vicki's face ADB206B7 as herself; her styles, fitted to her own head,
@@ -617,7 +634,7 @@ size_t put_back_leftover_character_kits(uint32_t model, const std::vector<uint32
         read();
     if (other_swap_mod_loaded())
         return 0;
-    size_t changed = 0;
+    size_t changed = take_off_foreign_heads(model, on_ped, take_off);
     for (const auto& [key, p] : g_known) {
         if (key.first != model)
             continue;
@@ -648,14 +665,14 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
         return put_back_leftover_character_kits(model, on_ped, take_off, put_extra);
     // The look itself holds the lead's own kits: a character's kit an older build put into it goes out, the lead's
     // own kit of that place goes back in.
-    size_t changed = 0;
+    size_t changed = take_off_foreign_heads(model, on_ped, take_off);
     for (const auto& [own, theirs] : alias_pairs(*p, true))
         if (has(on_ped, theirs) && !has(take_off, theirs)) {
             take_off.push_back(theirs);
             ++changed;
         }
     for (uint32_t k : p->own)
-        if (!has(put_extra, k) && (!has(on_ped, k) || p->leaving)) {
+        if (!is_foreign_head(k) && !has(put_extra, k) && (!has(on_ped, k) || p->leaving)) {
             // on the way back the kit goes in anew: the look held it as the own kit that drew the character
             if (has(on_ped, k) && !has(take_off, k))
                 take_off.push_back(k);
@@ -810,6 +827,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     for (uint32_t k : mine)
         if (!has(theirs, k) && !has(p.own, k) && place_of(k) &&
             std::any_of(theirs.begin(), theirs.end(), [&](uint32_t t) { return place_of(t) == place_of(k); }) &&
+            !is_foreign_head(k) &&
             (has(p.face, k) || has(p.body, k) || place_of(k) == kEyesCategory || place_of(k) == kHeadCategory ||
              place_of(k) == lashes || place_of(k) == brows || place_of(k) == kHandsCategory ||
              place_of(k) == kFeetCategory))
