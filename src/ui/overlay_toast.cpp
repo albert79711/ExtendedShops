@@ -911,9 +911,11 @@ void side_build()
         DeleteObject(g_side_bitmap);
     g_side_bitmap = bmp;
     g_side_size = {tw, th};
-    // 0.32.185 (Nico 19:13, screenshot): the shop menus put their tag, price and item name in the lower left from
-    // about 62 % of the height down: the panel ends above 59 % (and starts below the menu title, 11 %).
-    const int bottom_max = screen_h * 59 / 100, top_min = screen_h * 11 / 100;
+    // The panel sits between the menu title (it starts below 11 %) and the item's price, name and tiles. With the
+    // tiles as a grid the price starts at 43.7 % of the height and the name and tiles follow below it (self-test
+    // 2026-12-21, 3840 x 2159: price from y 944, the tattoo panel at 770-1274 hid price, name and the first row), so a
+    // panel in a shop ends above 42 %. The random look's panel (marker title) is no shop panel and keeps 59 %.
+    const int bottom_max = screen_h * (g_side_marker ? 59 : 42) / 100, top_min = screen_h * 11 / 100;
     const int y = std::max(top_min, std::min((screen_h - h) / 2, bottom_max - h));
     g_side_place = {area.left + screen_w / 40, area.top + y};
 }

@@ -143,10 +143,10 @@ inline constexpr LogCode kLogCodes[] = {
      "converted styles are off for this version: the last session crashed while a converted file was loading",
      "a crash while the game loaded a converted file, or two sessions in a row that ended unseen",
      "plugin/plugin_main.cpp"},
-    {"FIT-W02", "the game's file opening was not found: converted files are checked with Windows' own",
-     "a runner that loads the "
-     "game in another way",
-     "fit/body_fit_guard.cpp"},
+    {"FIT-W02",
+     "no longer written (up to 1.2.2-dev.4196: the game's file opening was not found; now an info line, the files are "
+     "checked with Windows' own)",
+     "kept so the code is never used again", "fit/body_fit_guard.cpp"},
     {"FIT-W03",
      "a copy of a converted style for the other character could not be registered: that character shows the "
      "game's own model of it",

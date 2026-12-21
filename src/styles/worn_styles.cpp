@@ -241,6 +241,11 @@ std::string style_name_of(uint32_t item, bool npc)
 {
     std::string words;
     if (npc) {
+        // The shops' name without what a tile shows of its variant now: the label's live text of a hairstyle with
+        // variants also holds "Variant 1/2" and the colour key's markup, which a list shows raw
+        // ("~INPUT_FRONTEND_SOCIAL_CLUB~", self-test 2026-12-21).
+        if (words = extshops::style_name_of(item); !words.empty())
+            return words;
         if (game_text(name_label_of(item), words))
             return words;
         return {};
