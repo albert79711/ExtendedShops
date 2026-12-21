@@ -9,6 +9,7 @@
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
+#include "game/played_body.hpp"
 #include "dev/dev_triggers.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -142,7 +143,7 @@ bool collect(const vise::Host& host, bool write)
         if (r.name.empty())
             r.name = guessed ? "(no shop item)" : "(no name)";
         r.source = npc ? "NPC style (mod)" : guessed ? "game kit" : "game item";
-        if (!npc && item && is_other_characters_style_here(item))
+        if (!npc && item && is_lead_model(model) && is_other_characters_style_of(item, is_lucia_model(model)))
             r.source = "other character's item";
         r.kept = kept.count(kit) != 0;
         rows.push_back(std::move(r));

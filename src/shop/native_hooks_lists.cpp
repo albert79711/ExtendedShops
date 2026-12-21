@@ -1267,6 +1267,16 @@ bool is_other_characters_style_here(uint32_t item)
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
 
+bool is_other_characters_style_of(uint32_t item, bool lucia)
+{
+    std::lock_guard<SafeMutex> g(g_partner_mutex);
+    const uint32_t types[] = {lucia ? kBarberLucia : kBarberJason, lucia ? kTattooLucia : kTattooJason};
+    for (uint32_t type : types)
+        if (const auto it = g_partner_items.find(type); it != g_partner_items.end() && it->second.count(item))
+            return true;
+    return false;
+}
+
 std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop, int who)
 {
     if (shop == ResetShop::NailSalon)
