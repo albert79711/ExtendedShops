@@ -169,9 +169,21 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
+/// A model of jewellery by the kind word its name starts with (after a character prefix such as `s01_`):
+/// watches, bracelets, bangles, rings, necklaces, chains, earrings.
+fn is_jewellery(model: &str) -> bool {
+    const KINDS: [&str; 7] = [
+        "watch", "bracelet", "bangle", "ring", "necklace", "chain", "earring",
+    ];
+    model
+        .split('_')
+        .find(|w| !w.is_empty() && !w.chars().any(|c| c.is_ascii_digit()) && w.len() > 2)
+        .is_some_and(|w| KINDS.iter().any(|k| w.starts_with(k)))
+}
+
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1301;
+const CONVERTER_BUILD: u32 = 1302;
 // 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
@@ -2406,8 +2418,12 @@ fn run() -> Result<()> {
                     // only moves with the surface and keeps its skin: a rigid piece stays rigid. Without its copy the
                     // game draws such a piece in the lead's own shape (the bikini's straps lay in the big back, round 25
                     // of 2026-12-19)
+                    // Jewellery has bones of its own too (about half a watch's weight), but they are what holds it
+                    // at the wrist or neck: reskinned to the body's surface, Lucia's watch on Raina's big body lay at
+                    // the ped's root between the feet (LarpCity 2026-12-21). It keeps its skin like a rigid piece.
                     if s.is_empty() {
-                        cloth = reskin::hangs_on_own_bones(&d, virt, bones)?;
+                        cloth =
+                            !is_jewellery(model) && reskin::hangs_on_own_bones(&d, virt, bones)?;
                     }
                     let far = reskin::shift(&mut d, virt, by)?;
                     let rep = if cloth {

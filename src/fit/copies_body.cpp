@@ -45,7 +45,7 @@ const char* body_name(int body) { return body == 3 ? "fb1" : body == 4 ? "mb1" :
 
 // The first line of body_copies.txt. Raised when esconvert fits clothes to a body in another way: the copies made
 // before are thrown away and made anew at the next event.
-constexpr const char* kBodyFitHeader = "esconvert body fit 3";
+constexpr const char* kBodyFitHeader = "esconvert body fit 4";
 
 std::atomic<bool> g_fit_ended{false};
 std::atomic<bool> g_fit_ended_in_shop{false}; // the same, for the shop's preview
