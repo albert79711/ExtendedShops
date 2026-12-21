@@ -191,6 +191,7 @@ Restart needed: yes
 ### Bug Fixes
 
 - **Shops**
+  - Fixed prices on remove tiles that cost nothing (Remove Mod Piercings, Tattoos, Grillz, Nails)
   - <details><summary>Fixed bald first preview</summary>
     <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
     </details>
@@ -274,6 +275,13 @@ Restart needed: yes
 - **Random look**
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
+  - Fixed make-ups lost after a game start when the game was saved during a random look
+- **Mod menu and play as**
+  - Fixed Ctrl+M also opening the game's map
+  - <details><summary>Fixed a character's face staying on after playing as them</summary>
+    <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
+    big, grillz at the neck). The lead's own part comes back at the next load or switch.</i></sub>
+    </details>
 
 ## [1.2.1] - 2026-12-16
 

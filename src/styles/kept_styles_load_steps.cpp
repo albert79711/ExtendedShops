@@ -232,6 +232,11 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model)
 // older NPC nail pairs still showed the owned tick from before the fix). [Developer] tidy_old_styles=0 off.
 bool tidy_old_makeup_and_nails(uint32_t model)
 {
+    // Not while a random look is on or its backup still waits to be put back (after a game start the kept list is the
+    // rolled one until then): the make-ups of the look before it are not on that list and were used up for good
+    // (self-test 2026-12-21: Raina's two make-ups gone 34 s after the start that followed a save in random mode).
+    if (g_random_on.load() || g_restore_asked.load())
+        return false;
     if (g_start_refresh == 2 && g_options.tidy_old_styles && !g_tidied && g_state == Dress::Idle && !shop_menu_open() &&
         use_up_ready()) {
         g_tidy_wait += 0.5;
@@ -245,6 +250,9 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 if (const auto it = g_kept.find(model); it != g_kept.end())
                     kept = it->second;
             }
+            // the look before a random look counts as kept too while its backup is held
+            if (std::vector<uint32_t> before, off; backup_lists_of(model, before, off))
+                kept.insert(kept.end(), before.begin(), before.end());
             const auto is_kept = [&](uint32_t kit) { return std::find(kept.begin(), kept.end(), kit) != kept.end(); };
             for (const AppearanceItem& v : kVirtualStyleKits) {
                 // NPC brows and lashes count as the brow / lash make-up they replace (shop/look_layers.hpp)

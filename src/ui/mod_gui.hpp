@@ -112,6 +112,9 @@ void gui_stop();
 void gui_open(bool setup);
 void gui_open_over_pause_menu(); // From the game's pause menu entry (no own pause look)
 void gui_close();
+// Any thread: the keys of the mod's own combos (modifiers as [Random] key_mod) are hidden from the game while their
+// modifiers are held, so Ctrl+M opens the mod menu without the game's map.
+void gui_hide_combo_keys(int menu_mod, int menu_vk, int random_mod, int random_vk);
 bool gui_is_open();      // any thread; other input users (random look panel) stay quiet while true
 bool gui_shows_window(); // any thread: the window is up now (also while the plugin's tick stands still)
 // Called on the window's thread when the window is closed while the plugin's tick stands still (LarpCity's pause menu).

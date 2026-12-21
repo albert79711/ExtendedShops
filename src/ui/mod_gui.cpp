@@ -669,11 +669,39 @@ bool is_game_esc(int vk)
     return vk == VK_ESCAPE && now >= g_game_esc_from.load() && now < g_game_esc_until.load();
 }
 
+// The mod's own key combos (mod menu, random look): their key is hidden from the game while their modifiers are held
+// (self-test 2026-12-21: Ctrl+M opened the mod menu and the game's map). Modifiers as key_mod: 0 Ctrl+Shift,
+// 1 Ctrl+Alt, 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off.
+struct HiddenCombo {
+    std::atomic<int> mod{5}, vk{0};
+};
+HiddenCombo g_hidden_combos[2];
+
+bool modifiers_held(int mod)
+{
+    const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+    const bool c = down(VK_CONTROL), sh = down(VK_SHIFT), al = down(VK_MENU);
+    return mod == 0   ? c && sh && !al
+           : mod == 1 ? c && al && !sh
+           : mod == 2 ? sh && al && !c
+           : mod == 3 ? c && !sh && !al
+           : mod == 4 ? al && !c && !sh
+                      : false;
+}
+
+bool is_hidden_combo_key(int vk)
+{
+    for (const HiddenCombo& h : g_hidden_combos)
+        if (h.vk.load(std::memory_order_relaxed) == vk && modifiers_held(h.mod.load(std::memory_order_relaxed)))
+            return true;
+    return false;
+}
+
 SHORT WINAPI filtered_async(int vk)
 {
     if (is_game_esc(vk))
         return static_cast<SHORT>(0x8001);
-    if (g_key_filter.load(std::memory_order_acquire))
+    if (g_key_filter.load(std::memory_order_acquire) || is_hidden_combo_key(vk))
         return 0;
     const KeyStateFn f = g_orig_async.load(std::memory_order_acquire);
     return f ? f(vk) : 0;
@@ -682,7 +710,7 @@ SHORT WINAPI filtered_state(int vk)
 {
     if (is_game_esc(vk))
         return static_cast<SHORT>(0x8000);
-    if (g_key_filter.load(std::memory_order_acquire))
+    if (g_key_filter.load(std::memory_order_acquire) || is_hidden_combo_key(vk))
         return 0;
     const KeyStateFn f = g_orig_state.load(std::memory_order_acquire);
     return f ? f(vk) : 0;
@@ -1191,6 +1219,15 @@ void gui_open_over_pause_menu()
     g_open_request = 1;
 }
 void gui_close() { g_open_request = 3; }
+void gui_hide_combo_keys(int menu_mod, int menu_vk, int random_mod, int random_vk)
+{
+    install_key_filter();
+    g_hidden_combos[0].mod = menu_mod;
+    g_hidden_combos[0].vk = menu_vk;
+    g_hidden_combos[1].mod = random_mod;
+    g_hidden_combos[1].vk = random_vk;
+}
+
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
 void gui_on_closed_while_tick_stands(void (*then)()) { g_on_closed_while_still = then; }
 bool gui_shows_window()

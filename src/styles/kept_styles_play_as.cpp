@@ -606,6 +606,38 @@ void follow_save(bool loading)
     }
 }
 
+// The lead plays as nobody, yet its look holds a kit of a character it played as before (a save written by an older
+// build, or a way back that did not finish): the character's kit goes, the lead's own kit of that place comes back.
+// LarpCity self-test 2026-12-21: Lucia wore Vicki's face ADB206B7 as herself; her styles, fitted to her own head,
+// drew wrong on it (a man's head, huge lashes, the grill at the neck). A mod that swaps looks itself is left alone.
+size_t put_back_leftover_character_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
+                                        std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra)
+{
+    if (!g_read)
+        read();
+    if (other_swap_mod_loaded())
+        return 0;
+    size_t changed = 0;
+    for (const auto& [key, p] : g_known) {
+        if (key.first != model)
+            continue;
+        std::vector<uint32_t> theirs = p.face;
+        theirs.insert(theirs.end(), p.body.begin(), p.body.end());
+        for (uint32_t k : theirs) {
+            if (!has(on_ped, k) || has(take_off, k) || has(p.own, k))
+                continue;
+            take_off.push_back(k);
+            ++changed;
+            for (uint32_t own : p.own)
+                if (place_of(own) == place_of(k) && !has(on_ped, own) && !has(put_extra, own))
+                    put_extra.push_back(own);
+            log("play as: the lead of model %08X wore %08X of %s while playing as nobody: its own kit is back", model,
+                k, p.name.c_str());
+        }
+    }
+    return changed;
+}
+
 } // namespace
 
 size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
@@ -613,7 +645,7 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
 {
     Played* p = played(model);
     if (!p)
-        return 0;
+        return put_back_leftover_character_kits(model, on_ped, take_off, put_extra);
     // The look itself holds the lead's own kits: a character's kit an older build put into it goes out, the lead's
     // own kit of that place goes back in.
     size_t changed = 0;

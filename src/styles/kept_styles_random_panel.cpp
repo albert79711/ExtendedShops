@@ -96,6 +96,7 @@ void keyboard_keys(WORD pad_now)
 {
     static bool was[16] = {};
     static uint64_t held_since = 0, last_repeat = 0;
+    gui_hide_combo_keys(g_random.menu_key_mod, g_random.menu_key_vk, g_random.key_mod, g_random.key_vk);
     if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
         return;
