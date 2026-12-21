@@ -371,14 +371,15 @@ void note_item_collection_call(bool create, const NativeCallContext* c)
     }
     // A record: instance (16 bytes) whose last word is the item, then the parent instance (16 bytes) whose last word
     // is the parent's key (round 4170: the wardrobe reads the whole inventory this way). Only the records of watched
-    // keys and of NPC garments are written, and every 100th index as a mark of how far the list went.
+    // keys and of NPC garments are written, every 100th index as a mark of how far the list went, and every index
+    // from 360 on (round 4183: the bought NPC garments sit at 371-410, between game items).
     const auto* record = reinterpret_cast<const uint8_t*>(c->args[2]);
     if (reinterpret_cast<uintptr_t>(record) < 0x10000 || !readable(record, 0x28))
         return;
     uint32_t item = 0;
     std::memcpy(&item, record + 0x10, 4);
     const uint32_t index = low(c->args[1]);
-    if (!is_watched_lookup_key(item) && !is_npc_garment(item) && index % 100 != 0)
+    if (!is_watched_lookup_key(item) && !is_npc_garment(item) && index % 100 != 0 && index < 360)
         return;
     lines.fetch_add(1, std::memory_order_relaxed);
     std::snprintf(head, sizeof head,
