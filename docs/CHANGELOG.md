@@ -279,7 +279,6 @@ Restart needed: yes
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki
-  - Fixed a second pair of shoes lying between the feet when playing as a character with a bigger body
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
