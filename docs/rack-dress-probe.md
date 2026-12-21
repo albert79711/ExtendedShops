@@ -33,3 +33,6 @@ The stored look of a big body (playing as a character) is researched in `logs\fi
 `lookup_callers.request` with up to four item keys (hex) logs in `logs\shop.log`, for 3 minutes, each code place
 that looks one of them up in the item tables: `dev: lookup callers: A|B lookup of X from RVA`, once per place and
 key. With a game garment the wardrobe lists, opening the wardrobe names the code that builds its list.
+While that watch runs, `logs\shop.log` also gets the wardrobe's inventory item collections:
+`dev: item collection made with filter: ... filter <16 words>` and `dev: item from collection C index N: ... record <16
+words>` (at most 300 lines a session).

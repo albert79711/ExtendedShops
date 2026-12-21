@@ -244,8 +244,10 @@ size_t g_create_text = SIZE_MAX;
 size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
-size_t g_apply_with_overrides = SIZE_MAX; // MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED
-size_t g_apply_plain = SIZE_MAX;          // MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
+size_t g_collection_with_filter = SIZE_MAX; // INVENTORY::_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER
+size_t g_item_from_collection = SIZE_MAX;   // INVENTORY::_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX
+size_t g_apply_with_overrides = SIZE_MAX;   // MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED
+size_t g_apply_plain = SIZE_MAX;            // MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
 
 size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
@@ -331,6 +333,44 @@ void note_look_overrides(const NativeCallContext* c)
                       static_cast<unsigned long long>(c->args[1]));
         g_dev_log(line);
     }
+}
+
+// Research (round 4169: the wardrobe lists an inventory item collection made with a filter, and bought NPC garments
+// are never in it): the filter's bytes and answer, and the records the script reads out of such collections. Debug
+// (developer=1), while lookup_callers.request watches, at most 300 lines a session.
+std::string hex_words(const void* at, size_t size)
+{
+    std::string text;
+    if (!at || reinterpret_cast<uintptr_t>(at) < 0x10000 || !readable(at, size))
+        return " (not readable)";
+    char word[12];
+    for (size_t i = 0; i + 4 <= size; i += 4) {
+        uint32_t v = 0;
+        std::memcpy(&v, static_cast<const uint8_t*>(at) + i, 4);
+        std::snprintf(word, sizeof word, " %08X", v);
+        text += word;
+    }
+    return text;
+}
+
+void note_item_collection_call(bool create, const NativeCallContext* c)
+{
+    static std::atomic<int> lines{0};
+    if (!g_dev_log || !item_lookup_watch_running() || !c->args || c->arg_count < 3 ||
+        lines.load(std::memory_order_relaxed) >= 300)
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    char head[160];
+    const uint64_t answer = c->result ? c->result[0] : 0;
+    if (create) {
+        std::snprintf(head, sizeof head, "dev: item collection made with filter: inventory %08X, answer %llX, filter",
+                      low(c->args[0]), static_cast<unsigned long long>(answer));
+        g_dev_log(head + hex_words(reinterpret_cast<const void*>(c->args[1]), 0x40));
+        return;
+    }
+    std::snprintf(head, sizeof head, "dev: item from collection %08X index %u: answer %llX, record", low(c->args[0]),
+                  low(c->args[1]), static_cast<unsigned long long>(answer));
+    g_dev_log(head + hex_words(reinterpret_cast<const void*>(c->args[2]), 0x40));
 }
 
 bool hold_garment_preview_without_kit(NativeCallContext* c)
@@ -1446,6 +1486,8 @@ bool is_own_code(const void* address)
     }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
+    if (I == g_collection_with_filter || I == g_item_from_collection)
+        note_item_collection_call(I == g_collection_with_filter, c);
     if (watched)
         log_watched_call(I, c, watched);
     // _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out record) -> found. The game's dressing
@@ -1527,6 +1569,10 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_apply_with_overrides = i;
         else if (std::strcmp(name, "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED") == 0)
             g_apply_plain = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_CREATE_ITEM_COLLECTION_WITH_FILTER") == 0)
+            g_collection_with_filter = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX") == 0)
+            g_item_from_collection = i;
         else if (std::strcmp(name, "MISC::_GET_KIT_PROPERTY_VALUES") == 0)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
