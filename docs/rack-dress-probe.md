@@ -55,5 +55,8 @@ so it also covers a game start and a save load: put it in, restart, load. A coll
 watched from then on: `dev: look trail: kit X goes into collection C ...` in `logs\styles.log`, its copy into a
 character's stored outfit `dev: look trail: collection C copied to a stored outfit (...)` in `logs\fit.log`, and every
 call that names it (applied to a ped, items taken out) as a `dev: watched word` line. Delete the file to end it.
+`look_without.request` (kits, hex) takes those kits off the played lead's look at once and keeps them out of every
+look the mod dresses for the rest of the session (`dev: look without: ...` in `logs\styles.log`): to find which kit
+draws a piece by taking it off. An empty list needs a game restart.
 `hash_scan.request` (one value per line, hex) walks the game's readable memory once and logs every place of a 64-bit value; a line with two 32-bit words `KEY VALUE` logs every KEY with VALUE at most 64 bytes (or a third, decimal number of bytes, up to 1024) before or after it (`hash scan: pair, value at N bytes from the key`), for tables whose layout is not known.
 While the request watches, every bundle native the game's scripts call (`_ITEMDATABASE_IS_BUNDLE_VALID`, `_GET_BUNDLE_INFO`, `_GET_BUNDLE_ITEM_COUNT`, `_GET_BUNDLE_ITEM_DATA`, ...) is logged once per distinct call with the 0x40 bytes behind each pointer argument: `dev: bundle call ...`.

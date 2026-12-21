@@ -879,6 +879,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         for (uint32_t kit : tops)
             tank_top_out = tank_top_out || wears(on_ped, ped_parts, kit);
         std::vector<uint32_t> out = garments_of_other_body(model, on_ped);
+        const std::vector<uint32_t> asked_out = kits_kept_out_by_request();
+        out.insert(out.end(), asked_out.begin(), asked_out.end());
         out.insert(out.end(), tops.begin(), tops.end());
         for (uint32_t kit : out) {
             std::erase(kits, kit);

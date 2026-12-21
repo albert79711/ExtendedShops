@@ -517,6 +517,9 @@ void tattoo_alone_tick();
 void remove_item_probe_tick();         // developer: remove_item.request
 void hold_owned_garments_probe_tick(); // developer: hold_owned_garments.request
 void lookup_callers_probe_tick();      // developer: lookup_callers.request
+void look_without_probe_tick();        // developer: look_without.request
+// Kits look_without.request keeps out of every look the mod dresses this session (developer research)
+std::vector<uint32_t> kits_kept_out_by_request();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
 // 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own

@@ -359,4 +359,35 @@ void lookup_callers_probe_tick()
     }
 }
 
+// Developer (Nico 2026-12-21: a white piece through Jason's shirt that no inventory item explains): kits (hex) in
+// look_without.request leave the played lead's look at once and stay out of every look the mod dresses this session,
+// to find the kit that draws something by taking it off.
+SafeMutex g_kept_out_mutex;
+std::vector<uint32_t> g_kept_out; // under g_kept_out_mutex
+
+std::vector<uint32_t> kits_kept_out_by_request()
+{
+    std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+    return g_kept_out;
+}
+
+void look_without_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 1000)
+        return;
+    last = now;
+    const std::vector<uint32_t> kits = read_request_kits(L"look_without.request");
+    if (kits.empty())
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+        g_kept_out = kits;
+    }
+    log("dev: look without: %zu kits stay out of the looks the mod dresses this session, first %08X; dressing now",
+        kits.size(), kits[0]);
+    start_dressing(current_player_ped(), g_player_model.load(), true);
+}
+
 } // namespace extshops
