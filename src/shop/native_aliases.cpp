@@ -309,6 +309,30 @@ void note_rack_preview_ped(const NativeCallContext* c)
     g_rack_call_count = c->arg_count;
 }
 
+// Research (round 4166: a big body's knotted shirt drawn closed after a load): the two override cells of the game's
+// looks name a garment with its wear style (4D27F6A9'F40317DB), the look itself names it with the base tag. One line
+// per value.
+void note_look_overrides(const NativeCallContext* c)
+{
+    if (!g_dev_log || c->arg_count < 7 || !c->args)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint64_t> seen;
+    for (int i = 4; i < 6; ++i) {
+        const uint64_t cell = c->args[i];
+        {
+            std::lock_guard<SafeMutex> g(mutex);
+            if (seen.size() >= 64 || !seen.insert(cell).second)
+                continue;
+        }
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: look override cell %d: %016llX (look %08X, item %016llX)", i,
+                      static_cast<unsigned long long>(cell), low(c->args[0]),
+                      static_cast<unsigned long long>(c->args[1]));
+        g_dev_log(line);
+    }
+}
+
 bool hold_garment_preview_without_kit(NativeCallContext* c)
 {
     if (c->arg_count < 2 || !c->args || (c->args[1] >> 32) != kKitRefTag)
@@ -1413,6 +1437,7 @@ bool is_own_code(const void* address)
             before_other_mod_look(c->args, c->arg_count, by);
     }
     if (I == g_apply_with_overrides) {
+        note_look_overrides(c);
         note_rack_preview_ped(c);
         if (hold_garment_preview_without_kit(c))
             return;

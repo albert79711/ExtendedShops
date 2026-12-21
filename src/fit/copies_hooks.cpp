@@ -1242,7 +1242,13 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
         bool tell = false;
         {
             std::lock_guard<SafeMutex> g(mutex);
-            tell = told.size() < 400 && ++told[{kit, part, t_look ? t_look_rig : -9, own}] <= 2;
+            // the big body's looks get their own share: the NPCs' looks at a load used up all 400 (round 4166)
+            static size_t big_told = 0;
+            const bool big = t_look && t_look_rig > 2;
+            if (big ? big_told < 300 : told.size() < 400)
+                tell = ++told[{kit, part, t_look ? t_look_rig : -9, own}] <= 2;
+            if (tell && big)
+                ++big_told;
         }
         if (tell) {
             char line[160];
