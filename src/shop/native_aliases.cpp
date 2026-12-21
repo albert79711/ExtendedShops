@@ -432,30 +432,26 @@ void try_garment_name_as_template(NativeCallContext* c)
         g_listed_shirt_cell.store(reinterpret_cast<const uint64_t*>(c->args[1])[2], std::memory_order_relaxed);
     if (!is_npc_garment(low(c->args[0])))
         return;
-    const uint32_t tmpl = garment_template(low(c->args[0]));
     if (g_fillout_item_info == SIZE_MAX)
         return;
-    // A template that is no item of the database (round 4174: the blouse's) lends nothing; then a game shirt
-    // the wardrobe does list (Vintage Alpha Gas) lends its cell instead.
+    // Round 4176: a template's cell 2 is the garment's own (the blouse 06FE1C6D and 016E4F77 both carry
+    // B09B6A2F676F9A79), so the listed game shirt (Vintage Alpha Gas) lends its cell, as the game last filled it.
     uint64_t record[32] = {};
-    uint32_t donor = tmpl;
-    if (!fill_item_info_of(donor, c, record)) {
-        donor = kListedGameShirt;
-        record[2] = g_listed_shirt_cell.load(std::memory_order_relaxed);
-        if (!record[2] && !fill_item_info_of(donor, c, record)) {
-            static std::atomic<int> failed{0};
-            if (g_dev_log && failed.fetch_add(1, std::memory_order_relaxed) < 10)
-                g_dev_log("dev: fillout as template: garment " + hex_words(c->args, 8) + " found no donor");
-            return;
-        }
+    record[2] = g_listed_shirt_cell.load(std::memory_order_relaxed);
+    if (!record[2] && !fill_item_info_of(kListedGameShirt, c, record)) {
+        static std::atomic<int> failed{0};
+        if (g_dev_log && failed.fetch_add(1, std::memory_order_relaxed) < 10)
+            g_dev_log("dev: fillout as template: garment " + hex_words(c->args, 8) + " found no donor");
+        return;
     }
     auto* cells = reinterpret_cast<uint64_t*>(c->args[1]);
     cells[2] = record[2];
     static std::atomic<int> lines{0};
-    if (g_dev_log && lines.fetch_add(1, std::memory_order_relaxed) < 60) {
+    const bool watched = is_watched_lookup_key(low(c->args[0]));
+    if (g_dev_log && (watched || lines.fetch_add(1, std::memory_order_relaxed) < 20)) {
         char line[160];
         std::snprintf(line, sizeof line, "dev: fillout as template: garment %08X got cell 2 %016llX of %08X",
-                      low(c->args[0]), static_cast<unsigned long long>(record[2]), donor);
+                      low(c->args[0]), static_cast<unsigned long long>(record[2]), kListedGameShirt);
         g_dev_log(line);
     }
 }
