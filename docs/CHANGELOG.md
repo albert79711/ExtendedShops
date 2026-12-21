@@ -276,13 +276,18 @@ Restart needed: yes
 - **Random look**
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
+  - Fixed bought tattoos and hairstyles being gone for good after a random look
+  - Fixed a worn piece of NPC clothing being swapped for another after a game start
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki
   - Fixed the stance not following when playing as a character of another height whose factor is exactly 1 (Vicki)
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
-  - Fixed numbers on clothing rack tiles starting high (the first crop top read 70)
+  - Fixed wrong numbers on clothing rack tiles, also in the look tabs
+  - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
+  - Fixed remove tiles showing "Currently sold out"
+  - Fixed five women, such as Zaria, being offered to Jason instead of Lucia under Play as
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too

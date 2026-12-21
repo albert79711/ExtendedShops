@@ -20,17 +20,20 @@ int TilePlaces::View::find(uint32_t item) const
     return it == index.end() ? -1 : static_cast<int>(it->second);
 }
 
-uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab)
+uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
 {
     // Menus ask for the same lists again and again: a known list is only marked as asked.
     auto known = std::find_if(views_.begin(), views_.end(),
                               [&](const View& v) { return v.entries == entries && v.count == count; });
     if (known == views_.end()) {
-        if (views_.size() >= kMostViews)
+        while (!views_.empty() && (views_.size() >= kMostViews || entries_ + count > kMostEntries))
             forget_oldest();
+        entries_ += count;
         View v;
         v.entries = entries;
         v.count = count;
+        v.rack = rack;
+        v.look_tab = look_tab;
         v.keys.resize(count);
         v.state.resize(count);
         const auto* at = static_cast<const uint8_t*>(entries);
@@ -62,6 +65,7 @@ void TilePlaces::forget_oldest()
         if (const auto it = in_views_.find(item); it != in_views_.end() && --it->second == 0)
             in_views_.erase(it);
     current_ = current_ == at ? SIZE_MAX : current_ > at && current_ != SIZE_MAX ? current_ - 1 : current_;
+    entries_ -= oldest->count;
     views_.erase(oldest);
 }
 
@@ -82,17 +86,67 @@ TilePlaces::View* TilePlaces::holding(uint32_t item, int* index)
             *index = i;
         }
     }
-    if (best)
-        current_ = static_cast<size_t>(best - views_.data());
     return best;
+}
+
+uint32_t TilePlaces::place_in(View& v, uint32_t item)
+{
+    const int i = v.find(item);
+    if (i < 0)
+        return 0;
+    if (!v.places_valid || v.stock_seen != stock_changes_)
+        count_places(v);
+    return v.places[i];
+}
+
+void TilePlaces::follow_tab(uint32_t item)
+{
+    if (item == last_bound_)
+        return;
+    const auto rack_all = [&](uint32_t rack) {
+        size_t all = 0;
+        while (all < views_.size() && (views_[all].rack != rack || views_[all].look_tab))
+            ++all;
+        return all;
+    };
+    // Other racks' lists are asked after the one on screen: the item tells the rack first.
+    size_t all = SIZE_MAX;
+    if (current_ < views_.size() && views_[current_].rack)
+        all = rack_all(views_[current_].rack);
+    const bool same_rack = all < views_.size() && views_[all].find(item) >= 0;
+    if (!same_rack) {
+        int i = -1;
+        const View* const v = holding(item, &i);
+        if (!v || !v->rack)
+            return;
+        all = rack_all(v->rack);
+        if (all >= views_.size())
+            return;
+    } else if (views_[current_].look_tab && views_[current_].find(item) >= 0) {
+        return;
+    }
+    size_t tab = 0;
+    while (tab < views_.size() && (views_[tab].rack != views_[all].rack || !views_[tab].look_tab ||
+                                   !views_[tab].count || views_[tab].keys[0] != item))
+        ++tab;
+    // The first tile of "All" can be a tab's first as well: their numbers are the same.
+    const uint32_t place = place_in(views_[all], item);
+    const uint32_t before = !same_rack || views_[current_].look_tab ? 0 : place_in(views_[all], last_bound_);
+    const bool scrolled = before && (before + 1 == place || place + 1 == before);
+    current_ = tab < views_.size() && place != 1 && !scrolled ? tab : all;
 }
 
 void TilePlaces::note_bound(uint32_t item)
 {
+    if (in_views_.count(item)) {
+        follow_tab(item);
+        last_bound_ = item;
+    }
     int i = -1;
     View* v = holding(item, &i);
     if (!v)
         return;
+    current_ = static_cast<size_t>(v - views_.data());
     if (static_cast<uint32_t>(i) < v->first_bound) {
         v->first_bound = static_cast<uint32_t>(i);
         v->places_valid = false;
@@ -103,15 +157,32 @@ void TilePlaces::note_bound(uint32_t item)
     v->places_valid = false;
 }
 
+void TilePlaces::note_stock(uint32_t item, bool sold)
+{
+    const auto [it, added] = sold_.emplace(item, sold);
+    if (!added && it->second == sold)
+        return;
+    it->second = sold;
+    ++stock_changes_;
+}
+
 void TilePlaces::count_places(View& v)
 {
     const bool any_game_seen = std::find(v.state.begin(), v.state.end(), kGameSeen) != v.state.end();
     v.places.assign(v.count, 0);
     uint32_t n = 0;
+    const auto shown = [&](uint32_t i) {
+        if (v.state[i] != kGameUnseen)
+            return true;
+        if (const auto answer = sold_.find(v.keys[i]); answer != sold_.end())
+            return answer->second;
+        return !any_game_seen && (v.first_bound == UINT32_MAX || i > v.first_bound);
+    };
     for (uint32_t i = 0; i < v.count; ++i)
-        if (v.state[i] != kGameUnseen || (!any_game_seen && (v.first_bound == UINT32_MAX || i > v.first_bound)))
+        if (shown(i))
             v.places[i] = ++n;
     v.places_valid = true;
+    v.stock_seen = stock_changes_;
 }
 
 uint32_t TilePlaces::place(uint32_t item)
@@ -122,9 +193,7 @@ uint32_t TilePlaces::place(uint32_t item)
         v = holding(tile_of_(item), &i);
     if (!v)
         return 0;
-    if (!v->places_valid)
-        count_places(*v);
-    return v->places[i];
+    return place_in(*v, v->keys[i]);
 }
 
 } // namespace extshops

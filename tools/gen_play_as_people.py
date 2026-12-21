@@ -7,9 +7,11 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """The story characters a lead can play as: every model name of the form cs_<name> the mod's own tables point to.
 
-Sources (both in the repository):
+Sources (all in the repository):
   src/generated/npc_kit_models.hpp   ped models whose outfits bring NPC styles (cs_raina_koleva ...); the body is the
                                      one most of its styles were made for (src/generated/style_rigs.hpp)
+  src/generated/npc_garments.hpp     the clothes a model brings to the racks and the body they are made for: tells the
+                                     body where no style does (cs_zaria_luckett played on Jason until 1.2.2-dev.4223)
   assets/convert/convert_models.txt  style models of named characters (cs_vicki_hairbun_fr1_...): cs_vicki, female
 A name is only a guess at a model: the mod lists a character only when the game has the model
 (kept_styles_met.cpp), so a wrong guess costs nothing. Jason and Lucia are left out.
@@ -107,6 +109,14 @@ for line in read("assets/convert/convert_models.txt").splitlines():
     if len(parts) > 1:  # cs_lori_heder may be the model cs_lori
         vote(own_votes, "cs_" + parts[0], rig)
 
+# the clothes of a model, for a character without a style of a known body
+garments_text = read("src/generated/npc_garments.hpp")
+holders = re.findall(r'"([^"]*)"', garments_text.split("kGarmentHolders[", 1)[1].split("};", 1)[0])
+garment_votes = {}
+for holder, female in re.findall(r"\{0x\w+u, 0x\w+u, \d+, (\d+), \d+, (true|false)\}", garments_text):
+    if int(holder) < len(holders):
+        vote(garment_votes, holders[int(holder)], 1 if female == "true" else 2)
+
 rows = []
 seen = set()
 for name in sorted(set(own_votes) | set(outfit_votes)):
@@ -116,7 +126,12 @@ for name in sorted(set(own_votes) | set(outfit_votes)):
     seen.add(h)
     # own styles under the full name, else under the first name (cs_raina_koleva: cs_raina_hairlob_fr1), else the outfit's
     first = "cs_" + name.split("_")[1]
-    female, male = own_votes.get(name) or own_votes.get(first) or outfit_votes.get(name, [0, 0])
+    votes = own_votes.get(name) or own_votes.get(first) or outfit_votes.get(name, [0, 0])
+    if not any(votes):
+        votes = garment_votes.get(name, votes)
+    if not any(votes):
+        print("body of %s not known, taken as male" % name)
+    female, male = votes
     rows.append((name, h, female > male))
 
 out = os.path.join(repo, "src", "generated", "play_as_people.hpp")

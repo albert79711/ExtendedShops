@@ -235,7 +235,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 
 A remove tile the game does not book (Remove Mod Piercings, Tattoos, Grillz, Nails) stands on a game item and shows
 its price, although the mod refuses the purchase and removes for nothing. Answering its cost natives
-(`_GET_ACQUIRE_COSTS_COUNT`, `_GET_ACQUIRE_COST_BY_INDEX`) with the free salon item 8FFBF352 made the tile read
-"FREE" but "Currently sold out" with BUY greyed, with the price modifiers of 8FFBF352 (no entry: result 0) and also
-with those of the stand-in (result 1). `_GET_ITEM_SHOP_COST` (6 arguments) stayed the game's in both rounds and is
-the next suspect. Back to the stand-in's costs (buyable, its price shown) until a free answer the menu takes is found.
+(`_GET_ACQUIRE_COSTS_COUNT`, `_GET_ACQUIRE_COST_BY_INDEX`) with the free salon item 8FFBF352 made the tile read "FREE"
+but "Currently sold out" with BUY greyed, with the price modifiers of 8FFBF352 (no entry: result 0) and also with
+those of the stand-in (result 1). The cause is the one found for NPC hair before: `ITEMDATABASE_FILLOUT_ITEM_BY_NAME`
+hands the menu a record with the costs in it, and it was still answered for the stand-in (cash) while the cost natives
+said free; the purchase check found no cost of the kind it asked for. These tiles now have the free item's costs in
+their own item entry and are asked by their own key, as every NPC style is when prices are off.

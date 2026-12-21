@@ -979,14 +979,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         }
         return std::make_pair(want, got);
     };
-    // What was worn before comes off first: the mod's styles of those kinds, and with replace_all the game's own too.
+    // What was worn before comes off first: the mod's styles of those kinds; with replace_all reset_style_groups below
+    // takes them and the game's own off. Never by a remove tile's steps: those take a bought style out of the inventory
+    // for good (1.2.2-dev.4224: eight bought tattoos were gone after a random look was switched off).
     if (g_random.replace_all) {
         if (!g_inventory.load(std::memory_order_relaxed) && inventory)
             g_inventory.store(inventory, std::memory_order_relaxed);
-        if (do_tattoos)
-            remove_styles(host, ped, model, kResetActions[1].all_item, true);
-        if (do_piercings)
-            remove_styles(host, ped, model, kResetActions[2].all_item, true);
     } else {
         std::vector<uint32_t> old;
         {

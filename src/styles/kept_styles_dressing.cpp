@@ -259,7 +259,10 @@ void finish_dressing()
         release_outfit_collection(g_coll);
     g_coll = 0;
     g_have_request = false;
-    g_state = Dress::Idle;
+    // A dressing asked for by something else right after a load (the last face tattoo kit came in) is not the one the
+    // load waits for: that one stays owed, else it never came and the worn NPC garments stayed off (round 4229).
+    g_state = g_after_load ? Dress::Settling : Dress::Idle;
+    g_waited = 0.0;
     g_renew_now.clear();
 }
 } // namespace

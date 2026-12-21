@@ -748,9 +748,7 @@ size_t sync_npc_style_costs(bool enabled)
     for (const VirtualPair& p : known_virtual_pairs()) {
         // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
         // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs like any
-        // NPC beard.
-        if (is_reset_item(p.key) && !is_booked_reset_tile(p.key))
-            continue;
+        // NPC beard. The remove tiles the mod does itself get the costs of a free item (price_item).
         auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
         if (!e)
             continue;

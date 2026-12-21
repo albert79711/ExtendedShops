@@ -225,6 +225,7 @@ void save_backup_file(const LookBackup& b)
     write_list(f, "own", b.own_worn);
     write_list(f, "ped", b.ped_npc);
     write_list(f, "invnpc", b.inv_npc);
+    write_list(f, "owned", b.owned);
     put_new_version(f, backup_file());
 }
 
@@ -264,6 +265,8 @@ void load_backup_file()
             b.ped_npc = list;
         else if (key == "invnpc")
             b.inv_npc = list;
+        else if (key == "owned")
+            b.owned = list;
         else if (key == "own") {
             b.own_worn = list;
             b.own_known = true;
@@ -329,9 +332,25 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!g_rolled.count(k))
             b.ped_npc.push_back(k);
+    // The game's own hairstyles are in no table of styles: a roll took the bought one for good (round 4227: E2796878).
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t k : on)
+            if (is_game_hairstyle(k)) {
+                if (std::find(b.ped_npc.begin(), b.ped_npc.end(), k) == b.ped_npc.end())
+                    b.ped_npc.push_back(k);
+                if (inventory && inventory_calls_ready() && inventory_item_count(inventory, k) > 0)
+                    b.owned.push_back(k);
+            }
     for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
         if (is_virtual_item(k) && !g_rolled.count(k))
             b.inv_npc.push_back(k);
+    if (inventory && inventory_calls_ready()) {
+        for (uint32_t k : b.kept)
+            if (inventory_item_count(inventory, k) > 0)
+                b.owned.push_back(k);
+        b.owned.insert(b.owned.end(), b.own_worn.begin(), b.own_worn.end());
+    }
     save_backup_file(b);
     log_random(
         "random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
@@ -420,6 +439,28 @@ void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups)
     reset_style_groups(ped, model, inventory, groups, {}, zone);
     g_redress_asked = true; // Dressed again at once (the change showed only ~5 s later before)
     log_random("random look: groups %X taken off (panel, zone %08X)", groups, zone);
+}
+
+// The hair, hair colour and beard places of the inventory hold one style: the one a roll put on took the place of the
+// owned one, which was at count 0 then and gone after the next load (1.2.2-dev.4224, hair 03872713).
+void book_back_what_rolls_replaced(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& owned)
+{
+    if (!inventory || !inventory_calls_ready())
+        return;
+    std::vector<uint32_t> lost;
+    std::string line;
+    for (uint32_t k : owned)
+        if (inventory_item_count(inventory, k) == 0) {
+            lost.push_back(k);
+            char word[12];
+            std::snprintf(word, sizeof word, " %08X", k);
+            line += word;
+        }
+    if (lost.empty())
+        return;
+    log_random("random look: %zu owned styles left the inventory during the rolls, booked into it again:%s",
+               lost.size(), line.c_str());
+    kept_styles_parts::book_into_save(model, inventory, lost);
 }
 
 bool restore_look(EntityHandle ped, uint32_t model)
@@ -525,16 +566,18 @@ bool restore_look(EntityHandle ped, uint32_t model)
                 put_on_inventory_item(inventory, k))
                 ++inv_on;
     }
+    book_back_what_rolls_replaced(model, inventory, b.owned);
     // The ped: style kits it did not wear before come off, the ones it wore come back.
     g_dressing = true;
     // A rolled hairstyle stays on until the dressing puts the old one over it (no bald moment); the check
     // after the put-back takes it off if it is still there.
     // 0.32.82 (Nico: still no hair, then the random hair, then the right one): the rolled hair comes out of the same
     // outfit load that puts the old hair on (one swap), not off the ped before it.
-    const std::vector<uint32_t> snapshot_hair = worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair));
+    const bool snapshot_hair = !worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair)).empty() ||
+                               std::any_of(b.ped_npc.begin(), b.ped_npc.end(), is_game_hairstyle);
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
-            if (!snapshot_hair.empty() && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
+            if (snapshot_hair && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
                 if (!in(g_take_off, k))
                     g_take_off.push_back(k);
                 ++ped_off;

@@ -166,6 +166,8 @@ void detour_source_list(NativeCallContext* c)
     const bool game = answer(c);
     if (g_rules->on_source_list_query(arg_u32(c, 0), arg_u32(c, 1), game) != game)
         c->result[0] = 1;
+    if (is_game_garment(arg_u32(c, 0)))
+        note_garment_stock(arg_u32(c, 0), answer(c));
 }
 
 // What GET_ITEM_SOURCE_LIST writes to its second argument (handler 0x143E9B900).

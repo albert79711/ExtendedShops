@@ -53,6 +53,8 @@ bool is_clothing_shop_type(uint32_t type);
 // The NPC garments for a rack: those of the kinds of the rack's game items (`items`, `count`) and of the shop type's
 // body, in the order of the table. Empty when the rack holds no garment or the switch is off.
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
+// A garment no rack offers: another one shows its look, or the game cannot draw it.
+bool is_left_out_of_racks(uint32_t kit);
 // Whether a store sells an NPC garment: `list` is the stock list the game asks about. Returns -1 when the list is
 // no clothing store's (the game's answer stands), else 0 / 1.
 int garment_sold_at(uint32_t kit, uint32_t list);

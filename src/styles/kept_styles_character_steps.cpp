@@ -541,6 +541,7 @@ struct GarmentRecheck {
     uint32_t model = 0;
     uint64_t due[2] = {};
     bool after_shop = false; // a shop or the wardrobe closed: what the lead wears now is the player's pick
+    int waits = 0;           // looks taken while the garment's kit was not in the kit store
 };
 GarmentRecheck g_garment_recheck;
 
@@ -677,6 +678,28 @@ void recheck_garment_after_shop(uint32_t model)
     was_closed = closed;
 }
 
+// A garment whose kit is not in the kit store cannot be on the lead, so its absence is no pick of the player's
+// (round 4227: after a hot reload and a load the crop top 01959136 was taken for one taken off and forgotten). Its
+// outfit is asked for, and once the kit came the garment goes on again. False: the kit is there and was not waited for.
+bool wait_for_newest_garment(uint32_t model, uint32_t kit, int waits)
+{
+    constexpr int kMostWaits = 20; // one a second; not come by then: kept, tried again after the next load
+    if (kit_in_store_now(kit)) {
+        if (!waits)
+            return false;
+        log("NPC garment %08X bought last: its kit came after %d s, put on again", kit, waits);
+        g_put_on_extra.push_back(kit);
+        start_dressing(current_player_ped(), model, true);
+        return true;
+    }
+    if (!waits)
+        log("NPC garment %08X bought last is not on the lead, its kit is not loaded: its outfit is asked for", kit);
+    npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+    if (waits < kMostWaits)
+        g_garment_recheck = {model, {0, GetTickCount64() + 1000}, false, waits + 1};
+    return true;
+}
+
 void recheck_newest_garment(uint32_t model)
 {
     GarmentRecheck& r = g_garment_recheck;
@@ -691,6 +714,7 @@ void recheck_newest_garment(uint32_t model)
         return;
     r.due[which] = 0;
     const bool after_shop = r.after_shop;
+    const int waits = r.waits;
     if (!r.due[0] && !r.due[1])
         r = {};
     const uint32_t kit = worn_garment_of(model);
@@ -712,6 +736,8 @@ void recheck_newest_garment(uint32_t model)
     if (!style_on_ped(current_player_ped(), kit)) {
         if (after_shop && which == 0)
             return; // only the later look counts (the lead may still be dressed anew)
+        if (!after_shop && wait_for_newest_garment(model, kit, waits))
+            return;
         // The player put something else on in its place (a shop, the wardrobe): it is no longer put on again, and its
         // mark goes, else the next look built from the inventory brings it back (round 4148: a crop top).
         log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", kit);
@@ -859,8 +885,14 @@ void follow_up_bought_garment(uint32_t model)
 
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
-    recheck_garment_after_shop(model);
-    recheck_newest_garment(model);
+    // Until the dressing after a load is through, the lead wears what the game's stored look held: no pick of the
+    // player's (round 4229: 0.5 s after the world was there the bought crop top was forgotten and lost its mark).
+    if (g_after_load) {
+        g_garment_recheck = {};
+    } else {
+        recheck_garment_after_shop(model);
+        recheck_newest_garment(model);
+    }
     if (g_options.developer)
         follow_up_bought_garment(model);
     WearMark job;

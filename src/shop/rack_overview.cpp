@@ -12,7 +12,9 @@
 #include <atomic>
 #include <cstdio>
 #include <iterator>
+#include <numeric>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace extshops {
 namespace {
@@ -64,6 +66,7 @@ struct Rack {
     std::vector<TabItem> items; // the store's own (also when an earlier load moved them into the first tab)
     std::vector<uint32_t> by_look[kGarmentLookCount];
     size_t garments = 0;
+    size_t listed = 0; // NPC garments the rack's own list held already
 };
 
 void sort_by_cut(std::vector<uint32_t>& kits)
@@ -129,12 +132,25 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         r.number = static_cast<uint32_t>(i);
         std::vector<uint32_t> keys;
         keys.reserve(r.items.size());
+        // The rack's list can hold NPC garments already, every colour a tile of its own (round 4223: 424 of the crop
+        // tops' 531 tiles). They are the mod's: they stand once, by cut, like the others.
+        std::vector<uint32_t> listed;
         for (const TabItem& t : r.items)
-            keys.push_back(t.item);
+            (is_npc_garment(t.item) ? listed : keys).push_back(t.item);
+        r.listed = listed.size();
+        if (r.listed)
+            r.items.erase(
+                std::remove_if(r.items.begin(), r.items.end(), [](const TabItem& t) { return is_npc_garment(t.item); }),
+                r.items.end());
+        std::vector<uint32_t> kits = garments_for_rack(type, keys.data(), keys.size());
+        const std::unordered_set<uint32_t> of_kinds(kits.begin(), kits.end());
+        for (uint32_t kit : listed)
+            if (!of_kinds.count(kit) && !is_left_out_of_racks(kit))
+                kits.push_back(kit);
         // With the colours in one tile a cut stays in one look tab (its first garment's), so a tile has all its
         // colours and the "3/12" in the names counts right.
         std::unordered_map<uint16_t, uint8_t> look_of_cut;
-        for (uint32_t kit : garments_for_rack(type, keys.data(), keys.size())) {
+        for (uint32_t kit : kits) {
             uint8_t look = tabs ? std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1) : 0;
             if (g_colours_in_tile.load() && garment_group(kit) != 0xFFFF)
                 look = look_of_cut.emplace(garment_group(kit), look).first->second;
@@ -230,6 +246,8 @@ bool prepare_racks(uintptr_t image_base, void (*log)(const std::string&))
                          [](const Rack* a, const Rack* b) { return a->garments > b->garments; });
         size_t budget = g_look_tabs.load() ? kMostAddedTabs : 0;
         size_t with_tabs = 0, again = 0, failed = 0, tab_nodes = 0, garments = 0;
+        const size_t listed = std::accumulate(racks[t].begin(), racks[t].end(), size_t{0},
+                                              [](size_t n, const Rack& r) { return n + r.listed; });
         for (const Rack* rack : order) {
             garments += rack->garments;
             const size_t need = tabs_needed(*rack);
@@ -248,15 +266,16 @@ bool prepare_racks(uintptr_t image_base, void (*log)(const std::string&))
             ++(n > 0 ? with_tabs : again);
         }
         if (log) {
-            char line[240];
+            char line[300];
             std::snprintf(line, sizeof line,
                           "clothing racks of %08X: %zu racks, %zu tiles of garments on %zu of them%s; look tabs on "
-                          "%zu racks (%zu tabs, %zu from an earlier load, %zu failed)",
+                          "%zu racks (%zu tabs, %zu from an earlier load, %zu failed); %zu NPC garments their own "
+                          "lists held already",
                           type, racks[t].size(), garments, order.size(),
                           g_colours_in_tile.load() ? ", a cut's colours in one tile"
                           : g_cuts_together.load() ? ", a cut's colours side by side"
                                                    : "",
-                          with_tabs + again, tab_nodes, again, failed);
+                          with_tabs + again, tab_nodes, again, failed, listed);
             log(line);
         }
     }
@@ -363,6 +382,8 @@ bool rack_tile_has_colours(uint32_t kit)
 }
 
 bool is_look_tab(uint32_t node) { return is_tab_key(node) && (node & 0xF) != kOwnLook; }
+
+uint32_t rack_of_tab(uint32_t type, uint32_t node) { return is_tab_key(node) ? type ^ node >> 4 : 0; }
 
 const char* rack_tab_title(uint32_t label)
 {

@@ -1050,7 +1050,8 @@ void note_list_places(NativeCallContext* c)
     const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
-    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(arg_u32(c, 1)));
+    const uint32_t node = arg_u32(c, 1);
+    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(node), rack_of_tab(arg_u32(c, 0), node));
 }
 
 } // namespace

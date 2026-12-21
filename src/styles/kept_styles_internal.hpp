@@ -587,6 +587,7 @@ struct LookBackup {
     // NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
     // inventory marked worn: the random look's reset takes the latter off through the inventory.
     std::vector<uint32_t> ped_npc, inv_npc;
+    std::vector<uint32_t> owned; // of `kept` and `own_worn`: what the inventory held
 };
 extern SafeMutex g_backup_mutex;
 extern std::optional<LookBackup> g_backup;
@@ -1037,6 +1038,8 @@ void poll_dressing(double dt);
 extern std::atomic<uint32_t> g_switches;
 void inv_probe_tick();
 void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items);
+// The same, and until they are booked the dressing counts them as held.
+void book_into_save(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& items);
 
 // A walk through the game's committed read-write memory, read with ReadProcessMemory (a region the game frees
 // meanwhile gives an error, not a crash).

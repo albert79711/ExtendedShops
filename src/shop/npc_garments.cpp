@@ -98,6 +98,8 @@ const std::vector<GroupSale>& group_sales()
 // naked, every holder outfit tried). Nico 12-20: take them out of the racks.
 constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u};
 
+} // namespace
+
 // A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
 // it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
 bool is_left_out_of_racks(uint32_t kit)
@@ -111,6 +113,7 @@ bool is_left_out_of_racks(uint32_t kit)
     return it != end && it->kit == kit;
 }
 
+namespace {
 uint16_t kind_of_game_item(uint32_t item)
 {
     const auto it = std::lower_bound(std::begin(kGameGarments), std::end(kGameGarments), item,

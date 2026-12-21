@@ -424,9 +424,13 @@ void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
                 inventory, asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
             break;
         }
-    if (const uint32_t stored = stored_outfit_of_player(); stored && model == g_player_model.load())
+    if (const uint32_t stored = stored_outfit_of_player(); stored && model == g_player_model.load()) {
+        const bool was =
+            g_dressing.exchange(true); // else the insert counts as a shop's preview (round 4227, in the street)
         for (uint32_t k : own)
             insert_kit(stored, k);
+        g_dressing = was;
+    }
 }
 
 // Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was

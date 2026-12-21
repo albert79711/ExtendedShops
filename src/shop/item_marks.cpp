@@ -375,21 +375,39 @@ uint32_t place_of(uint32_t key)
     return g_places.place(key);
 }
 
+// Developer research: the order in which the menu binds a rack's tiles, 400 lines per list asked. Tabs of a rack share
+// their garments with its "All", and nothing asks when the player changes the tab: the order must tell the tab.
+std::atomic<bool> g_tile_research{false};
+void (*g_tile_log)(const std::string&) = nullptr;
+std::atomic<int> g_bound_lines{0};
+
 void note_bound_tile(uint32_t key)
 {
-    std::lock_guard<SafeMutex> g(g_places_mutex);
-    g_places.note_bound(key);
+    uint32_t place = 0;
+    const bool told = g_tile_research.load(std::memory_order_relaxed) && g_bound_lines.load() > 0;
+    {
+        std::lock_guard<SafeMutex> g(g_places_mutex);
+        g_places.note_bound(key);
+        if (told)
+            place = g_places.place(key);
+    }
+    if (!told || !place || !g_tile_log || g_bound_lines.fetch_sub(1) <= 0)
+        return;
+    char line[80];
+    std::snprintf(line, sizeof line, "dev: tile bound %08X, place %u", key, place);
+    g_tile_log(line);
 }
 
 } // namespace
 
-void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab)
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
 {
     uint32_t highest = 0;
     {
         std::lock_guard<SafeMutex> g(g_places_mutex);
-        highest = g_places.note_list(entries, count, stride, look_tab);
+        highest = g_places.note_list(entries, count, stride, look_tab, rack);
     }
+    g_bound_lines.store(400);
     bool wheels = false;
     const auto* at = static_cast<const uint8_t*>(entries);
     for (uint32_t i = 0; i < count && !wheels; ++i, at += stride) {
@@ -401,11 +419,15 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride, bool l
     tile_wheels_want(wheels ? highest : 0);
 }
 
+void note_garment_stock(uint32_t item, bool sold)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    g_places.note_stock(item, sold);
+}
+
 namespace {
 // Developer research: a game tile with a switch group (the denim shirts' "Show tank top (1/2)") is the game's own
 // way to show a variant count and key on a tile; its model bytes tell which fields drive it.
-std::atomic<bool> g_tile_research{false};
-void (*g_tile_log)(const std::string&) = nullptr;
 bool developer_tile_research() { return g_tile_research.load(std::memory_order_relaxed); }
 
 void log_switch_tile(uint32_t key, const uint8_t* model)
@@ -460,8 +482,10 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     std::memcpy(&current, model + kPictureAfterKey, 8);
     if (model[kSwitchAfterKey] > 1 && developer_tile_research())
         log_switch_tile(key, model);
-    if (size == 8 && number)
-        note_bound_tile(key); // the view follows the tiles the menu binds, the game's as the mod's
+    // The view follows the tiles the menu binds, the game's as the mod's. With either value, as the number is asked for
+    // with either: a tile's switch bound first asked for a number no view was told of (round 4228: 30 for 107).
+    if (number)
+        note_bound_tile(key);
     // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
     const bool garment = is_npc_garment(key);
     if (!is_virtual_item(key) && !garment)

@@ -1339,8 +1339,8 @@ void tile_places_count_per_view()
         a.push_back({i, {}});
         b.push_back({i, {}});
     }
-    CHECK(places.note_list(a.data(), uint32_t(a.size()), sizeof(Entry), false) == a.size());
-    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false);
+    CHECK(places.note_list(a.data(), uint32_t(a.size()), sizeof(Entry), false, 0) == a.size());
+    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false, 0);
     // B was asked last, but rack A is shown: its game tiles bind first (reopened, A asks no more).
     CHECK(places.place(1001) == 1225);
     for (uint32_t i = 1; i <= 6; ++i)
@@ -1349,27 +1349,79 @@ void tile_places_count_per_view()
     CHECK(places.place(1003) == 9);
     CHECK(places.place(5000) == 7); // a colour stepped in tile 1001
     // A list asked again (same span) is the view again; bound values of no list change nothing.
-    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false);
+    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false, 0);
     places.note_bound(0xDEADBEEF);
     CHECK(places.place(1002) == 1226);
     // A game item the store does not stock is never bound: the tiles after it move up.
     std::vector<Entry> c = {{10, {}}, {11, {}}, {12, {}}, {1500, {}}};
-    places.note_list(c.data(), uint32_t(c.size()), sizeof(Entry), false);
+    places.note_list(c.data(), uint32_t(c.size()), sizeof(Entry), false, 0);
     CHECK(places.place(1500) == 4); // no game tile seen yet: every one counts
     places.note_bound(10);
     places.note_bound(12);
     CHECK(places.place(1500) == 3);
     // A look tab asked after its "All" does not take the view.
     std::vector<Entry> all = {{20, {}}, {1600, {}}, {1601, {}}}, tab = {{1601, {}}};
-    places.note_list(all.data(), uint32_t(all.size()), sizeof(Entry), false);
-    places.note_list(tab.data(), uint32_t(tab.size()), sizeof(Entry), true);
+    places.note_list(all.data(), uint32_t(all.size()), sizeof(Entry), false, 0);
+    places.note_list(tab.data(), uint32_t(tab.size()), sizeof(Entry), true, 7);
     CHECK(places.place(1601) == 3);
     // A view whose first tile is a garment: the game items before it are not stocked (crop tops, round 4213).
     std::vector<Entry> crop = {{30, {}}, {31, {}}, {1700, {}}, {1701, {}}, {32, {}}, {1702, {}}};
-    places.note_list(crop.data(), uint32_t(crop.size()), sizeof(Entry), false);
+    places.note_list(crop.data(), uint32_t(crop.size()), sizeof(Entry), false, 0);
     places.note_bound(1700);
     CHECK(places.place(1700) == 1);
     CHECK(places.place(1702) == 4); // game item 32 after the first tile still counts until game tiles are seen
+    // The store's own answers count before that: one step left binds the last tile, the others stay counted.
+    std::vector<Entry> stocked = {{40, {}}, {1800, {}}, {41, {}}, {42, {}}, {43, {}}, {1801, {}}};
+    places.note_list(stocked.data(), uint32_t(stocked.size()), sizeof(Entry), false, 0);
+    places.note_bound(1800);
+    CHECK(places.place(1801) == 5);
+    places.note_stock(40, false);
+    places.note_stock(41, true);
+    places.note_stock(42, false);
+    places.note_stock(43, true);
+    CHECK(places.place(1801) == 4);
+    places.note_bound(43);
+    CHECK(places.place(1801) == 4);
+    CHECK(places.place(1800) == 1);
+    // A rack with tabs: nothing is asked when the tab changes, the tab's first tile bound out of turn tells it.
+    std::vector<Entry> whole = {{50, {}}}, casual, street;
+    for (uint32_t i = 1900; i < 1940; ++i)
+        whole.push_back({i, {}});
+    for (uint32_t i = 1900; i < 1920; ++i)
+        casual.push_back({i, {}});
+    for (uint32_t i = 1920; i < 1922; ++i)
+        street.push_back({i, {}});
+    places.note_list(whole.data(), uint32_t(whole.size()), sizeof(Entry), false, 9);
+    places.note_list(casual.data(), uint32_t(casual.size()), sizeof(Entry), true, 9);
+    places.note_list(street.data(), uint32_t(street.size()), sizeof(Entry), true, 9);
+    const auto bind = [&](uint32_t from, uint32_t to) {
+        for (uint32_t i = from; i <= to; ++i)
+            places.note_bound(i);
+    };
+    places.note_bound(50);
+    bind(1900, 1925); // scrolled in "All" over the first garments of both looks
+    CHECK(places.place(1925) == 27);
+    places.note_bound(1920); // the street tab opens
+    CHECK(places.place(1920) == 1);
+    places.note_bound(1921);
+    CHECK(places.place(1921) == 2);
+    places.note_bound(1900); // on to the casual tab
+    CHECK(places.place(1900) == 1);
+    bind(1901, 1919);
+    CHECK(places.place(1919) == 20);
+    places.note_bound(50); // back in "All"
+    CHECK(places.place(1900) == 2);
+    bind(1938, 1939); // one step left from its first tile: the last ones
+    CHECK(places.place(1939) == 41);
+    // The store asks for the lists of its other racks as well: this rack's stay known.
+    std::vector<std::vector<Entry>> others(300, std::vector<Entry>{{60, {}}, {3000, {}}});
+    for (const auto& other : others)
+        places.note_list(other.data(), uint32_t(other.size()), sizeof(Entry), false, 0);
+    places.note_bound(50);
+    bind(1900, 1910);
+    CHECK(places.place(1910) == 12);
+    bind(1938, 1939);
+    CHECK(places.place(1939) == 41);
 }
 
 int main()
