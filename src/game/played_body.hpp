@@ -71,6 +71,30 @@ constexpr uint32_t own_head_of(Lead lead)
 {
     return lead == Lead::Jason ? kJasonOwnHead : lead == Lead::Lucia ? kLuciaOwnHead : 0;
 }
+// The leads' own base kits besides the head (read from clean looks of both leads, 2026-12-18 to 12-21): eyes
+// (category EA24B45E), torso and arms (3817131D), legs (44925BFD). A look of one lead must never hold the other's: in
+// a save of 2026-12-21 Lucia wore Jason's eyes, which floated above her head.
+struct LeadBase {
+    uint32_t head, eyes, torso, legs;
+};
+constexpr LeadBase kJasonBase{kJasonOwnHead, 0x90355D25u, 0xB9BAB173u, 0x25789079u};
+constexpr LeadBase kLuciaBase{kLuciaOwnHead, 0x9B098D4Eu, 0x492EEE75u, 0x07D27AF3u};
+constexpr LeadBase base_of(Lead lead)
+{
+    return lead == Lead::Jason ? kJasonBase : lead == Lead::Lucia ? kLuciaBase : LeadBase{};
+}
+// `kit` is a base kit of the other lead: the lead's own kit of that place, else 0
+constexpr uint32_t own_base_in_place_of(Lead lead, uint32_t kit)
+{
+    const LeadBase own = base_of(lead), other = base_of(other_lead(lead));
+    if (!kit || lead == Lead::None)
+        return 0;
+    return kit == other.head    ? own.head
+           : kit == other.eyes  ? own.eyes
+           : kit == other.torso ? own.torso
+           : kit == other.legs  ? own.legs
+                                : 0;
+}
 constexpr const char* lead_name(Lead lead)
 {
     return lead == Lead::Jason ? "Jason" : lead == Lead::Lucia ? "Lucia" : "none";

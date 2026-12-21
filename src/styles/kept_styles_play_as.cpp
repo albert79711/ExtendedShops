@@ -98,12 +98,21 @@ uint32_t place_of(uint32_t kit)
 // of an older build or a way back cut short: two heads were drawn at once (self-test 2026-12-21, Lucia and Jason).
 bool is_foreign_head(uint32_t kit) { return kit_category(kit) == kHeadCategory; }
 
-// Never a kit the lead of `model` wears as its own: a head of other people, or the other lead's own head (Jason's
-// 1FFA54DC came into Lucia's look from a save and was taken as her own when she played as Vicki; the way back put it on
-// her again: a man's face, her grillz at the neck, LarpCity 2026-12-21).
+// Never a kit the lead of `model` wears as its own: a head of other people, or a base kit of the other lead (Jason's
+// head 1FFA54DC and eyes 90355D25 came into Lucia's look from a save and were taken as hers when she played as Vicki;
+// the way back put them on her again: a man's face, his eyes above her hair, LarpCity 2026-12-21).
 bool is_wrong_own_head(uint32_t model, uint32_t kit)
 {
-    return is_foreign_head(kit) || kit == own_head_of(other_lead(lead_of_model(model)));
+    return is_foreign_head(kit) || own_base_in_place_of(lead_of_model(model), kit) != 0;
+}
+
+// The kit a lead's own list holds in place of `kit`: the lead's own base kit for a wrong one, else `kit`.
+uint32_t right_own_kit(uint32_t model, uint32_t kit)
+{
+    const Lead lead = lead_of_model(model);
+    if (const uint32_t own = own_base_in_place_of(lead, kit))
+        return own;
+    return is_foreign_head(kit) ? own_head_of(lead) : kit;
 }
 
 std::wstring file_path() { return mod_file(ModPlace::Data, L"play_as.txt"); }
@@ -244,14 +253,12 @@ void read()
         else if (!std::strcmp(word, "own")) {
             entry->own = kits_in(rest);
             for (uint32_t& k : entry->own)
-                if (is_wrong_own_head(model, k))
-                    k = own_head_of(lead_of_model(model));
+                k = right_own_kit(model, k);
         } else if (!std::strcmp(word, "pairs")) {
             unsigned own = 0, theirs = 0;
             int used = 0;
             for (const char* text = rest; std::sscanf(text, " %x=%x%n", &own, &theirs, &used) == 2; text += used)
-                entry->pairs.emplace_back(is_wrong_own_head(model, own) ? own_head_of(lead_of_model(model)) : own,
-                                          theirs);
+                entry->pairs.emplace_back(right_own_kit(model, own), theirs);
         } else if (!std::strcmp(word, "controls"))
             entry->controls = controls_in(rest);
         else if (!std::strcmp(word, "own_controls"))
@@ -696,11 +703,14 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
     // face, her grillz at the neck); it need not be in the list of a character the other lead played as
     const Lead lead = lead_of_model(model);
     std::vector<uint32_t> others_own = own_kits_of_lead(model_of(other_lead(lead)));
-    if (const uint32_t head = own_head_of(other_lead(lead)); head && !has(others_own, head))
-        others_own.push_back(head);
     std::vector<uint32_t> own_back = own;
-    if (const uint32_t head = own_head_of(lead); head && !has(own_back, head))
-        own_back.push_back(head);
+    const LeadBase theirs_base = base_of(other_lead(lead)), own_base = base_of(lead);
+    for (uint32_t k : {theirs_base.head, theirs_base.eyes, theirs_base.torso, theirs_base.legs})
+        if (k && !has(others_own, k))
+            others_own.push_back(k);
+    for (uint32_t k : {own_base.head, own_base.eyes, own_base.torso, own_base.legs})
+        if (k && !has(own_back, k))
+            own_back.push_back(k);
     for (uint32_t worn : on_ped) {
         const uint32_t k = game_kit_of(worn);
         if (!is_lead_model(model) || has(take_off, worn) || has(own, k) || has(kept, k) || !has(others_own, k))
@@ -903,11 +913,15 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
              place_of(k) == lashes || place_of(k) == brows || place_of(k) == kHandsCategory ||
              place_of(k) == kFeetCategory))
             p.own.push_back(k);
-    // the lead wore a wrong head when it was picked: its own head is the one the character's head takes the place of
-    const auto is_head = [](uint32_t k) { return place_of(k) == kHeadCategory; };
-    if (const uint32_t head = own_head_of(lead_of_model(model));
-        head && std::any_of(theirs.begin(), theirs.end(), is_head) && std::none_of(p.own.begin(), p.own.end(), is_head))
-        p.own.push_back(head);
+    // the lead wore a wrong head, eyes or body when it was picked: its own base kit is the one the character's kit of
+    // that place takes the place of
+    const LeadBase base = base_of(lead_of_model(model));
+    for (uint32_t b : {base.head, base.eyes, base.torso, base.legs}) {
+        const auto same_place = [&](uint32_t k) { return place_of(k) == place_of(b); };
+        if (b && std::any_of(theirs.begin(), theirs.end(), same_place) &&
+            std::none_of(p.own.begin(), p.own.end(), same_place))
+            p.own.push_back(b);
+    }
     if (p.face.empty()) {
         log("play as: the character of model %016llX wears no face kits the mod knows, not kept",
             static_cast<unsigned long long>(character_model));
