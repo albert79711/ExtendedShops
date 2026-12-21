@@ -232,6 +232,33 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
 
 std::atomic<bool> g_ui_data_own{false};
 
+// An "A items" entry points at +0x20 to the list of items it stands for ({key, u16 count, ...}, 0x30 bytes each;
+// a game item names itself there). A copy of its template's entry shared the template's list, so an NPC garment
+// stood for its template: the wardrobe left every bought NPC garment out (round 4182: 06FE1C6D named 016E4F77 there
+// while every game shirt names itself). The copy gets a list of its own with its own key. Never freed: the game
+// keeps reading it.
+constexpr size_t kItemListAt = 0x20;
+constexpr size_t kItemListEntry = 0x30;
+
+void give_own_item_list(const DbTable& t, uint8_t* entry, const VirtualPair& p)
+{
+    // Only the "A items" table, and only garments: the other NPC styles sell and dress as they are.
+    if (t.stride != 64 || t.ptr_off != 0x18 || !is_npc_garment(p.key))
+        return;
+    auto*& list = *reinterpret_cast<uint8_t**>(entry + kItemListAt);
+    const uint16_t count = *reinterpret_cast<const uint16_t*>(entry + kItemListAt + 8);
+    if (!list || !count || count > 16 || !readable(list, count * kItemListEntry))
+        return;
+    auto* own = static_cast<uint8_t*>(_aligned_malloc(count * kItemListEntry, 16));
+    if (!own)
+        return;
+    std::memcpy(own, list, count * kItemListEntry);
+    for (size_t b = 0; b + sizeof(uint32_t) <= count * kItemListEntry; b += sizeof(uint32_t))
+        if (std::memcmp(own + b, &p.tmpl, sizeof(uint32_t)) == 0)
+            std::memcpy(own + b, &p.key, sizeof(uint32_t));
+    list = own;
+}
+
 // Returns the array in use afterwards (ours or, when nothing was missing, the game's), nullptr on failure.
 const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<VirtualPair>& pairs, std::string& why)
 {
@@ -287,6 +314,7 @@ const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<Vir
             for (size_t b = 0; b + sizeof(uint32_t) <= t.stride; b += sizeof(uint32_t))
                 if (std::memcmp(e + b, &add[j].tmpl, sizeof(uint32_t)) == 0)
                     std::memcpy(e + b, &add[j].key, sizeof(uint32_t));
+            give_own_item_list(t, e, add[j]);
             ++j;
         } else {
             std::memcpy(e, arr + i * t.stride, t.stride);
