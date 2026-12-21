@@ -745,6 +745,14 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
         if (own) {
             const uint32_t own_name = own_kit_hash(kit, rig);
             std::memcpy(own, &own_name, 4);
+            // The character's kit can have the lead's kit as its base (Vicki's brows on Lucia's EA56DA3A): the own
+            // base is then the record's own name, and the game followed that base to the same record without end
+            // (dev.4202 log: 951CA62F with base 951CA62F, ~20 million lookups a second until its watchdog ended it).
+            // The base is drawn as the game holds it.
+            uint32_t base = 0;
+            std::memcpy(&base, own + 4, 4);
+            if (base == own_name)
+                std::memcpy(own + 4, &kit, 4);
         }
     }
     // A garment of a big body whose copies are listed and not registered yet (the first look of this copy of the
@@ -1215,10 +1223,10 @@ void tell_lookups_while_hung()
 
 uint8_t* answer_kit_lookup(uint32_t store, uint32_t hash);
 
-// Playing as Vicki on Lucia (dev.4201) the game asked own kit 951CA62F (Lucia's brows EA56DA3A for a man's body)
-// about 20 million times a second, each time answered, until its watchdog ended it. A kit asked this often in a row
-// on one thread is answered with nothing once, which ends such a loop as for a kit not in the store; its record is
-// written to the log (once per kit, ten at most) to find why the game did not take it.
+// A record whose base leads back to itself makes the game ask for it without end (playing as Vicki on Lucia, dev.4201:
+// own kit 951CA62F about 20 million times a second until its watchdog ended it; own_record_locked no longer makes
+// one). A kit asked this often in a row on one thread is answered with nothing once, which ends such a loop as for a
+// kit not in the store; its record is written to the log (once per kit, ten at most).
 constexpr uint32_t kLoopAsks = 1000000;
 
 void tell_lookup_loop(uint32_t hash, const uint8_t* answer)
