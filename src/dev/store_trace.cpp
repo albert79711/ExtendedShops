@@ -276,6 +276,14 @@ std::vector<uint8_t> g_scan_buffer;
 DWORD g_scan_started = 0;
 uint64_t g_scan_bytes = 0;
 
+// A line with two 32-bit words "KEY VALUE" asks for KEY with VALUE at most 64 bytes before or after it, whatever
+// lies between (round 4187: the wardrobe's item -> shelf table is not the catalog file's 8-byte pairs).
+struct ScanPair {
+    uint32_t key_inverted, value_inverted;
+};
+std::array<ScanPair, kScanHashes> g_scan_pairs{};
+size_t g_scan_pair_count = 0;
+
 bool read_scan_request()
 {
     const std::wstring path = g_dir + L"hash_scan.request";
@@ -283,15 +291,37 @@ bool read_scan_request()
     if (!f)
         return false;
     g_scan_count = 0;
+    g_scan_pair_count = 0;
     char line[128];
-    while (fgets(line, sizeof line, f) && g_scan_count < kScanHashes) {
-        unsigned long long h = 0;
-        if (sscanf(line, "%llx", &h) == 1 && h)
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long h = 0, value = 0;
+        const int got = sscanf(line, "%llx %llx", &h, &value);
+        if (got == 2 && h && value && g_scan_pair_count < kScanHashes)
+            g_scan_pairs[g_scan_pair_count++] = {~static_cast<uint32_t>(h), ~static_cast<uint32_t>(value)};
+        else if (got == 1 && h && g_scan_count < kScanHashes)
             g_scan_inverted[g_scan_count++] = ~static_cast<uint64_t>(h);
     }
     fclose(f);
     DeleteFileW(path.c_str());
-    return g_scan_count > 0;
+    return g_scan_count + g_scan_pair_count > 0;
+}
+
+uint32_t word_at(const uint8_t* d, size_t i)
+{
+    uint32_t w;
+    std::memcpy(&w, d + i, 4);
+    return w;
+}
+
+// The pair asked for at `i` (its key word there), with its value within 64 bytes: the value's distance, else -1.
+int pair_value_distance(const uint8_t* d, size_t got, size_t i, const ScanPair& p)
+{
+    if (~word_at(d, i) != p.key_inverted)
+        return -1;
+    for (size_t j = i >= 64 ? i - 64 : i % 4; j + 4 <= got && j <= i + 64; j += 4)
+        if (j != i && ~word_at(d, j) == p.value_inverted)
+            return static_cast<int>(j) - static_cast<int>(i) + 64;
+    return -1;
 }
 
 void tell_scan_hit(uintptr_t at, uint64_t hash, const uint8_t* data, size_t from, size_t to, size_t pos,
@@ -330,6 +360,14 @@ void scan_chunk(uintptr_t at, size_t size, const MEMORY_BASIC_INFORMATION& mbi)
                 ++g_scan_hits;
                 tell_scan_hit(at + i, v, d, i >= 48 ? i - 48 : 0, i + 56 <= got ? i + 56 : got, i, mbi);
             }
+        for (size_t k = 0; k < g_scan_pair_count; ++k) {
+            const int distance = pair_value_distance(d, got, i, g_scan_pairs[k]);
+            if (distance < 0 || g_scan_hits >= kScanHitMax)
+                continue;
+            ++g_scan_hits;
+            log("hash scan: pair, value at " + std::to_string(distance - 64) + " bytes from the key");
+            tell_scan_hit(at + i, v, d, i >= 80 ? i - 80 : 0, i + 88 <= got ? i + 88 : got, i, mbi);
+        }
     }
 }
 
@@ -388,7 +426,8 @@ void hash_scan_tick()
     g_scan_hits = 0;
     g_scan_bytes = 0;
     g_scan_started = GetTickCount();
-    log("hash scan: started for " + std::to_string(g_scan_count) + " hashes");
+    log("hash scan: started for " + std::to_string(g_scan_count) + " hashes and " + std::to_string(g_scan_pair_count) +
+        " pairs");
 }
 
 // ---- page watch (1.1.3): which game code reads a place the hash scan found. A file "page_watch.request" (hex
