@@ -168,6 +168,12 @@ bool npc_clothing_on() { return g_on.load(std::memory_order_relaxed) && !g_studi
 
 bool wardrobe_studio_loaded() { return g_studio.load(std::memory_order_relaxed); }
 
+int npc_garment_body(uint32_t key)
+{
+    const NpcGarment* g = find_garment(key);
+    return g ? (g->female ? 1 : 2) : 0;
+}
+
 bool is_npc_garment(uint32_t key) { return find_garment(key) != nullptr; }
 
 uint32_t garment_template(uint32_t key)

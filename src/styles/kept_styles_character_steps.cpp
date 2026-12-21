@@ -575,6 +575,24 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 
 } // namespace
 
+// Nico 2026-12-21: Lucia's NPC G-String 41102F7B came into Jason's look at a save load and drew as a white bra-shaped
+// piece through his shirt (it is no item of his inventory, so no removal reaches it). A lead's look draws the lead's
+// own body even while it plays as someone (a big body is of the lead's sex too), so a garment of the other body never
+// belongs there.
+std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn)
+{
+    std::vector<uint32_t> out;
+    if (!is_lead_model(model))
+        return out;
+    const int other = is_lucia_model(model) ? 2 : 1;
+    for (uint32_t kit : worn)
+        if (npc_garment_body(kit) == other) {
+            out.push_back(kit);
+            log("dressing: NPC garment %08X is made for the other body, it leaves the look of model %08X", kit, model);
+        }
+    return out;
+}
+
 // Nico 2026-12-20: under an NPC shirt, t-shirt, sweatshirt or hoodie no tank top: the game keeps the lead's tank top
 // as the layer under a top (its own shirts hide it, "SHOW TANK TOP"), but NPC models are not made for one and it
 // showed through at the neckline and shoulders. It stays out of the look the mod loads, so the look stored for the

@@ -36,6 +36,8 @@ bool wardrobe_studio_loaded();
 
 // An NPC garment the mod brings (whether or not the shops list them now: a bought one stays an item). Any thread.
 bool is_npc_garment(uint32_t key);
+// An NPC garment's body: 1 made for a female body, 2 for a male one, 0 not an NPC garment
+int npc_garment_body(uint32_t key);
 // The game garment whose item records an NPC garment copies, 0 = none.
 uint32_t garment_template(uint32_t key);
 // Every NPC garment and its template, sorted by key (for the item tables).

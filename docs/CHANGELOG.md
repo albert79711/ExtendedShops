@@ -209,6 +209,9 @@ Restart needed: yes
     <sub><i>Missing after buying and removing a brow or lash style, flickering after a barber visit, doubled with NPC
     make-ups and brows that bring their own, taken away in NPC make-up previews.</i></sub>
     </details>
+  - <details><summary>Fixed Lucia's clothing showing on Jason</summary>
+    <sub><i>Lucia's NPC underwear could end up in Jason's look and showed as a white piece through his shirt.</i></sub>
+    </details>
 - **Tattoo studio**
   - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
     <sub><i>Own hair and beard popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the
