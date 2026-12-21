@@ -45,3 +45,4 @@ An alias-hooked native whose first argument is a watched key also writes its ans
 `ITEMDATABASE_FILLOUT_ITEM_INFO` record the 64-bit hash in cell 2 of its template's record (the one cell besides the
 key where a bought NPC garment differs from a game garment): `dev: fillout as template: garment X got cell 2 ...`.
 When the template is no item of the database, the listed game shirt Vintage Alpha Gas lends its cell.
+The collection lines and `dev: watched item` name the calling script (`by script X`, its program hash).

@@ -361,7 +361,22 @@ bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint6
     return true;
 }
 
+// The script that runs a native the mod hooks (research: which program builds a list). Optional.
+constexpr NativeSite kScriptHashSite = {"SCRIPT::GET_HASH_OF_THIS_SCRIPT_NAME", 0xA3D9B69F43D36D80ull, 0x0445E0B0u};
+Handler g_script_hash_handler = nullptr;
+
 } // namespace
+
+uint32_t hash_of_running_script()
+{
+    if (!g_script_hash_handler)
+        return 0;
+    uint64_t res[4] = {};
+    NativeCallContext c{nullptr, res, 0, 0};
+    const GameCallMark mark("game", kScriptHashSite.name);
+    g_script_hash_handler(&c);
+    return static_cast<uint32_t>(res[0]);
+}
 
 std::atomic<uint64_t> g_add_record_type{0};
 
@@ -1194,6 +1209,7 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
     resolve_sites(image_base, kCharacterSites, kCharacterCallCount, g_character_handlers, details);
     resolve_sites(image_base, kInventorySites, kInventoryCallCount, g_inventory_handlers, details);
     resolve_sites(image_base, kBookingSites, kBookingCallCount, g_booking_handlers, details);
+    resolve_sites(image_base, &kScriptHashSite, 1, &g_script_hash_handler, details);
     resolve_discovery_calls(image_base, details);
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {

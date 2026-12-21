@@ -363,8 +363,9 @@ void note_item_collection_call(bool create, const NativeCallContext* c)
     const uint64_t answer = c->result ? c->result[0] : 0;
     if (create) {
         lines.fetch_add(1, std::memory_order_relaxed);
-        std::snprintf(head, sizeof head, "dev: item collection made with filter: inventory %08X, answer %llX, filter",
-                      low(c->args[0]), static_cast<unsigned long long>(answer));
+        std::snprintf(head, sizeof head,
+                      "dev: item collection made with filter by script %08X: inventory %08X, answer %llX, filter",
+                      hash_of_running_script(), low(c->args[0]), static_cast<unsigned long long>(answer));
         g_dev_log(head + hex_words(reinterpret_cast<const void*>(c->args[1]), 0x40));
         return;
     }
@@ -380,8 +381,9 @@ void note_item_collection_call(bool create, const NativeCallContext* c)
     if (!is_watched_lookup_key(item) && !is_npc_garment(item) && index % 100 != 0)
         return;
     lines.fetch_add(1, std::memory_order_relaxed);
-    std::snprintf(head, sizeof head, "dev: item from collection %08X index %u: answer %llX, item %08X%s, record",
-                  low(c->args[0]), index, static_cast<unsigned long long>(answer), item,
+    std::snprintf(head, sizeof head,
+                  "dev: item from collection %08X index %u by script %08X: answer %llX, item %08X%s, record",
+                  low(c->args[0]), index, hash_of_running_script(), static_cast<unsigned long long>(answer), item,
                   is_npc_garment(item) ? " (NPC garment)" : "");
     g_dev_log(head + hex_words(record, 0x40));
 }
@@ -395,8 +397,8 @@ void note_watched_item_answer(const char* name, const NativeCallContext* c)
     if (!g_dev_log || lines.fetch_add(1, std::memory_order_relaxed) >= 200)
         return;
     char head[200];
-    std::snprintf(head, sizeof head, "dev: watched item %08X: %s -> %llX, record", low(c->args[0]), name,
-                  static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    std::snprintf(head, sizeof head, "dev: watched item %08X by script %08X: %s -> %llX, record", low(c->args[0]),
+                  hash_of_running_script(), name, static_cast<unsigned long long>(c->result ? c->result[0] : 0));
     const bool has_record = c->arg_count >= 2 && c->args[1] >= 0x10000;
     g_dev_log(head + (has_record ? hex_words(reinterpret_cast<const void*>(c->args[1]), 0x80) : std::string(" -")));
 }

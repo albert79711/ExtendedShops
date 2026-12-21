@@ -38,6 +38,9 @@ struct NativeSite {
 
 // Finds the handlers below; returns false (and says why in `details`) for any that does not match the build.
 bool resolve_game_calls(uintptr_t image_base, std::string& details);
+// SCRIPT::GET_HASH_OF_THIS_SCRIPT_NAME: called from a native hook, the program that called that native; 0 without
+// the handler.
+uint32_t hash_of_running_script();
 // The VISE host, for VISE::_LOAD_OUTFIT_COLLECTION. Set before resolve_game_calls.
 void set_game_calls_host(const vise_host_api_v1* host);
 
