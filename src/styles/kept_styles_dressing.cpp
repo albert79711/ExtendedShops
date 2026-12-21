@@ -881,6 +881,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         std::vector<uint32_t> out = garments_of_other_body(model, on_ped);
         const std::vector<uint32_t> asked_out = kits_kept_out_by_request();
         out.insert(out.end(), asked_out.begin(), asked_out.end());
+        for (uint32_t kit : take_kits_put_back_by_request())
+            if (std::find(put_extra.begin(), put_extra.end(), kit) == put_extra.end())
+                put_extra.push_back(kit);
         out.insert(out.end(), tops.begin(), tops.end());
         for (uint32_t kit : out) {
             std::erase(kits, kit);

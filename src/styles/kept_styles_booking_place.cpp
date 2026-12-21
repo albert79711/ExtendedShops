@@ -362,13 +362,21 @@ void lookup_callers_probe_tick()
 // Developer (Nico 2026-12-21: a white piece through Jason's shirt that no inventory item explains): kits (hex) in
 // look_without.request leave the played lead's look at once and stay out of every look the mod dresses this session,
 // to find the kit that draws something by taking it off.
+// A kit of an earlier list that the new one leaves out goes back into the look at the next dressing.
 SafeMutex g_kept_out_mutex;
 std::vector<uint32_t> g_kept_out; // under g_kept_out_mutex
+std::vector<uint32_t> g_put_back; // under g_kept_out_mutex
 
 std::vector<uint32_t> kits_kept_out_by_request()
 {
     std::lock_guard<SafeMutex> g(g_kept_out_mutex);
     return g_kept_out;
+}
+
+std::vector<uint32_t> take_kits_put_back_by_request()
+{
+    std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+    return std::exchange(g_put_back, {});
 }
 
 void look_without_probe_tick()
@@ -383,9 +391,15 @@ void look_without_probe_tick()
         return;
     {
         std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+        for (uint32_t kit : g_kept_out)
+            if (std::find(kits.begin(), kits.end(), kit) == kits.end() &&
+                std::find(g_put_back.begin(), g_put_back.end(), kit) == g_put_back.end())
+                g_put_back.push_back(kit);
+        std::erase_if(g_put_back, [&](uint32_t kit) { return std::find(kits.begin(), kits.end(), kit) != kits.end(); });
         g_kept_out = kits;
     }
-    log("dev: look without: %zu kits stay out of the looks the mod dresses this session, first %08X; dressing now",
+    log("dev: look without: %zu kits stay out of the looks the mod dresses this session, first %08X (a kit of the list "
+        "before that is not in it goes back on); dressing now",
         kits.size(), kits[0]);
     start_dressing(current_player_ped(), g_player_model.load(), true);
 }
