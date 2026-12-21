@@ -945,6 +945,7 @@ pub struct Report {
     pub own_share_before: f64, // weight on garment-own bones, all vertices
     pub models_skipped: usize, // palette too small for the bones needed (model left as it was)
     pub bones_dropped: usize,  // light bones left out so the rest fit the palette
+    pub bare_vertices: usize, // vertices left with no bone by that, given their nearest vertex's skin
 }
 
 /// Whether a model has weight on bones outside the ped skeleton somewhere: cloth has (its own garment bones);
@@ -1037,6 +1038,12 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
                 }
             }
         }
+        // a vertex whose every bone went with the lightest ones has no skin left and is drawn at the ped's root (a
+        // watch on the big body lay on the floor between the feet, 16 bones dropped, LarpCity 2026-12-21): it takes
+        // the skin of the nearest vertex that kept one
+        for (s, skins) in m.streams.iter().zip(new_skins.iter_mut()) {
+            give_bare_vertices_nearest_skin(d, s, skins, &mut rep);
+        }
         // palette: bones already in it stay in place; new ones take places no vertex uses any more
         let mut places: HashMap<u32, usize> = m
             .bones
@@ -1084,6 +1091,34 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
         0.0
     };
     Ok(rep)
+}
+
+fn give_bare_vertices_nearest_skin(
+    d: &[u8],
+    s: &Stream,
+    skins: &mut [Vec<(u32, u8)>],
+    rep: &mut Report,
+) {
+    let bare: Vec<usize> = (0..skins.len()).filter(|v| skins[*v].is_empty()).collect();
+    if bare.is_empty() {
+        return;
+    }
+    let skinned: Vec<(usize, V3)> = (0..skins.len())
+        .filter(|v| !skins[*v].is_empty())
+        .map(|v| (v, s.position(d, v)))
+        .collect();
+    for v in bare {
+        let p = s.position(d, v);
+        let nearest = skinned.iter().min_by(|a, b| {
+            let da: f64 = (0..3).map(|i| (a.1[i] - p[i]).powi(2)).sum();
+            let db: f64 = (0..3).map(|i| (b.1[i] - p[i]).powi(2)).sum();
+            da.total_cmp(&db)
+        });
+        if let Some((from, _)) = nearest {
+            skins[v] = skins[*from].clone();
+            rep.bare_vertices += 1;
+        }
+    }
 }
 
 fn quantize(w: HashMap<u32, f64>, most: usize) -> Vec<(u32, u8)> {
