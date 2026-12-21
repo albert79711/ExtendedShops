@@ -1135,6 +1135,21 @@ void developer_dump_item_entries(uintptr_t image_base, uint32_t key)
             line += w;
         }
         g_log(line);
+        // What the entry points to (variant lists, label arrays): the first 0x40 bytes behind each pointer.
+        for (size_t i = 0; e && i + 8 <= t.stride; i += 8) {
+            const uint64_t q = *reinterpret_cast<const uint64_t*>(e + i);
+            if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 3) || !readable(reinterpret_cast<const void*>(q), 0x40))
+                continue;
+            char at[64];
+            std::snprintf(at, sizeof at, "dev: item table %s of %08X: +%02zX ->", t.name, key, i);
+            std::string deref = at;
+            for (size_t j = 0; j < 0x40; j += 4) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", *reinterpret_cast<const uint32_t*>(q + j));
+                deref += w;
+            }
+            g_log(deref);
+        }
     }
 }
 
