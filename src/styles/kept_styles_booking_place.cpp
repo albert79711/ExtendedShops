@@ -10,10 +10,12 @@
 
 #include "game/played_body.hpp"
 #include "game/mod_files.hpp"
+#include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "shop/native_aliases.hpp"
 #include "shop/native_hooks.hpp"
+#include "shop/item_tables.hpp"
 #include "shop/npc_garments.hpp"
 #include "styles/npc_outfits.hpp"
 
@@ -318,6 +320,9 @@ void lookup_callers_probe_tick()
     if (!keys.empty()) {
         watch_item_lookup_callers(keys);
         log_wardrobe_slots(keys);
+        if (const uintptr_t base = find_game_image())
+            for (const uint32_t key : keys)
+                developer_dump_item_entries(base, key);
     }
     const std::wstring as_template = mod_folder() + L"fillout_as_template.request";
     if (GetFileAttributesW(as_template.c_str()) != INVALID_FILE_ATTRIBUTES) {

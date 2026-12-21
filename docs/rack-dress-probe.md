@@ -45,5 +45,5 @@ An alias-hooked native whose first argument is a watched key also writes its ans
 `ITEMDATABASE_FILLOUT_ITEM_INFO` record the 64-bit hash in cell 2 of its template's record (the one cell besides the
 key where a bought NPC garment differs from a game garment): `dev: fillout as template: garment X got cell 2 ...`.
 Since 4178 the listed game shirt Vintage Alpha Gas always lends its cell (a template carries the garment's own).
-The request also writes where each key sits in the inventory (`booking: place of ...`) and what the wardrobe's slots A037E99F, 31EF8D0C, 671DF70D, 1078A25F (and the first key's own slot) hold under that parent: `dev: wardrobe slot ...`.
+The request also writes each key's entry in the four item tables the mod extends (`dev: item table ...`), where each key sits in the inventory (`booking: place of ...`) and what the wardrobe's slots A037E99F, 31EF8D0C, 671DF70D, 1078A25F (and the first key's own slot) hold under that parent: `dev: wardrobe slot ...`.
 The collection lines and `dev: watched item` name the calling script (`by script X`, its program hash).

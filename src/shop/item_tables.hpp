@@ -53,6 +53,8 @@ void set_kit_dump_path(const std::wstring& path);
 bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& found);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
+// Developer: an item's entry in each item table the mod extends, as hex (wardrobe research).
+void developer_dump_item_entries(uintptr_t image_base, uint32_t key);
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);

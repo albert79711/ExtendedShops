@@ -1113,6 +1113,31 @@ void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }
 
 // Developer: the UI data of an item (name, image ...) as it lies in object B: +0x110 entries (48 bytes, sorted by
 // key), +0x118 u16 count. Logged as hex, with what its pointers point to.
+void developer_dump_item_entries(uintptr_t image_base, uint32_t key)
+{
+    if (!g_log)
+        return;
+    for (const DbTable& t : kDbTables) {
+        auto* db = *reinterpret_cast<const uint8_t**>(image_base + t.global_rva);
+        if (!db || !readable(db, t.count_off + 2))
+            continue;
+        const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + t.ptr_off);
+        const size_t n = *reinterpret_cast<const uint16_t*>(db + t.count_off);
+        const uint8_t* e = arr && n && readable(arr, n * t.stride) ? find_entry(arr, n, t.stride, key) : nullptr;
+        char head[64];
+        std::snprintf(head, sizeof head, "dev: item table %s of %08X:", t.name, key);
+        std::string line = head;
+        if (!e)
+            line += " none";
+        for (size_t i = 0; e && i < t.stride; i += 4) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", *reinterpret_cast<const uint32_t*>(e + i));
+            line += w;
+        }
+        g_log(line);
+    }
+}
+
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
 {
     auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
