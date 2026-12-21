@@ -21,11 +21,13 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "generated/alias_sites.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 #include "generated/wide_sites.hpp"
 
 namespace extshops {
@@ -232,11 +234,21 @@ uint32_t watched_word_in(uint64_t arg)
 
 // Research (rounds 4172-4178, the wardrobe): a call whose arguments hold a watched word, with the word, the
 // argument it sat in and, after the call, the answer and the 0x20 bytes that argument points to. Collection reads
-// have their own lines (native_aliases). At most 1500 lines per loaded copy.
+// have their own lines (native_aliases). A line already written is not written again (round 4185: repeats of the
+// game shirts' lines filled the 1500 before the wardrobe's later shelves); at most 5000 lines per loaded copy.
+SafeMutex g_watched_lines_mutex;
+std::unordered_set<size_t> g_watched_lines_written;
+
+bool is_new_watched_line(const std::string& line)
+{
+    std::lock_guard<SafeMutex> g(g_watched_lines_mutex);
+    return g_watched_lines_written.insert(std::hash<std::string>{}(line)).second;
+}
+
 void note_watched_word_call(const char* name, const uint64_t* a, int n, bool after, uint64_t result)
 {
     static std::atomic<int> lines{0};
-    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 1500 ||
+    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 5000 ||
         std::strstr(name, "GET_ITEM_FROM_COLLECTION_INDEX"))
         return;
     uint32_t word = 0;
@@ -246,7 +258,6 @@ void note_watched_word_call(const char* name, const uint64_t* a, int n, bool aft
             at_arg = i;
     if (!word)
         return;
-    lines.fetch_add(1, std::memory_order_relaxed);
     std::string line = "dev: watched word " + std::string(name) + "(";
     char part[64];
     for (int i = 0; i < n && i < 6; ++i) {
@@ -270,6 +281,9 @@ void note_watched_word_call(const char* name, const uint64_t* a, int n, bool aft
             line += part;
         }
     }
+    if (!is_new_watched_line(line))
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
     g_log(line);
 }
 
