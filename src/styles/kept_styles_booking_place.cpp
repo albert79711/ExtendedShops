@@ -8,6 +8,7 @@
 // appearance parent or not), and the test of refused tattoos put on alone (tattoo_alone.request).
 #include "styles/kept_styles_internal.hpp"
 
+#include "game/played_body.hpp"
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
@@ -278,6 +279,33 @@ void hold_owned_garments_probe_tick()
     log("hold probe: %d owned NPC garments held", held);
 }
 
+// Research (round 4179: the wardrobe walks the children of the slots below, and a bought NPC garment is not among
+// them): where each watched item sits, and what those slots hold under the parent of the first item placed.
+void log_wardrobe_slots(const std::vector<uint32_t>& keys)
+{
+    const uint32_t inventory = known_inventory() ? known_inventory() : kLuciaInventory;
+    log_item_places(inventory, keys);
+    BookPlace any;
+    bool found = false;
+    for (const uint32_t key : keys)
+        if ((found = booking_place_of(inventory, key, virtual_template(key), any)))
+            break;
+    if (!found)
+        return;
+    for (const uint32_t slot : {0xA037E99Fu, 0x31EF8D0Cu, 0x671DF70Du, 0x1078A25Fu, any.slot}) {
+        std::string line;
+        for (const auto& record : children_in_slot(inventory, any.parent, slot)) {
+            uint32_t words[5];
+            std::memcpy(words, record.data() + 0x8, sizeof words);
+            char b[48];
+            std::snprintf(b, sizeof b, " %08X:%08X:%08X", words[2], words[1], words[0]);
+            line += b;
+        }
+        log("dev: wardrobe slot %08X under %s holds (item:id:space):%s", slot, guid_text(any.parent).c_str(),
+            line.empty() ? " none" : line.c_str());
+    }
+}
+
 // Developer: plugins\ExtendedShops\lookup_callers.request with item keys (hex): see watch_item_lookup_callers.
 void lookup_callers_probe_tick()
 {
@@ -287,8 +315,10 @@ void lookup_callers_probe_tick()
         return;
     last = now;
     const std::vector<uint32_t> keys = read_request_kits(L"lookup_callers.request");
-    if (!keys.empty())
+    if (!keys.empty()) {
         watch_item_lookup_callers(keys);
+        log_wardrobe_slots(keys);
+    }
     const std::wstring as_template = mod_folder() + L"fillout_as_template.request";
     if (GetFileAttributesW(as_template.c_str()) != INVALID_FILE_ATTRIBUTES) {
         DeleteFileW(as_template.c_str());
