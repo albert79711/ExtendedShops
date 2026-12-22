@@ -13,6 +13,7 @@
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 #include "shop/shop_ranges.hpp"
+#include "shop/virtual_items.hpp"
 
 #include <windows.h>
 
@@ -248,6 +249,8 @@ uint64_t garment_holder_model(uint32_t key)
             holder = holder_of_groups()[of->group];
     return holder < std::size(kGarmentHolders) ? kGarmentHolders[holder].model : 0;
 }
+
+bool is_sellable_garment(uint32_t key) { return garment_holder_model(key) && !is_virtual_item(key); }
 
 bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || type == kClothingMale; }
 

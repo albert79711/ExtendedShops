@@ -26,8 +26,9 @@ double ms_since(const LARGE_INTEGER& from)
 
 } // namespace
 
-void GarmentScan::start(uint32_t of_inventory, std::vector<uint32_t> garments)
+void GarmentScan::start(uint32_t of_inventory, std::vector<uint32_t> garments, What what)
 {
+    what_ = what;
     inventory = of_inventory;
     items_ = std::move(garments);
     next_ = 0;
@@ -42,7 +43,8 @@ void GarmentScan::go_on(double ms)
     QueryPerformanceCounter(&from);
     do {
         for (const size_t end = std::min(next_ + 32, items_.size()); next_ < end; ++next_)
-            if (inventory_item_equipped(inventory, items_[next_]) == 1)
+            if (what_ == What::Owned ? inventory_item_count(inventory, items_[next_]) != 0
+                                     : inventory_item_equipped(inventory, items_[next_]) == 1)
                 marked.push_back(items_[next_]);
     } while (!done() && ms_since(from) < ms);
 }
