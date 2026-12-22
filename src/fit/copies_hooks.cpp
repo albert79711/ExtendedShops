@@ -19,18 +19,21 @@
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
 #include "shop/native_hooks.hpp"
+#include "shop/npc_garments.hpp"
 
 #include <map>
 #include <windows.h>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace extshops::copies_parts {
@@ -1414,6 +1417,121 @@ uint32_t game_kit_of_own(uint32_t store, uint32_t kit)
 
 std::atomic<uint32_t> g_look_round{0}; // looks whose clothes were asked for anew (copies_ask_clothes_anew)
 
+// A part of a kit record as the choice of a way of wearing needs it.
+struct WornPart {
+    uint32_t way = 0;
+    uint64_t model = 0;
+    int hides = -1; // zones of the body it hides, -1: it does not say (its base does)
+};
+
+int body_zones_hidden_by(const uint8_t* part)
+{
+    uint64_t list_at = 0;
+    uint16_t count = 0;
+    std::memcpy(&list_at, part + 0x60, 8);
+    std::memcpy(&count, part + 0x68, 2);
+    if (!list_at || !count || count > 64)
+        return -1;
+    std::vector<uint8_t> list(size_t(count) * kHideEntrySize);
+    if (!read_record(reinterpret_cast<const uint8_t*>(list_at), list.size(), list.data()))
+        return -1;
+    for (size_t at = 0; at < list.size(); at += kHideEntrySize) {
+        uint32_t layer = 0;
+        std::memcpy(&layer, list.data() + at, 4);
+        if (layer != kBodyLayer)
+            continue;
+        int zones = 0;
+        for (size_t i = 4; i < kHideEntrySize; ++i)
+            zones += std::popcount(list[at + i]);
+        return zones;
+    }
+    return -1;
+}
+
+bool read_worn_parts(const uint8_t* record, uint32_t& base, std::vector<WornPart>& out)
+{
+    uint8_t rec[kRecordSize];
+    if (!record || !read_record(record, kRecordSize, rec))
+        return false;
+    uint32_t count = 0;
+    uint64_t parts = 0;
+    std::memcpy(&base, rec + 4, 4);
+    std::memcpy(&count, rec + 8, 4);
+    std::memcpy(&parts, rec + 0x10, 8);
+    for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
+        uint8_t bytes[kPartSize];
+        if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), kPartSize, bytes))
+            return false;
+        WornPart part;
+        std::memcpy(&part.way, bytes, 4);
+        std::memcpy(&part.model, bytes + 8, 8);
+        part.hides = body_zones_hidden_by(bytes);
+        out.push_back(part);
+    }
+    return true;
+}
+
+// What a garment shows in one way of wearing: the first model and the first hidden zones its record and its bases name.
+WornPart worn_in_way(const std::vector<WornPart>& chain, uint32_t way)
+{
+    WornPart shown{way, 0, -1};
+    for (const WornPart& part : chain) {
+        if (part.way != way)
+            continue;
+        shown.model = shown.model ? shown.model : part.model;
+        shown.hides = shown.hides >= 0 ? shown.hides : part.hides;
+    }
+    return shown;
+}
+
+// Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
+// up) and takes the rest from its base. The stores and the mod put a garment on the lead the plain way ("base"), whose
+// hidden zones are cut for long sleeves: the lead stood there without forearms (Nico 2026-12-22, 07B7F0D7). Such a
+// garment is drawn in its own way when both ways show the same model and its own hides less of the body (there are
+// ways made for under a jacket that hide nearly all of it). 0: worn as asked.
+uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
+{
+    static SafeMutex mutex;
+    static std::unordered_map<uint32_t, uint32_t> known;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (const auto it = known.find(kit); it != known.end())
+            return it->second;
+    }
+    std::vector<WornPart> chain;
+    uint32_t way = 0;
+    uint32_t at = kit;
+    for (int depth = 0; at && depth < 6; ++depth) {
+        uint32_t base = 0;
+        std::vector<WornPart> parts;
+        if (!read_worn_parts(game_record(store, at), base, parts))
+            return 0; // not in the store yet: asked again
+        if (chain.empty() && !parts.empty()) {
+            if (!base || parts.size() != 1 || parts[0].way == kKitRefTag)
+                break;
+            way = parts[0].way;
+        }
+        chain.insert(chain.end(), parts.begin(), parts.end());
+        at = base;
+    }
+    if (way) {
+        const WornPart own = worn_in_way(chain, way), plain = worn_in_way(chain, kKitRefTag);
+        if (!own.model || own.model != plain.model || own.hides < 0 || own.hides >= plain.hides)
+            way = 0;
+        if (log_wants(LogLevel::Debug, LogArea::Fit)) {
+            char line[180];
+            std::snprintf(
+                line, sizeof line,
+                "dev: copies: NPC garment %08X is made for the way %08X (hides %d zones, the plain way %d): %s", kit,
+                own.way, own.hides, plain.hides, way ? "drawn in it" : "drawn the plain way");
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+        }
+    }
+    std::lock_guard<SafeMutex> g(mutex);
+    known[kit] = way;
+    return way;
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
@@ -1426,10 +1544,14 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // own record is made from the copies registered by now (the store may still hold one made while they were not,
     // which draws the game's models: the holes of 2026-12-19 after a hot reload and after a shop visit).
     const uint32_t asked = kit;
+    uint32_t kit_part = part; // the way of wearing it is drawn in
     // Also an own kit of another body (a piece the lead wore as the character before): the shoes fitted to the big body
     // stayed on the next character's feet (self-test 2026-12-22).
     if (t_look && t_look_rig > 0 && (t_look_rig > 2 || g_has_aliases.load(std::memory_order_relaxed)))
         kit = game_kit_of_own(store & 0xFF, kit);
+    if (t_look && part == kKitRefTag && is_npc_garment(kit))
+        if (const uint32_t way = own_way_of_npc_garment(store & 0xFF, kit))
+            kit_part = way;
     // on the way back from a character the lead's kits are drawn as the game holds them again
     bool drawn = false;
     const bool plain = lead_alias_of(kit, &drawn) && !drawn;
@@ -1469,14 +1591,14 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     if (!own) {
         if (kit != asked)
             swap_look_list_entry(t_look, asked, part, kit);
-        return g_orig_fill_kit_object(store, kit, part, kit_object);
+        return g_orig_fill_kit_object(store, kit, kit_part, kit_object);
     }
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
     if (t_look_rig > 2)
-        note_own_kit_tag(own, part);
+        note_own_kit_tag(own, kit_part);
     if (own != asked)
         swap_look_list_entry(t_look, asked, part, own);
-    return g_orig_fill_kit_object(store, own, part, kit_object);
+    return g_orig_fill_kit_object(store, own, kit_part, kit_object);
 }
 
 // ---- the look the game stores for the save --------------------------------------------------------------------
@@ -1805,30 +1927,54 @@ uint32_t copies_game_kit_of(uint32_t kit)
 
 namespace {
 
-// The way a kit is worn now (knotted, open, sleeves up: the variant tag of the part drawn), from the ped's list entry:
-// one of the kit's own tags stands in it. The one it was last drawn with, else the base tag, when none does.
+// The way a kit is worn now (knotted, open, sleeves up: the variant tag of the part drawn): the kit object the ped's
+// list entry points to is made for one part and holds its tag. The tag it was last drawn with when none is found.
 uint32_t worn_tag_of(EntityHandle ped, uint32_t drawn, uint32_t game)
 {
     const uint32_t known = own_kit_tag(drawn);
-    uint8_t entry[0x28], rec[kRecordSize];
+    uint8_t entry[0x28], object[0x100], rec[kRecordSize];
+    uint64_t object_at = 0;
     const uint8_t* const record = game_record(0, game);
-    if (known != kKitRefTag || !ped_kit_entry_bytes(ped, drawn, entry) || !record ||
-        !read_record(record, kRecordSize, rec))
+    if (!ped_kit_entry_bytes(ped, drawn, entry) || !record || !read_record(record, kRecordSize, rec))
         return known;
-    uint32_t count = 0;
-    uint64_t parts = 0;
-    std::memcpy(&count, rec + 8, 4);
-    std::memcpy(&parts, rec + 0x10, 8);
-    for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
-        uint32_t tag = 0;
-        if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &tag) || !tag ||
-            tag == kKitRefTag)
-            continue;
-        for (size_t at = 0; at < sizeof entry; at += 4)
-            if (!std::memcmp(entry + at, &tag, 4))
-                return tag;
+    std::memcpy(&object_at, entry, 8);
+    if (!read_record(reinterpret_cast<const uint8_t*>(object_at), sizeof object, object))
+        return known;
+    uint32_t found = 0;
+    std::string text;
+    // the ways of wearing are parts of the kit or of a kit it is based on
+    for (int depth = 0; depth < 4; ++depth) {
+        uint32_t base = 0, count = 0;
+        uint64_t parts = 0;
+        std::memcpy(&base, rec + 4, 4);
+        std::memcpy(&count, rec + 8, 4);
+        std::memcpy(&parts, rec + 0x10, 8);
+        for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
+            uint32_t tag = 0;
+            if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), 4, &tag) || !tag)
+                continue;
+            for (size_t at = 0; at < sizeof object; at += 4)
+                if (!std::memcmp(object + at, &tag, 4)) {
+                    char word[32];
+                    std::snprintf(word, sizeof word, " %08X at +%zX", tag, at);
+                    text += word;
+                    if (!found || found == kKitRefTag)
+                        found = tag;
+                    break;
+                }
+        }
+        const uint8_t* const next = base ? game_record(0, base) : nullptr;
+        if (!next || !read_record(next, kRecordSize, rec))
+            break;
     }
-    return known;
+    if (log_wants(LogLevel::Debug, LogArea::Fit)) {
+        char head[96];
+        std::snprintf(head, sizeof head, "dev: copies: way of wearing of %08X (last drawn %08X):", game, known);
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                  head + (text.empty() ? " not found, object " : text) +
+                      (text.empty() ? hex_of(object, sizeof object) : ""));
+    }
+    return found ? found : known;
 }
 
 // The kit has a copy made for this big body

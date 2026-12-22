@@ -1343,6 +1343,18 @@ uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
 
 void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
 
+uint32_t focused_shop_tile(EntityHandle player)
+{
+    constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
+    constexpr uint32_t kTileKey = 0xCC31EF4Au;
+    if (!g_host || !player.valid())
+        return 0;
+    vise::NativeCall c;
+    c.push_handle({player.lo, player.hi});
+    c.push_u32(kTileKey);
+    return invoke_marked(vise::Host(g_host), "game", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+}
+
 bool load_outfit_collection(uint32_t coll)
 {
     if (g_vise_collection_load) {

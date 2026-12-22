@@ -96,9 +96,16 @@ const std::vector<GroupSale>& group_sales()
     return sales;
 }
 
-// Garments whose 3D models no outfit of the game brings (round 4142: Tourist Shirt 8 bought with WEAR left the lead
-// naked, every holder outfit tried). Nico 12-20: take them out of the racks.
-constexpr uint32_t kGarmentsWithoutModels[] = {0x074D7686u};
+// Garments that stay undrawn on the lead (round 4142: Tourist Shirt 8 bought with WEAR left the lead naked, every
+// holder outfit tried). Nico 2026-12-20 and 12-22: take them out of the racks.
+constexpr uint32_t kGarmentsWithoutModels[] = {
+    0x074D7686u,                           // Tourist Shirt 8
+    0x36A40AF1u, 0x992CD979u, 0xD801AEA1u, // one tank top in three colours, its model is in no NPC outfit
+    0x18B2F3A2u,                           // all 14 outfits of its holder tried, night of 2026-12-22
+    0x21F1B161u,                           // undrawn although its other colours draw, same night
+    0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
+    0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
+};
 
 } // namespace
 
@@ -212,10 +219,34 @@ const std::vector<GarmentPair>& garment_pairs()
     return pairs;
 }
 
+namespace {
+// Per garment group (one 3D model each) the first NPC model that wears a garment of it, 0xFFFF: none does.
+const std::vector<uint16_t>& holder_of_groups()
+{
+    static const auto holders = [] {
+        std::vector<uint16_t> v(kGarmentGroupCount, 0xFFFF);
+        for (const NpcGarment& g : kNpcGarments)
+            if (const GarmentGroupOf* of = find_group_of(g.kit);
+                of && of->group < v.size() && v[of->group] == 0xFFFF && g.holder < std::size(kGarmentHolders))
+                v[of->group] = g.holder;
+        return v;
+    }();
+    return holders;
+}
+} // namespace
+
+// A garment no NPC wears asks for the outfit of an NPC that wears the same model in another colour: with nobody to
+// bring its model it stayed undrawn (18B2F3A2, round 4142 and the night of 2026-12-22).
 uint64_t garment_holder_model(uint32_t key)
 {
     const NpcGarment* g = find_garment(key);
-    return g && g->holder < std::size(kGarmentHolders) ? kGarmentHolders[g->holder].model : 0;
+    if (!g)
+        return 0;
+    size_t holder = g->holder;
+    if (holder >= std::size(kGarmentHolders))
+        if (const GarmentGroupOf* of = find_group_of(key); of && of->group < holder_of_groups().size())
+            holder = holder_of_groups()[of->group];
+    return holder < std::size(kGarmentHolders) ? kGarmentHolders[holder].model : 0;
 }
 
 bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || type == kClothingMale; }

@@ -770,6 +770,24 @@ void free_newest_makeup_mark(std::vector<uint32_t>& kits, uint32_t model, bool p
         newest, t == TakeOff::Asked ? "asked" : "not asked");
 }
 
+// An NPC style the lead owns and wears that fell off the kept list goes back onto it: a dressing or a load left it off
+// else (self-test 2026-12-22: Lucia's grill F7B9C418, Jason's lashes 4B479D8E). Not while a kept one names
+// the same place: that one may be the newer purchase.
+void keep_owned_style_again(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (const auto off = g_off.find(model);
+        off != g_off.end() && std::find(off->second.begin(), off->second.end(), kit) != off->second.end())
+        return;
+    std::vector<uint32_t>& kits = g_kept[model];
+    if (kits.size() >= kMaxKeptPerCharacter ||
+        std::any_of(kits.begin(), kits.end(), [&](uint32_t k) { return k == kit || slot_of(k) == slot_of(kit); }))
+        return;
+    kits.push_back(kit);
+    g_dirty = true;
+    log("dressing: NPC style %08X is owned and worn, but was not on the kept list: kept again", kit);
+}
+
 // An NPC style (not a hairstyle) on a lead that the OTHER lead bought and this lead neither keeps nor holds in its
 // inventory came in with the other lead's look. LarpCity 2026-12-21: Lucia's grillz 11E6C54D, fitted to her face, were
 // in Jason's saved look too and hung under his chin. It comes off. Only what the other lead owns: a style of this
@@ -809,6 +827,8 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
             log("dev: dressing: NPC style %08X on model %08X not kept: own inventory %u, other lead kept %d, "
                 "inventory %u",
                 k, model, own_count, int(has(other_kept, k)), other_count);
+        if (own_count)
+            keep_owned_style_again(model, k);
         if (own_count || !others)
             continue;
         take_off.push_back(k);

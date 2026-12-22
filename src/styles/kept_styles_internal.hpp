@@ -76,7 +76,9 @@ constexpr int kMaxRetries = 3;
 constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
 constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
-constexpr size_t kMaxKeptPerCharacter = 64;
+// The list also names styles only other saves hold. At 64 a full list left out the tattoo just bought: Jason's went off
+// at the next look (self-test 2026-12-22).
+constexpr size_t kMaxKeptPerCharacter = 512;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
@@ -1012,6 +1014,7 @@ struct WearMark {
     bool only_if_on_ped = false;    // a garment: bought to wear only when the lead wears it after the purchase
     bool replaced_read = false;     // `replaced` was read while the shop still showed the bought look
     std::vector<uint32_t> replaced; // garments marked worn that the bought look left out
+    bool wear = false;              // the store put it on the lead (buy and wear, wear): it has to be on afterwards
 };
 extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;

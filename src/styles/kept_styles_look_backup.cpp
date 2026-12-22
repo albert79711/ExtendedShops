@@ -303,6 +303,33 @@ void set_list(std::map<uint32_t, std::vector<uint32_t>>& m, uint32_t model, cons
 
 } // namespace
 
+namespace {
+
+// One mouth, two owned grills: the kept list named the grill worn before while the character wore another one, and the
+// put-back after a random look put on the kept one (self-test 2026-12-22: 5E8B3D38 for 9CB0EAB2). What is worn is kept,
+// the other one stays owned.
+void keep_what_is_worn(LookBackup& b, uint32_t inventory)
+{
+    const auto is_worn = [&](uint32_t k) {
+        return std::find(b.ped_npc.begin(), b.ped_npc.end(), k) != b.ped_npc.end();
+    };
+    for (uint32_t worn : b.ped_npc) {
+        AppearanceItem a{};
+        if (!is_virtual_item(worn) || !describe(worn, a) || a.group != StyleGroup::Grills ||
+            inventory_item_count(inventory, worn) == 0)
+            continue;
+        const uint64_t place = slot_of(worn);
+        const size_t stale =
+            std::erase_if(b.kept, [&](uint32_t k) { return k != worn && slot_of(k) == place && !is_worn(k); });
+        if (stale && std::find(b.kept.begin(), b.kept.end(), worn) == b.kept.end())
+            b.kept.push_back(worn);
+        if (stale)
+            log_random("random look: %08X is worn, the kept grill was another one: it is kept now", worn);
+    }
+}
+
+} // namespace
+
 // Once per random mode, before its first roll.
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
 {
@@ -345,6 +372,8 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
     for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
         if (is_virtual_item(k) && !g_rolled.count(k))
             b.inv_npc.push_back(k);
+    if (inventory && inventory_calls_ready())
+        keep_what_is_worn(b, inventory);
     if (inventory && inventory_calls_ready()) {
         for (uint32_t k : b.kept)
             if (inventory_item_count(inventory, k) > 0)

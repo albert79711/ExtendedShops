@@ -13,9 +13,11 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/garment_models.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -341,8 +343,8 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
 // the preview (the racks put a garment on the preview without the outfit collection the style shops use).
-constexpr size_t kGarmentsAhead = 4;
-constexpr uint64_t kStayBeforeShowMs = 400; // a late kit's garment is put on only once the player stays on the tile
+constexpr size_t kGarmentsAhead = 6;
+constexpr uint64_t kStayBeforeShowMs = 200; // a late kit's garment is put on only once the player stays on the tile
 
 void want_focused_garment(const vise::Host& host, EntityHandle player)
 {
@@ -350,6 +352,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     if (!shop_menu_open() || !player.valid()) {
         if (last)
             forget_held_garment_previews();
+        release_garment_models();
         last = 0;
         return;
     }
@@ -358,15 +361,23 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // a second time: Tourist Shirt 8 "kit in the store", outfit "models NOT loaded", the store ped without a top).
     static bool undrawn = false;
     const uint32_t focused = focused_tile(host, player);
+    note_rack_look_of_tile(focused);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
+    static std::vector<uint32_t> near_tiles; // the focused garment first
     if (focused && focused != last) {
-        for (uint32_t ahead : garments_near(focused, kGarmentsAhead)) {
+        near_tiles.clear();
+        if (is_npc_garment(focused))
+            near_tiles.push_back(focused);
+        for (uint32_t ahead : rack_tiles_near(focused, kGarmentsAhead)) {
+            near_tiles.push_back(ahead);
             npc_garment_holder_wanted(garment_holder_model(ahead), ahead, false);
             want_garment_fitted(ahead);
         }
         if (is_npc_garment(focused) || is_game_garment(focused))
             want_garment_fitted(focused);
     }
+    if (focused)
+        hold_garment_models(player, near_tiles);
     if (!focused || !is_npc_garment(focused)) {
         last = focused;
         return;
@@ -380,17 +391,27 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         waits = !there;
         undrawn = there && !copies_kit_models_loaded(focused);
         if (g_options.developer)
-            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s)", focused,
+            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s, its look %s)", focused,
                 static_cast<unsigned long long>(garment_holder_model(focused)),
-                there ? "in the store" : "not in the store yet");
+                there ? "in the store" : "not in the store yet",
+                garment_models_ready(focused) ? "loaded" : "not loaded yet");
+    }
+    static uint32_t told_models = 0; // research: garments whose look never loads
+    if (focused != last)
+        told_models = 0;
+    if (g_options.developer && told_models != focused && GetTickCount64() - focused_since > 2000) {
+        told_models = focused;
+        log("dev: rack tile %08X after 2 s: kit %s, its look %s (holder %016llX)", focused,
+            there ? "in the store" : "NOT in the store", garment_models_ready(focused) ? "loaded" : "NOT loaded",
+            static_cast<unsigned long long>(garment_holder_model(focused)));
     }
     // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the mod puts the garment
     // on the preview ped itself, the focus stays (Nico 2026-12-20 13:50: no hop off the tile and back, ever). Asked on
     // every tick, not only after the focus moved: a tab opened again names the same tile as before.
     if (there) {
         const bool held = take_held_garment_preview(focused);
-        // Only once the player stays on the tile: the next tile previews itself anyway.
-        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs;
+        // Still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || garment_models_ready(focused);
         const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
         if (undrawn && shown)
             log("rack tile %08X: its kit was in the store without its models, it is put on the preview in place",
@@ -2300,8 +2321,23 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
         for (uint32_t kit : took) {
             const bool owned = std::find(kept.begin(), kept.end(), kit) != kept.end() ||
                                (inventory_ready && inventory_item_count(inventory, kit));
-            if (owned && !wears(on, parts, kit))
-                ++missing;
+            if (!owned || wears(on, parts, kit))
+                continue;
+            ++missing;
+            // Owned and worn, but not on the kept list: the dressing would leave it off and put the own lashes in its
+            // place (self-test 2026-12-22, Jason's lash make-up 4B479D8E).
+            // One bought meanwhile, or kept, in the same place stays instead.
+            const auto takes_its_place = [&](uint32_t k) {
+                return k != kit && is_virtual_item(k) && !is_base_face_kit(k) && slot_of(k) == slot_of(kit);
+            };
+            if (is_virtual_item(kit) && std::find(kept.begin(), kept.end(), kit) == kept.end() &&
+                std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end() &&
+                std::none_of(on.begin(), on.end(), takes_its_place) &&
+                std::none_of(kept.begin(), kept.end(), takes_its_place)) {
+                g_put_on_extra.push_back(kit);
+                log("the owned style %08X a remove tile's preview took off is not on the kept list: it goes back on",
+                    kit);
+            }
         }
     if (!missing) {
         log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");

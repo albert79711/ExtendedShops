@@ -11,6 +11,7 @@
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "fit/copies.hpp"
+#include "shop/garment_models.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_actions.hpp"
 #include "generated/npc_kit_models.hpp"
@@ -638,6 +639,8 @@ bool garment_came(uint32_t kit)
 {
     if (!kit_in_store_now(kit))
         return false;
+    if (garment_models_ready(kit))
+        return true; // the mod's own look brought them
     if (copies_kit_models_loaded(kit)) {
         g_models_check_proven.store(true, std::memory_order_relaxed);
         return true;

@@ -297,8 +297,18 @@ std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
 SafeMutex g_rack_call_mutex;
 uint64_t g_rack_call_args[8] = {};
 int g_rack_call_count = 0;
-// The garment the last rack preview that went through put on (a held one leaves the one before on the ped).
+// The garment on the store's own ped (a held look leaves the one before on it).
 std::atomic<uint32_t> g_rack_shown_kit{0};
+std::atomic<uint32_t> g_rack_asked_kit{0}; // the garment the last preview call names (a neighbour's too), held or not
+std::atomic<bool> g_rack_dressed_lead{false}; // see take_rack_dressed_lead
+
+void note_rack_dresses_lead(const NativeCallContext* c)
+{
+    if (g_rack_asked_kit.load(std::memory_order_relaxed) &&
+        c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
+        c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed))
+        g_rack_dressed_lead.store(true, std::memory_order_relaxed);
+}
 
 void note_rack_preview_ped(const NativeCallContext* c)
 {
@@ -467,17 +477,47 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     if (!is_npc_garment(kit) || !npc_clothing_on() || kit_in_store_now(kit))
         return false;
     npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
-    {
-        std::lock_guard<SafeMutex> g(g_held_previews_mutex);
-        auto& held = g_held_previews;
-        held.erase(std::remove(held.begin(), held.end(), kit), held.end());
-        if (held.size() >= kHeldPreviewsKept)
-            held.erase(held.begin());
-        held.push_back(kit);
-    }
+    hold_garment_preview_again(kit);
     if (c->result)
         c->result[0] = 1;
     return true;
+}
+
+// The rack puts the focused tile's look on its own ped, the one the player sees. Which tile it is for is told a moment
+// later only (the focus key reads 0 during the call): note_rack_look_of_tile. The call always goes through as the store
+// made it: kept back and made a tick later, the game crashed as the rack opened (dev.4245, 2 of 2).
+std::atomic<bool> g_rack_look_put_on{false};
+
+void note_store_ped_dressed(const NativeCallContext* c)
+{
+    if (!rack_kit_asked_for() || c->arg_count < 3 || !c->args ||
+        (c->args[0] == g_rack_ped_lo.load(std::memory_order_relaxed) &&
+         c->args[1] == g_rack_ped_hi.load(std::memory_order_relaxed)))
+        return; // no rack is open, or the lead itself is dressed (wear, take off)
+    g_rack_look_put_on.store(true, std::memory_order_relaxed);
+}
+
+// Developer: which look a rack builds for which garment and which one it puts on its ped, with the game's answers.
+void log_rack_look_call(const char* what, const NativeCallContext* c)
+{
+    if (!g_dev_log || !rack_kit_asked_for() || c->arg_count < 3 || !c->args)
+        return;
+    char line[180];
+    std::snprintf(line, sizeof line, "dev: rack look %s: %llX %llX %llX -> %llX", what,
+                  static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+                  static_cast<unsigned long long>(c->args[2]),
+                  static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    g_dev_log(line);
+}
+
+void before_look_is_put_on(const NativeCallContext* c)
+{
+    // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
+    refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
+    note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
+    before_ped_dressed(low(c->args[2]));
+    before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
+    note_game_dresses_from_look();
 }
 
 // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003); the menu's own checks at
@@ -1155,12 +1195,11 @@ bool is_own_code(const void* address)
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
-        // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
-        refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
-        note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
-        before_ped_dressed(low(c->args[2]));
-        before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
-        note_game_dresses_from_look();
+        if (!is_own_code(caller)) {
+            note_rack_dresses_lead(c);
+            note_store_ped_dressed(c);
+        }
+        before_look_is_put_on(c);
     }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
@@ -1565,10 +1604,10 @@ bool is_own_code(const void* address)
     if (I == g_apply_with_overrides) {
         note_look_overrides(c);
         note_rack_preview_ped(c);
+        if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+            g_rack_asked_kit.store(low(c->args[1]), std::memory_order_relaxed);
         if (hold_garment_preview_without_kit(c))
             return;
-        if (c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
-            g_rack_shown_kit.store(low(c->args[1]), std::memory_order_relaxed);
     }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
@@ -1606,6 +1645,10 @@ bool is_own_code(const void* address)
         }
         c->args[2] = asked;
     }
+    if (I == g_add_to_ped)
+        log_rack_look_call("put on", c);
+    if (I == g_apply_with_overrides)
+        log_rack_look_call("built", c);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
@@ -1780,6 +1823,12 @@ void set_npc_style_prices(bool on, bool range)
     g_price_range.store(range, std::memory_order_relaxed);
 }
 
+bool garment_preview_is_held(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    return std::find(g_held_previews.begin(), g_held_previews.end(), kit) != g_held_previews.end();
+}
+
 bool take_held_garment_preview(uint32_t kit)
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
@@ -1833,7 +1882,15 @@ bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain, uint64_t* answer)
 
 uint32_t last_rack_preview_kit() { return g_rack_shown_kit.load(std::memory_order_relaxed); }
 
-void note_rack_preview_kit(uint32_t kit) { g_rack_shown_kit.store(kit, std::memory_order_relaxed); }
+void note_rack_preview_kit(uint32_t kit)
+{
+    g_rack_shown_kit.store(kit, std::memory_order_relaxed);
+    g_rack_asked_kit.store(kit, std::memory_order_relaxed);
+}
+
+uint32_t rack_kit_asked_for() { return g_rack_asked_kit.load(std::memory_order_relaxed); }
+
+bool take_rack_dressed_lead() { return g_rack_dressed_lead.exchange(false, std::memory_order_relaxed); }
 
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
 {
@@ -1841,10 +1898,22 @@ void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
     *hi = g_rack_ped_hi.load(std::memory_order_relaxed);
 }
 
+void note_rack_look_of_tile(uint32_t focused)
+{
+    if (!focused || !g_rack_look_put_on.exchange(false, std::memory_order_relaxed))
+        return;
+    // One that cannot be drawn is not on the ped: it counts once the mod puts it on in place.
+    if (!is_npc_garment(focused) || (!garment_preview_is_held(focused) && copies_kit_models_loaded(focused)))
+        g_rack_shown_kit.store(focused, std::memory_order_relaxed);
+}
+
 void forget_held_garment_previews()
 {
+    g_rack_look_put_on.store(false, std::memory_order_relaxed);
+    g_rack_shown_kit.store(0, std::memory_order_relaxed);
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();
+    g_rack_asked_kit.store(0, std::memory_order_relaxed);
 }
 
 void set_fillout_as_template(bool on) { g_fillout_as_template.store(on, std::memory_order_relaxed); }

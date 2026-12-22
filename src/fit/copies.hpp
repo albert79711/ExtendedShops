@@ -112,7 +112,8 @@ bool copies_take_body_fit_ended_in_shop();
 bool copies_body_fit_running();
 // The kit is in the kit store and the model data of one of its part models is loaded: it can be drawn. A kit record
 // can be there without its models (the kit file holds every kit of an NPC model, an outfit streams only its own
-// models). Game thread.
+// models). False says little: the game keeps model data of some models only (69 of 106 tiles of a rack read "not
+// loaded" and were drawn, 2026-12-22); garment_models_ready (shop/garment_models.hpp) is the real answer. Game thread.
 bool copies_kit_models_loaded(uint32_t kit);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.

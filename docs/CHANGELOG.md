@@ -295,7 +295,15 @@ Restart needed: yes
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
   - Fixed bought tattoos and hairstyles being gone for good after a random look
+  - Fixed another owned grill being on after a random look
+  - Fixed worn lash make-up being gone after only looking at a remove tile
+  - Fixed a worn grill or lash make-up being gone after a game start
+  - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed a worn piece of NPC clothing being swapped for another after a game start
+  - Fixed the upper body or legs being bare for a moment when moving to another piece of NPC clothing
+  - Fixed NPC shirts not being on after "Buy & Wear" or "Wear" over some other tops
+  - Fixed missing forearms, bellies or chests with some NPC clothing
+  - NPC clothing that never showed up on the body is no longer sold
   - Fixed make-ups lost after a game start when the game was saved during a random look
 - **Mod menu and play as**
   - Fixed the game freezing and crashing when playing as Vicki

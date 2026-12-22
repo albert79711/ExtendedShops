@@ -51,6 +51,9 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 // The answered list that holds `item` as a tile and its place there, the rack asked for last first. nullptr: no
 // rack answer holds it. Script thread.
 const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);
+// The NPC garments on the tile before `focused` and the next `ahead` tiles as the rack shows them: what they need is
+// asked for before the player gets there. Script thread.
+std::vector<uint32_t> rack_tiles_near(uint32_t focused, size_t ahead);
 
 // How often a rack of the mod asked for its list (a rack asks when it opens): the store script's copies of it may be
 // new from then on. Script thread.

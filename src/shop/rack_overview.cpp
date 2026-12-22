@@ -328,6 +328,21 @@ std::vector<uint32_t> rack_tab_first_items(size_t per_tab)
     return out;
 }
 
+std::vector<uint32_t> rack_tiles_near(uint32_t focused, size_t ahead)
+{
+    size_t at = 0;
+    const std::vector<TabItem>* const list = rack_list_holding(rack_tile_of(focused), &at);
+    if (!list) // no list of the mod's: the game's own order
+        return garments_near(focused, ahead);
+    std::vector<uint32_t> out;
+    for (size_t i = at + 1; i < list->size() && i <= at + ahead; ++i)
+        if (is_npc_garment((*list)[i].item))
+            out.push_back((*list)[i].item);
+    if (at && is_npc_garment((*list)[at - 1].item))
+        out.push_back((*list)[at - 1].item);
+    return out;
+}
+
 bool is_rack_answer_memory(uintptr_t address)
 {
     for (const auto& [key, list] : g_answers) {

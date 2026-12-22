@@ -1158,9 +1158,10 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     follow_save(loading);
     // while a save still loads: the character's outfit is asked for and the lead's kits answer with the character's,
     // so the first look the game builds for the lead draws it once its kits are in the kit store
-    static bool early = true;
-    if (early && is_lead_model(model)) {
-        early = false;
+    // (after a switch too: asked for only by the first dressing, the lead showed its own face until they came)
+    static uint32_t asked_for = 0;
+    if (asked_for != model && is_lead_model(model)) {
+        asked_for = model;
         if (Played* p = played(model)) {
             npc_outfit_hold_model(p->character);
             mark_lead_body(model, *p);

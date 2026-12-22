@@ -217,6 +217,13 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load, uint
         for (const uint32_t out : {was, also_out})
             if (out && out != kit)
                 remove_collection_item(coll, out);
+        // One top at a time, as on a tile the store dresses itself: the lead's own shirt showed through the tile's
+        // tank top (self-test 2026-12-22, 05CD0524 and 164E605B).
+        std::vector<uint32_t> worn, parts;
+        if ((is_main_top(kit) || is_tank_top(kit)) && ped_worn_kits(ped, worn, parts))
+            for (const uint32_t k : worn)
+                if (k != kit && (is_main_top(k) || is_tank_top(k)))
+                    remove_collection_item(coll, k);
         ok = insert_kit(coll, kit) && (!load || load_outfit_collection(coll));
     }
     mark_own_collection_calls(marked);

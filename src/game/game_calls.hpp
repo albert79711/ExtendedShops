@@ -52,6 +52,9 @@ struct EntityHandle {
     bool operator==(const EntityHandle& o) const { return lo == o.lo && hi == o.hi; }
 };
 
+// The item of the tile a shop menu's focus is on, read now (0 without one). Script thread.
+uint32_t focused_shop_tile(EntityHandle player);
+
 // An outfit request (MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION): 12 bytes in two cells.
 struct OutfitRequest {
     uint64_t lo = 0;

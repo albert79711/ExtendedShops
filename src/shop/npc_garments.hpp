@@ -51,7 +51,7 @@ struct GarmentPair {
     uint32_t tmpl;
 };
 const std::vector<GarmentPair>& garment_pairs();
-// The NPC model whose outfit brings the garment's kit, 0 = none needed (the game's own outfits hold it).
+// The NPC model whose outfit brings the garment (one that wears it, else one that wears its model), 0: none known.
 uint64_t garment_holder_model(uint32_t key);
 
 bool is_clothing_shop_type(uint32_t type);

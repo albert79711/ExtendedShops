@@ -70,6 +70,7 @@ uint32_t last_kit_property_read(uint64_t* at_ms);
 // there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
 // round 4069). Game script thread.
 bool take_held_garment_preview(uint32_t kit);
+bool garment_preview_is_held(uint32_t kit); // left where it is
 // Held again: it could not be put on in place yet (another colour is being put on). Game script thread.
 void hold_garment_preview_again(uint32_t kit);
 // The NPC garment the last rack preview put on the preview ped (a held one left it there), 0 before any; the mod's
@@ -85,6 +86,14 @@ void note_rack_preview_kit(uint32_t kit);
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
+// Every tick while a shop is open: which tile (`focused`) the look is for that the rack put on its ped last.
+void note_rack_look_of_tile(uint32_t focused);
+// The garment the open rack's last preview call names (a held call too; the tiles beside the focused one are built
+// ahead, so it may be a neighbour's), 0 without an open rack. Any thread.
+uint32_t rack_kit_asked_for();
+// The store put a look on the lead itself since the last call: only its "buy and wear", "wear" and "take off" do (a
+// tile dresses the store's own ped, a plain buy nobody).
+bool take_rack_dressed_lead();
 
 // Developer (fillout_as_template.request): an NPC garment's item info carries its template's cell 2.
 void set_fillout_as_template(bool on);
