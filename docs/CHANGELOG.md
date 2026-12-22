@@ -54,8 +54,9 @@ Restart needed: yes
 - <details><summary>Fitted styles come only from each character's copy</summary>
   <sub><i>NPCs nearby keep their styles while you shop.</i></sub>
   </details>
-- <details><summary>A crash no longer switches fitted styles off</summary>
-  <sub><i>Fitted styles are no longer switched off; the log notes it.</i></sub>
+- <details><summary>Fewer crashes switch fitted styles off</summary>
+  <sub><i>Only a crash while a fitted style loads, or two sessions in a row that end without a visible reason, still
+  switch them off. The mod says so and the page Fit NPC styles switches them on again.</i></sub>
   </details>
 
 ### Shops
