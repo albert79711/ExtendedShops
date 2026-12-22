@@ -1239,6 +1239,10 @@ bool wait_for_worn_garments(uint32_t model)
 // The worn NPC garments go on with the dressing after the load (those whose kit came).
 void put_worn_garments_on_with_dressing()
 {
+    // Underwear only (random look): a dressing for the played character's kits or clothes came in between, the clothes
+    // stay off until it is switched off
+    if (g_underwear_on)
+        g_worn_garments.clear();
     size_t missing = 0;
     for (uint32_t kit : g_worn_garments) {
         if (!kit_in_store_now(kit)) {

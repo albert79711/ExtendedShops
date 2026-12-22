@@ -165,10 +165,11 @@ std::wstring g_dir; // the mod's folder (held_outfits.txt)
 // Script thread only: whole characters held for the session (npc_outfit_hold_model), in no table of the mod.
 struct HeldCharacter {
     uint64_t model = 0;
+    std::vector<uint32_t> kits; // the character's kits the lead wears
     Request request{};
     bool held = false;
-    int asks = 0;
-    uint64_t asked_ms = 0;
+    int asks = 0; // since its kits were all there last
+    uint64_t asked_ms = 0, checked_ms = 0;
 };
 std::vector<HeldCharacter> g_characters;
 
@@ -763,16 +764,47 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
     }
 }
 
-// The outfits of the characters a lead plays as: asked for until the game takes the request, a few times at most.
+constexpr uint64_t kSlowAskMs = 30000;
+
+// A loaded save empties the kit store while the mod still holds its request, as for the garments above: the character's
+// kits were then there only as long as other outfits happened to bring them, and the next dressing after one of those
+// was given back (a random look gives back dozens) drew the lead's own face and skin (2026-12-22). The request is given
+// back so that the outfit is asked for anew. The game gets time to load it first, more after a few tries.
+void ask_again_when_kits_left(HeldCharacter& c, uint64_t now_ms, void (*log)(const std::string&))
+{
+    constexpr uint64_t kCheckMs = 500, kLoadsWithinMs = 5000;
+    if (!c.held || c.kits.empty() || now_ms - c.checked_ms < kCheckMs)
+        return;
+    c.checked_ms = now_ms;
+    const auto left = std::find_if(c.kits.begin(), c.kits.end(), [](uint32_t k) { return !kit_in_store_now(k); });
+    if (left == c.kits.end()) {
+        c.asks = 0;
+        return;
+    }
+    if (now_ms - c.asked_ms < (c.asks < kMostAsksPerModel ? kLoadsWithinMs : kSlowAskMs) || !release_request(c.request))
+        return;
+    c.held = false;
+    if (log && c.asks < kMostAsksPerModel) {
+        char line[160];
+        std::snprintf(line, sizeof line,
+                      "NPC outfits: kit %08X of character model %016llX is not in the store, asked anew", *left,
+                      static_cast<unsigned long long>(c.model));
+        log(line);
+    }
+}
+
+// The outfits of the characters a lead plays as: asked for until the game takes the request, seldom after a few tries.
 void ask_for_held_characters(uintptr_t base, uint64_t now_ms, void (*log)(const std::string&))
 {
     for (HeldCharacter& c : g_characters) {
-        if (c.held || c.asks >= kMostAsksPerModel || now_ms - c.asked_ms < 2000)
+        ask_again_when_kits_left(c, now_ms, log);
+        const bool often = c.asks >= kMostAsksPerModel;
+        if (c.held || now_ms - c.asked_ms < (often ? kSlowAskMs : uint64_t(2000)))
             continue;
         c.asked_ms = now_ms;
         ++c.asks;
         c.held = request_outfit(base, c.model, &c.request);
-        if (log && (c.held || c.asks == kMostAsksPerModel)) {
+        if (log && !often && (c.held || c.asks == kMostAsksPerModel)) {
             char line[160];
             std::snprintf(line, sizeof line, "NPC outfits: the outfit of character model %016llX %s",
                           static_cast<unsigned long long>(c.model),
@@ -784,13 +816,16 @@ void ask_for_held_characters(uintptr_t base, uint64_t now_ms, void (*log)(const 
 
 } // namespace
 
-void npc_outfit_hold_model(uint64_t model)
+void npc_outfit_hold_model(uint64_t model, const std::vector<uint32_t>& kits)
 {
-    for (const HeldCharacter& c : g_characters)
-        if (c.model == model)
+    for (HeldCharacter& c : g_characters)
+        if (c.model == model) {
+            c.kits = kits;
             return;
+        }
     HeldCharacter c;
     c.model = model;
+    c.kits = kits;
     g_characters.push_back(c);
 }
 

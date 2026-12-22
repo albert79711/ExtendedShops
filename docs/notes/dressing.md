@@ -50,6 +50,10 @@ Five seconds later `MISC::_HAS_OUTFIT_REQUEST_LOADED` is true and the model's ki
 the id without step 3 loads nothing, and `MISC::_REQUEST_OUTFIT_PRELOAD` with a model name or kit hash hands out a
 request that never loads.
 
+A loaded save empties the kit store although the requests made before it still count as held: the outfit has to be given
+back and asked for anew once one of its kits is missing (rack garments and the characters a lead plays as, 2026-12-22).
+Until then such a kit is there only while another outfit happens to bring it.
+
 ## The ped pool (2026-12-15, dev.167)
 
 - The entity pool table at 0xABBE7C0 holds 32 pools; an entity id names its pool by `(id >> 17) & 0x1F` and its
