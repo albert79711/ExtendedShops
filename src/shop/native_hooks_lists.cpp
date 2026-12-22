@@ -16,11 +16,13 @@
 #include "ui/notify.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
+#include "shop/hair_bodies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/look_layers.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/shop_ranges.hpp"
+#include "styles/kept_styles.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -1042,6 +1044,49 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     span->count = static_cast<uint32_t>(m.list.size());
 }
 
+// The body the barber's NPC hairstyles are for: the one played, else that of the shop's lead.
+Body body_at_barber(uint32_t type)
+{
+    const Body played = played_body();
+    return played != kNoBody ? played : body_of(type == kBarberLucia ? Lead::Lucia : Lead::Jason);
+}
+
+// hair_own_body (issue 614): takes the NPC hairstyles made for the other body out of a barber's list. Runs before
+// spread_over_shops, so a shop's own range is a part of what is left.
+void leave_out_hair_of_other_body(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
+        return;
+    struct Made {
+        const SetEntry* from = nullptr;
+        uint32_t from_count = 0;
+        Body body = kNoBody;
+        std::vector<SetEntry> list;
+    };
+    static std::map<std::pair<uint32_t, uint32_t>, Made> made; // tree lock held, as for spread_over_shops
+    const Body body = body_at_barber(type);
+    Made& m = made[{type, node}];
+    if (m.from != span->entries || m.from_count != span->count || m.body != body) {
+        std::vector<SetEntry> list;
+        std::copy_if(span->entries, span->entries + span->count, std::back_inserter(list),
+                     [&](const SetEntry& e) { return !is_hair_for_other_body(e.item, body); });
+        // A variant group (one 3D model, so one body) may end up empty, as one a shop does not sell; a tab may not.
+        if (list.empty() && !hair_group_node(node))
+            list.assign(span->entries, span->entries + span->count);
+        if (g_log && list.size() != span->count && !hair_group_node(node)) {
+            char line[160];
+            std::snprintf(line, sizeof line, "node %08X of %08X: %zu of %u styles are for the %s body played", node,
+                          type, list.size(), span->count, is_female_body(body) ? "female" : "male");
+            g_log(line);
+        }
+        g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
+        m = {span->entries, span->count, body, std::move(list)};
+    }
+    span->entries = m.list.data();
+    span->count = static_cast<uint32_t>(m.list.size());
+}
+
 // The list as the menu gets it: the places of the mod's items for the numbers on their tiles.
 void note_list_places(NativeCallContext* c)
 {
@@ -1068,6 +1113,8 @@ void detour_set_entries(NativeCallContext* c)
     const uint32_t type = arg_u32(c, 0);
     const uint32_t node = arg_u32(c, 1);
     const RuleSettings& s = g_rules->settings();
+    if (s.enabled && s.hair_own_body && (type == kBarberJason || type == kBarberLucia))
+        leave_out_hair_of_other_body(c, type, node);
     if (s.enabled &&
         std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes) &&
         !is_sold_everywhere(s, range_tab_of_node(type, tab_of_list(node))))

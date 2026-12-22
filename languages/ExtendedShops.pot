@@ -2072,6 +2072,14 @@ msgid "Jason's styles in Lucia's shops and the other way round. A few are made f
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
+msgid "Only hair for this body"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
 msgid "NPC styles have prices"
 msgstr ""
 
