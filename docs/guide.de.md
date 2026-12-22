@@ -860,7 +860,7 @@ das Menü für einen Screenshot aus.
 | **Controls** | Die Kombinationen, die dieses Menü und den Zufalls-Look öffnen oder einen falschen Style im Shop melden: Zeile auswählen und die neuen Tasten drücken. Schalter für die Tasten in den Shops und, hinter einer Zeile, für die im Panel des Zufalls-Looks |
 | **Fit NPC styles** | Links: der Schalter Fit NPC styles und "When to fit" (On demand oder All in advance). Rechts: der Fortschritt, alle neu anpassen (bei All in advance) und die angepassten Dateien löschen |
 | **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)), den Zufalls-Look starten |
-| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
+| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Repair invisible character**, die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
 
 Eine Platte mit geschnittenen Ecken tut sofort etwas, ein Pfeil › öffnet etwas, ein Schalter ist an oder aus (halb = ein
 Teil dessen, was er umfasst, ist an). Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
@@ -1161,8 +1161,9 @@ demand) oder alle (All in advance, Seite **Fit NPC styles** im Menü des Mods).
 - **Play as, NPC-Kleidung und andere Mods:** Play as ist aus, solange Protagonist Swap oder Modmee geladen ist, und die
   NPC-Kleidung, solange Wardrobe Studio geladen ist. Beides kommt wieder, sobald der andere Mod weg ist.
 - **Spielstände von 1.2.1 ohne sichtbare Figur oder die nicht laden.** Das haben einzelne Spieler gemeldet, die Ursache
-  ist noch nicht gefunden. Behalte die Sicherung des Setups, und schick einen [Fehlerbericht](#fehler-gefunden) mit den Logs, wenn es
-  dir passiert.
+  ist noch nicht gefunden. Fehlt Jason oder Lucia der Kopf, setzt der Mod Kopf, Augen und Körper ein paar Sekunden nach
+  dem Laden wieder ein; **Repair invisible character** auf der Menüseite **Help** macht das von Hand. Danach speichern.
+  Lädt ein Spielstand nicht, die Sicherung des Setups behalten und einen [Fehlerbericht](#fehler-gefunden) mit den Logs schicken.
 - **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
   Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
   noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.

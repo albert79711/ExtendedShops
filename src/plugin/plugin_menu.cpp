@@ -785,6 +785,10 @@ extshops::GuiPage help_page()
                    "Packs a report and the logs into a zip, without your user name, and opens the form in your "
                    "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
                    "write what happened and submit. You need a GitHub account."));
+    help.rows.push_back(action_row("repair_body", "Repair invisible character",
+                                   "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body "
+                                   "back on the current character and loads the look again. Your styles stay. Save "
+                                   "the game afterwards."));
     help.rows.push_back(half_button("open_guide", "Open the guide",
                                     "Opens the mod's guide (the wiki on GitHub) in your browser: every setting, the "
                                     "shops, the conversion and what to do when something goes wrong."));
@@ -1159,6 +1163,10 @@ void gui_do(const extshops::GuiInput& in)
             extshops::update_check_now(kVersion, &log_update);
         }
         log_update("auto-update: popup asked for from the developer menu");
+    } else if (id == "repair_body") {
+        extshops::kept_styles_repair_body();
+        log_line("menu window: help: repair invisible character");
+        menu_message("Repairing the character ...", "missing-body");
     } else if (id == "help_all") {
         extshops::kept_styles_help_remove(0xFFu);
         log_line("menu window: help: remove all styles of the mod");

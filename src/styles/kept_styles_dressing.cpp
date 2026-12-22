@@ -482,9 +482,16 @@ void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
     g_store_model = model;
     g_store_due = GetTickCount64() + 3000;
 }
+
 } // namespace
 
 namespace kept_styles_parts {
+
+void store_look_soon(uint32_t model)
+{
+    g_store_model = model;
+    g_store_due = GetTickCount64() + 1000;
+}
 
 void store_players_look(EntityHandle ped, uint32_t model)
 {
@@ -492,6 +499,12 @@ void store_players_look(EntityHandle ped, uint32_t model)
         return;
     if (g_no_store.load()) {
         log("stored outfit: not written while underwear only or the random look is on");
+        return;
+    }
+    // A look without a head (the player invisible, the body still loading) must not go into the save: the lead would
+    // stay invisible there, also without the mod.
+    if (lead_lacks_head(ped, model)) {
+        log("stored outfit: not written, the player's look holds no head kit now");
         return;
     }
     // A face another mod gave the lead (Modmee) must not become the lead's stored look: that mod's way back to the

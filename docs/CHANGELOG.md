@@ -286,6 +286,11 @@ Restart needed: yes
     loading a save.</i></sub>
     </details>
   - Fixed crashes in shops on runners such as CNF
+  - Fixed a rare crash while the game shows a menu or list, also outside shops
+  - <details><summary>Fixed Jason or Lucia staying invisible in a save</summary>
+    <sub><i>A missing head, eyes and body go back on a few seconds after a load. By hand: "Repair invisible
+    character" on the menu page Help. Save afterwards. A look without a head is no longer written into the save.</i></sub>
+    </details>
   - Fixed "game folder not found" when the runner sits inside the game folder (e.g. LarpCity)
   - <details><summary>Fixed fitting not finishing</summary>
     <sub><i>The same styles were fitted again at every start; the counter could pass the total; two runs could start

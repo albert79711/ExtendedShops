@@ -169,7 +169,9 @@ Some names on them have changed since.</sub>
 - **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.
-  Keep the setup's save backup, and send a [bug report](#found-a-bug) with the logs if it happens to you.
+  A Jason or Lucia without a head is given head, eyes and body again a few seconds after a load; **Repair invisible
+  character** on the menu page **Help** does it by hand. Save the game afterwards. For a save that doesn't load, keep the
+  setup's save backup and send a [bug report](#found-a-bug) with the logs.
 - **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
   Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
   about a second, until the character has changed, before you pick the next one.
