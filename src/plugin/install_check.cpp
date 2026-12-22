@@ -224,9 +224,17 @@ void list_other_mods()
     for (const char* kind : {"*.dll", "*.asi"})
         for (const std::string& file : files_matching("mods", kind)) {
             const bool loaded = module_loaded(file);
-            g_report.mods.push_back(
-                InstallFinding{true, file, loaded ? "loaded" : "not loaded",
-                               "In the runner's own mods folder: the runner loads it itself, without VISE."});
+            // ViceHook runs a mods\\*.asi under another file name, so not finding it by this one proves nothing (619)
+            const bool may_run_as_copy = !loaded && kind == std::string("*.asi");
+            g_report.mods.push_back(InstallFinding{
+                true, file,
+                loaded            ? "loaded"
+                : may_run_as_copy ? "found"
+                                  : "not loaded",
+                may_run_as_copy ? "In the runner's own mods folder. The runner or a loader there, such as "
+                                  "ViceHook, loads it; the loader's own log says whether it did."
+                                : "In the runner's own mods folder: the runner loads it itself, without "
+                                  "VISE."});
         }
 }
 

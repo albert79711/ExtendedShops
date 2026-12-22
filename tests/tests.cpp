@@ -840,11 +840,14 @@ void install_check_reads_the_setups_lists()
     CHECK(rules[0].why.empty());
     // the built-in copy is the setup's file and names the old name of the mod
     const std::vector<ConflictRule> built_in = parse_conflict_rules(built_in_conflict_rules());
-    bool old_name = false;
+    bool old_name = false, vicehook = false;
     for (const ConflictRule& r : built_in)
-        for (const std::string& f : r.files)
+        for (const std::string& f : r.files) {
             old_name = old_name || f == "plugins\\AllStyles.asi";
+            vicehook = vicehook || f == "mods\\ViceHook.dll";
+        }
     CHECK(old_name);
+    CHECK(!vicehook); // loaded from mods\\ it runs beside VISE (issue 619)
 
     CHECK(file_name_matches("ExtendedShops?*.asi", "ExtendedShops (2).asi"));
     CHECK(file_name_matches("ExtendedShops?*.asi", "extendedshops-1.0.4.ASI"));

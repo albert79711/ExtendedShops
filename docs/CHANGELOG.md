@@ -222,6 +222,8 @@ Restart needed: yes
   NPC styles. Its entry in Windows' Installed apps goes only once everything is removed.</i></sub>
   </details>
 - Setup knows Protagonist Swap and Wardrobe Studio
+- Setup finds runners installed by AmericasLauncher
+- Install check no longer calls ViceHook a clash: it runs beside VISE from the mods folder
 - Converter checks for free disk space before it starts
 - <details><summary>Auto-update shows when it is done</summary>
   <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
