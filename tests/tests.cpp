@@ -195,6 +195,26 @@ void play_as_met_only_follows_immersive_in_an_old_ini()
     DeleteFileW(ini.c_str());
 }
 
+// 1.2.1 wrote npc_brows=0 into every ini: an update turns the brows on once, a 0 set after that stays.
+void npc_brows_come_on_once_in_an_old_ini()
+{
+    const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
+    DeleteFileW(ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"prices", L"0", ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"0", ini.c_str());
+    RuleSettings s = load_settings(ini, none);
+    CHECK(s.npc_brows);
+    CHECK(!s.prices); // the player's own switches stay
+    s.npc_brows = false;
+    save_switches(ini, s);
+    CHECK(!load_settings(ini, none).npc_brows);
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"1", ini.c_str());
+    CHECK(load_settings(ini, none).npc_brows);
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"0", ini.c_str()); // by hand, without the menu
+    CHECK(!load_settings(ini, none).npc_brows);
+    DeleteFileW(ini.c_str());
+}
+
 int range_tab_named(const std::string& key)
 {
     for (size_t i = 0; i < range_tab_count(); ++i)
@@ -287,6 +307,48 @@ void npc_garments_follow_the_range_of_their_rack()
     CHECK(boots && boots_sold && boots_sold < boots);
     CHECK(others_missing == 0);
     set_garment_settings({});
+}
+
+// Taking the NPC clothing off: a lead is never left bare, only what is replaced comes off
+void npc_clothing_off_leaves_nobody_bare()
+{
+    const auto starts = [](uint16_t kind, const char* p) {
+        return std::strncmp(kGarmentKindNames[kind], p, std::strlen(p)) == 0;
+    };
+    const auto npc = [&](const char* kind) {
+        for (const NpcGarment& g : kNpcGarments)
+            if (starts(g.kind, kind))
+                return g.kit;
+        return 0u;
+    };
+    const auto game = [&](const char* kind) {
+        for (const GameGarment& g : kGameGarments)
+            if (starts(g.kind, kind))
+                return g.item;
+        return 0u;
+    };
+    using Kits = std::vector<uint32_t>;
+    const uint32_t npc_shirt = npc("shirtcasual"), npc_jeans = npc("pantsjeans"), npc_dress = npc("dress"),
+                   npc_hat = npc("hat"), npc_jacket = npc("jacket");
+    const uint32_t shirt = game("shirtcasual"), tee = game("tshirtcrewneck"), jeans = game("pantsjeans"),
+                   shorts = game("shorts"), tank = game("tanktop"), jacket = game("jacket");
+    CHECK(npc_shirt && npc_jeans && npc_dress && npc_hat && npc_jacket);
+    CHECK(shirt && tee && jeans && shorts && tank && jacket);
+
+    GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
+    CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
+    p = plan_garments_off({npc_shirt, npc_jeans}, {tee});
+    CHECK(p.off == Kits{npc_shirt} && p.put_on == Kits{tee} && p.stay == Kits{npc_jeans});
+    p = plan_garments_off({npc_dress}, {tee, shorts});
+    CHECK(p.off == Kits{npc_dress} && (p.put_on == Kits{tee, shorts}) && p.stay.empty());
+    p = plan_garments_off({npc_dress}, {tee});
+    CHECK(p.off.empty() && p.put_on.empty() && p.stay == Kits{npc_dress}); // half a stand-in is none
+    p = plan_garments_off({npc_jacket, tee, jeans}, {});
+    CHECK(p.off == Kits{npc_jacket} && p.put_on.empty() && p.stay.empty());
+    p = plan_garments_off({npc_shirt, jacket}, {tank});
+    CHECK(p.off.empty() && p.stay == Kits{npc_shirt}); // no open jacket over nothing
+    p = plan_garments_off({shirt, jeans}, {tee});
+    CHECK(p.off.empty() && p.put_on.empty() && p.stay.empty());
 }
 
 // The generated characters' model hashes are the game's hashes of their names (cs_vicki = 63073D1EE4A0783A, seen in
@@ -883,6 +945,27 @@ std::wstring fresh_folder(const wchar_t* name)
     return folder;
 }
 
+void deleting_the_fitted_files_keeps_the_measured_faces()
+{
+    const std::wstring f = fresh_folder(L"fitted");
+    for (const wchar_t* folder : {L"converted", L"converted\\r1", L"copies", L"body", L"faces", L"faces\\0A1B2C3D"})
+        CreateDirectoryW((f + folder).c_str(), nullptr);
+    const wchar_t* const gone[] = {L"converted\\r1\\a.zdd",   L"copies\\b.zdd", L"body\\body_copies.txt",
+                                   L"faces\\0A1B2C3D\\c.zdd", L"converted.txt", L"convert_done.txt"};
+    const wchar_t* const kept[] = {L"faces\\face_0A1B2C3D.txt", L"faces\\own_1.txt", L"convert_models.txt",
+                                   L"game_folder.txt", L"esconvert.exe"};
+    for (const wchar_t* name : gone)
+        write_text(f + name, "x");
+    for (const wchar_t* name : kept)
+        write_text(f + name, "x");
+    CHECK(delete_fitted_files(f).all);
+    for (const wchar_t* name : gone)
+        CHECK(!file_there(f + name));
+    for (const wchar_t* name : kept)
+        CHECK(file_there(f + name));
+    CHECK(delete_fitted_files(f).all); // nothing there: nothing to do
+}
+
 void old_files_move_into_the_mod_folders()
 {
     const std::wstring f = fresh_folder(L"tidy");
@@ -1060,6 +1143,16 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(read_fit_status(dir).state == FitState::kNone);
     write_text(dir + L"converted.txt", "# converted models (esconvert fit 18)\nreplace 4 A 1 converted\\r1\\a.zdd\n");
     CHECK(read_fit_status(dir).state == FitState::kOlder);
+    CHECK(!older_list_lacks_close_up_copies(dir)); // no close-up model in it
+    const std::string close_up = "replace 4 1 converted\\r1\\a+hi.zdd\n";
+    write_text(dir + L"converted.txt",
+               ("# converted models (esconvert fit 19)\n" + close_up + "copy 4 5 1 copies\\b.zdd\n").c_str());
+    CHECK(older_list_lacks_close_up_copies(dir));
+    write_text(dir + L"converted.txt",
+               ("# converted models (esconvert fit 19)\n" + close_up + "copy 4 5 1 copies\\r1\\b+hi.zdd\n").c_str());
+    CHECK(!older_list_lacks_close_up_copies(dir));
+    write_text(dir + L"converted.txt", ("# converted models (esconvert fit 20)\n" + close_up).c_str());
+    CHECK(!older_list_lacks_close_up_copies(dir)); // this converter makes them itself
     write_text(dir + L"converted.txt",
                "# converted models (esconvert fit 20)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
     CHECK(read_fit_status(dir).state == FitState::kFitted);
@@ -1654,10 +1747,12 @@ int main()
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
     play_as_met_only_follows_immersive_in_an_old_ini();
+    npc_brows_come_on_once_in_an_old_ini();
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
     npc_garments_follow_the_range_of_their_rack();
+    npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
@@ -1680,6 +1775,7 @@ int main()
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
+    deleting_the_fitted_files_keeps_the_measured_faces();
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
     body_fit_crash_tells_a_converted_file_from_elsewhere();

@@ -122,12 +122,18 @@ uninstaller removes such copies (no hidden `cmd ... del` after the exit: virus s
 Options:
 
 - **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the files listed in
-  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt` and the logs.
-  `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay. Off: `plugins\ExtendedShops\` and
+  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt`, the logs and the
+  folders the mod fills by itself (`logs\`, `cache\`, `reports\`, `dev\`, `update\`). `ExtendedShops.ini`, `data\`
+  and a `logo.png` or `symbol.png` of the player's own stay. Off: `plugins\ExtendedShops\` and
   `mods\stream\ExtendedShops\` go completely.
+- **Keep fitted NPC styles** (on by default, only together with the settings): off removes `converter\` and
+  `mods\stream\ExtendedShops\`, which can hold several hundred MB.
 - **Remove VISE too** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
 
-Everything removed goes to the Recycle Bin, and the Apps & features entry is removed.
+Nothing is removed while a program runs from the folder (the game, `esconvert.exe`, the converter window). The saves are
+backed up first, as before an install; a failed backup is reported but does not stop the removal, since the uninstaller
+does not touch the saves. Everything removed goes to the Recycle Bin. The Apps & features entry and the
+uninstaller stay when something could not be removed, for another try.
 
 ## VISE
 
@@ -149,7 +155,12 @@ files by hash. Only one Setup window runs at a time; a second start brings it to
 - Writes every payload file next to the runner .exe (the `.asi` last, so a plugin watch never loads it before
   its files are in place): `plugins\ExtendedShops.asi`,
   `plugins\ExtendedShops\logo.png`, `symbol.png`, ... (whatever the release folder holds).
+- Leaves a `logo.png` or `symbol.png` the player replaced: one that is none of the pictures shipped so far (the hashes
+  up to 1.2.1 are in `is_players_own_picture`, later ones in the `picture` lines of `installed.txt`).
+- When a file can't be written, puts every file it had replaced back and stops.
 - Writes `plugins\ExtendedShops\installed.txt` (`ExtendedShops <version>`) so the next installer knows the version.
+- After the game has closed (`--update-after <pid> <folder> <log>`, the mod's auto-update): waits again when the game
+  was started anew, also right before the files change, and shows a small sign while it works.
 - Never touches files the mod writes itself (`ExtendedShops.ini`, logs, lists): they are not in the payload.
 - Moves an old `plugins\AllStyles.asi` (the mod's old name) to `plugins\.disabled\`.
 - A plugin the running game holds is renamed to `.old` and replaced, so with VISE's plugin watch the game picks
@@ -234,5 +245,5 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
 ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # back up saves, install, check (no window)
-ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-vise]
+ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-fitted] [--remove-vise]
 ```

@@ -1050,6 +1050,7 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
                                  group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup);
     constexpr uint32_t kStudio =
         group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Grills);
+    constexpr uint32_t kEveryKind = kBarber | kStudio | group_bit(StyleGroup::Nails);
     const struct {
         uint32_t mask;
         const ResetAction* action;
@@ -1066,10 +1067,19 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
         remove_styles_of(host, ped, model, *p.action, f, 0, inventory, true);
         ++done;
     }
+    // Only with "Remove all styles of the mod"; after the passes, which work off g_take_off themselves
+    const bool all = (groups & kEveryKind) == kEveryKind;
+    const bool dressed_by_game = !all || take_npc_garments_off(ped, model, inventory);
     g_redress_asked = true;
-    if (done)
-        show_message(host, g_options.mod_name, "The mod's styles were taken off. The game's own styles you own stay.",
-                     6.0f, g_log);
+    if (!done)
+        return;
+    show_message(host, g_options.mod_name,
+                 !all ? "The mod's styles were taken off. The game's own styles you own stay."
+                 : dressed_by_game
+                     ? "The mod's styles and NPC clothing were taken off. The game's own styles you own stay."
+                     : "The mod's styles were taken off. Some NPC clothing stays on: you own no clothing of the game "
+                       "for its place. Put some on from a store or the wardrobe.",
+                 dressed_by_game ? 6.0f : 9.0f, g_log);
 }
 
 void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 0x80000000u); }

@@ -758,8 +758,8 @@ extshops::GuiPage styles_page()
     page.rows.push_back(section_row("Remove from this character"));
     page.rows.push_back(action_row("help_all", "Remove all styles of the mod",
                                    "Everything of the mod comes off the current character at once and stays off: NPC "
-                                   "styles and the other character's. The game's own styles you own are kept. Buy a "
-                                   "style in a shop to wear it again."));
+                                   "styles, the other character's styles and NPC clothing. Clothing of the game you "
+                                   "own goes on in its place, and NPC clothing stays yours."));
     page.rows.push_back(section_row("Or only one kind"));
     for (const GuiHelpKind& k : kGuiHelpKinds)
         page.rows.push_back(half_button(k.id, k.button, k.help));

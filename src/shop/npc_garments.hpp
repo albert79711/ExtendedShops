@@ -102,6 +102,14 @@ bool is_main_top(uint32_t kit);
 // A crop T-shirt (the game's or an NPC's): made to be worn alone, it shows through any top over it
 bool is_crop_top(uint32_t kit);
 
+// Taking the NPC clothing off a lead: `off` comes off, the game garments `put_on` go on in its place where the body
+// would be bare without it, `stay` are left on because the lead owns nothing of the game to wear there.
+struct GarmentsOffPlan {
+    std::vector<uint32_t> off, put_on, stay;
+};
+// `worn`: every kit the lead wears; `owned`: the game garments the lead owns and the game can draw now.
+GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned);
+
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();
 

@@ -37,7 +37,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=7" alt="5,000+ NPC styles · NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=8" alt="5,000+ NPC styles · 27,900+ pieces of NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 
 **New in this version**
 
-- **NPC clothing** in the clothing stores: more than 1,100 cuts for each of the two, in all their colours
+- **NPC clothing** in the clothing stores: over 27,900 different pieces, about 14,000 for each of the two
   ([where to find what](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks))
 - **Play as** one of more than 100 story characters: their face and body, your clothes, styles, money and save
 - **A new menu** with your character in the middle, a page for what each shop sells and keys you can change
@@ -90,8 +90,8 @@ newer. On other game builds the mod does nothing.
 - **Update:** the mod tells you at game start when a new release is out: **Start update** downloads it, checks it
   and installs it. Or run the setup: it offers its newest version itself. Your settings stay. New styles need a game
   restart.
-- **Uninstall:** first, in the mod's menu, **Styles → Remove all styles of the mod** for Jason and Lucia, put on
-  clothes of the game if they wear NPC clothing, and save. Then run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
+- **Uninstall:** first, in the mod's menu, **Styles → Remove all styles of the mod** for Jason and Lucia (NPC
+  clothing comes off too), and save. Then run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
 </details>
 
@@ -164,8 +164,8 @@ Some names on them have changed since.</sub>
 - **Single pieces of NPC clothing can look wrong.** There are thousands of them and not each one was looked at: a piece
   can hide a part of the body or not show at all. Take it off again in the changing room or the wardrobe and
   [report it](#found-a-bug) with its name.
-- **NPC clothing does not come off with "Remove all styles of the mod".** That button takes off styles, not clothes.
-  Before you uninstall the mod, put on clothes of the game for Jason and Lucia and save.
+- **"Remove all styles of the mod" can leave NPC clothing on.** It puts clothes of the game you own in its place; where
+  you own none, the NPC piece stays. Put something of the game on there before you uninstall the mod, then save.
 - **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.

@@ -192,8 +192,8 @@
     },
     "rows": [
       1,
-      2,
-      2,
+      1,
+      3,
       3,
       2
     ],
@@ -214,15 +214,17 @@
       },
       {
         "title_en": "NPC clothing",
-        "text_en": "The clothes, shoes and hats of the NPCs hang in the clothing stores, in all their colors.",
+        "text_en": "Different pieces only NPCs wore: clothes, shoes, hats and accessories, on the racks of the clothing stores.",
         "title_de": "NPC-Kleidung",
-        "text_de": "Kleidung, Schuhe und Hüte der NPCs hängen in den Kleidungsgeschäften, in allen Farben.",
+        "text_de": "Verschiedene Teile, die nur NPCs trugen: Kleidung, Schuhe, Hüte und Accessoires, an den Ständern der Kleidungsgeschäfte.",
         "shot": [
           "screenshots/npc-clothing",
-          0.5,
-          0.4,
-          0.85
-        ]
+          1.0,
+          0.35,
+          0.77
+        ],
+        "big_en": "27,900+",
+        "big_de": "Über 27.900"
       },
       {
         "title_en": "Play as someone else",

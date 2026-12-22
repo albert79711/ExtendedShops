@@ -11,14 +11,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
+- NPC clothing in the clothing stores: over 27,900 different pieces
+- Play as: over 100 characters of the story, with their face and body
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
 - Everything in every shop: for all shops, one kind of shop, a category or a single tab
+- Shop tiles in a 3 x 3 grid, NPC styles with real names
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
-- Brows and lashes of all NPCs at the barber
-- Shop tiles in a 3 x 3 grid
-- 32 new two-tone grillz
-- NPC clothing in the clothing stores
+- Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
 - Less stutter in shop tabs, no bald first preview
 
 Restart needed: yes
@@ -134,6 +134,11 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Added Play as: play as another character of the story</summary>
+  <sub><i>Menu page Play as: the men for Jason, the women for Lucia, with a search. Face, skin, brows and lashes change,
+  body shape and height too if you like; clothes, hair, styles, weapons, money, save and voice stay. Kept per save. Rests
+  while Protagonist Swap or Modmee is loaded.</i></sub>
+  </details>
 - <details><summary>Immersive: play only as characters you have met</summary>
   <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch play_as_met_only.</i></sub>
   </details>
@@ -184,6 +189,10 @@ Restart needed: yes
 - <details><summary>"New underwear set found" notice removed</summary>
   <sub><i>Sets are still learned in shops. The mod's name in its messages is written like the logo.</i></sub>
   </details>
+- <details><summary>Remove all styles of the mod also takes NPC clothing off</summary>
+  <sub><i>Clothes of the game you own go on in its place. Where you own none, the NPC piece stays on and the mod tells
+  you. The NPC pieces stay yours.</i></sub>
+  </details>
 
 ### Updates and Setup
 
@@ -208,6 +217,18 @@ Restart needed: yes
 - <details><summary>Auto-update also updates an old VISE</summary>
   <sub><i>When the game closes, the update installs VISE 0.7.1 or newer too if the runner has an older one.</i></sub>
   </details>
+- <details><summary>Uninstaller backs up your saves first</summary>
+  <sub><i>It also asks you to close the game first, clears logs and caches, and has an option of its own for the fitted
+  NPC styles. Its entry in Windows' Installed apps goes only once everything is removed.</i></sub>
+  </details>
+- Setup knows Protagonist Swap and Wardrobe Studio
+- Converter checks for free disk space before it starts
+- <details><summary>Auto-update shows when it is done</summary>
+  <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
+  before that and the update waits until it closes again.</i></sub>
+  </details>
+- A failed install puts all your old files back
+- Your own logo.png and symbol.png survive an update
 
 ### Bug Fixes
 
@@ -260,6 +281,7 @@ Restart needed: yes
   - Fixed a moustache color or a beard color being gone after the next load when both were worn
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
+  - Fixed Delete fitted files leaving the files for other faces, other bodies and copies behind
   - <details><summary>Fixed some bought piercings gone after the update</summary>
     <sub><i>Piercings bought in 1.2.1 that are now listed only once (copies of another piercing) stayed off after
     loading a save.</i></sub>

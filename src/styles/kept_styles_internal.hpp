@@ -553,6 +553,10 @@ std::vector<uint32_t> kits_kept_out_by_request();
 // Kits of an earlier look_without.request list the newest one leaves out: they go back on (taken once)
 std::vector<uint32_t> take_kits_put_back_by_request();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
+// kept_styles_garments_off.cpp: the NPC clothing the character wears goes into g_take_off (start a dressing after it);
+// false when some of it stays on because no clothing of the game is owned for its place.
+bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory);
+void check_garments_off(EntityHandle ped, uint32_t model); // a tick step
 // 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
 // hairstyle a character wore last; when a remove tile takes the mod's hair off, that hair goes back into the look (or,
