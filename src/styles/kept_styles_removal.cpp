@@ -167,7 +167,21 @@ void log_used_up_styles()
 
 } // namespace
 
-bool g_take_off_now = false; // g_take_off holds styles to take off the player's look at the next tick
+namespace {
+std::vector<TakeOffWatch> g_out_of_inventory; // removed for good: off their lead's look at the next tick
+}
+
+// A lead that is not there any more is dressed by the game from the inventory, which has them unequipped.
+void take_off_styles_out_of_the_inventory()
+{
+    if (g_out_of_inventory.empty())
+        return;
+    g_dressing = true;
+    for (const TakeOffWatch& w : std::exchange(g_out_of_inventory, {}))
+        if (const EntityHandle ped = kept_styles_parts::ped_of_lead(w.model); ped.valid())
+            take_style_off_ped(ped, w.item);
+    g_dressing = false;
+}
 
 namespace {
 
@@ -188,18 +202,17 @@ void check_removals()
         return;
     const uint64_t now = GetTickCount64();
     g_removal_check_at = now + 2000;
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     const bool mirroring = inventory_mirrors_transactions();
     for (auto it = g_removal_check.begin(); it != g_removal_check.end();) {
+        const uint32_t inventory = it->inventory;
         const double since = static_cast<double>(now - it->asked_at) / 1000.0;
         const uint32_t held = inventory_item_count(inventory, it->item);
         if (!held || !inventory_item_worn(inventory, it->item)) {
             log("the mod's styles removed in a shop: item %08X: no longer worn %.0f s after the first of %d requests "
                 "(the inventory holds %u, mirroring %s)",
                 it->item, since, it->asks, held, mirroring ? "on" : "off");
-            // The player still shows it until someone dresses them again: taken off the look by the mod.
-            g_take_off.push_back(it->item);
-            g_take_off_now = true;
+            // The lead still shows it until someone dresses them again: taken off the look by the mod.
+            g_out_of_inventory.push_back(*it);
             it = g_removal_check.erase(it);
             continue;
         }
@@ -676,7 +689,7 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
         log("the mod's styles removed in a shop: no own hairstyle known for model %08X", model);
         return;
     }
-    if (const uint32_t stored = stored_outfit_of_player())
+    if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model))
         for (uint32_t k : kits)
             insert_kit(stored, k);
     g_owed_hair = {model, kits, GetTickCount64() + 60000};
@@ -836,9 +849,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 const uint64_t now = GetTickCount64();
                 bool watched = false;
                 for (const TakeOffWatch& w : g_removal_check)
-                    watched = watched || w.item == item;
+                    watched = watched || (w.item == item && w.inventory == inventory);
                 if (!watched)
-                    g_removal_check.push_back({item, now, now, 1});
+                    g_removal_check.push_back({item, inventory, model, now, now, 1});
             }
             g_take_off.push_back(item); // an item's kit has the item's key
             // dev.88: a booked NPC style leaves this save's inventory as the game's own remove does it (the use

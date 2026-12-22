@@ -3529,6 +3529,14 @@ msgstr "Haare"
 msgid "Random look ended by the mod's reload: your look is back"
 msgstr "Random Look durch das Neuladen der Mod beendet: Dein Look ist zurück"
 
+#: src/styles/kept_styles_look_backup.cpp
+msgid "Random look ended by the character switch: {lead}'s look comes back when you play {lead} again"
+msgstr "Zufallslook durch den Charakterwechsel beendet: Der Look von {lead} kommt zurück, wenn du wieder {lead} spielst"
+
+#: src/styles/kept_styles_look_backup.cpp
+msgid "Play {lead} first: their look from before the random look still has to come back"
+msgstr "Spiele zuerst {lead}: Der Look vor dem Zufallslook muss dort noch zurückkommen"
+
 #: src/styles/kept_styles_met.cpp
 msgid "You met a new playable character: {name}"
 msgstr "Neue spielbare Figur getroffen: {name}"

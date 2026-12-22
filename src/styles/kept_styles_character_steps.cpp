@@ -212,11 +212,22 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
 {
     uint32_t model = g_player_model.load(std::memory_order_relaxed);
     std::vector<uint32_t> used;
+    uint32_t used_up_for = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         used.swap(g_used_up);
         if (!used.empty())
             purchase_was_for_lead_standing_by(g_used_up_model, ped, model);
+        used_up_for = g_used_up_model;
+    }
+    if (!used.empty() && model != used_up_for && is_lead_model(model)) {
+        // That lead is gone by now: only their stored outfit, never the look of the one played
+        const bool was = g_dressing.exchange(true);
+        if (const uint32_t stored = stored_outfit_of_lead(used_up_for))
+            for (uint32_t kit : used)
+                remove_collection_item(stored, kit);
+        g_dressing = was;
+        return;
     }
     if (!used.empty()) {
         g_dressing = true;
@@ -305,6 +316,12 @@ namespace {
 // player and the shop's ped every 2 s, which put the ped's look on anew and left every hairstyle tile of the
 // barber on the hair worn (12-17).
 std::vector<uint32_t> g_worn_before_visit;
+
+} // namespace
+
+void forget_what_was_worn_before_the_visit() { g_worn_before_visit.clear(); }
+
+namespace {
 
 // How long after the shop showed a style it still counts as shown in that visit
 constexpr uint64_t kVisitMs = 10 * 60 * 1000;
@@ -401,7 +418,7 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
             }
     }
     if (!off.empty())
-        if (const uint32_t stored = stored_outfit_of_player())
+        if (const uint32_t stored = stored_outfit_of_lead(model))
             for (uint32_t kit : off)
                 remove_collection_item(stored, kit);
     g_dressing = was;
@@ -966,9 +983,11 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
         g_wear_mark.due_ms = GetTickCount64() + 3000;
     }
     log("NPC garment %08X was picked to wear, the game left it off the lead: it is put on", job.kit);
-    g_put_on_extra.push_back(job.kit);
     const EntityHandle ped = ped_of_lead(job.model);
-    start_dressing(ped.valid() ? ped : current_player_ped(), job.model, true);
+    if (!ped.valid())
+        return false; // the lead it was bought for is gone: never on the other one
+    g_put_on_extra.push_back(job.kit);
+    start_dressing(ped, job.model, true);
     return true;
 }
 
@@ -1170,7 +1189,14 @@ bool dress_companion_when_due(const vise::Host& host)
                 g_companion_due = GetTickCount64() + 3000;
                 g_companion_tries = std::max(g_companion_tries, 1);
             }
-            start_dressing(g_companion, g_companion_model, true);
+            {
+                // what waits for the player's next dressing is not the companion's
+                std::vector<uint32_t> take_off = std::exchange(g_take_off, {});
+                std::vector<uint32_t> put_on = std::exchange(g_put_on_extra, {});
+                start_dressing(g_companion, g_companion_model, true);
+                g_take_off = std::move(take_off);
+                g_put_on_extra = std::move(put_on);
+            }
             // same kit list as before: the wheel would not draw it again by itself. Again when the look is on.
             portrait_refresh_redraw(1);
             return true;

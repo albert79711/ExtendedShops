@@ -974,9 +974,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
-    take_off_tattoo_the_game_took_out(ped_of_lead(purchase_model()), purchase_model());
-    if (g_clean_in.load(std::memory_order_relaxed))
-        clean_kind_leftovers(ped_of_lead(purchase_model()), purchase_model());
+    take_off_what_a_purchase_replaced();
     watch_out_item_tick();
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
@@ -1072,14 +1070,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (refresh_look_after_game_start(host, ped, model))
         return;
-    if (g_take_off_now) {
-        g_take_off_now = false;
-        g_dressing = true;
-        for (uint32_t kit : g_take_off)
-            take_style_off_ped(ped, kit);
-        g_dressing = false;
-        g_take_off.clear();
-    }
+    take_off_styles_out_of_the_inventory();
     if (release_asked_slots(ped, model))
         return;
     if (do_what_was_asked(host, ped, model))

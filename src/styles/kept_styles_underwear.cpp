@@ -26,9 +26,22 @@ namespace {
 // at once from the still bare ped, so the clothes did not come back).
 uint64_t g_underwear_redress_at = 0;
 
+// Underwear only that was on as the player switched away from this lead: ended for the lead played now, and looked at
+// again once this one is played (the game may have dressed them anew by then).
+struct ParkedUnderwear {
+    std::vector<uint32_t> removed, added;
+    uint64_t look_at = 0; // 0: not played again yet
+};
+std::map<uint32_t, ParkedUnderwear> g_underwear_parked; // by model: both leads can have some
+constexpr uint64_t kParkedLookMs = 3000;                // the game's own dressing at the switch comes first
+
 } // namespace
 
-bool underwear_busy() { return g_underwear_on || g_underwear_redress_at || g_underwear_want.load() >= 0; }
+bool underwear_busy()
+{
+    return g_underwear_on || g_underwear_redress_at || g_underwear_want.load() >= 0 ||
+           g_underwear_parked.count(g_player_model.load());
+}
 
 namespace {
 
@@ -629,6 +642,41 @@ void repair_after_reload_or_game_start(bool in_game, const vise::Host& host, Ent
     }
 }
 
+// The lead played again still wears the underwear: their clothes go back on.
+void put_back_parked_clothes(bool in_game, const vise::Host& host, EntityHandle ped)
+{
+    if (!in_game)
+        g_underwear_parked.clear(); // the game dresses both from the save
+    const uint32_t model = g_player_model.load();
+    for (auto& [whose, waiting] : g_underwear_parked)
+        if (whose != model)
+            waiting.look_at = 0;
+    const auto it = g_underwear_parked.find(model);
+    if (it == g_underwear_parked.end())
+        return;
+    ParkedUnderwear& parked = it->second;
+    const uint64_t now = GetTickCount64();
+    if (!parked.look_at)
+        parked.look_at = now + kParkedLookMs;
+    std::vector<uint32_t> on, parts;
+    if (now < parked.look_at || g_state == Dress::Loading || !ped.valid() || !ped_worn_kits(ped, on, parts))
+        return;
+    const auto is_on = [&](uint32_t k) { return std::find(on.begin(), on.end(), k) != on.end(); };
+    const bool still = parked.added.empty() ? std::none_of(parked.removed.begin(), parked.removed.end(), is_on)
+                                            : std::any_of(parked.added.begin(), parked.added.end(), is_on);
+    if (still) {
+        g_underwear_removed = std::move(parked.removed);
+        g_underwear_added = std::move(parked.added);
+        g_underwear_parked.erase(it);
+        underwear_restore(host, ped, 0, "the lead is played again");
+        return;
+    }
+    g_underwear_parked.erase(it);
+    g_no_store = lead_whose_look_waits() == model;
+    DeleteFileW(underwear_file().c_str());
+    log_random("underwear: the lead is played again and wears their clothes: nothing to put back");
+}
+
 bool let_go_at_a_loading_screen(bool in_game)
 {
     if (g_underwear_on && !in_game) {
@@ -871,10 +919,61 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
 
 } // namespace
 
+// Switched off afterwards, it put the clothes of the lead it was on for on the other one (found 2026-12-22).
+void park_underwear_of(uint32_t model)
+{
+    if (g_underwear_on) {
+        g_underwear_parked[model] = {std::move(g_underwear_removed), std::move(g_underwear_added), 0};
+        log_random("underwear: ended by the character switch, model %08X gets the clothes back when played again",
+                   model);
+    }
+    for (uint32_t* coll : {&g_underwear_coll, &g_underwear_release})
+        if (const uint32_t held = std::exchange(*coll, 0u))
+            release_outfit_collection(held);
+    g_underwear_removed.clear();
+    g_underwear_added.clear();
+    g_underwear_on = false;
+    g_underwear_want = -1;
+    g_underwear_check_at = 0;
+    g_underwear_redress_at = 0;
+    g_uw_apply_at = 0;
+    g_uw_choice = -1;
+    g_uw_applied = -1;
+    SetEnvironmentVariableW(kUnderwearMark, nullptr); // a hot reload would load the whole look on the lead played now
+}
+
+// Each lead: model, how many were taken off, how many put on, then those kits
+void parked_underwear_hand_over(std::vector<uint64_t>& out)
+{
+    for (const auto& [model, parked] : g_underwear_parked) {
+        out.insert(out.end(), {model, parked.removed.size(), parked.added.size()});
+        out.insert(out.end(), parked.removed.begin(), parked.removed.end());
+        out.insert(out.end(), parked.added.begin(), parked.added.end());
+    }
+}
+
+size_t parked_underwear_take_over(const std::vector<uint64_t>& in)
+{
+    size_t at = 0, kits = 0;
+    while (in.size() - at >= 3) {
+        const uint64_t removed = in[at + 1], added = in[at + 2], left = in.size() - at - 3;
+        if (removed > left || added > left - removed)
+            break;
+        const auto first = in.begin() + static_cast<std::ptrdiff_t>(at + 3);
+        const auto middle = first + static_cast<std::ptrdiff_t>(removed);
+        const auto end = middle + static_cast<std::ptrdiff_t>(added);
+        g_underwear_parked[static_cast<uint32_t>(in[at])] = {{first, middle}, {middle, end}, 0};
+        kits += removed + added;
+        at += 3 + removed + added;
+    }
+    return kits;
+}
+
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
     research_log_shop_and_player_kits(host, ped);
     load_underwear_looks_once();
+    put_back_parked_clothes(in_game, host, ped);
     log_whether_underwear_went_on(ped);
     put_back_clothes_still_missing(in_game, ped);
     repair_after_reload_or_game_start(in_game, host, ped);
@@ -891,7 +990,9 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             g_underwear_want = 2;
     }
     // A wish also waits while a look of the mod loads: the underwear's own look would start over it
-    int want = g_underwear_redress_at || g_state == Dress::Loading ? -1 : g_underwear_want.exchange(-1);
+    int want = g_underwear_redress_at || g_underwear_parked.count(g_player_model.load()) || g_state == Dress::Loading
+                   ? -1
+                   : g_underwear_want.exchange(-1);
     if (let_go_at_a_loading_screen(in_game))
         return;
     if (in_game && ped.valid() && !shop_menu_open())

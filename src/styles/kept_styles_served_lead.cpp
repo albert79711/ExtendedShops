@@ -123,8 +123,21 @@ void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, u
 
 uint32_t stored_outfit_of_lead(uint32_t model)
 {
-    return model == g_player_model.load(std::memory_order_relaxed) ? stored_outfit_of_player()
-                                                                   : stored_outfit_of(character_of_model(model));
+    // Asked by the lead's own name: during a switch the game can name the other one as the character played
+    return is_lead_model(model) ? stored_outfit_of(character_of_model(model)) : stored_outfit_of_player();
+}
+
+uint32_t inventory_of_lead_or_last(uint32_t model)
+{
+    const uint32_t inventory = inventory_of_model(model);
+    return inventory ? inventory : g_inventory.load(std::memory_order_relaxed);
+}
+
+bool is_the_other_leads_ped(EntityHandle ped, uint32_t model)
+{
+    const uint32_t whose = lead_model_of_ped(ped);
+    // a shop's own ped counts as the played lead's until the shop has dressed it for the other one
+    return is_lead_model(whose) && is_lead_model(model) && whose != model && !(ped == shop_ped());
 }
 
 bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model)
