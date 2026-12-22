@@ -376,7 +376,7 @@ switches them on as well. Any other crash leaves them on, and the message says w
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
 - **Prices** run from the cheapest to the dearest piece the stores sell of the same kind, after the NPCs
-  that wear them: what well-off NPCs wear costs as much as in the designer stores, work clothes and what poor NPCs wear
+  that wear them: what well-off NPCs wear costs close to the dearest piece, work clothes and what poor NPCs wear
   is cheap. Colours of one cut can cost different prices when different NPCs wear them. With prices off (preset Lite) they are free
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours

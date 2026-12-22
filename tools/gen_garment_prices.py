@@ -8,12 +8,14 @@
 """Generates src/generated/garment_prices.hpp: which game garment's price each NPC garment has.
 
 The game has no price for an NPC garment. What is known of each one, also of each colour of a cut, is which NPCs wear it
-and whether the stores sell its cut: that puts it at one of three levels, and the garments of a level are spread evenly
+and whether the stores sell its cut: that puts it at one of four levels, and the garments of a level are spread evenly
 over the prices the stores ask for the kind at that level.
-  dear   worn by well-off or going-out NPCs: the designer stores' prices from the kind's median up
+  rich   worn by well-off or going-out NPCs, whatever the cut: from half the kind's dearest price up (from the median,
+         if that is higher)
+  dear   a cut the stores sell dear, on other NPCs: the designer stores' prices from the kind's median up
   cheap  worn by poor NPCs or as a work uniform: the kind's prices up to the median
   mid    everything else: the prices between the cheapest and the dearest fifth
-A cut the stores sell dear or cheap for its kind moves its garments one level up or down. Where a kind has nobody at an
+A cut the stores sell dear or cheap for its kind moves the other garments one level up or down. Where a kind has nobody at an
 end, the middle level reaches to that end. Colours of a cut at the same level cost about the same.
 Garments no clothing store sells only have the placeholder $25 in the price table and are not used.
 
@@ -33,7 +35,7 @@ GENERATED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"
 DESIGNER_STORES = re.compile(r"Stock 305|Suburban|Ferruccio Tucci|Nola\b|De'Luge|Drip Drops|Urban Legendz|Callus")
 WELL_OFF = {"high", "nightlife", "formal", "glam", "touristglam", "localnightlife", "sugarbaby"}
 POOR = {"low"}
-CHEAP, MID, DEAR = 0, 1, 2
+CHEAP, MID, DEAR, RICH = 0, 1, 2, 3
 
 
 def read(name):
@@ -64,7 +66,7 @@ def level_of_wearers(names):
     dear = sum(bool(WELL_OFF & set(n.split("_"))) for n in names)
     cheap = sum(bool(POOR & set(n.split("_"))) or n.startswith("s_") for n in names)
     if dear * 3 >= len(names) and dear > cheap:
-        return DEAR
+        return RICH
     return CHEAP if cheap * 2 >= len(names) and cheap > dear else MID
 
 
@@ -115,21 +117,28 @@ def main():
     for kit, kind in npc:
         row = known.get(kit, {"holder_names": "", "model_name": ""})
         place = place_of_cut.get(cut_of(row["model_name"]), 0.5)
-        level = level_of_wearers(row["holder_names"]) + (place >= 0.7) - (place <= 0.3)
-        levels[kind, min(DEAR, max(CHEAP, level))].append((mix(group_of.get(kit, kit)), mix(kit), kit))
+        level = level_of_wearers(row["holder_names"])
+        if level != RICH:
+            level = min(DEAR, max(CHEAP, level + (place >= 0.7) - (place <= 0.3)))
+        levels[kind, level].append((mix(group_of.get(kit, kit)), mix(kit), kit))
 
     for (kind, level), members in levels.items():
         first, prices = prices_of[kind]
         last, half = len(prices) - 1, len(prices) // 2
-        if level == DEAR:
+        if level == RICH:
+            # each price once: most of the stores' garments sit at the lower end
+            pool = [i for i in range(half, last + 1) if prices[i][0] * 2 >= prices[last][0]
+                    and (i == last or prices[i][0] != prices[i + 1][0])]
+        elif level == DEAR:
             pool = [i for i in range(half, last + 1) if prices[i][1] in designer]
             pool = pool if len(pool) > 2 else list(range(last * 2 // 3, last + 1))
             pool += [last] if pool[-1] != last else []
         elif level == CHEAP:
             pool = list(range(half + 1))
         else:
+            dearer = max(len(levels.get((kind, at), ())) for at in (DEAR, RICH))
             pool = list(range(len(prices) // 5 if len(levels.get((kind, CHEAP), ())) > 1 else 0,
-                              (last * 4 // 5 if len(levels.get((kind, DEAR), ())) > 1 else last) + 1))
+                              (last * 4 // 5 if dearer > 1 else last) + 1))
         for rank, (_, _, kit) in enumerate(sorted(members)):
             place = rank * (len(pool) - 1) // (len(members) - 1) if len(members) > 1 else len(pool) // 2
             index_of[kit] = first + pool[place]
@@ -149,7 +158,7 @@ def main():
         f.write("};\n\n} // namespace extshops\n")
     print("%d price items, %d NPC garments: %s" % (len(price_items), len(npc), ", ".join(
         "%d %s" % (sum(len(m) for (_, at), m in levels.items() if at == level), name)
-        for level, name in ((CHEAP, "cheap"), (MID, "mid"), (DEAR, "dear")))))
+        for level, name in ((CHEAP, "cheap"), (MID, "mid"), (DEAR, "dear"), (RICH, "rich")))))
 
 
 if __name__ == "__main__":
