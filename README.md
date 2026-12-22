@@ -37,7 +37,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=8" alt="5,000+ NPC styles · 27,900+ pieces of NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=9" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 
 **New in this version**
 
-- **NPC clothing** in the clothing stores: over 27,900 different pieces, about 14,000 for each of the two
+- **NPC clothing** in the clothing stores: over 27,800 different pieces, about 14,000 for each of the two
   ([where to find what](https://github.com/iMex6K/ExtendedShops/wiki/NPC-clothing-racks))
 - **Play as** one of more than 100 story characters: their face and body, your clothes, styles, money and save
 - **A new menu** with your character in the middle, a page for what each shop sells and keys you can change
