@@ -52,6 +52,7 @@
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "fit/convert_files.hpp"
+#include "fit/list_line.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -541,6 +542,22 @@ void log_files_split_rotate_and_summarise()
     CHECK(archived);
     CHECK(log_remove_old() > 0);
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
+}
+
+void list_line_reads_words_numbers_and_the_rest()
+{
+    ListLine copy("copy 89ABCDEF01234567 00000000deadbeef 2 converted\\hair a_lod1.strands\r\n");
+    uint64_t original = 0, made = 0;
+    unsigned rig = 0;
+    CHECK(copy.word() == "copy");
+    CHECK(copy.number(original, 16) && original == 0x89ABCDEF01234567ull);
+    CHECK(copy.number(made, 16) && made == 0xDEADBEEFull);
+    CHECK(copy.number(rig) && rig == 2);
+    CHECK(copy.rest() == "converted\\hair a_lod1.strands");
+    CHECK(copy.word().empty() && copy.rest().empty() && !copy.number(rig));
+    ListLine body("copyb 1F 2F fb1 body\\x.zdd");
+    CHECK(body.word() == "copyb"); // its b is no part of the hash ("copy %llx" of sscanf took it for one)
+    CHECK(body.number(original, 16) && body.number(made, 16) && !body.number(rig));
 }
 
 void versions_are_ordered_by_semver()
@@ -1951,6 +1968,7 @@ int main()
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();
+    list_line_reads_words_numbers_and_the_rest();
     release_answer_names_the_setup_and_its_hash();
     update_test_source_reads_only_its_folder();
     tile_places_count_per_view();

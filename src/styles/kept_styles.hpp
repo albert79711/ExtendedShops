@@ -232,6 +232,7 @@ void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file,
 void kept_styles_set_options(const KeptStylesOptions& o);
 
 // Observers on the game's natives (native_aliases.cpp).
+void on_style_tile_shown(uint32_t kit);                        // a menu shows the tile of an NPC style
 void on_preview_kit(uint32_t kit);                             // a shop put a kit into a preview collection
 uint32_t last_previewed_kit(uint64_t* at_ms);                  // the kit a shop put into a preview last, and when
 void on_preview_collection(uint32_t collection, uint32_t kit); // after the game put the previewed kit in
