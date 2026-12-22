@@ -356,72 +356,71 @@ wrapbandana	Bandana
 wraphood	Hood
 wrapneckgaiter	Neck Gaiter
 wrapscuba	Scuba Hood
-# The bags, belts, badges, holsters and costumes the racks got with #676
-beltattachmentfannypack	Fanny Pack
-bagstrapcanvas	Canvas Bag
-bagstrapbackpack	Backpack
-bagstraptote	Tote Bag
+ankletschain	Chain Anklet
+ankletscuff	Cuff Anklet
+ankletsdiamond	Diamond Anklet
+ankletsprison	Ankle Monitor
+ankletsweights	Ankle Weights
+armorarmmotorcross	Elbow Guards
+armorarmswat	SWAT Arm Guards
+armorlegfootball	Football Leg Pads
+armorlegmotorcross	Knee Guards
+armorlegswat	SWAT Leg Guards
+armorloadoutswat	SWAT Gear
 backpacksling	Sling Backpack
-backpacktank	Air Tank
-tagname	Name Tag
+backpacktank	Tank Backpack
+badgehighwaypatrolsheriff	Sheriff Badge
 badgepolicegeneric	Police Badge
 badgepoliceofficer	Officer Badge
-badgehighwaypatrolsheriff	Sheriff Badge
+bagstrapbackpack	Backpack
+bagstrapcanvas	Canvas Bag
+bagstraptote	Tote Bag
 beltattachmentconstruction	Tool Belt
-beltattachmentmilitary	Military Belt Pouch
-beltattachmentpolice	Police Belt Pouch
-beltattachmentoutdoors	Outdoor Belt Pouch
-beltattachmentnovelty	Novelty Belt Piece
+beltattachmentfannypack	Fanny Pack
 beltattachmentharness	Belt Harness
-beltbucklesplate	Belt Buckle
+beltattachmentmilitary	Military Belt Gear
+beltattachmentnovelty	Novelty Belt Piece
+beltattachmentoutdoors	Outdoor Belt Gear
+beltattachmentpolice	Police Belt Gear
 beltbucklesframe	Frame Belt Buckle
-holstersshoulderpolice	Police Shoulder Holster
-holstersshouldertactical	Tactical Shoulder Holster
+beltbucklesplate	Plate Belt Buckle
+bodychainsjeweled	Body Chain
+bodysuitsport	Sports Bodysuit
+camerahelmet	Helmet Camera
+capehero	Hero Cape
+costumeanimal	Animal Costume
+costumebondage	Bondage Costume
+costumetail	Costume Tail
+fittedheadlamp	Head Lamp
+fittedshowercap	Shower Cap
+gunstrapswoven	Gun Strap
+hairaccessoriescuff	Hair Cuff
+hairaccsband	Hair Band
 holsterslegtactical	Tactical Leg Holster
 holsterslegutility	Utility Leg Holster
+holstersshoulderpolice	Police Shoulder Holster
+holstersshouldertactical	Tactical Shoulder Holster
 holsterswaistpolice	Police Holster
-medicaldressing	Medical Dressing
-slingsmedical	Medical Sling
-costumeanimal	Animal Costume
-costumebondage	Harness Costume
-costumetail	Costume Tail
-capehero	Hero Cape
-towelneck	Neck Towel
-towelshower	Shower Towel
-fittedshowercap	Shower Cap
-fittedheadlamp	Headlamp
-camerahelmet	Helmet Camera
-scupperaccsgeneric	Costume Top Piece
-scupperaccsdemon	Demon Top Piece
-scloweraccsdemon	Demon Lower Piece
-scuppergarmentdemon	Demon Costume Top
-schornsdemon	Demon Horns
+lightssports	Sports Light
+medicaldressing	Bandage
+patchpolicegeneric	Police Patch
+patchswatgeneric	SWAT Patch
+pinsbadge	Badge Pin
+pinsmilitary	Military Pin
 schelmetdemon	Demon Helmet
 schelmetgeneric	Costume Helmet
+schornsdemon	Demon Horns
+scloweraccsdemon	Demon Costume Legs
 sc_boss_demon_scmouth	Demon Mouth
-armorloadoutswat	SWAT Loadout
-armorlegswat	SWAT Leg Armor
-armorarmswat	SWAT Arm Armor
-armorlegfootball	Football Leg Pads
-armorarmmotorcross	Motocross Arm Guards
-armorlegmotorcross	Motocross Leg Guards
-patchswatgeneric	SWAT Patch
-patchpolicegeneric	Police Patch
-pinsbadge	Pin
-pinsmilitary	Military Pins
-tapepasties	Pasties
-hairaccsband	Hair Band
-hairaccessoriescuff	Hair Cuff
-lightssports	Sports Light
-ankletschain	Chain Anklet
-ankletsweights	Ankle Weights
-ankletscuff	Cuff Anklet
-ankletsprison	Ankle Monitor
-ankletsdiamond	Diamond Anklet
-bodychainsjeweled	Jeweled Body Chain
-bodysuitsport	Sports Bodysuit
+scupperaccsdemon	Demon Costume Piece
+scupperaccsgeneric	Costume Piece
+scuppergarmentdemon	Demon Costume Top
+skirtcustom	Custom Skirt
+slingsmedical	Arm Sling
 suspendersclip	Suspenders
-gunstrapswoven	Gun Strap
+tagname	Name Tag
+tapepasties	Pasties
+towelneck	Neck Towel
+towelshower	Shower Towel
 wigsbob	Bob Wig
 wigslob	Lob Wig
-skirtcustom	Skirt

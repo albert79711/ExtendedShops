@@ -357,6 +357,9 @@ before that build.
   NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
   (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
   the lead after the purchase. Since 1.2.2-dev.4262 the mod draws them the plain way (`way_with_a_part`).
+- 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
+  (0 to 6 and more): an open collar shows the inside. Of the game's own garments with such a plain way (141) none lists it
+  first. Since 1.2.2-dev.4263 they are drawn in the way with the same model that leaves the neck (`way_with_a_neck`).
 - The mod's own dressing at a rack starts from a copy of the ped: a hospital gown (one piece) had taken the trousers off,
   and every shirt put on in place after it stood there without. The pieces missing against the store's own look of the
   tile go back in (`shop/rack_looks.hpp`).

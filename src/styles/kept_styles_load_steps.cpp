@@ -130,6 +130,7 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
+        look_for_missing_body_after_load();
         g_last_ped = ped;
         g_retry_at = 0.0;
         g_refresh_at = 0.0;

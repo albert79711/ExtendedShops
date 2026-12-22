@@ -1422,9 +1422,10 @@ struct WornPart {
     uint32_t way = 0;
     uint64_t model = 0;
     int hides = -1; // zones of the body it hides, -1: it does not say (its base does)
+    std::array<uint8_t, 32> zones{};
 };
 
-int body_zones_hidden_by(const uint8_t* part)
+int body_zones_hidden_by(const uint8_t* part, std::array<uint8_t, 32>& hidden)
 {
     uint64_t list_at = 0;
     uint16_t count = 0;
@@ -1440,9 +1441,11 @@ int body_zones_hidden_by(const uint8_t* part)
         std::memcpy(&layer, list.data() + at, 4);
         if (layer != kBodyLayer)
             continue;
+        static_assert(kHideEntrySize == 4 + sizeof hidden);
+        std::memcpy(hidden.data(), list.data() + at + 4, sizeof hidden);
         int zones = 0;
-        for (size_t i = 4; i < kHideEntrySize; ++i)
-            zones += std::popcount(list[at + i]);
+        for (const uint8_t eight : hidden)
+            zones += std::popcount(eight);
         return zones;
     }
     return -1;
@@ -1465,7 +1468,7 @@ bool read_worn_parts(const uint8_t* record, uint32_t& base, std::vector<WornPart
         WornPart part;
         std::memcpy(&part.way, bytes, 4);
         std::memcpy(&part.model, bytes + 8, 8);
-        part.hides = body_zones_hidden_by(bytes);
+        part.hides = body_zones_hidden_by(bytes, part.zones);
         out.push_back(part);
     }
     return true;
@@ -1474,12 +1477,15 @@ bool read_worn_parts(const uint8_t* record, uint32_t& base, std::vector<WornPart
 // What a garment shows in one way of wearing: the first model and the first hidden zones its record and its bases name.
 WornPart worn_in_way(const std::vector<WornPart>& chain, uint32_t way)
 {
-    WornPart shown{way, 0, -1};
+    WornPart shown{way, 0, -1, {}};
     for (const WornPart& part : chain) {
         if (part.way != way)
             continue;
         shown.model = shown.model ? shown.model : part.model;
-        shown.hides = shown.hides >= 0 ? shown.hides : part.hides;
+        if (shown.hides < 0) {
+            shown.hides = part.hides;
+            shown.zones = part.zones;
+        }
     }
     return shown;
 }
@@ -1487,14 +1493,40 @@ WornPart worn_in_way(const std::vector<WornPart>& chain, uint32_t way)
 // The parts of a garment's record and of its bases, its own first. False: not all in the store yet.
 struct KitParts {
     uint32_t base = 0;
+    bool lists_ways = false; // names the ways it is worn in (property 1C65C1AA)
     std::vector<WornPart> parts;
 };
+
+bool lists_ways_of_wearing(const uint8_t* record)
+{
+    constexpr uint32_t kWaysProperty = 0x1C65C1AAu;
+    uint8_t rec[kRecordSize];
+    if (!record || !read_record(record, kRecordSize, rec))
+        return false;
+    uint64_t properties = 0;
+    uint16_t count = 0;
+    std::memcpy(&properties, rec + 0x30, 8);
+    std::memcpy(&count, rec + 0x38, 2);
+    for (uint16_t i = 0; properties && i < count && i < 64; ++i) {
+        uint8_t property[24];
+        uint32_t key = 0;
+        if (!read_record(reinterpret_cast<const uint8_t*>(properties + size_t(i) * sizeof property), sizeof property,
+                         property))
+            return false;
+        std::memcpy(&key, property, 4);
+        if (key == kWaysProperty)
+            return true;
+    }
+    return false;
+}
+
 bool read_kit_chain(uint32_t store, uint32_t kit, std::vector<KitParts>& chain)
 {
     for (int depth = 0; kit && depth < 6; ++depth) {
         KitParts record;
         if (!read_worn_parts(game_record(store, kit), record.base, record.parts))
             return false;
+        record.lists_ways = lists_ways_of_wearing(game_record(store, kit));
         kit = record.base;
         chain.push_back(std::move(record));
     }
@@ -1551,6 +1583,34 @@ uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked)
     return way;
 }
 
+// 270 NPC tops name no ways of wearing, so they are worn the plain way, and that one hides the neck and the chest too:
+// through an open collar one looked into the body (24D87E60, Nico 2026-12-22 18:12). The game's own shirts with such a
+// plain way all name another one first. So: another way with the same model that hides less, neck zones among it, and of
+// those the one that hides the most. 0: none.
+uint32_t way_with_a_neck(const std::vector<KitParts>& records)
+{
+    constexpr uint8_t kNeckZones = 0x7F; // zones 0 to 6, the first byte
+    constexpr int kMostZonesLess = 50;   // more and the body would show through the garment (8A475318: 155)
+    if (std::any_of(records.begin(), records.end(), [](const KitParts& r) { return r.lists_ways; }))
+        return 0;
+    const std::vector<WornPart> chain = all_parts(records);
+    const WornPart plain = worn_in_way(chain, kKitRefTag);
+    if (!plain.model || plain.hides < 0 || !(plain.zones[0] & kNeckZones))
+        return 0;
+    WornPart best;
+    for (const WornPart& part : chain) {
+        const WornPart other = worn_in_way(chain, part.way);
+        bool within = other.model == plain.model && other.hides >= 0 && other.hides < plain.hides &&
+                      plain.hides - other.hides <= kMostZonesLess && other.hides > best.hides &&
+                      ((plain.zones[0] & ~other.zones[0]) & kNeckZones);
+        for (size_t i = 0; within && i < other.zones.size(); ++i)
+            within = !(other.zones[i] & ~plain.zones[i]);
+        if (within)
+            best = other;
+    }
+    return best.way;
+}
+
 // Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
 // up) and takes the rest from its base. The stores and the mod put a garment on the lead the plain way ("base"), whose
 // hidden zones are cut for long sleeves: the lead stood there without forearms (Nico 2026-12-22, 07B7F0D7). Such a
@@ -1583,6 +1643,15 @@ uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
                 line, sizeof line,
                 "dev: copies: NPC garment %08X is made for the way %08X (hides %d zones, the plain way %d): %s", kit,
                 own.way, own.hides, plain.hides, way ? "drawn in it" : "drawn the plain way");
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+        }
+    }
+    if (!way) {
+        way = way_with_a_neck(records);
+        if (way && log_wants(LogLevel::Debug, LogArea::Fit)) {
+            char line[140];
+            std::snprintf(line, sizeof line, "dev: copies: NPC garment %08X hides the neck, drawn in the way %08X", kit,
+                          way);
             log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
         }
     }

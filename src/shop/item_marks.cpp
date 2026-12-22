@@ -189,10 +189,12 @@ bool is_mod_item_name(uint32_t label)
 
 namespace {
 
-// Whether `size` bytes at `address` are writable. This runs for every small value any menu binds.
+// Whether `size` bytes at `address` are writable. This runs for every small value any menu binds, most of them no tile:
+// the bytes before such a value can lie in the region before its own. A region remembered as readable was given back
+// by the game within the 2 s (crash at the read of the key, issues 468 and 623), so it is asked anew each time.
 bool writable_pages(uintptr_t address, size_t size)
 {
-    return readable_remembered(reinterpret_cast<const void*>(address), size, true);
+    return readable_now(reinterpret_cast<const void*>(address), size, true);
 }
 
 } // namespace

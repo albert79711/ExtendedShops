@@ -34,6 +34,7 @@
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
+#include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
@@ -1665,7 +1666,6 @@ void tile_places_count_per_view()
     CHECK(places.place(1939) == 41);
 }
 
-// A small shop catalog as the game holds it: Jason's wardrobe with Shirts > Casual, Hawaiian, and one rack.
 void store_looks_name_the_pieces_of_a_tile()
 {
     const uint64_t worn = 0x44E21C90ull << 32;
@@ -1684,6 +1684,7 @@ void store_looks_name_the_pieces_of_a_tile()
     CHECK(store_look_pieces(0x113F8B8Au).empty());
 }
 
+// A small shop catalog as the game holds it: Jason's wardrobe with Shirts > Casual, Hawaiian, and one rack.
 void wardrobe_groups_get_a_shelf_for_the_npc_garments()
 {
     using namespace extshops;
@@ -1756,8 +1757,39 @@ void wardrobe_groups_get_a_shelf_for_the_npc_garments()
     CHECK(rack.list.count == garments + 1 && rack.child_count == 0);
 }
 
+void memory_given_back_is_noticed_at_once()
+{
+    auto* p = static_cast<char*>(VirtualAlloc(nullptr, 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    CHECK(p != nullptr);
+    if (!p)
+        return;
+    p[0] = p[0x1000] = 1;
+    CHECK(readable_now(p + 0xFDC, 0x25, true)); // over a page border, as a tile's model before its value
+    CHECK(VirtualFree(p, 0x1000, MEM_DECOMMIT));
+    CHECK(!readable_now(p + 0xFDC, 0x25, true));
+    CHECK(readable_now(p + 0x1000, 8, true));
+    VirtualFree(p, 0, MEM_RELEASE);
+    CHECK(!readable_now(p + 0x1000, 8));
+}
+
+void missing_base_kits_are_found_by_their_place()
+{
+    const auto category = [](uint32_t kit) -> uint32_t {
+        return kit == 1 ? kHeadKitCategory : kit == 2 ? kOtherHeadKitCategory : kit == 3 ? 0x3817131Du : 0;
+    };
+    const LeadBase own = base_of(Lead::Lucia);
+    using Kits = std::vector<uint32_t>;
+    CHECK((missing_base_kits(Lead::Lucia, {77}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
+    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs}, category).empty()));
+    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs}));
+    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category).empty())); // another face
+    CHECK(missing_base_kits(Lead::None, {}, category).empty());
+}
+
 int main()
 {
+    missing_base_kits_are_found_by_their_place();
+    memory_given_back_is_noticed_at_once();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     converter_folder_is_read_the_same_by_game_and_window();
