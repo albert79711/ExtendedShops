@@ -16,6 +16,7 @@
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_colours.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/npc_outfits.hpp"
@@ -897,6 +898,8 @@ bool work_out_replaced_garments(uint32_t model)
 uint32_t garment_on_focused_rack_tile()
 {
     const uint32_t focused = focused_shop_tile(current_player_ped()), shown = last_rack_preview_kit();
+    if (const uint32_t in_place = rack_colour_in_place(focused))
+        return in_place; // also while its look still loads: the preview seen last is the colour before then
     uint32_t tile = 0;
     const std::vector<uint32_t>* const colours = focused && shown ? cut_colours(shown, &tile) : nullptr;
     const bool other_colour = colours && std::find(colours->begin(), colours->end(), focused) != colours->end();
@@ -1417,6 +1420,15 @@ size_t worn_before_visit_take_over(const std::vector<uint64_t>& in)
 {
     g_worn_before_visit.assign(in.begin(), in.end());
     return in.size();
+}
+
+ShopperHas shopper_has(uint32_t item)
+{
+    const uint32_t served = served_leads_model();
+    const uint32_t inventory = inventory_of_model(served ? served : g_player_model.load(std::memory_order_relaxed));
+    if (!inventory || !inventory_calls_ready() || inventory_item_count(inventory, item) == 0)
+        return ShopperHas::Nothing;
+    return inventory_item_equipped(inventory, item) == 1 ? ShopperHas::Worn : ShopperHas::Owned;
 }
 
 } // namespace extshops
