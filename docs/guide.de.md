@@ -380,8 +380,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   </tr>
 </table>
 
-- **Die Kleidung, die nur NPCs tragen, zu kaufen:** über 1.100 Schnitte für Jason und ebenso viele für Lucia, mit allen
-  Farben und Mustern je rund 15.000 Teile. Sie hängen zwischen den eigenen Teilen des Ladens am Ständer ihrer Art;
+- **Die Kleidung, die nur NPCs tragen, zu kaufen:** über 27.900 verschiedene Teile, 14.029 für Jason und 13.877 für
+  Lucia, alle Farben und Muster mitgezählt, genaue Kopien weggelassen. Sie hängen zwischen den eigenen Teilen des Ladens am Ständer ihrer Art;
   [Wo du NPC-Kleidung findest](#npc-kleidung-staender) zeigt jeden Ständer und seine Läden
 - **Eine Kachel pro Schnitt:** ein Farbrad in der Ecke der Kachel heißt, dass es mehr Farben gibt, <kbd>V</kbd>
   (Controller: View) geht sie durch, und die Zeile unter dem Namen nennt die Farbe
@@ -488,246 +488,334 @@ Piercings**); sie bleiben dein Besitz.
 
 Die Kleidung, die NPCs tragen und kein Laden verkauft, hängt an den Ständern der Kleidungsgeschäfte, zwischen den
 eigenen Teilen des Ladens derselben Art (Schalter `npc_clothing`): ein NPC-Poloshirt am T-Shirt-Ständer, ein NPC-Helm
-am Army-Cap-Ständer. Jede Figur findet nur die Teile, die zu ihrem Körper passen, an ihren eigenen Ständern. Teile
-einer Art, die kein Laden verkauft, hängen am nächstähnlichen Ständer, bevorzugt an einem, den mehrere Läden haben; die
-erste Tabelle zeigt sie. Die anderen Tabellen zeigen jeden Ständer mit NPC-Kleidung, wie viele Teile dort insgesamt
-hängen und die Läden, die diesen Ständer haben. Mit `all_styles_everywhere=1` hat jeder dieser Läden alle Teile eines
-Ständers, sonst hat jeder Laden etwa die Hälfte davon, in jedem Laden eine andere.
+am Army-Cap-Ständer. Jede Figur findet nur die Teile, die zu ihrem Körper passen, an ihren eigenen Ständern.
+
+- **Du suchst ein Accessoire** (Tasche, Handschuhe, Hut, Brille, Schmuck, Uhr, Maske)? Schau in die erste Tabelle deiner
+  Figur: Dort steht, an welchem Ständer es hängt und welche Läden diesen Ständer haben. Teile einer Art, die kein Laden
+  verkauft, hängen am nächstähnlichen Ständer, Handschuhe also bei den Armbändern und Kopfhörer bei den Mützen und Hüten.
+- **Du suchst Kleidung oder Schuhe?** Die Tabellen danach zeigen jeden Ständer nach Art, mit seinen Läden.
+- Die letzte Tabelle zeigt, in welchen Gegenden die Ketten ihre Läden haben.
+
+Die Zahl sagt, wie viele NPC-Teile dort insgesamt hängen. Mit `all_styles_everywhere=1` hat jeder dieser Läden alle davon,
+sonst hat ein Laden etwa die Hälfte der Teile, die zu ihm passen, in jedem Laden eine andere, und 247 und die
+meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der englischen Spielversion.
 
 <!-- npc-racks:start (written by tools/gen_npc_garments.py, do not edit by hand) -->
-#### Accessoires ohne eigenen Ständer
+#### Accessoires und Besonderes für Jason
 
-| Was | Jason | Lucia |
-|---|---|---|
-| Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger | Trainingsjacken (Sportläden) | Trainingsjacken |
-| Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände | Arbeitshosen | Bomberjacken |
-| Krawatten, Fliegen, Halstücher | Anzugjacken | Blazer |
-| Anzugjacken | – | Blazer |
-| Handschuhe | Perlenarmbänder | Perlenarmbänder |
-| Fußkettchen | Kettenarmbänder | Kettenarmbänder |
-| Körperketten | – | Perlen-Halsketten |
-| Socken | Sportshorts | Sport-Leggings und Basis-Shorts |
-| Kopfhörer | Mützen | Fischerhüte |
-| Haarbänder und Perücken | – | Fischerhüte |
-| Helme, Stirnlampen, Helmkameras, Sportlichter | Army-Caps | Army-Caps |
-| Schutz-, Sport- und Taucherbrillen | Runde Sonnenbrillen | Runde Sonnenbrillen |
-| Eckige Brillen | – | Rechteckige Brillen |
-| Handtücher und Duschhauben | Badeshorts | Sport-Badeanzüge |
-| Kostüme (Tier, Dämon, Held) und ihre Teile | Kapuzenjacken | Bodys und Ganzkörperanzüge |
-| Nippel-Tape | Badehosen und Bikinihosen | Balconette-BHs |
-| Badeanzüge | Badeshorts | Sport-Badeanzüge |
+| Was | Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---|---:|---|
+| Anhänger | Anhänger | 117 | MID (alle 3 Läden) |
+| Armreifen | Armreifen | 77 | Coquina Box; Dock Ring Souvenirs; Dollar Domain; Hamlet Thrift; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Army-Caps | Army-Caps | 45 | Chuck's Tackle & Shot; Gellhorn Outfitters; Iron & Oak; Phil's Ammu-Nation; Quickscope; Vice City Firearms |
+| Badeanzüge | Badeshorts | 13 | Bargain World; Billie's Key Lento Gift Shop; De'Luge Swimwear; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; MID (alle 3 Läden); Nola (alle 5 Läden); The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Waves |
+| Bandanas | Bandanas | 77 | Stock 305; Suburban |
+| Baseballcaps | Baseballcaps | 1527 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Souvenirs; Dirt Merchants; Dr Froogal; Drip Drops; Endzone (alle 4 Läden); Eris; Flip Flop House; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Iron & Oak; Island Dreams; Key Lento Kahuna; King Gator Adventure Golf; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Phil's Ammu-Nation; Podium Sports (alle 6 Läden); Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Slinger (alle 6 Läden); Stock 305; Telegraphe; The Rusty Anchor; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Trotman's; Urban Legendz; Vice City Firearms; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
+| Cat-Eye-Sonnenbrillen | Cat-Eye-Sonnenbrillen | 17 | This / That (alle 4 Läden) |
+| Cowboyhüte | Cowboyhüte | 59 | Yard sale (Port Gellhorn) |
+| Eckige Brillen | Eckige Brillen | 96 | This / That (alle 4 Läden) |
+| Eckige Sonnenbrillen | Eckige Sonnenbrillen | 252 | 247 (alle 11 Läden); A&L Surf Mart; Aline's Thrift Store; Bargain World; De'Luge Swimwear; Dr Froogal; Flip Flop House; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Sarena's Bargain Store; Xero store (Belville) |
+| Einweg-Armbänder | Einweg-Armbänder | 14 | Aline's Thrift Store |
+| Elegante Uhren | Elegante Uhren | 37 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
+| Fedoras | Fedoras | 75 | Billie's Key Lento Gift Shop; Little Cuba Souvenir Store |
+| Fischerhüte | Fischerhüte | 138 | A&L Surf Mart; Bargain World; De'Luge Swimwear; Dr Froogal; The Wonder Whale; Urban Legendz |
+| Freizeituhren | Freizeituhren | 216 | Aline's Thrift Store; Bargain World; Hamlet Thrift; MID (alle 3 Läden); Nola (alle 5 Läden) |
+| Fußkettchen | Kettenarmbänder | 4 | Dr Froogal; This / That (alle 4 Läden) |
+| Geflochtene Armbänder | Geflochtene Armbänder | 25 | Hamlet Thrift |
+| Halsketten | Halsketten | 129 | De'Luge Swimwear; This / That (alle 4 Läden) |
+| Handschuhe | Perlenarmbänder | 142 | Aline's Thrift Store; Coquina Box; Dock Ring Souvenirs; Dollar Domain; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Handtücher und Duschhauben | Badeshorts | 21 | Bargain World; Billie's Key Lento Gift Shop; De'Luge Swimwear; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; MID (alle 3 Läden); Nola (alle 5 Läden); The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Waves |
+| Helme, Stirnlampen, Helmkameras, Sportlichter | Army-Caps | 155 | Chuck's Tackle & Shot; Gellhorn Outfitters; Iron & Oak; Phil's Ammu-Nation; Quickscope; Vice City Firearms |
+| Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände | Arbeitshosen | 227 | Hamlet Thrift; Iron & Oak; Suburban |
+| Kettenarmbänder | Kettenarmbänder | 71 | Dr Froogal; This / That (alle 4 Läden) |
+| Kopfhörer | Mützen | 41 | Alpha Convenience Store (Gellhorn); Bargain World; Dr Froogal; MID (alle 3 Läden); Suburban |
+| Kostüme (Tier, Dämon, Held) und ihre Teile | Kapuzenjacken | 53 | Aline's Thrift Store; Alpha Sports (alle 6 Läden) |
+| Krawatten, Fliegen, Halstücher | Anzugjacken | 76 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
+| Mützen | Mützen | 162 | Alpha Convenience Store (Gellhorn); Bargain World; Dr Froogal; MID (alle 3 Läden); Suburban |
+| Nippel-Tape | Badehosen und Bikinihosen | 2 | De'Luge Swimwear |
+| Perlenarmbänder | Perlenarmbänder | 25 | Aline's Thrift Store; Coquina Box; Dock Ring Souvenirs; Dollar Domain; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Pilotenbrillen | Pilotenbrillen | 164 | Bargain World; De'Luge Swimwear; Nola (alle 5 Läden); Suburban; The Wonder Whale |
+| Rechteckige Brillen | Rechteckige Brillen | 199 | Stock 305 |
+| Rechteckige Sonnenbrillen | Rechteckige Sonnenbrillen | 53 | Bargain World; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Hamlet Thrift; Prestige Firearms |
+| Runde Sonnenbrillen | Runde Sonnenbrillen | 56 | Bargain World; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); The Wonder Whale; Vice City Firearms; Yard sale (Key Lento) |
+| Schlauchschals | Schlauchschals | 45 | Chuck's Tackle & Shot |
+| Schutz-, Sport- und Taucherbrillen | Runde Sonnenbrillen | 40 | Bargain World; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); The Wonder Whale; Vice City Firearms; Yard sale (Key Lento) |
+| Schutz-Sonnenbrillen | Schutz-Sonnenbrillen | 17 | Stock 305 |
+| Schutzbrillen | Schutzbrillen | 36 | Thrillbilly Mud Club |
+| Siegelringe | Siegelringe | 156 | Bargain World |
+| Socken | Sportshorts | 72 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Endzone (alle 4 Läden); Eris; Hamlet Thrift; MID (alle 3 Läden); Stock 305; Suburban |
+| Spaßbrillen | Spaßbrillen | 17 | Billie's Key Lento Gift Shop |
+| Sport- und taktische Masken | Sport- und taktische Masken | 140 | Bargain World; Suburban |
+| Sport-Sonnenbrillen | Sport-Sonnenbrillen | 457 | Bargain World; Chuck's Tackle & Shot; Flip Flop House; Gellhorn Outfitters; Hamlet Thrift; Iron & Oak; Island Dreams; Stock 305; Suburban |
+| Stirnbänder | Stirnbänder | 151 | Eris |
+| Sturmhauben | Sturmhauben | 74 | Aline's Thrift Store; Quickscope; Stock 305; Suburban |
+| Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger | Trainingsjacken (Sportläden) | 123 | Endzone (alle 4 Läden) |
 
-#### Ständer für Jason
+#### Kleidung für Jason
 
-| Ständer | NPC-Teile | Außerdem dort | Läden mit diesem Ständer |
-|---|---:|---|---|
-| Anhänger | 118 | – | MID - Areias Poentes, MID - Ocean Beach (2) |
-| Anzughosen | 212 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Anzugjacken | 195 | Krawatten, Fliegen, Halstücher | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay |
-| Arbeitshosen | 293 | Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände | Brechó Hamlet, Iron & Oak, Suburban |
-| Arbeitsjacken | 11 | – | Brechó Hamlet, MID - Areias Poentes, MID - Ocean Beach (2) |
-| Arbeitsshorts | 38 | – | Quiosque de merchandise do Clube de Lama Caipiração |
-| Arbeitsstiefel | 32 | – | Brechó Hamlet, Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Ferruccio Tucci - Capri, Nifty Threads Island Wear, Podium Sports - Ocean Beach, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Armreifen | 79 | – | Brechó Hamlet, Coquina Box, Dollar Domain, Estilo Vice, Lembrancinhas do Olho do Cais, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de lembrancinhas, Quiosque de Pranchas Knick Knack, Sunshine Sally's, The Wonder Whale |
-| Army-Caps | 216 | Helme, Stirnlampen, Helmkameras, Sportlichter | Ammu-Nation Phil's, Armas de Fogo Vice City, Gellhorn Outfitters, Iron & Oak, Iscas e Armas Chuck's, Quickscope |
-| Badehosen und Bikinihosen | 174 | Nippel-Tape | De'Luge Swimwear |
-| Badeshorts | 419 | Badeanzüge, Handtücher und Duschhauben | Alpha Sports - Ocean Beach, Aluguel de Barcos Island Dreams, Bargain World, De'Luge Swimwear, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Lost Mines, Loja de Presentes Billie's Key Lento, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Quiosque de merchandise do Clube de Lama Caipiração, Slinger - Peacock Bay, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Waves, 1 weitere ohne Namen |
-| Bandanas | 80 | – | Stock 305, Suburban |
-| Baseballcaps | 1723 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Bargain World, Beach Please, Brechó Aline's, Brechó de garagem em Key Lento, Brechó de garagem em Port Gellhorn, Brechó Hamlet, Callus - Ocean Beach, Casa do Chinelo, Descontos Sarena's, Dirt Merchants, Dr Froogal, Drip Drops, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Gellhorn Outfitters, Gifts A GoGo, Iron & Oak, Iscas e Armas Chuck's, Kahuna Key Lento, Lanchonete do minigolfe, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas Lost Mines, Lembrancinhas Washed Ashore, Leroy's, Loja de Conveniência Poppers, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Mercado Xero - Ambrosia, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Quickscope, Quiosque de merchandise do Clube de Lama Caipiração, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, Supermercado Trotman's, Telegraphe, The Rusty Anchor, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Urban Legendz, Vice Vinil, Waves, 1 weitere ohne Namen |
-| Baseballjacken | 13 | – | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach, Suburban |
-| Basketballtrikots | 83 | – | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach |
-| Blazer | 28 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Blousons | 14 | – | Dr Froogal |
-| Boardshorts | 61 | – | Bargain World, 1 weitere ohne Namen |
-| Bomberjacken | 155 | – | Alpha Sports - Ocean Beach, Eris, Nifty Threads Island Wear, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Budapester | 318 | – | Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Podium Sports - Ocean Beach |
-| Businesshemden | 258 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Cargohosen | 288 | – | Ammu-Nation Phil's, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Suburban |
-| Cargoshorts | 175 | – | Ammu-Nation Phil's, Armas de Fogo Vice City, Bargain World, Gellhorn Outfitters, Iscas e Armas Chuck's, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Quickscope, Suburban, The Wonder Whale, 1 weitere ohne Namen |
-| Cat-Eye-Sonnenbrillen | 17 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Chelsea-Boots | 108 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Chinos | 150 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Chinoshorts | 89 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Clogs und Espadrilles | 59 | – | Casa do Chinelo, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Coach-Jacken | 27 | – | Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach |
-| Cowboyhüte | 68 | – | Brechó de garagem em Port Gellhorn |
-| Diensthemden | 91 | – | Brechó Hamlet |
-| Eckige Brillen | 103 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Eckige Sonnenbrillen | 328 | – | 247 - Bayside, 247 - Centro, 247 - Distrito Vice-Dale (oeste), 247 - Emerald Springs, 247 - Hamlet, 247 - Key Lento, 247 - Millport, 247 - Ocean Beach, 247 - Port Gellhorn, 247 - Washington Beach, Bargain World, Brechó Aline's, Casa do Chinelo, De'Luge Swimwear, Descontos Sarena's, Dr Froogal, Loja de Surfe A&L, Mercado Xero - Belville, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Posto de Gasolina 247 - West Kalaga, Slinger - Peacock Bay, 1 weitere ohne Namen |
-| Einweg-Armbänder | 18 | – | Brechó Aline's |
-| Elegante Uhren | 38 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay |
-| Fedoras | 75 | – | Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento |
-| Fischerhüte | 145 | – | Bargain World, De'Luge Swimwear, Dr Froogal, Loja de Surfe A&L, The Wonder Whale, Urban Legendz, 1 weitere ohne Namen |
-| Flip-Flops | 192 | – | Brechó Aline's, Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Casa do Chinelo, Coquina Box, De'Luge Swimwear, Delgado & Sons, Descontos Sarena's, Dollar Domain, Endzone - Ocean Beach, Eris, Estilo Vice, Ferruccio Tucci - Capri, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas do Olho do Cais, Lembrancinhas Lost Mines, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de Conveniência Rico's, Loja de lembrancinhas, Loja de Presentes Billie's Key Lento, Loja de Surfe A&L, Mercado XYZ, Nifty Threads Island Wear, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Quiosque de Pranchas Knick Knack, Slinger - Lado Sul, Suburban, Sunshine Sally's, The Wonder Whale, Waves, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Freizeithemden | 466 | – | Alpha Sports - Ocean Beach, Ammu-Nation Phil's, Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó de garagem em Port Gellhorn, Brechó Hamlet, Callus - Capri, De'Luge Swimwear, Dr Froogal, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Loja de Conveniência Alpha - Gellhorn, Loja de Lembrancinhas Little Cuba, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Freizeituhren | 219 | – | Bargain World, Brechó Aline's, Brechó Hamlet, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, 1 weitere ohne Namen |
-| Geflochtene Armbänder | 25 | – | Brechó Hamlet |
-| Halsketten | 136 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Harrington-Jacken | 14 | – | Bargain World, MID - Areias Poentes, MID - Ocean Beach (2), 1 weitere ohne Namen |
-| Hemdjacken | 10 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Henley-Shirts | 29 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Holzfällerstiefel | 61 | – | Alpha Sports - Ocean Beach, Dr Froogal, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Jeans | 497 | – | Alpha Sports - Ocean Beach, Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó Hamlet, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Jeansjacken | 67 | – | Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó Hamlet, Dr Froogal, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, 1 weitere ohne Namen |
-| Jeansshorts | 100 | – | Armas de Fogo Prestige, Brechó Hamlet, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta |
-| Jogginghosen | 293 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Drip Drops, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Urban Legendz |
-| Kapuzenjacken | 112 | Kostüme (Tier, Dämon, Held) und ihre Teile | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, This / That - Ocean Beach |
-| Kapuzenpullis | 141 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Drip Drops, MID - Areias Poentes, MID - Ocean Beach (2), Stock 305, Suburban, The Wonder Whale, This / That - Ocean Beach, Urban Legendz |
-| Kettenarmbänder | 75 | Fußkettchen | Alpha Sports - Ocean Beach, Dr Froogal, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Kubahemden | 290 | – | Bargain World, Brechó Aline's, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, 1 weitere ohne Namen |
-| Leder-Racerjacken | 20 | – | Dr Froogal |
-| Leggings (Unterschicht) | 6 | – | Eris |
-| Loafer | 183 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Mokassins | 19 | – | Casa do Chinelo, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Mützen | 219 | Kopfhörer | Bargain World, Dr Froogal, Loja de Conveniência Alpha - Gellhorn, MID - Areias Poentes, MID - Ocean Beach (2), Suburban, 1 weitere ohne Namen |
-| Perlenarmbänder | 178 | Handschuhe | Brechó Aline's, Coquina Box, Dollar Domain, Estilo Vice, Lembrancinhas do Olho do Cais, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de lembrancinhas, Quiosque de Pranchas Knick Knack, Sunshine Sally's, The Wonder Whale |
-| Pilotenbrillen | 195 | – | Bargain World, De'Luge Swimwear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Suburban, The Wonder Whale, 1 weitere ohne Namen |
-| Poloshirts | 307 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Rechteckige Brillen | 241 | – | Stock 305 |
-| Rechteckige Sonnenbrillen | 57 | – | Armas de Fogo Prestige, Bargain World, Brechó Hamlet, Callus - Capri, Dr Froogal, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Slinger - Ocean Beach, 1 weitere ohne Namen |
-| Runde Sonnenbrillen | 99 | Schutz-, Sport- und Taucherbrillen | Armas de Fogo Vice City, Bargain World, Brechó de garagem em Key Lento, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2), The Wonder Whale, 1 weitere ohne Namen |
-| Sandalen | 92 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Schlauchschals | 46 | – | Iscas e Armas Chuck's |
-| Schutz-Sonnenbrillen | 18 | – | Stock 305 |
-| Schutzbrillen | 36 | – | Quiosque de merchandise do Clube de Lama Caipiração |
-| Siegelringe | 158 | – | Bargain World, 1 weitere ohne Namen |
-| Sneaker | 573 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó de garagem em Key Lento, Brechó de garagem em Port Gellhorn, Brechó Hamlet, Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Casa do Chinelo, Dr Froogal, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Ferruccio Tucci - Capri, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn, 1 weitere ohne Namen |
-| Spaßbrillen | 19 | – | Loja de Presentes Billie's Key Lento |
-| Sport- und taktische Masken | 160 | – | Bargain World, Suburban, 1 weitere ohne Namen |
-| Sport-Basisoberteile | 39 | – | Eris, Nifty Threads Island Wear |
-| Sport-Sonnenbrillen | 669 | – | Aluguel de Barcos Island Dreams, Bargain World, Brechó Hamlet, Casa do Chinelo, Gellhorn Outfitters, Iron & Oak, Iscas e Armas Chuck's, Stock 305, Suburban, 1 weitere ohne Namen |
-| Sportshorts | 237 | Socken | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Brechó Hamlet, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, MID - Areias Poentes, MID - Ocean Beach (2), Podium Sports - Ocean Beach, Stock 305, Suburban, This / That - Ocean Beach |
-| Sportshorts (wenige) | 4 | – | Suburban |
-| Sporttrikots | 70 | – | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, MID - Areias Poentes, MID - Ocean Beach (2), Podium Sports - Ocean Beach |
-| Stirnbänder | 152 | – | Eris |
-| Stoffschuhe | 107 | – | Bargain World, Brechó Aline's, Casa do Chinelo, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, 1 weitere ohne Namen |
-| Sturmhauben | 80 | – | Brechó Aline's, Quickscope, Stock 305, Suburban |
-| Sweatshirts | 55 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Armas de Fogo Prestige, Bargain World, Brechó Aline's, Drip Drops, Eris, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Lost Mines, Loja de Presentes Billie's Key Lento, Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, The Wonder Whale, This / That - Ocean Beach, Urban Legendz, Vice Vinil, Waves, 1 weitere ohne Namen |
-| Sweatshirts mit Reißverschluss | 3 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Sweatshirts mit V-Ausschnitt | 21 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| T-Shirts | 1224 | – | 247 - Bayside, 247 - Centro, 247 - Millport, 247 - Washington Beach, Academia Ajax/Teatro Lawton, Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Bargain World, Barraca Terra Oca, Beach Please, Brechó Aline's, Brechó de garagem em Key Lento, Brechó Hamlet, Callus - Capri, Coquina Box, Cuidados Automotivos Coastal, De'Luge Swimwear, Delgado & Sons, Descontos Sarena's, Dirt Merchants, Dollar Domain, Dr Froogal, Drip Drops, Dynamix Fitness, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Estilo Vice, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Gellhorn Outfitters, Gifts A GoGo, Iron & Oak, Iscas e Armas Chuck's, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas do Olho do Cais, Lembrancinhas Lost Mines, Lembrancinhas Starboard, Lembrancinhas Washed Ashore, Lembranças da Ilha, Lembranças Sea Swell, Leroy's, Loja de Conveniência Alpha - Gellhorn, Loja de Conveniência Poppers, Loja de lembrancinhas, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Mercado Xero - Ambrosia, Mercado Xero - Belville, Mercado XYZ, MID - Areias Poentes, MID - Ocean Beach (2), Minigolfe Frontier, Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Podium Sports - Ocean Beach, Quickscope, Quiosque de merchandise do Clube de Lama Caipiração, Quiosque de Pranchas Knick Knack, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, Suburban, Sunshine Sally's, Supermercado Trotman's, Telegraphe, The Rusty Anchor, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Urban Legendz, Venus Fitness, Vice Vinil, Waves, Zenith, 1 weitere ohne Namen |
-| Taktische Hemden | 22 | – | Brechó Hamlet, Iron & Oak |
-| Taktische Shorts | 7 | – | Nifty Threads Island Wear |
-| Taktische Stiefel | 140 | – | Iron & Oak |
-| Tanktops | 286 | – | 247 - Distrito Vice-Dale (oeste), 247 - Emerald Springs, 247 - Hamlet, 247 - Key Lento, 247 - Ocean Beach, 247 - Port Gellhorn, Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Beach Please, Brechó Hamlet, Callus - Capri, Cuidados Automotivos Coastal, De'Luge Swimwear, Descontos Sarena's, Dirt Merchants, Dr Froogal, Eris, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Gellhorn Outfitters, Gifts A GoGo, Iscas e Armas Chuck's, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas Lost Mines, Lembrancinhas Washed Ashore, Leroy's, Loja de Conveniência Rico's, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Loja de Surfe A&L, Mercado Xero - Belville, Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Posto de Gasolina 247 - West Kalaga, Quickscope, Quiosque de merchandise do Clube de Lama Caipiração, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Suburban, Telegraphe, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Waves |
-| Trainingsjacken | 39 | – | Brechó Aline's, Eris |
-| Trainingsjacken (Sportläden) | 123 | Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger | Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach |
-| Trainingsshorts | 55 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Eris, This / That - Ocean Beach |
-| Westen | 90 | – | Suburban |
+**Jacken und Kapuzenpullis**
 
-#### Ständer für Lucia
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Anzugjacken<br><sub>auch Krawatten, Fliegen, Halstücher</sub> | 188 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
+| Arbeitsjacken | 10 | Hamlet Thrift; MID (alle 3 Läden) |
+| Baseballjacken | 12 | Aline's Thrift Store; Endzone (alle 4 Läden); Suburban |
+| Blazer | 28 | This / That (alle 4 Läden) |
+| Blousons | 14 | Dr Froogal |
+| Bomberjacken | 143 | Eris; Nifty Threads Island Wear; Stock 305; Suburban; This / That (alle 4 Läden) |
+| Coach-Jacken | 22 | Endzone (alle 4 Läden) |
+| Harrington-Jacken | 11 | Bargain World; MID (alle 3 Läden) |
+| Hemdjacken | 10 | This / That (alle 4 Läden) |
+| Jeansjacken | 62 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; Slinger (alle 6 Läden); Stock 305 |
+| Kapuzenjacken<br><sub>auch Kostüme (Tier, Dämon, Held) und ihre Teile</sub> | 108 | Aline's Thrift Store; Alpha Sports (alle 6 Läden) |
+| Kapuzenpullis | 131 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Drip Drops; MID (alle 3 Läden); Stock 305; Suburban; The Wonder Whale; Urban Legendz |
+| Leder-Racerjacken | 19 | Dr Froogal |
+| Trainingsjacken | 37 | Aline's Thrift Store; Eris |
+| Trainingsjacken (Sportläden)<br><sub>auch Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger</sub> | 123 | Endzone (alle 4 Läden) |
+| Westen | 82 | Suburban |
 
-| Ständer | NPC-Teile | Außerdem dort | Läden mit diesem Ständer |
-|---|---:|---|---|
-| Anhänger | 223 | – | Bargain World, 1 weitere ohne Namen |
-| Anzughosen | 151 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Arbeitsstiefel | 52 | – | Brechó Hamlet, Dr Froogal |
-| Armreifen | 150 | – | Bargain World, Brechó Hamlet, Callus - Capri, Coquina Box, Dollar Domain, Estilo Vice, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Lembrancinhas do Olho do Cais, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de lembrancinhas, Quiosque de Pranchas Knick Knack, Stock 305, Sunshine Sally's, The Wonder Whale, 1 weitere ohne Namen |
-| Army-Caps | 140 | Helme, Stirnlampen, Helmkameras, Sportlichter | Ammu-Nation Phil's, Armas de Fogo Vice City, Bargain World, Gellhorn Outfitters, Iron & Oak, Iscas e Armas Chuck's, Quickscope, 1 weitere ohne Namen |
-| Badeanzüge mit tiefem Ausschnitt | 71 | – | Callus - Capri, De'Luge Swimwear, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay |
-| Badehosen und Bikinihosen | 367 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, MID - Areias Poentes, MID - Ocean Beach (2), Quiosque de merchandise do Clube de Lama Caipiração, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Balconette-BHs | 105 | Nippel-Tape | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2) |
-| Ballerinas | 46 | – | Casa do Chinelo |
-| Bandanas | 47 | – | Stock 305, Suburban |
-| Baseballcaps | 710 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Bargain World, Beach Please, Brechó Aline's, Brechó de garagem em Port Gellhorn, Brechó Hamlet, Callus - Ocean Beach, Casa do Chinelo, Descontos Sarena's, Dirt Merchants, Dr Froogal, Drip Drops, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Gellhorn Outfitters, Gifts A GoGo, Iron & Oak, Iscas e Armas Chuck's, Kahuna Key Lento, Lanchonete do minigolfe, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas Lost Mines, Lembrancinhas Washed Ashore, Leroy's, Loja de Conveniência Poppers, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Mercado Xero - Ambrosia, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Quickscope, Quiosque de merchandise do Clube de Lama Caipiração, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Supermercado Trotman's, Telegraphe, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Urban Legendz, Vice Vinil, Waves, 1 weitere ohne Namen |
-| Baseballjacken | 2 | – | Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach |
-| Basketballtrikots | 55 | – | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach |
-| Bauchfreie T-Shirts | 209 | – | Academia Ajax/Teatro Lawton, Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó Hamlet, Dr Froogal, Drip Drops, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Iscas e Armas Chuck's, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Podium Sports - Ocean Beach, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, The Rusty Anchor, The Wonder Whale, This / That - Ocean Beach, Urban Legendz, 1 weitere ohne Namen |
-| Bikerjacken | 23 | – | Dr Froogal, Nifty Threads Island Wear |
-| Bikini-Oberteile | 564 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), De'Luge Swimwear, MID - Areias Poentes, MID - Ocean Beach (2), Quiosque de merchandise do Clube de Lama Caipiração, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Blazer | 126 | Anzugjacken, Krawatten, Fliegen, Halstücher | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Bleistiftröcke | 287 | – | Alpha Sports - Ocean Beach, Callus - Capri, De'Luge Swimwear, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Bodys und Ganzkörperanzüge | 83 | Kostüme (Tier, Dämon, Held) und ihre Teile | Callus - Capri, Eris, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Bomberjacken | 240 | Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach, Stock 305 |
-| Businesshemden | 172 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Bustier-BHs | 8 | – | Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay |
-| Bustiers | 39 | – | Alpha Sports - Ocean Beach, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Cargohosen | 374 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Ammu-Nation Phil's, De'Luge Swimwear, Dr Froogal, Iron & Oak, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Cargoshorts | 64 | – | Ammu-Nation Phil's, Armas de Fogo Vice City, Gellhorn Outfitters, Iscas e Armas Chuck's, Quickscope, Quiosque de merchandise do Clube de Lama Caipiração |
-| Cat-Eye-Sonnenbrillen | 271 | – | Callus - Capri, Casa do Chinelo, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2) |
-| Chinoshorts | 52 | – | Alpha Sports - Ocean Beach, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Clogs und Espadrilles | 76 | – | Casa do Chinelo, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Cocktail- und Maxikleider | 198 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Cowboyhüte | 13 | – | Brechó de garagem em Port Gellhorn |
-| Cowboystiefel | 46 | – | Brechó Hamlet |
-| Creolen | 4 | – | Alpha Sports - Ocean Beach, MID - Areias Poentes, MID - Ocean Beach (2), Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Dessous-Bodys | 14 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Eckige Sonnenbrillen | 251 | – | 247 - Bayside, 247 - Centro, 247 - Distrito Vice-Dale (oeste), 247 - Emerald Springs, 247 - Hamlet, 247 - Key Lento, 247 - Millport, 247 - Ocean Beach, 247 - Port Gellhorn, 247 - Washington Beach, Bargain World, Callus - Capri, Casa do Chinelo, Descontos Sarena's, Dr Froogal, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Loja de Surfe A&L, Mercado Xero - Belville, Posto de Gasolina 247 - West Kalaga, Stock 305, 1 weitere ohne Namen |
-| Einweg-Armbänder | 53 | – | Brechó Aline's |
-| Elegante Uhren | 6 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Fedoras | 23 | – | Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento |
-| Fischerhüte | 155 | Haarbänder und Perücken, Kopfhörer | Bargain World, De'Luge Swimwear, Dr Froogal, Loja de Surfe A&L, Stock 305, Suburban, The Wonder Whale, Urban Legendz, 1 weitere ohne Namen |
-| Flip-Flops | 204 | – | Alpha Sports - Ocean Beach, Brechó Aline's, Callus - Ocean Beach, Casa do Chinelo, Coquina Box, De'Luge Swimwear, Delgado & Sons, Descontos Sarena's, Dollar Domain, Endzone - Ocean Beach, Eris, Estilo Vice, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas do Olho do Cais, Lembrancinhas Lost Mines, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de Conveniência Rico's, Loja de lembrancinhas, Loja de Presentes Billie's Key Lento, Loja de Surfe A&L, Mercado XYZ, Nifty Threads Island Wear, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Quiosque de Pranchas Knick Knack, Slinger - Lado Sul, Stock 305, Sunshine Sally's, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Waves |
-| Freizeithemden | 350 | – | Alpha Sports - Ocean Beach, Ammu-Nation Phil's, Armas de Fogo Prestige, Bargain World, Brechó de garagem em Port Gellhorn, Brechó Hamlet, De'Luge Swimwear, Dr Froogal, Loja de Lembrancinhas Little Cuba, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Freizeitshorts | 16 | – | Alpha Sports - Ocean Beach, MID - Areias Poentes, MID - Ocean Beach (2), The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Freizeitstiefel | 21 | – | Nifty Threads Island Wear, Stock 305 |
-| Freizeituhren | 147 | – | Brechó Aline's, Brechó Hamlet, MID - Areias Poentes, MID - Ocean Beach (2) |
-| Geflochtene Armbänder | 29 | – | Brechó Hamlet |
-| Halsketten | 70 | – | De'Luge Swimwear, Stock 305 |
-| Holzfällerstiefel | 73 | – | WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Hotpants | 49 | – | Bargain World, 1 weitere ohne Namen |
-| Jeans | 392 | – | Alpha Sports - Ocean Beach, Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó Hamlet, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Jeansjacken | 49 | – | Alpha Sports - Ocean Beach, Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó Hamlet, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Jeansshorts | 202 | – | Alpha Sports - Ocean Beach, Armas de Fogo Prestige, Bargain World, Brechó Hamlet, De'Luge Swimwear, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Jogginghosen | 126 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Brechó Hamlet, Drip Drops, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach, Suburban, This / That - Ocean Beach, Urban Legendz |
-| Jumpsuits | 46 | – | Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2) |
-| Kapuzenjacken | 106 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Suburban, This / That - Ocean Beach, Vice Vinil |
-| Kapuzenpullis | 70 | – | Brechó Aline's, Drip Drops, Eris, The Wonder Whale, Urban Legendz |
-| Kettenarmbänder | 112 | Fußkettchen | Dr Froogal, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305 |
-| Kniehohe Stiefel | 47 | – | Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Ferruccio Tucci - Capri, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Ocean Beach, Slinger - Peacock Bay |
-| Kopftücher | 56 | – | Brechó Aline's, De'Luge Swimwear |
-| Korsetts | 21 | – | Alpha Sports - Ocean Beach, Armas de Fogo Prestige, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Kurze Hemden | 103 | – | Alpha Sports - Ocean Beach, Bargain World, Brechó Hamlet, Loja de Conveniência Alpha - Gellhorn, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Kurze Tanktops | 395 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Bargain World, Brechó Aline's, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Quiosque de merchandise do Clube de Lama Caipiração, Slinger - Peacock Bay, Suburban, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Leder-Racerjacken | 34 | – | Dr Froogal |
-| Leggings | 222 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Callus - Capri, Dr Froogal, Eris, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2), This / That - Ocean Beach |
-| Minikleider | 166 | – | Alpha Sports - Ocean Beach, Bargain World, Brechó Aline's, Callus - Capri, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Mützen | 46 | – | Suburban |
-| Neckholder-Badeanzüge | 100 | – | De'Luge Swimwear |
-| Overalls (kurz) | 43 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Suburban, This / That - Ocean Beach |
-| Pelzjacken | 8 | – | Stock 305 |
-| Perlen-Halsketten | 4 | Körperketten | MID - Areias Poentes, MID - Ocean Beach (2) |
-| Perlenarmbänder | 176 | Handschuhe | Brechó Aline's, Coquina Box, Dollar Domain, Estilo Vice, Lembrancinhas do Olho do Cais, Lembrancinhas Starboard, Lembranças da Ilha, Lembranças Sea Swell, Loja de lembrancinhas, Quiosque de Pranchas Knick Knack, Sunshine Sally's, The Wonder Whale |
-| Perlenketten | 116 | – | De'Luge Swimwear, The Wonder Whale |
-| Pilotenbrillen | 148 | – | Bargain World, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, The Wonder Whale, 1 weitere ohne Namen |
-| Pumps | 355 | – | Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Ocean Beach, Slinger - Peacock Bay, Stock 305 |
-| Raglan-Shirts | 5 | – | MID - Areias Poentes, MID - Ocean Beach (2) |
-| Rechteckige Brillen | 274 | Eckige Brillen | Alpha Sports - Ocean Beach, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Rechteckige Sonnenbrillen | 89 | – | Armas de Fogo Prestige, Bargain World, Brechó Hamlet, Dr Froogal, MID - Areias Poentes, MID - Ocean Beach (2), Slinger - Ocean Beach, 1 weitere ohne Namen |
-| Ringe | 168 | – | Bargain World, 1 weitere ohne Namen |
-| Runde Sonnenbrillen | 91 | Schutz-, Sport- und Taucherbrillen | Armas de Fogo Vice City, Bargain World, Brechó de garagem em Key Lento, De'Luge Swimwear, Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, The Wonder Whale, 1 weitere ohne Namen |
-| Sandalen | 229 | – | Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Casa do Chinelo, Ferruccio Tucci - Capri, MID - Areias Poentes, MID - Ocean Beach (2), Podium Sports - Ocean Beach, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Schlauchröcke | 129 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Schlauchschals | 35 | – | Iscas e Armas Chuck's |
-| Schutzbrillen | 17 | – | Quiosque de merchandise do Clube de Lama Caipiração |
-| Sneaker | 562 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Armas de Fogo Prestige, Bargain World, Brechó Aline's, Brechó de garagem em Key Lento, Brechó de garagem em Port Gellhorn, Brechó Hamlet, Callus - Areias Poentes, Callus - Capri, Callus - Distrito Decor, Callus - Ocean Beach (2), Casa do Chinelo, Dr Froogal, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Ferruccio Tucci - Capri, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear, Nola - Peacock Bay, Podium Sports - Areias Poentes, Podium Sports - Centro, Podium Sports - Lado Sul, Podium Sports - Ocean Beach (2), Podium Sports - Tequesta, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, Suburban, This / That - Ocean Beach, WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn, 1 weitere ohne Namen |
-| Sommerkleider | 123 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, MID - Areias Poentes, MID - Ocean Beach (2), This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Sonnenhüte | 17 | – | De'Luge Swimwear |
-| Spaßbrillen | 6 | – | Loja de Presentes Billie's Key Lento |
-| Sport- und taktische Masken | 84 | – | Bargain World, Suburban, 1 weitere ohne Namen |
-| Sport-Badeanzüge | 139 | Badeanzüge, Handtücher und Duschhauben | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Aluguel de Barcos Island Dreams, Eris, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Lost Mines, Loja de Presentes Billie's Key Lento, Suburban, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Waves |
-| Sport-Basisoberteile | 75 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Eris, This / That - Ocean Beach |
-| Sport-BHs | 132 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Eris, This / That - Ocean Beach |
-| Sport-Leggings und Basis-Shorts | 143 | Socken | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Eris, This / That - Ocean Beach |
-| Sport-Sonnenbrillen | 241 | – | Alpha Sports - Ocean Beach, Aluguel de Barcos Island Dreams, Bargain World, Brechó Aline's, Brechó Hamlet, Casa do Chinelo, De'Luge Swimwear, Gellhorn Outfitters, Iron & Oak, Iscas e Armas Chuck's, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Slinger - Peacock Bay, Stock 305, Suburban, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), 1 weitere ohne Namen |
-| Sportshorts | 37 | – | Bargain World, Brechó Aline's, Eris, Suburban, 1 weitere ohne Namen |
-| Sporttrikots | 93 | – | Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, Podium Sports - Ocean Beach |
-| Stiefeletten | 118 | – | Alpha Sports - Ocean Beach, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), WHS - Centro (2), WHS - Little Cuba, WHS - Ocean Beach, WHS - Port Gellhorn |
-| Stirnbänder | 87 | – | Eris |
-| Stoffschuhe | 126 | – | Brechó Hamlet, Casa do Chinelo, MID - Areias Poentes, MID - Ocean Beach (2), Nifty Threads Island Wear |
-| Strickjacken | 35 | – | Alpha Sports - Ocean Beach, MID - Areias Poentes, MID - Ocean Beach (2), This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Strings | 199 | – | De'Luge Swimwear |
-| Sturmhauben | 17 | – | Brechó Aline's, Quickscope, Stock 305, Suburban |
-| Sweatshirts | 39 | – | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Bargain World, Brechó Aline's, Eris, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Lost Mines, Loja de Presentes Billie's Key Lento, Nifty Threads Island Wear, The Wonder Whale, This / That - Ocean Beach, Waves, 1 weitere ohne Namen |
-| T-Shirt-Kleider | 26 | – | The Wonder Whale |
-| T-Shirts | 756 | – | 247 - Bayside, 247 - Centro, 247 - Millport, 247 - Washington Beach, Academia Ajax/Teatro Lawton, Alpha Sports - Ocean Beach, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Bargain World, Barraca Terra Oca, Beach Please, Brechó Aline's, Brechó de garagem em Key Lento, Brechó Hamlet, Callus - Capri, Coquina Box, Cuidados Automotivos Coastal, De'Luge Swimwear, Delgado & Sons, Descontos Sarena's, Dirt Merchants, Dollar Domain, Dr Froogal, Estilo Vice, Ferruccio Tucci - Areias Poentes, Ferruccio Tucci - Capri, Ferruccio Tucci - Distrito Decor, Ferruccio Tucci - Ocean Beach (2), Gellhorn Outfitters, Gifts A GoGo, Iron & Oak, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas do Olho do Cais, Lembrancinhas Lost Mines, Lembrancinhas Starboard, Lembrancinhas Washed Ashore, Lembranças da Ilha, Lembranças Sea Swell, Leroy's, Loja de Conveniência Alpha - Gellhorn, Loja de Conveniência Poppers, Loja de lembrancinhas, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Mercado Xero - Ambrosia, Mercado Xero - Belville, Mercado XYZ, MID - Areias Poentes, MID - Ocean Beach (2), Minigolfe Frontier, Nifty Threads Island Wear, Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Quickscope, Quiosque de Pranchas Knick Knack, Slinger - Ocean Beach, Slinger - Peacock Bay, Suburban, Sunshine Sally's, Supermercado Trotman's, Telegraphe, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Urban Legendz, Venus Fitness, Vice Vinil, Waves, Zenith, 1 weitere ohne Namen |
-| Taktische Hemden | 4 | – | Iron & Oak |
-| Tangas | 77 | – | Alpha Sports - Ocean Beach, De'Luge Swimwear, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Tanktops | 468 | – | 247 - Distrito Vice-Dale (oeste), 247 - Emerald Springs, 247 - Hamlet, 247 - Key Lento, 247 - Ocean Beach, 247 - Port Gellhorn, Alpha Sports - Ocean Beach, Aluguel de Barcos Island Dreams, Ammu-Nation Phil's, Armas de Fogo Prestige, Armas de Fogo Vice City, Beach Please, Brechó Hamlet, Cuidados Automotivos Coastal, Descontos Sarena's, Dirt Merchants, Dr Froogal, Dynamix Fitness, Gellhorn Outfitters, Gifts A GoGo, Iscas e Armas Chuck's, Kahuna Key Lento, Larry's Lagoon, Lembrancinhas Coastal, Lembrancinhas Lost Mines, Lembrancinhas Washed Ashore, Leroy's, Loja de Conveniência Rico's, Loja de Lembrancinhas Little Cuba, Loja de Presentes Billie's Key Lento, Loja de Surfe A&L, Mercado Xero - Belville, MID - Areias Poentes, MID - Ocean Beach (2), Nola - Capri, Nola - Distrito Decor, Nola - Ocean Beach (2), Nola - Peacock Bay, Podium Sports - Lado Sul, Posto de Gasolina 247 - West Kalaga, Quickscope, Slinger - Centro, Slinger - Distrito Decor, Slinger - Lado Sul, Slinger - Ocean Beach, Slinger - Peacock Bay, Slinger - Tequesta, Stock 305, Telegraphe, The Wonder Whale, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2), Venus Fitness, Waves, Zenith |
-| Trainingsjacken | 185 | Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger | Alpha Sports - Areias Poentes, Alpha Sports - Centro, Alpha Sports - Ocean Beach (4), Brechó Aline's, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Eris, MID - Areias Poentes, MID - Ocean Beach (2), Podium Sports - Ocean Beach, Suburban, This / That - Ocean Beach |
-| Trainingsshorts | 57 | – | Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach |
-| Trägerlose Tops | 104 | – | Alpha Sports - Ocean Beach, Brechó Aline's, De'Luge Swimwear, Stock 305, This / That - Areias Poentes, This / That - Distrito Decor, This / That - Ocean Beach (2) |
-| Visoren | 189 | – | Bargain World, Casa do Chinelo, Dr Froogal, Endzone - Centro, Endzone - Ocean Beach (2), Endzone - Washington Beach, Podium Sports - Ocean Beach, 1 weitere ohne Namen |
+**Hemden, Shirts und Oberteile**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Basketballtrikots | 81 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris |
+| Businesshemden | 253 | Ferruccio Tucci (alle 5 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Diensthemden | 87 | Hamlet Thrift |
+| Freizeithemden | 446 | Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Bargain World; De'Luge Swimwear; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Hamlet Thrift; Little Cuba Souvenir Store; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Slinger (alle 6 Läden); Suburban; This / That (alle 4 Läden); Yard sale (Port Gellhorn) |
+| Henley-Shirts | 27 | This / That (alle 4 Läden) |
+| Kubahemden | 282 | Aline's Thrift Store; Bargain World; Nola (alle 5 Läden) |
+| Poloshirts | 300 | Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Suburban; This / That (alle 4 Läden) |
+| Sport-Basisoberteile | 36 | Eris; Nifty Threads Island Wear |
+| Sporttrikots | 66 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris; MID (alle 3 Läden) |
+| Sweatshirts | 45 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Billie's Key Lento Gift Shop; Drip Drops; Eris; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; The Wonder Whale; Urban Legendz; Vice Vinyl; Waves |
+| Sweatshirts mit Reißverschluss | 2 | Alpha Sports (alle 6 Läden); Suburban; This / That (alle 4 Läden) |
+| Sweatshirts mit V-Ausschnitt | 19 | This / That (alle 4 Läden) |
+| T-Shirts | 1164 | 247 (Bayside, Downtown, Millport, Washington Beach); Ajax Gym; Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Alpha Sports (alle 6 Läden); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; Coquina Box; De'Luge Swimwear; Delgado & Sons; Dirt Merchants; Dock Ring Souvenirs; Dollar Domain; Dr Froogal; Drip Drops; Dynamix Fitness; Endzone (alle 4 Läden); Eris; Ferruccio Tucci (alle 5 Läden); Frontier Adventure Golf; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Hollow Earth Stall; Iron & Oak; Island Dreams; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Sea Swell Gifts; Slinger (alle 6 Läden); Souvenir Shop; Starboard Souvenirs; Stock 305; Suburban; Sunshine Sally's; Telegraphe; The Rusty Anchor; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Trotman's; Urban Legendz; Venus Fitness; Vice City Firearms; Vice Style; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Xero store (Belville); XYZ Market; Yard sale (Key Lento); Zenith |
+| Taktische Hemden | 22 | Hamlet Thrift; Iron & Oak |
+| Tanktops | 266 | 247 (Emerald Springs, Hamlet, Key Lento, Ocean Beach, Port Gellhorn, West Kalaga, West Vice-Dale County); A&L Surf Mart; Alpha Sports (alle 6 Läden); Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; De'Luge Swimwear; Dirt Merchants; Dr Froogal; Eris; Ferruccio Tucci (alle 5 Läden); Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Prestige Firearms; Quickscope; Rico's Convenience Store; Sarena's Bargain Store; Slinger (alle 6 Läden); Suburban; Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Vice City Firearms; Washed Ashore Souvenirs; Waves; Xero store (Belville) |
+
+**Hosen, Shorts und Röcke**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Anzughosen | 206 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Arbeitshosen<br><sub>auch Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände</sub> | 293 | Hamlet Thrift; Iron & Oak; Suburban |
+| Arbeitsshorts | 38 | Thrillbilly Mud Club |
+| Badeshorts<br><sub>auch Badeanzüge; Handtücher und Duschhauben</sub> | 408 | Bargain World; Billie's Key Lento Gift Shop; De'Luge Swimwear; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; MID (alle 3 Läden); Nola (alle 5 Läden); The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Waves |
+| Boardshorts | 56 | Bargain World |
+| Cargohosen | 274 | Dr Froogal; MID (alle 3 Läden); Nifty Threads Island Wear; Phil's Ammu-Nation; Suburban |
+| Cargoshorts | 156 | Bargain World; Chuck's Tackle & Shot; Gellhorn Outfitters; MID (alle 3 Läden); Nifty Threads Island Wear; Phil's Ammu-Nation; Quickscope; Suburban; The Wonder Whale; Vice City Firearms |
+| Chinos | 137 | De'Luge Swimwear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Chinoshorts | 85 | De'Luge Swimwear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Jeans | 487 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
+| Jeansshorts | 99 | Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden) |
+| Jogginghosen | 285 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Drip Drops; Endzone (alle 4 Läden); Eris; Suburban; This / That (alle 4 Läden); Urban Legendz |
+| Leggings (Unterschicht) | 5 | Eris |
+| Sportshorts<br><sub>auch Socken</sub> | 220 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Endzone (alle 4 Läden); Eris; Hamlet Thrift; MID (alle 3 Läden); Stock 305; Suburban |
+| Sportshorts (wenige) | 2 | Suburban |
+| Taktische Shorts | 7 | Nifty Threads Island Wear |
+| Trainingsshorts | 55 | Alpha Sports (alle 6 Läden); Eris |
+
+**Unterwäsche und Bademode**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Badehosen und Bikinihosen<br><sub>auch Nippel-Tape</sub> | 170 | De'Luge Swimwear |
+
+**Schuhe**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Arbeitsstiefel | 32 | Callus (alle 5 Läden); Hamlet Thrift; Nifty Threads Island Wear; WHS (alle 5 Läden) |
+| Budapester | 314 | Callus (alle 5 Läden); Ferruccio Tucci (alle 5 Läden) |
+| Chelsea-Boots | 100 | Ferruccio Tucci (alle 5 Läden) |
+| Clogs und Espadrilles | 58 | Flip Flop House; WHS (alle 5 Läden) |
+| Flip-Flops | 186 | A&L Surf Mart; Aline's Thrift Store; Billie's Key Lento Gift Shop; Callus (alle 5 Läden); Coquina Box; De'Luge Swimwear; Delgado & Sons; Dock Ring Souvenirs; Dollar Domain; Eris; Flip Flop House; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; Podium Sports (alle 6 Läden); Rico's Convenience Store; Sarena's Bargain Store; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Suburban; Sunshine Sally's; The Wonder Whale; Vice Style; Waves; WHS (alle 5 Läden); XYZ Market |
+| Holzfällerstiefel | 59 | Dr Froogal; Stock 305; This / That (alle 4 Läden); WHS (alle 5 Läden) |
+| Loafer | 180 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Mokassins | 18 | Flip Flop House; WHS (alle 5 Läden) |
+| Sandalen | 91 | De'Luge Swimwear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Sneaker | 563 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Callus (alle 5 Läden); Dr Froogal; Endzone (alle 4 Läden); Eris; Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Podium Sports (alle 6 Läden); Slinger (alle 6 Läden); Stock 305; Suburban; This / That (alle 4 Läden); WHS (alle 5 Läden); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
+| Stoffschuhe | 107 | Aline's Thrift Store; Bargain World; Dr Froogal; Flip Flop House; MID (alle 3 Läden); Nifty Threads Island Wear |
+| Taktische Stiefel | 137 | Iron & Oak |
+
+#### Accessoires und Besonderes für Lucia
+
+| Was | Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---|---:|---|
+| Anhänger | Anhänger | 216 | Bargain World |
+| Anzugjacken | Blazer | 23 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Armreifen | Armreifen | 150 | Bargain World; Coquina Box; Dock Ring Souvenirs; Dollar Domain; Ferruccio Tucci (alle 5 Läden); Hamlet Thrift; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Stock 305; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Army-Caps | Army-Caps | 20 | Bargain World; Chuck's Tackle & Shot; Gellhorn Outfitters; Iron & Oak; Phil's Ammu-Nation; Quickscope; Vice City Firearms |
+| Badeanzüge | Sport-Badeanzüge | 19 | Alpha Sports (alle 6 Läden); Billie's Key Lento Gift Shop; Eris; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Suburban; The Wonder Whale; This / That (alle 4 Läden); Waves |
+| Bandanas | Bandanas | 44 | Stock 305; Suburban |
+| Baseballcaps | Baseballcaps | 669 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Souvenirs; Dirt Merchants; Dr Froogal; Drip Drops; Endzone (alle 4 Läden); Eris; Flip Flop House; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Iron & Oak; Island Dreams; Key Lento Kahuna; King Gator Adventure Golf; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Phil's Ammu-Nation; Podium Sports (alle 6 Läden); Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Slinger (alle 6 Läden); Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Trotman's; Urban Legendz; Vice City Firearms; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Yard sale (Port Gellhorn) |
+| Cat-Eye-Sonnenbrillen | Cat-Eye-Sonnenbrillen | 238 | Ferruccio Tucci (alle 5 Läden); Flip Flop House; MID (alle 3 Läden) |
+| Cowboyhüte | Cowboyhüte | 10 | Yard sale (Port Gellhorn) |
+| Creolen | Creolen | 4 | MID (alle 3 Läden); Stock 305; This / That (alle 4 Läden) |
+| Eckige Brillen | Rechteckige Brillen | 66 | Stock 305; Suburban; This / That (alle 4 Läden) |
+| Eckige Sonnenbrillen | Eckige Sonnenbrillen | 215 | 247 (alle 11 Läden); A&L Surf Mart; Bargain World; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Flip Flop House; Sarena's Bargain Store; Stock 305; Xero store (Belville) |
+| Einweg-Armbänder | Einweg-Armbänder | 53 | Aline's Thrift Store |
+| Elegante Uhren | Elegante Uhren | 6 | Ferruccio Tucci (alle 5 Läden) |
+| Fedoras | Fedoras | 23 | Billie's Key Lento Gift Shop; Little Cuba Souvenir Store |
+| Fischerhüte | Fischerhüte | 91 | A&L Surf Mart; Bargain World; De'Luge Swimwear; Dr Froogal; Stock 305; Suburban; The Wonder Whale; Urban Legendz |
+| Freizeituhren | Freizeituhren | 144 | Aline's Thrift Store; Hamlet Thrift; MID (alle 3 Läden) |
+| Fußkettchen | Kettenarmbänder | 15 | Dr Froogal; Nola (alle 5 Läden); Stock 305 |
+| Geflochtene Armbänder | Geflochtene Armbänder | 29 | Hamlet Thrift |
+| Haarbänder und Perücken | Fischerhüte | 20 | A&L Surf Mart; Bargain World; De'Luge Swimwear; Dr Froogal; Stock 305; Suburban; The Wonder Whale; Urban Legendz |
+| Halsketten | Halsketten | 68 | De'Luge Swimwear; Stock 305 |
+| Handschuhe | Perlenarmbänder | 121 | Aline's Thrift Store; Coquina Box; Dock Ring Souvenirs; Dollar Domain; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Handtücher und Duschhauben | Sport-Badeanzüge | 10 | Alpha Sports (alle 6 Läden); Billie's Key Lento Gift Shop; Eris; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Suburban; The Wonder Whale; This / That (alle 4 Läden); Waves |
+| Helme, Stirnlampen, Helmkameras, Sportlichter | Army-Caps | 112 | Bargain World; Chuck's Tackle & Shot; Gellhorn Outfitters; Iron & Oak; Phil's Ammu-Nation; Quickscope; Vice City Firearms |
+| Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände | Bomberjacken | 99 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris; Stock 305 |
+| Kettenarmbänder | Kettenarmbänder | 97 | Dr Froogal; Nola (alle 5 Läden); Stock 305 |
+| Kopfhörer | Fischerhüte | 29 | A&L Surf Mart; Bargain World; De'Luge Swimwear; Dr Froogal; Stock 305; Suburban; The Wonder Whale; Urban Legendz |
+| Kopftücher | Kopftücher | 55 | Aline's Thrift Store; De'Luge Swimwear |
+| Kostüme (Tier, Dämon, Held) und ihre Teile | Bodys und Ganzkörperanzüge | 14 | Eris; Ferruccio Tucci (alle 5 Läden) |
+| Krawatten, Fliegen, Halstücher | Blazer | 31 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Körperketten | Perlen-Halsketten | 4 | MID (alle 3 Läden) |
+| Mützen | Mützen | 43 | Suburban |
+| Nippel-Tape | Balconette-BHs | 10 | Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden) |
+| Perlenarmbänder | Perlenarmbänder | 46 | Aline's Thrift Store; Coquina Box; Dock Ring Souvenirs; Dollar Domain; Island Gifts; Knick Knack Paddle Shack; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Sunshine Sally's; The Wonder Whale; Vice Style |
+| Perlenketten | Perlenketten | 109 | De'Luge Swimwear; The Wonder Whale |
+| Pilotenbrillen | Pilotenbrillen | 140 | Bargain World; Nola (alle 5 Läden); The Wonder Whale |
+| Rechteckige Brillen | Rechteckige Brillen | 208 | Stock 305; Suburban; This / That (alle 4 Läden) |
+| Rechteckige Sonnenbrillen | Rechteckige Sonnenbrillen | 78 | Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Prestige Firearms |
+| Ringe | Ringe | 167 | Bargain World |
+| Runde Sonnenbrillen | Runde Sonnenbrillen | 70 | Bargain World; De'Luge Swimwear; Nifty Threads Island Wear; Nola (alle 5 Läden); The Wonder Whale; Vice City Firearms; Yard sale (Key Lento) |
+| Schlauchschals | Schlauchschals | 33 | Chuck's Tackle & Shot |
+| Schutz-, Sport- und Taucherbrillen | Runde Sonnenbrillen | 19 | Bargain World; De'Luge Swimwear; Nifty Threads Island Wear; Nola (alle 5 Läden); The Wonder Whale; Vice City Firearms; Yard sale (Key Lento) |
+| Schutzbrillen | Schutzbrillen | 17 | Thrillbilly Mud Club |
+| Socken | Sport-Leggings und Basis-Shorts | 16 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Eris |
+| Sonnenhüte | Sonnenhüte | 17 | De'Luge Swimwear |
+| Spaßbrillen | Spaßbrillen | 6 | Billie's Key Lento Gift Shop |
+| Sport- und taktische Masken | Sport- und taktische Masken | 71 | Bargain World; Suburban |
+| Sport-Sonnenbrillen | Sport-Sonnenbrillen | 203 | Aline's Thrift Store; Bargain World; Chuck's Tackle & Shot; De'Luge Swimwear; Flip Flop House; Gellhorn Outfitters; Hamlet Thrift; Iron & Oak; Island Dreams; MID (alle 3 Läden); Nola (alle 5 Läden); Stock 305; Suburban; This / That (alle 4 Läden) |
+| Stirnbänder | Stirnbänder | 87 | Eris |
+| Sturmhauben | Sturmhauben | 14 | Aline's Thrift Store; Quickscope; Stock 305; Suburban |
+| Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger | Trainingsjacken | 123 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Endzone (alle 4 Läden); Eris; MID (alle 3 Läden); Suburban |
+| Visoren | Visoren | 181 | Bargain World; Dr Froogal; Endzone (alle 4 Läden); Flip Flop House |
+
+#### Kleidung für Lucia
+
+**Jacken und Kapuzenpullis**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Baseballjacken | 2 | Endzone (alle 4 Läden) |
+| Bikerjacken | 20 | Dr Froogal; Nifty Threads Island Wear |
+| Blazer<br><sub>auch Anzugjacken; Krawatten, Fliegen, Halstücher</sub> | 122 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Bomberjacken<br><sub>auch Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände</sub> | 224 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris; Stock 305 |
+| Jeansjacken | 45 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
+| Kapuzenjacken | 95 | Alpha Sports (alle 6 Läden); MID (alle 3 Läden); Nifty Threads Island Wear; Suburban; Vice Vinyl |
+| Kapuzenpullis | 63 | Aline's Thrift Store; Drip Drops; Eris; The Wonder Whale; Urban Legendz |
+| Leder-Racerjacken | 32 | Dr Froogal |
+| Pelzjacken | 7 | Stock 305 |
+| Strickjacken | 30 | MID (alle 3 Läden); This / That (alle 4 Läden) |
+| Trainingsjacken<br><sub>auch Taschen, Rucksäcke, Bauchtaschen, Gürtelschnallen, Hosenträger</sub> | 181 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Endzone (alle 4 Läden); Eris; MID (alle 3 Läden); Suburban |
+
+**Hemden, Shirts und Oberteile**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Basketballtrikots | 52 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris |
+| Bauchfreie T-Shirts | 195 | Ajax Gym; Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Chuck's Tackle & Shot; Dr Froogal; Drip Drops; Endzone (alle 4 Läden); Hamlet Thrift; Island Dreams; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; The Rusty Anchor; The Wonder Whale; Urban Legendz |
+| Businesshemden | 163 | Ferruccio Tucci (alle 5 Läden) |
+| Bustiers | 33 | Stock 305; This / That (alle 4 Läden) |
+| Freizeithemden | 329 | Bargain World; De'Luge Swimwear; Dr Froogal; Hamlet Thrift; Little Cuba Souvenir Store; MID (alle 3 Läden); Nifty Threads Island Wear; Phil's Ammu-Nation; Slinger (alle 6 Läden); This / That (alle 4 Läden); Yard sale (Port Gellhorn) |
+| Korsetts | 19 | MID (alle 3 Läden); Slinger (alle 6 Läden); This / That (alle 4 Läden) |
+| Kurze Hemden | 93 | Alpha Convenience Store (Gellhorn); Bargain World; Hamlet Thrift; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Kurze Tanktops | 357 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Dr Froogal; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Suburban; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club |
+| Raglan-Shirts | 4 | MID (alle 3 Läden) |
+| Sport-Basisoberteile | 70 | Alpha Sports (alle 6 Läden); Eris |
+| Sporttrikots | 86 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris |
+| Sweatshirts | 31 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Billie's Key Lento Gift Shop; Eris; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; The Wonder Whale; Waves |
+| T-Shirts | 689 | 247 (Bayside, Downtown, Millport, Washington Beach); Ajax Gym; Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Coastal Auto Care; Coastal Souvenirs; Coquina Box; De'Luge Swimwear; Delgado & Sons; Dirt Merchants; Dock Ring Souvenirs; Dollar Domain; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Frontier Adventure Golf; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Hollow Earth Stall; Iron & Oak; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Suburban; Sunshine Sally's; Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Trotman's; Urban Legendz; Venus Fitness; Vice City Firearms; Vice Style; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Xero store (Belville); XYZ Market; Yard sale (Key Lento); Zenith |
+| Taktische Hemden | 3 | Iron & Oak |
+| Tanktops | 436 | 247 (Emerald Springs, Hamlet, Key Lento, Ocean Beach, Port Gellhorn, West Kalaga, West Vice-Dale County); A&L Surf Mart; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; Dirt Merchants; Dr Froogal; Dynamix Fitness; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nola (alle 5 Läden); Phil's Ammu-Nation; Prestige Firearms; Quickscope; Rico's Convenience Store; Sarena's Bargain Store; Slinger (alle 6 Läden); Stock 305; Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Venus Fitness; Vice City Firearms; Washed Ashore Souvenirs; Waves; Xero store (Belville); Zenith |
+| Trägerlose Tops | 100 | Aline's Thrift Store; De'Luge Swimwear; Stock 305; This / That (alle 4 Läden) |
+
+**Hosen, Shorts und Röcke**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Anzughosen | 139 | Ferruccio Tucci (alle 5 Läden); This / That (alle 4 Läden) |
+| Bleistiftröcke | 270 | De'Luge Swimwear; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); Nola (alle 5 Läden); Stock 305; Suburban; This / That (alle 4 Läden) |
+| Cargohosen | 357 | Alpha Sports (alle 6 Läden); De'Luge Swimwear; Dr Froogal; Iron & Oak; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Stock 305; Suburban; This / That (alle 4 Läden) |
+| Cargoshorts | 53 | Chuck's Tackle & Shot; Gellhorn Outfitters; Phil's Ammu-Nation; Quickscope; Thrillbilly Mud Club; Vice City Firearms |
+| Chinoshorts | 49 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Freizeitshorts | 16 | MID (alle 3 Läden); The Wonder Whale; This / That (alle 4 Läden) |
+| Hotpants | 45 | Bargain World |
+| Jeans | 378 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
+| Jeansshorts | 195 | Bargain World; De'Luge Swimwear; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden); Suburban; This / That (alle 4 Läden) |
+| Jogginghosen | 122 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Drip Drops; Endzone (alle 4 Läden); Eris; Hamlet Thrift; Suburban; Urban Legendz |
+| Leggings | 214 | Alpha Sports (alle 6 Läden); Dr Froogal; Eris; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden) |
+| Schlauchröcke | 124 | De'Luge Swimwear; Nola (alle 5 Läden); Stock 305; This / That (alle 4 Läden) |
+| Sport-Leggings und Basis-Shorts<br><sub>auch Socken</sub> | 129 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Eris |
+| Sportshorts | 37 | Aline's Thrift Store; Bargain World; Eris; Suburban |
+| Trainingsshorts | 57 | Endzone (alle 4 Läden) |
+
+**Kleider und Einteiler**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Bodys und Ganzkörperanzüge<br><sub>auch Kostüme (Tier, Dämon, Held) und ihre Teile</sub> | 73 | Eris; Ferruccio Tucci (alle 5 Läden) |
+| Cocktail- und Maxikleider | 175 | De'Luge Swimwear; This / That (alle 4 Läden) |
+| Jumpsuits | 42 | Ferruccio Tucci (alle 5 Läden) |
+| Minikleider | 145 | Aline's Thrift Store; Bargain World; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); Nola (alle 5 Läden); Stock 305; Suburban; This / That (alle 4 Läden) |
+| Overalls (kurz) | 40 | Alpha Sports (alle 6 Läden); Suburban |
+| Sommerkleider | 113 | De'Luge Swimwear; MID (alle 3 Läden); This / That (alle 4 Läden) |
+| T-Shirt-Kleider | 23 | The Wonder Whale |
+
+**Unterwäsche und Bademode**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Badeanzüge mit tiefem Ausschnitt | 65 | De'Luge Swimwear; Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
+| Badehosen und Bikinihosen | 360 | De'Luge Swimwear; MID (alle 3 Läden); This / That (alle 4 Läden); Thrillbilly Mud Club |
+| Balconette-BHs<br><sub>auch Nippel-Tape</sub> | 100 | Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden) |
+| Bikini-Oberteile | 550 | Alpha Sports (alle 6 Läden); De'Luge Swimwear; MID (alle 3 Läden); Stock 305; Suburban; This / That (alle 4 Läden); Thrillbilly Mud Club |
+| Bustier-BHs | 4 | Nola (alle 5 Läden) |
+| Dessous-Bodys | 13 | Ferruccio Tucci (alle 5 Läden) |
+| Neckholder-Badeanzüge | 95 | De'Luge Swimwear |
+| Sport-Badeanzüge<br><sub>auch Badeanzüge; Handtücher und Duschhauben</sub> | 132 | Alpha Sports (alle 6 Läden); Billie's Key Lento Gift Shop; Eris; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Suburban; The Wonder Whale; This / That (alle 4 Läden); Waves |
+| Sport-BHs | 123 | Alpha Sports (alle 6 Läden); Eris |
+| Strings | 192 | De'Luge Swimwear |
+| Tangas | 76 | De'Luge Swimwear; This / That (alle 4 Läden) |
+
+**Schuhe**
+
+| Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
+|---|---:|---|
+| Arbeitsstiefel | 51 | Dr Froogal; Hamlet Thrift |
+| Ballerinas | 39 | Flip Flop House |
+| Clogs und Espadrilles | 72 | Flip Flop House; WHS (alle 5 Läden) |
+| Cowboystiefel | 42 | Hamlet Thrift |
+| Flip-Flops | 202 | A&L Surf Mart; Aline's Thrift Store; Billie's Key Lento Gift Shop; Coquina Box; De'Luge Swimwear; Delgado & Sons; Dock Ring Souvenirs; Dollar Domain; Eris; Flip Flop House; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; Podium Sports (alle 6 Läden); Rico's Convenience Store; Sarena's Bargain Store; Sea Swell Gifts; Souvenir Shop; Starboard Souvenirs; Stock 305; Sunshine Sally's; The Wonder Whale; This / That (alle 4 Läden); Vice Style; Waves; XYZ Market |
+| Freizeitstiefel | 21 | Nifty Threads Island Wear; Stock 305 |
+| Holzfällerstiefel | 72 | WHS (alle 5 Läden) |
+| Kniehohe Stiefel | 39 | Callus (alle 5 Läden); Nola (alle 5 Läden) |
+| Pumps | 345 | Callus (alle 5 Läden); Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); Stock 305 |
+| Sandalen | 229 | Callus (alle 5 Läden); Flip Flop House; MID (alle 3 Läden); WHS (alle 5 Läden) |
+| Sneaker | 548 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Callus (alle 5 Läden); Dr Froogal; Endzone (alle 4 Läden); Eris; Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Podium Sports (alle 6 Läden); Slinger (alle 6 Läden); Stock 305; Suburban; WHS (alle 5 Läden); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
+| Stiefeletten | 111 | This / That (alle 4 Läden); WHS (alle 5 Läden) |
+| Stoffschuhe | 124 | Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear |
+
+#### Wo die Ketten ihre Läden haben
+
+| Kette | Gegenden |
+|---|---|
+| 247 | Bayside, Downtown, Emerald Springs, Hamlet, Key Lento, Millport, Ocean Beach, Port Gellhorn, Washington Beach, West Kalaga, West Vice-Dale County |
+| Alpha Sports | Downtown, Ocean Beach ×4, Waning Sands |
+| Callus | Capri, Decor District, Ocean Beach ×2, Waning Sands |
+| Endzone | Downtown, Ocean Beach ×2, Washington Beach |
+| Ferruccio Tucci | Capri, Decor District, Ocean Beach ×2, Waning Sands |
+| MID | Ocean Beach ×2, Waning Sands |
+| Nola | Capri, Decor District, Ocean Beach ×2, Peacock Bay |
+| Podium Sports | Downtown, Ocean Beach ×2, Southside, Tequesta, Waning Sands |
+| Slinger | Decor District, Downtown, Ocean Beach, Peacock Bay, Southside, Tequesta |
+| This / That | Decor District, Ocean Beach ×2, Waning Sands |
+| WHS | Downtown ×2, Little Cuba, Ocean Beach, Port Gellhorn |
 <!-- npc-racks:end -->
 
 <a name="einstellungen"></a>

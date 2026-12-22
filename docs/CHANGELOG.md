@@ -11,7 +11,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- NPC clothing in the clothing stores
+- NPC clothing in the clothing stores: over 27,900 different pieces
 - Play as: over 100 characters of the story, with their face and body
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
 - Everything in every shop: for all shops, one kind of shop, a category or a single tab

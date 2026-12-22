@@ -19,7 +19,8 @@ Inputs:
                          items/clothing.tsv, item_links/stock_items.tsv, item_links/stores.tsv
 usage: gen_npc_garments.py <npc_garments_all.tsv> <runtime hashes data folder> <out .hpp> [<docs folder>]
 With the docs folder, the tables of what hangs on which rack in which stores are written into docs/guide.md and
-docs/guide.de.md too (between the npc-racks marks), so the guide and the wiki always match the build.
+docs/guide.de.md too (between the npc-racks marks), so the guide and the wiki always match the build. The stores' names
+there are English (tools/store_names.tsv).
 """
 import csv
 import os
@@ -298,88 +299,172 @@ def stores_by_type(stock, stores):
     return out
 
 
-def store_names(stores):
-    """Place -> the names of the clothing stores there."""
+def english_store_names():
+    """tools/store_names.tsv: a name or area as stores.tsv has it (Portuguese) -> as the English game shows it."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "store_names.tsv")
+    with open(path, encoding="utf-8") as f:
+        return dict(line.rstrip("\n").split("\t") for line in f if line.strip() and not line.startswith("#"))
+
+
+def named_stores(stores):
+    """Stock list -> the clothing stores that use it, as (chain or store name, area or "", setup). A setup without a
+    name is a state of the store its setup name starts with (a mission's version of it)."""
+    english = english_store_names()
+    rows = [r for r in stores if r["shop_type"].startswith("st_clothing_")]
+    name_of = {r["setup"]: r["store"].strip() for r in rows if r["store"].strip()}
     out = defaultdict(set)
-    for r in stores:
-        if r["shop_type"].startswith("st_clothing_"):
-            out[store_place(r)].add(r["store"].strip())
+    for r in rows:
+        setup = re.match(r".*_sg\d+", r["setup"]).group()
+        name = name_of.get(setup) or sys.exit(f"{r['setup']}: a store without a name")
+        chain, _, area = english.get(name, name).partition(" - ")
+        out[r["stock_list"]].add((chain, english.get(area, area), setup))
+    return out
+
+
+def named_stores_by_type(stock, stores):
+    """(garment type, rig) -> the stores whose own stock holds it. stores_by_type goes by the place instead, where the
+    store next door counts too."""
+    at = named_stores(stores)
+    out = defaultdict(set)
+    for r in stock:
+        tr = garment_type_of_item(r["item"])
+        if tr and r["stock_list"] in at:
+            out[tr] |= at[r["stock_list"]]
     return out
 
 
 GUIDE_TEXT = {
-    "en": {"file": "guide.md", "what": "What", "jason": "Jason", "lucia": "Lucia", "none": "–",
-           "extras": "Accessories without a rack of their own", "racks": "{lead}'s racks", "rack": "Rack",
-           "count": "NPC pieces", "also": "Also there", "stores": "Stores with this rack",
-           "unnamed": "{n} more without a name"},
-    "de": {"file": "guide.de.md", "what": "Was", "jason": "Jason", "lucia": "Lucia", "none": "–",
-           "extras": "Accessoires ohne eigenen Ständer", "racks": "Ständer für {lead}", "rack": "Ständer",
-           "count": "NPC-Teile", "also": "Außerdem dort", "stores": "Läden mit diesem Ständer",
-           "unnamed": "{n} weitere ohne Namen"},
+    "en": {"file": "guide.md", "extras": "Accessories and special pieces for {lead}", "clothes": "Clothing for {lead}",
+           "what": "What", "rack": "Hangs on this rack", "count": "NPC pieces", "stores": "Stores with this rack",
+           "all": "all {n} stores", "also": "also {names}",
+           "chains": "Where the chains have stores", "chain": "Chain", "areas": "Areas"},
+    "de": {"file": "guide.de.md", "extras": "Accessoires und Besonderes für {lead}", "clothes": "Kleidung für {lead}",
+           "what": "Was", "rack": "Hängt an diesem Ständer", "count": "NPC-Teile", "stores": "Läden mit diesem Ständer",
+           "all": "alle {n} Läden", "also": "auch {names}",
+           "chains": "Wo die Ketten ihre Läden haben", "chain": "Kette", "areas": "Gegenden"},
 }
+LEADS = (("mr1", "Jason"), ("fr1", "Lucia"))
+# Rack types that are accessories; the clothing racks by the group they are listed under (EN, DE). First match wins.
+ACCESSORY_RACKS = ("bandana", "bracelet", "hat", "mask", "necklace", "piercings", "rings", "shades", "specs", "watch",
+                   "wrap")
+CLOTHING_GROUPS = [
+    (("Jackets and hoodies", "Jacken und Kapuzenpullis"), ("jacket", "hoodie", "gilet")),
+    (("Shirts and tops", "Hemden, Shirts und Oberteile"),
+     ("shirt", "tshirt", "tanktop", "sweatshirt", "basetops", "bodice", "brastrapless")),
+    (("Pants, shorts and skirts", "Hosen, Shorts und Röcke"), ("pants", "shorts", "skirt", "basebottoms")),
+    (("Dresses and one-pieces", "Kleider und Einteiler"), ("dress", "fullbody")),
+    (("Underwear and swimwear", "Unterwäsche und Bademode"), ("bra", "lingerie", "undies", "swimsuit")),
+    (("Shoes", "Schuhe"), ("shoes", "boots")),
+]
 GUIDE_START = "<!-- npc-racks:start (written by tools/gen_npc_garments.py, do not edit by hand) -->"
 GUIDE_END = "<!-- npc-racks:end -->"
 
 
-def stores_line(places, names_at, t):
-    """The stores at these places: each name once, with the number of its places; unnamed places counted."""
-    count = Counter()
-    unnamed = 0
-    for p in places:
-        names = {n for n in names_at.get(p, ()) if n}
-        if not names:
-            unnamed += 1
-        for n in names:
-            count[n] += 1
-    parts = [f"{n} ({c})" if c > 1 else n for n, c in sorted(count.items(), key=lambda x: x[0].lower())]
-    if unnamed:
-        parts.append(t["unnamed"].format(n=unnamed))
-    return ", ".join(parts) or t["none"]
+def stores_line(stores, all_stores, t):
+    """These stores in one line: a chain once, with its areas, or with "all" when every store of it is among them."""
+    of_chain, total = defaultdict(list), Counter(chain for chain, _area, _setup in all_stores)
+    for chain, area, _setup in stores:
+        of_chain[chain].append(area)
+    parts = []
+    for chain in sorted(of_chain, key=str.lower):
+        areas = Counter(of_chain[chain])
+        if total[chain] == 1:
+            parts.append(chain)
+        elif len(of_chain[chain]) == total[chain]:
+            parts.append(f"{chain} ({t['all'].format(n=total[chain])})")
+        else:
+            parts.append(f"{chain} ({areas_line(areas)})")
+    return "; ".join(parts)
+
+
+def areas_line(areas):
+    return ", ".join(f"{a} ×{n}" if n > 1 else a for a, n in sorted(areas.items()))
+
+
+def chain_table(all_stores, t):
+    """The areas of every chain, for the "all stores" of the other tables."""
+    of_chain = defaultdict(Counter)
+    for chain, area, _setup in all_stores:
+        of_chain[chain][area] += 1
+    lines = [f"#### {t['chains']}", "", f"| {t['chain']} | {t['areas']} |", "|---|---|"]
+    return lines + [f"| {chain} | {areas_line(areas)} |" for chain, areas in sorted(of_chain.items())
+                    if sum(areas.values()) > 1]
 
 
 def rack_name(kind, lang):
     return RACK_NAMES.get(kind, kind + "|" + kind).split("|")[0 if lang == "en" else 1]
 
 
-def guide_tables(lang, by_kit, stores_of, names_at):
+def guide_tables(lang, by_kit, stores_of, left_out):
+    """What hangs where: for each lead one table of the accessories (those without a rack of their own with the rack
+    they went to), then one table of racks per clothing group."""
     t = GUIDE_TEXT[lang]
     side = 0 if lang == "en" else 1
-    rigs = (("mr1", t["jason"]), ("fr1", t["lucia"]))
-    racks_of_place = defaultdict(Counter)
-    count = Counter()
-    also = defaultdict(set)
-    for g in by_kit.values():
-        count[(g["kind"], g["rig"])] += 1
+    all_stores = set().union(*stores_of.values())
+    count, guests = Counter(), defaultdict(Counter)
+    for kit, g in by_kit.items():
+        if kit in left_out:
+            continue
+        rack = (g["kind"], g["rig"])
+        count[rack] += 1
         if g["place"]:
-            racks_of_place[(g["place"][0], g["rig"])][g["kind"]] += 1
-            also[(g["kind"], g["rig"])].add(g["place"][0][side])
-    lines = [f"#### {t['extras']}", "", f"| {t['what']} | {rigs[0][1]} | {rigs[1][1]} |", "|---|---|---|"]
-    for names, _starts, _racks in PLACES:
-        cells = []
-        for rig, _lead in rigs:
-            got = racks_of_place.get((names, rig))
-            cells.append(", ".join(rack_name(k, lang) for k, _n in got.most_common()) if got else t["none"])
-        if any(c != t["none"] for c in cells):
-            lines.append(f"| {names[side]} | {cells[0]} | {cells[1]} |")
-    for rig, lead in rigs:
-        lines += ["", f"#### {t['racks'].format(lead=lead)}", "",
-                  f"| {t['rack']} | {t['count']} | {t['also']} | {t['stores']} |", "|---|---:|---|---|"]
-        racks = sorted((k for (k, r) in count if r == rig), key=lambda k: rack_name(k, lang).lower())
-        for k in racks:
-            extra = ", ".join(sorted(also.get((k, rig), ()))) or t["none"]
-            lines.append(f"| {rack_name(k, lang)} | {count[(k, rig)]} | {extra} | "
-                         f"{stores_line(stores_of.get((k, rig), ()), names_at, t)} |")
-    return "\n".join(lines) + "\n"
+            guests[rack][g["place"][0][side]] += 1
+    lines = []
+    for rig, lead in LEADS:
+        rows = []
+        for (kind, r), n in count.items():
+            if r != rig:
+                continue
+            name, stores = rack_name(kind, lang), stores_line(stores_of[(kind, rig)], all_stores, t)
+            rows += [(what, name, m, stores) for what, m in guests[(kind, rig)].items() if what != name]
+            if kind.startswith(ACCESSORY_RACKS):
+                own = n - sum(m for what, m in guests[(kind, rig)].items() if what != name)
+                rows.append((name, name, own, stores))
+        lines += [f"#### {t['extras'].format(lead=lead)}", "",
+                  f"| {t['what']} | {t['rack']} | {t['count']} | {t['stores']} |", "|---|---|---:|---|"]
+        lines += [f"| {what} | {rack} | {n} | {stores} |"
+                  for what, rack, n, stores in sorted(rows, key=lambda x: (x[0].lower(), x[1])) if n]
+        lines += ["", f"#### {t['clothes'].format(lead=lead)}", ""]
+        for names, starts in CLOTHING_GROUPS:
+            kinds = [k for (k, r) in count if r == rig and clothing_group(k) == names]
+            if not kinds:
+                continue
+            lines += [f"**{names[side]}**", "", f"| {t['rack']} | {t['count']} | {t['stores']} |", "|---|---:|---|"]
+            for k in sorted(kinds, key=lambda k: rack_name(k, lang).lower()):
+                also = guests[(k, rig)]
+                extra = f"<br><sub>{t['also'].format(names='; '.join(sorted(also)))}</sub>" if also else ""
+                lines.append(f"| {rack_name(k, lang)}{extra} | {count[(k, rig)]} | "
+                             f"{stores_line(stores_of[(k, rig)], all_stores, t)} |")
+            lines.append("")
+    lines += chain_table(all_stores, t)
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def write_guide_tables(docs, by_kit, stores_of, names_at):
+def clothing_group(kind):
+    """The CLOTHING_GROUPS names a rack is listed under, None = an accessory rack."""
+    if kind.startswith(ACCESSORY_RACKS):
+        return None
+    fits = [(len(start), names) for names, starts in CLOTHING_GROUPS for start in starts if kind.startswith(start)]
+    return max(fits)[1] if fits else sys.exit(f"{kind}: no clothing group for the guide")
+
+
+def kits_left_out(generated):
+    """The garments the racks leave out as exact copies (garment_copies.hpp beside the output)."""
+    path = os.path.join(generated, "garment_copies.hpp")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {int(k, 16) for k in re.findall(r"^    \{0x([0-9A-F]{8})u, 0x[0-9A-F]{8}u\}", f.read(), re.M)}
+
+
+def write_guide_tables(docs, by_kit, stores_of, left_out):
     for lang, t in GUIDE_TEXT.items():
         path = os.path.join(docs, t["file"])
         text = open(path, encoding="utf-8").read()
         start, end = text.find(GUIDE_START), text.find(GUIDE_END)
         if start < 0 or end < start:
             sys.exit(f"{path}: the npc-racks marks are missing")
-        body = guide_tables(lang, by_kit, stores_of, names_at)
+        body = guide_tables(lang, by_kit, stores_of, left_out)
         text = text[:start + len(GUIDE_START)] + "\n" + body + text[end:]
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
@@ -527,7 +612,8 @@ def main():
             w(f"    {{0x{key:08X}u, {list_styles[key]}, {'true' if list_female[key] else 'false'}}},\n")
         w("};\n\n} // namespace extshops\n")
     if len(sys.argv) == 5:
-        write_guide_tables(sys.argv[4], by_kit, stores_of, store_names(stores))
+        write_guide_tables(sys.argv[4], by_kit, named_stores_by_type(stock, stores),
+                           kits_left_out(os.path.dirname(out)))
     print(f"{len(kits)} NPC garments ({sum(1 for k in kits if by_kit[k]['rig'] == 'fr1')} Lucia), "
           f"{len(chosen)} holder models, {len(kinds)} kinds, {len(game_kind)} game garments, "
           f"{len(list_styles)} stock lists; left out: {dict(left_out)}")
