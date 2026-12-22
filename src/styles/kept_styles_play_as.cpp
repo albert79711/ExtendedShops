@@ -978,6 +978,12 @@ std::string play_as_name(uint32_t model)
     return p && !p->leaving ? p->name : std::string();
 }
 
+uint64_t play_as_character(uint32_t model)
+{
+    const Played* p = played(model);
+    return p && !p->leaving ? p->character : 0;
+}
+
 // The first moment after a load the lead stands in the world: its height and stance follow the character at once, so
 // it is not seen floating until the look is dressed some seconds later (2026-12-19). The dressing writes them
 // again; the stance places are then found already.

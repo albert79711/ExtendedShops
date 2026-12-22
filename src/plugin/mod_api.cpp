@@ -35,12 +35,19 @@ int32_t api_same_slot(uint32_t a, uint32_t b);
 uint32_t api_change_count();
 uint32_t api_release_slot(uint32_t model, uint32_t kit);
 uint32_t api_original_kit(uint32_t kit);
+uint32_t api_garment_count();
+int32_t api_garment_at(uint32_t index, ES_GarmentInfo* out);
+int32_t api_find_garment(uint32_t kit, ES_GarmentInfo* out);
+uint32_t api_bought_garments(uint32_t model, uint32_t* kits, uint32_t capacity);
+uint32_t api_look_state(uint32_t model);
+uint64_t api_played_character(uint32_t model, char* name, uint32_t size);
 
 constexpr ES_Api kTable = {
-    ES_API_MAGIC,       ES_API_MAJOR,      ES_API_MINOR,       sizeof(ES_Api),   0,
-    &api_mod_version,   &api_is_ready,     &api_style_count,   &api_style_at,    &api_find_style,
-    &api_bought_styles, &api_is_shop_open, &api_active_styles, &api_style_state, &api_same_slot,
-    &api_change_count,  &api_release_slot, &api_original_kit,
+    ES_API_MAGIC,       ES_API_MAJOR,         ES_API_MINOR,       sizeof(ES_Api),        0,
+    &api_mod_version,   &api_is_ready,        &api_style_count,   &api_style_at,         &api_find_style,
+    &api_bought_styles, &api_is_shop_open,    &api_active_styles, &api_style_state,      &api_same_slot,
+    &api_change_count,  &api_release_slot,    &api_original_kit,  &api_garment_count,    &api_garment_at,
+    &api_find_garment,  &api_bought_garments, &api_look_state,    &api_played_character,
 };
 
 // The table a shut-down copy hands its calls to: the one the environment names now, if it is another's.
@@ -224,6 +231,93 @@ uint32_t api_original_kit(uint32_t kit)
         return kit;
     const uint32_t original = g_source.original_kit(kit);
     return original ? original : kit;
+}
+
+const std::vector<ModApiGarment>* garments()
+{
+    if (!answers_itself() || !g_source.ready || !g_source.ready() || !g_source.garments)
+        return nullptr;
+    return g_source.garments();
+}
+
+bool fill(const ModApiGarment& g, ES_GarmentInfo* out)
+{
+    if (!out)
+        return true;
+    if (out->size < sizeof(ES_GarmentInfo))
+        return false;
+    out->kit = g.kit;
+    out->body = g.body;
+    out->flags = g.flags;
+    out->game_item = g.game_item;
+    copy_text(out->name, sizeof out->name, g_source.garment_name ? g_source.garment_name(g.kit) : "");
+    return true;
+}
+
+uint32_t api_garment_count()
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->garment_count();
+    const auto* list = handed ? nullptr : garments();
+    return list ? static_cast<uint32_t>(list->size()) : 0;
+}
+
+int32_t api_garment_at(uint32_t index, ES_GarmentInfo* out)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->garment_at(index, out);
+    const auto* list = handed ? nullptr : garments();
+    if (!list || index >= list->size() || !out)
+        return 0;
+    return fill((*list)[index], out) ? 1 : 0;
+}
+
+int32_t api_find_garment(uint32_t kit, ES_GarmentInfo* out)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->find_garment(kit, out);
+    const auto* list = handed ? nullptr : garments();
+    if (!list)
+        return 0;
+    const auto it =
+        std::lower_bound(list->begin(), list->end(), kit, [](const ModApiGarment& g, uint32_t k) { return g.kit < k; });
+    if (it == list->end() || it->kit != kit)
+        return 0;
+    return fill(*it, out) ? 1 : 0;
+}
+
+uint32_t api_bought_garments(uint32_t model, uint32_t* kits, uint32_t capacity)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->bought_garments(model, kits, capacity);
+    std::vector<uint32_t> list;
+    if (handed || !answers_itself() || !g_source.bought_garments || !g_source.bought_garments(model, list))
+        return ES_NOT_KNOWN;
+    return copy_kits(list, kits, capacity);
+}
+
+uint32_t api_look_state(uint32_t model)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->look_state(model);
+    return !handed && answers_itself() && g_source.look_state ? g_source.look_state(model) : 0;
+}
+
+uint64_t api_played_character(uint32_t model, char* name, uint32_t size)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_3, handed))
+        return next->played_character(model, name, size);
+    std::string text;
+    const uint64_t character =
+        !handed && answers_itself() && g_source.played_character ? g_source.played_character(model, text) : 0;
+    copy_text(name, size, text);
+    return character;
 }
 
 } // namespace

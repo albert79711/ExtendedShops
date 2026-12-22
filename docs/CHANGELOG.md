@@ -141,7 +141,8 @@ Restart needed: yes
   "for Raul").</i></sub>
   </details>
 - <details><summary>Mod API: other mods can read bought and worn styles</summary>
-  <sub><i>Other mods can ask for style names and kinds, the styles bought and worn, whether two items take the same
+  <sub><i>Other mods can ask for the names of styles and NPC clothing, what was bought and worn, whether Play as or
+  the Random Look runs, whether two items take the same
   spot, which kit a fitted piece stands for and whether anything changed, and can take over a spot the player cleared in their menu
   (guide: Mod API).</i></sub>
   </details>

@@ -1035,6 +1035,9 @@ void save_locked();
 void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);
 void note_kept_lists_changed();
 std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, bought style), see release_asked_slots
+// Script thread, every tick: reads what the API's 1.3 answers say (who the leads play as, the Random Look, and the NPC
+// clothing a lead owns once another mod asked for it).
+void mod_api_tick();
 // Script thread: the slots other mods gave up through the mod API go to them (taken off the player). True: it dressed.
 bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
@@ -1045,20 +1048,22 @@ struct WornLook {
     std::vector<uint32_t> kits, parts;
 };
 bool look_wears(const WornLook& look, uint32_t style);
-// Which of a list of garments an inventory marks worn. Every garment is asked for by itself and there are some 30,000:
+// Which of a list of garments an inventory marks worn (or owns). Every garment is asked for by itself and there are some 30,000:
 // at once that held the game 120-140 ms, at every garment bought and after every load and character switch. So a
 // slice is read each tick (garment_scans_tick).
 class GarmentScan {
 public:
-    void start(uint32_t of_inventory, std::vector<uint32_t> garments);
+    enum class What { Worn, Owned };
+    void start(uint32_t of_inventory, std::vector<uint32_t> garments, What what = What::Worn);
     void go_on(double ms);
     bool done() const { return next_ >= items_.size(); }
     uint32_t inventory = 0;       // 0: none started
-    std::vector<uint32_t> marked; // the garments marked worn, complete once done()
+    std::vector<uint32_t> marked; // the garments marked worn (owned), complete once done()
 
 private:
     std::vector<uint32_t> items_;
     size_t next_ = 0;
+    What what_ = What::Worn;
 };
 extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
 extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
