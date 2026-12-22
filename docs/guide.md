@@ -873,7 +873,7 @@ view and zooms, <kbd>Y</kbd> / <kbd>△</kbd> (<kbd>H</kbd>) hides the menu for 
 | **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
 | **Play as** | Play as another character of the story: the list with a search on the left, what changes and what stays on the right (see [Play as](#play-as)) |
 | **Shops** | What the shops sell. **Everything in every shop** is one switch for all; below it one for each kind of shop. LB / RB (or Tab) opens a single kind (barber, tattoo studio, nail salon, clothing): its categories on the left, the tabs of the category as tiles on the right, pink = every shop sells all of it, grey = each shop has its own range. Also here: locked styles, NPC styles, the other character's styles, prices, tile grid and numbers, NPC clothing and the look of the racks |
-| **Settings** | The mod's main switch, how many messages it shows and where, updates (tell me, download, off), this menu's button symbols, sounds and shade, **Reset everything on every page** |
+| **Settings** | The mod's main switch, how many messages it shows and where, updates (tell me, download, off), this menu's language, button symbols, sounds and shade, **Reset everything on every page** |
 | **Controls** | The combos that open this menu and Random look or report a wrong style in a shop: select a line and press the new keys. Switches for the keys in the shops and, behind a line, for those inside the Random look panel |
 | **Fit NPC styles** | Left: the switch Fit NPC styles and "When to fit" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
 | **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)), start Random look |
@@ -915,6 +915,7 @@ Changes in the ini are read at the next game start.
 | Key | Default | Meaning |
 |---|:---:|---|
 | `enabled` | 1 | `0` switches the whole mod off |
+| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one Windows is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
@@ -1002,7 +1003,14 @@ reports a wrong style in a shop, counted like `menu_key_mod` and `menu_key_vk` (
 ### Texts
 
 Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few messages can be changed here, for
-example to translate them or to give the mod another name. The mod's own menu and the random look panel are English.
+example to give the mod another name. A text you change here stays as you wrote it in every language.
+
+**Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu, messages,
+panels and shop tabs: English and German so far. The names in the shops change at the next game start; the names of NPC
+styles, the logs and the Setup stay English.
+
+**Your language is missing?** **Settings > Translate the mod yourself** makes a file with every text and opens its folder;
+what you translate shows in the game at once. How it works and how to send it in: [Translating](translating.md).
 
 <details>
 <summary><b>All texts and their defaults</b></summary>
@@ -1051,6 +1059,7 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Help page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `play_as.txt` (the character each lead plays as), `play_as_names.txt` (the names the game gives the characters you have seen, for "only characters you have met"), `category_fixes.txt` and `copy_check.txt` (your sorting from the Styles page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about), `stats.txt` (the play stats on the menu's Start page) |
 | folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
+| folder `languages\` | Your own translations (`fr.po`) and `ExtendedShops.pot`, the file to translate from. Made by **Settings > Translate the mod yourself** |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, `pictures\` with the style pictures, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the Help page, `exports\ExtendedShops_sorting_<time>.txt` from the Styles page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |

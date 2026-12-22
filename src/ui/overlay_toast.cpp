@@ -155,9 +155,7 @@ SIZE draw_title(Canvas& c, int x, int y, const std::wstring& title, int label_te
         size.cy += c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
         return size;
     }
-    std::wstring caps = title;
-    for (wchar_t& ch : caps)
-        ch = static_cast<wchar_t>(std::towupper(ch));
+    const std::wstring caps = to_upper_text(title);
     HFONT f = c.label_font(label_tenths);
     if (draw)
         c.text(f, tone, x, y, caps);
@@ -616,9 +614,7 @@ void side_build()
             right = std::max<int>(right, head_x + ts.cx);
             hy += ts.cy - u / 2;
         } else {
-            std::wstring caps = g_side_title;
-            for (wchar_t& ch : caps)
-                ch = static_cast<wchar_t>(std::towupper(ch));
+            const std::wstring caps = to_upper_text(g_side_title);
             HFONT tf = c.label_font(24);
             const SIZE ts = c.measure(tf, caps);
             if (draw)
@@ -731,9 +727,10 @@ void side_build()
                 }
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
-                const bool big = type == L'b' && label.rfind(L"Randomize", 0) == 0;
-                HFONT lf = big ? f_big : type == L'b' ? f_button : group ? f_group : f_line;
-                const std::wstring shown = big ? L"RANDOMIZE" + label.substr(9) : label;
+                const bool big = type == L'B';
+                const bool button = big || type == L'b';
+                HFONT lf = big ? f_big : button ? f_button : group ? f_group : f_line;
+                const std::wstring shown = big ? to_upper_text(label) : label;
                 const SIZE ls0 = c.measure(lf, shown), vs = c.measure(f_value, value);
                 const int row = big ? u * 58 / 10 : std::max<int>(ls0.cy, vs.cy) + u * 13 / 10;
                 const int box = u * 16 / 10, px = u * 14 / 10;
@@ -754,7 +751,7 @@ void side_build()
                 const int full = std::max(row_w, w - pad - u / 3 - rx);
                 if (draw) {
                     const int cy = y + row / 2;
-                    if (type == L'b') {
+                    if (button) {
                         // A slanted plate, pink under the cursor. "Randomize" stays pink when the cursor is
                         // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484, Nico: a white line at its
                         // top was all that changed).
@@ -810,7 +807,7 @@ void side_build()
                 }
                 right = std::max<int>(right, rx + row_w);
                 last_row_cy = y + row / 2;
-                y += row + (type == L'b' ? u * 7 / 10 : u / 5);
+                y += row + (button ? u * 7 / 10 : u / 5);
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();

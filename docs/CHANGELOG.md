@@ -139,6 +139,11 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Added a language setting: English and German, more languages can be added by players</summary>
+  <sub><i>Settings > Language, by default the language of Windows. Covers the menu, messages, the random look panel and the
+  mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
+  yourself makes a file with every text; changes show in the game at once.</i></sub>
+  </details>
 - <details><summary>Added Play as: play as another character of the story</summary>
   <sub><i>Menu page Play as: the men for Jason, the women for Lucia, with a search. Face, skin, brows and lashes change,
   body shape and height too if you like; clothes, hair, styles, weapons, money, save and voice stay. Kept per save. Rests

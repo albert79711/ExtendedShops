@@ -9,6 +9,7 @@
 // in round 3 of 2026-12-18). esconvert --reskin-list (reskin.rs) writes a copy of each whose vertices hang on the body
 // bones under them; the copies are listed as "copyb" lines (rig 3 fb1, rig 4 mb1) and drawn in the lead's look only.
 #include "fit/copies.hpp"
+#include "game/language.hpp"
 #include "fit/copies_internal.hpp"
 
 #include "fit/convert.hpp"
@@ -194,9 +195,10 @@ void take_run_lines(DWORD code)
     copies_log(std::to_string(added.size()) + " of " + std::to_string(g_run.asked) + " garment models fitted to the " +
                body_word(g_run.body) + " body, " + std::to_string(none.size()) + " get no copy");
     if (!added.empty()) {
-        overlay_show("Clothes fitted for " + g_run.name,
-                     std::to_string(added.size()) + (added.size() == 1 ? " piece" : " pieces"), 6.0f, kProgressKey,
-                     OverlayTone::Done);
+        overlay_show(tr("Clothes fitted for {name}", {{"name", g_run.name}}),
+                     added.size() == 1 ? tr("1 piece")
+                                       : tr("{count} pieces", {{"count", std::to_string(added.size())}}),
+                     6.0f, kProgressKey, OverlayTone::Done);
         g_fit_ended = true;
         g_fit_ended_in_shop = true;
     }
@@ -321,7 +323,7 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
     g_run.asked = wanted.size();
     g_run.name = name;
     copies_log("fitting " + std::to_string(wanted.size()) + " garment models to the " + body_word(body) + " body");
-    overlay_busy(kProgressKey, "Fitting clothes for " + name, "You can keep playing");
+    overlay_busy(kProgressKey, tr("Fitting clothes for {name}", {{"name", name}}), tr("You can keep playing"));
     return true;
 }
 

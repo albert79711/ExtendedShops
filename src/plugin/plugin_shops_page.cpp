@@ -33,18 +33,18 @@ struct ShopText {
     const char* name;   // its row on the page of all shops
     const char* sells;  // the line under it
     const char* master; // its own page's first switch
-    const char* place;  // "barber"
     const char* intro;
 };
 const ShopText kShops[extshops::kRangeShopCount] = {
-    {"Barber", "Barber", "Hair, colors, beards, makeup", "Everything at every barber", "barber",
-     "Barber. Flip the whole shop, a category, or a single tab."},
-    {"Tattoo studio", "Tattoo studio", "Tattoos, piercings, grillz", "Everything at every studio", "studio",
-     "Tattoo studio. Flip the whole shop, a category, or a single tab."},
-    {"Nail salon", "Nail salon", "Fingernails, toenails", "Everything at every salon", "salon",
-     "Nail salon. Flip the whole shop or one of its two tabs."},
-    {"Clothing", "Clothing stores", "NPC clothing", "Everything in every store", "store",
-     "Clothing stores. What they sell, and how the racks look."},
+    {tr_later("Barber"), tr_later("Barber"), tr_later("Hair, colors, beards, makeup"),
+     tr_later("Everything at every barber"), tr_later("Barber. Flip the whole shop, a category, or a single tab.")},
+    {tr_later("Tattoo studio"), tr_later("Tattoo studio"), tr_later("Tattoos, piercings, grillz"),
+     tr_later("Everything at every studio"),
+     tr_later("Tattoo studio. Flip the whole shop, a category, or a single tab.")},
+    {tr_later("Nail salon"), tr_later("Nail salon"), tr_later("Fingernails, toenails"),
+     tr_later("Everything at every salon"), tr_later("Nail salon. Flip the whole shop or one of its two tabs.")},
+    {tr_later("Clothing"), tr_later("Clothing stores"), tr_later("NPC clothing"), tr_later("Everything in every store"),
+     tr_later("Clothing stores. What they sell, and how the racks look.")},
 };
 
 // The on / off settings of this page: what the shops add at all, and the clothing racks' looks
@@ -56,40 +56,39 @@ struct ShopSwitch {
     bool rec; // the recommended value
 };
 const ShopSwitch kAddSwitches[] = {
-    {"locked", &RuleSettings::unlock_locked_styles, "Locked styles",
-     "Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away.", true},
-    {"npc", &RuleSettings::npc_styles, "NPC styles",
-     "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game show up "
-     "as extra items in the shops.",
+    {"locked", &RuleSettings::unlock_locked_styles, tr_later("Locked styles"),
+     tr_later("Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away."),
      true},
-    {"cross", &RuleSettings::cross_character, "The other character's styles",
-     "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see Fit NPC styles).",
+    {"npc", &RuleSettings::npc_styles, tr_later("NPC styles"),
+     tr_later("Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game "
+              "show up as extra items in the shops."),
      true},
-    {"prices", &RuleSettings::prices, "NPC styles have prices",
-     "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
-     "keep their prices.",
+    {"cross", &RuleSettings::cross_character, tr_later("The other character's styles"),
+     tr_later("Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit "
+              "off (see Fit NPC styles)."),
+     true},
+    {"prices", &RuleSettings::prices, tr_later("NPC styles have prices"),
+     tr_later("On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles "
+              "always keep their prices."),
      true},
 };
-const ShopSwitch kTileNumbers = {
-    "numbers", &RuleSettings::tile_numbers, "Numbers on the tiles",
-    "On: each tile of the mod's styles shows its place in the tab at its top left, so tiles with the same logo can be "
-    "told apart.",
-    true};
+const ShopSwitch kTileNumbers = {"numbers", &RuleSettings::tile_numbers, tr_later("Numbers on the tiles"),
+                                 tr_later("On: each tile of the mod's styles shows its place in the tab at its top "
+                                          "left, so tiles with the same logo can be told apart."),
+                                 true};
 const ShopSwitch kNpcClothing = {
-    "clothes", &RuleSettings::npc_clothing, "NPC clothing",
-    "Clothing that only NPCs wear shows up on the clothing stores' racks of its kind (thrift stores: uniforms and "
-    "work clothes). Off by itself while Wardrobe Studio is loaded.",
+    "clothes", &RuleSettings::npc_clothing, tr_later("NPC clothing"),
+    tr_later("Clothing that only NPCs wear shows up on the clothing stores' racks of its kind (thrift stores: uniforms "
+             "and work clothes). Off by itself while Wardrobe Studio is loaded."),
     true};
-const ShopSwitch kRackTabs = {
-    "looks", &RuleSettings::clothing_look_tabs, "Racks with tabs",
-    "The racks with the most NPC clothing get tabs: All first, then Casual, Sport, Swim, Going Out, Work, Street and "
-    "Story. Takes a game restart.",
-    false};
+const ShopSwitch kRackTabs = {"looks", &RuleSettings::clothing_look_tabs, tr_later("Racks with tabs"),
+                              tr_later("The racks with the most NPC clothing get tabs: All first, then Casual, Sport, "
+                                       "Swim, Going Out, Work, Street and Story. Takes a game restart."),
+                              false};
 
 // [ExtendedShops] shop_grid: the shops' tiles as the game's one row or a grid of 3 columns and 3 rows (an ini from the
 // 5-column test builds still holds 5, read as the grid)
-const char* const kGridNames[] = {"One row", "3 x 3 grid"};
+const char* const kGridNames[] = {tr_later("One row"), tr_later("3 x 3 grid")};
 constexpr int kGridColumns[] = {0, 3};
 int grid_choice() { return GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 3, g_ini.c_str()) > 0 ? 1 : 0; }
 void set_grid_choice(int choice)
@@ -97,7 +96,8 @@ void set_grid_choice(int choice)
     if (choice == grid_choice())
         return;
     ini_write(L"ExtendedShops", L"shop_grid", std::to_wstring(kGridColumns[choice]));
-    menu_message("Shop tiles: " + std::string(kGridNames[choice]) + " from the next game start", "shop-grid");
+    menu_message(tr("Shop tiles: {layout} from the next game start", {{"layout", tr(kGridNames[choice])}}),
+                 "shop-grid");
 }
 
 int g_open_tab = 0;                                                // 0 all shops, else the shop's number + 1
@@ -119,28 +119,22 @@ int number_after(const std::string& id, const char* prefix)
     return std::atoi(id.c_str() + p.size());
 }
 
-std::string lower(std::string t)
-{
-    for (char& c : t)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return t;
-}
-
 // The other lead's styles by name when it is known who is played
 std::string category_name(size_t category)
 {
     const extshops::RangeCategory& c = extshops::range_category(category);
     const std::string who = extshops::log_character();
     if (std::string(c.label).rfind("Other character", 0) == 0 && (who == "Jason" || who == "Lucia"))
-        return who == "Jason" ? "Lucia's styles" : "Jason's styles";
-    return c.label;
+        return who == "Jason" ? tr("Lucia's styles") : tr("Jason's styles");
+    return tr(c.label);
 }
 
 std::string state_text(const RangeCount& n)
 {
-    return n.is_all()    ? "Everything"
-           : n.is_none() ? "Own range"
-                         : std::to_string(n.everywhere) + " of " + std::to_string(n.all);
+    return n.is_all() ? tr("Everything")
+           : n.is_none()
+               ? tr("Own range")
+               : tr("{count} of {all}", {{"count", std::to_string(n.everywhere)}, {"all", std::to_string(n.all)}});
 }
 
 GuiRow range_switch(const std::string& id, const std::string& label, const std::string& help, const RangeCount& n)
@@ -152,7 +146,7 @@ GuiRow range_switch(const std::string& id, const std::string& label, const std::
 
 GuiRow setting_row(const ShopSwitch& w)
 {
-    return toggle_row(w.id, w.label, w.help, g_rules.settings().*(w.field), w.rec);
+    return toggle_row(w.id, tr(w.label), tr(w.help), g_rules.settings().*(w.field), w.rec);
 }
 
 void add_strip(GuiPage& page)
@@ -162,43 +156,43 @@ void add_strip(GuiPage& page)
         const RangeCount n = extshops::count_range(s, part);
         return n.all ? static_cast<int>(n.everywhere * 1000 / n.all) : 0;
     };
-    page.strip.push_back({"All shops", share({})});
+    page.strip.push_back({tr("All shops"), share({})});
     for (int i = 0; i < static_cast<int>(extshops::kRangeShopCount); ++i)
-        page.strip.push_back({kShops[i].tab, share({i})});
+        page.strip.push_back({tr(kShops[i].tab), share({i})});
     page.strip_open = g_open_tab;
 }
 
 GuiPage all_shops_page()
 {
     const RuleSettings& s = g_rules.settings();
-    GuiPage page{"Shops", "One switch is enough. LB / RB or Tab opens a single shop if you want more.", {}};
-    page.foot = "The pink line under a shop shows how much of it is on.";
-    page.reset_label = "Reset page";
-    GuiRow all = range_switch(kAll, "Everything in every shop",
-                              "On: every shop sells all the mod adds. Off: like in the game, each shop has its own "
-                              "range. Sets all shops below at once.",
+    GuiPage page{
+        tr_later("Shops"), tr("One switch is enough. LB / RB or Tab opens a single shop if you want more."), {}};
+    page.foot = tr("The pink line under a shop shows how much of it is on.");
+    page.reset_label = tr("Reset page");
+    GuiRow all = range_switch(kAll, tr("Everything in every shop"),
+                              tr("On: every shop sells all the mod adds. Off: like in the game, each shop has its own "
+                                 "range. Sets all shops below at once."),
                               extshops::count_range(s, {}));
-    all.note = "All four shop kinds";
+    all.note = tr("All four shop kinds");
     page.rows.push_back(std::move(all));
     for (int i = 0; i < static_cast<int>(extshops::kRangeShopCount); ++i) {
-        GuiRow r = range_switch(kShopRow + std::to_string(i), kShops[i].name,
-                                std::string("On: every ") + kShops[i].place +
-                                    " sells everything the mod adds there. Off: each one has its own part of it, "
-                                    "always the same. Single tabs: LB / RB or Tab.",
+        GuiRow r = range_switch(kShopRow + std::to_string(i), tr(kShops[i].name),
+                                tr("On: every shop of this kind sells everything the mod adds there. Off: each one has "
+                                   "its own part of it, always the same. Single tabs: LB / RB or Tab."),
                                 extshops::count_range(s, {i}));
-        r.note = kShops[i].sells;
+        r.note = tr(kShops[i].sells);
         r.picture = i;
         page.rows.push_back(std::move(r));
     }
     page.right_from = static_cast<int>(page.rows.size());
-    page.rows.push_back(section_row("What the shops add"));
+    page.rows.push_back(section_row(tr("What the shops add")));
     for (const ShopSwitch& w : kAddSwitches)
         page.rows.push_back(setting_row(w));
-    page.rows.push_back(section_row("Tiles"));
-    page.rows.push_back(choice_row("shop_grid", "Shop tiles",
-                                   "How the tiles of the barbers, tattoo studios and clothing stores are laid out: a "
-                                   "grid that scrolls down, or one row like in the game. Takes a game restart.",
-                                   kGridNames[grid_choice()], "3 x 3 grid"));
+    page.rows.push_back(section_row(tr("Tiles")));
+    page.rows.push_back(choice_row("shop_grid", tr("Shop tiles"),
+                                   tr("How the tiles of the barbers, tattoo studios and clothing stores are laid out: "
+                                      "a grid that scrolls down, or one row like in the game. Takes a game restart."),
+                                   tr(kGridNames[grid_choice()]), tr("3 x 3 grid")));
     page.rows.push_back(setting_row(kTileNumbers));
     return page;
 }
@@ -207,13 +201,13 @@ GuiPage all_shops_page()
 GuiRow rack_colours_row()
 {
     const RuleSettings& s = g_rules.settings();
-    return choice_row("rack_colors", "Colors of one cut",
-                      "In one tile: V, Page Up / Down or View switches the colors of a cut on the rack. Side by side: "
-                      "each color has its own tile, next to the others of its cut.",
-                      s.clothing_colours_in_tile ? "In one tile"
-                      : s.clothing_sort_by_cut   ? "Side by side"
-                                                 : "Not sorted",
-                      "In one tile");
+    return choice_row("rack_colors", tr("Colors of one cut"),
+                      tr("In one tile: V, Page Up / Down or View switches the colors of a cut on the rack. Side by "
+                         "side: each color has its own tile, next to the others of its cut."),
+                      s.clothing_colours_in_tile ? tr("In one tile")
+                      : s.clothing_sort_by_cut   ? tr("Side by side")
+                                                 : tr("Not sorted"),
+                      tr("In one tile"));
 }
 
 // The tabs of one category as tiles, with a switch for all of them
@@ -221,11 +215,11 @@ void add_category_tabs(GuiPage& page, size_t category)
 {
     const RuleSettings& s = g_rules.settings();
     const extshops::RangeCategory& c = extshops::range_category(category);
-    const std::string name = category_name(category), place = kShops[static_cast<size_t>(c.shop)].place;
+    const std::string name = category_name(category);
     page.rows.push_back(section_row(name));
     page.rows.push_back(range_switch(kTabsRow + std::to_string(category),
-                                     "All " + std::to_string(extshops::range_tabs_in(category)) + " " + c.unit,
-                                     "Sets all " + std::string(c.unit) + " of " + lower(name) + " below at once.",
+                                     tr(c.all_of_them, {{"all", std::to_string(extshops::range_tabs_in(category))}}),
+                                     tr("Sets everything under \"{name}\" below at once.", {{"name", name}}),
                                      extshops::count_range(s, {static_cast<int>(c.shop), static_cast<int>(category)})));
     for (size_t i = 0; i < extshops::range_tab_count(); ++i) {
         const extshops::RangeTab& tab = extshops::range_tab(i);
@@ -234,12 +228,12 @@ void add_category_tabs(GuiPage& page, size_t category)
         GuiRow r;
         r.kind = GuiKind::Tile;
         r.id = kTabRow + std::to_string(i);
-        r.label = tab.label;
+        r.label = tr(tab.label);
         r.on = extshops::is_sold_everywhere(s, static_cast<int>(i));
-        r.recommended = "Everything";
+        r.recommended = tr("Everything");
         r.changed = !r.on;
-        r.help = "Pink: every " + place + " sells all of this. Grey, own range: each " + place +
-                 " sells its own part of it, always the same.";
+        r.help = tr("Pink: every shop of this kind sells all of this. Grey, own range: each one sells its own part of "
+                    "it, always the same.");
         page.rows.push_back(std::move(r));
     }
     GuiRow legend;
@@ -252,17 +246,17 @@ GuiPage single_shop_page(int shop)
     const RuleSettings& s = g_rules.settings();
     const ShopText& text = kShops[shop];
     const bool clothing = shop == static_cast<int>(RangeShop::Clothing);
-    GuiPage page{"Shops", text.intro, {}};
-    page.reset_label = "Reset shop";
-    page.foot = clothing ? "Only the clothes this mod adds. The stores keep their own."
-                         : "A half switch: some tabs differ. Select turns all of them on.";
+    GuiPage page{tr_later("Shops"), tr(text.intro), {}};
+    page.reset_label = tr("Reset shop");
+    page.foot = clothing ? tr("Only the clothes this mod adds. The stores keep their own.")
+                         : tr("A half switch: some tabs differ. Select turns all of them on.");
     const RangeCount n = extshops::count_range(s, {shop});
-    GuiRow master = range_switch(kMasterRow + std::to_string(shop), text.master,
-                                 std::string("On: every ") + text.place +
-                                     " sells everything the mod adds there. Off: each one has its own range. Sets "
-                                     "all categories below at once.",
+    GuiRow master = range_switch(kMasterRow + std::to_string(shop), tr(text.master),
+                                 tr("On: every shop of this kind sells everything the mod adds there. Off: each one "
+                                    "has its own range. Sets all categories below at once."),
                                  n);
-    master.note = std::to_string(n.everywhere) + " of " + std::to_string(n.all) + (clothing ? " racks" : " tabs");
+    master.note = tr(clothing ? tr_later("{count} of {all} racks") : tr_later("{count} of {all} tabs"),
+                     {{"count", std::to_string(n.everywhere)}, {"all", std::to_string(n.all)}});
     master.value.clear();
     page.rows.push_back(std::move(master));
     int& open = g_open_category[shop];
@@ -273,18 +267,18 @@ GuiPage single_shop_page(int shop)
         const RangeCount in = extshops::count_range(s, {shop, static_cast<int>(i)});
         const std::string id = kCategoryRow + std::to_string(i), name = category_name(i);
         if (extshops::range_tabs_in(i) < 2) { // nothing to open: the switch itself
-            page.rows.push_back(range_switch(id, name,
-                                             std::string("On: every ") + text.place + " sells all of it. Off: each " +
-                                                 text.place + " sells its own part, always the same.",
-                                             in));
+            page.rows.push_back(range_switch(
+                id, name,
+                tr("On: every shop of this kind sells all of it. Off: each one sells its own part, always the same."),
+                in));
             continue;
         }
         if (open < 0)
             open = static_cast<int>(i);
         GuiRow r = open_row(id, name,
-                            std::to_string(in.everywhere) + " of " + std::to_string(in.all) + " " + c.unit +
-                                " sell everything in every " + text.place + ". Select goes to the " + c.unit +
-                                " on the right, with one switch for all of them.",
+                            tr("{count} of {all} are sold in full in every shop of this kind. Select goes to them on "
+                               "the right, with one switch for all.",
+                               {{"count", std::to_string(in.everywhere)}, {"all", std::to_string(in.all)}}),
                             state_text(in));
         r.active = open == static_cast<int>(i);
         page.rows.push_back(std::move(r));
@@ -293,16 +287,15 @@ GuiPage single_shop_page(int shop)
     if (open >= 0) {
         add_category_tabs(page, static_cast<size_t>(open));
     } else {
-        page.rows.push_back(section_row("Own range"));
+        page.rows.push_back(section_row(tr("Own range")));
         GuiRow t;
         t.kind = GuiKind::Text;
-        t.label = std::string("Switched off, each ") + text.place +
-                  " sells its own part of the styles, always the same ones there. Another " + text.place +
-                  " has other ones.";
+        t.label = tr("Switched off, each shop sells its own part of the styles, always the same ones there. Another "
+                     "shop has other ones.");
         page.rows.push_back(t);
     }
     if (clothing) {
-        page.rows.push_back(section_row("How the racks look"));
+        page.rows.push_back(section_row(tr("How the racks look")));
         page.rows.push_back(setting_row(kNpcClothing));
         page.rows.push_back(rack_colours_row());
         page.rows.push_back(setting_row(kRackTabs));

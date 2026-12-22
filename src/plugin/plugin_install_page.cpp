@@ -13,7 +13,7 @@ namespace es_plugin {
 
 namespace {
 
-constexpr const char* kWindow = "Install check";
+constexpr const char* kWindow = tr_later("Install check");
 
 void add_findings(std::string& text, const char* head, const std::vector<extshops::InstallFinding>& list)
 {
@@ -39,8 +39,9 @@ std::string install_text()
 // The window with the checks; its buttons check again and open the text file
 void show_install_check()
 {
-    extshops::gui_show_info(kWindow, install_text(),
-                            {{"install_check_again", "Check again"}, {"install_check_open", "Open as text file"}});
+    extshops::gui_show_info(
+        tr(kWindow), install_text(),
+        {{"install_check_again", tr("Check again")}, {"install_check_open", tr("Open as text file")}});
 }
 
 } // namespace
@@ -48,15 +49,15 @@ void show_install_check()
 void add_install_row(extshops::GuiPage& page)
 {
     const extshops::InstallReport r = extshops::install_check_report();
-    page.rows.push_back(open_row("install_check_show", kWindow,
-                                 "Whether the mod is installed so that it runs. Opens a window with each check, the "
-                                 "mods known to clash with this one and the other mods in the game.",
-                                 !r.done  ? "checking ..."
-                                 : r.runs ? "Runs"
-                                          : "Problem: " + r.reason));
+    page.rows.push_back(open_row("install_check_show", tr(kWindow),
+                                 tr("Whether the mod is installed so that it runs. Opens a window with each check, the "
+                                    "mods known to clash with this one and the other mods in the game."),
+                                 !r.done  ? tr("checking ...")
+                                 : r.runs ? tr("Runs")
+                                          : tr("Problem: {reason}", {{"reason", r.reason}})));
     // the open window shows the new result once a check asked for in it is through
     static bool was_done = true;
-    if (r.done && !was_done && extshops::gui_shows_info(kWindow))
+    if (r.done && !was_done && extshops::gui_shows_info(tr(kWindow)))
         show_install_check();
     was_done = r.done;
 }
