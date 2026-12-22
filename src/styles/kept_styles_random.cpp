@@ -7,6 +7,7 @@
 // The random look itself: tags, style presets, hair types and colours, and rolling a new look.
 #include "styles/kept_styles_internal.hpp"
 
+#include "styles/hair_length_odds.hpp"
 #include "game/mod_files.hpp"
 #include "game/play_stats.hpp"
 #include "game/game_call_mark.hpp"
@@ -690,6 +691,38 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
         hair = std::move(q);
 }
 
+// Jason gets short and medium hair mostly, long hair seldom (2026-12-22), in every style: the length is drawn first,
+// the hairstyle then comes from that length. A length chosen in the row "Hair length" wins, Lucia and a woman played
+// as Jason keep the whole pool. Hairstyles of unknown length count as short: nearly all of them are scarves and clips
+// without hair of their own.
+void draw_hair_length_for_jason(RandomPools& hair, uint32_t model, std::mt19937& rng)
+{
+    if (g_random.hair_length || !is_jason_model(model) || female_body_played())
+        return;
+    std::array<RandomPools, 3> by_length;
+    const auto pool_of = [&](uint32_t k) -> RandomPools& {
+        const int length = hair_type_of(k) & 3;
+        return by_length[static_cast<size_t>(length ? length - 1 : 0)];
+    };
+    for (uint32_t k : hair.npc)
+        pool_of(k).npc.push_back(k);
+    for (uint32_t k : hair.game)
+        pool_of(k).game.push_back(k);
+    std::array<size_t, 3> sizes{};
+    std::array<bool, 3> has_hair{};
+    for (size_t i = 0; i < by_length.size(); ++i) {
+        sizes[i] = by_length[i].npc.size() + by_length[i].game.size();
+        has_hair[i] = sizes[i] > 0;
+    }
+    const int drawn = pick_hair_length(has_hair, static_cast<unsigned>(rng()));
+    if (drawn < 0)
+        return;
+    static constexpr const char* kNames[] = {"short", "medium", "long"};
+    log_random("random look: %s hair drawn for Jason (hairstyles short %zu, medium %zu, long %zu)", kNames[drawn],
+               sizes[0], sizes[1], sizes[2]);
+    hair = std::move(by_length[static_cast<size_t>(drawn)]);
+}
+
 // Preferred hair colour family (with the corrections of shop/category_fixes.hpp); a family no colour meets leaves
 // the pool as it is.
 void keep_hair_colours_of_preferred_family(RandomPools& hair_colour)
@@ -928,8 +961,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= rec.grill);
     if (grill_rolled)
         add(pick_themed(grillz));
-    if (do_hair_style && !forced)
+    if (do_hair_style && !forced) {
+        draw_hair_length_for_jason(hair, model, rng);
         add(pick_themed(hair));
+    }
     if (do_hair_colour && !forced)
         add(pick_themed(hair_colour));
     // Make-up with makeup_chance percent (always when only make-up is rolled), then per category (dev.498).
