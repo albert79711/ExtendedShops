@@ -387,8 +387,9 @@ und die Meldung sagt, wo er passiert ist.
 - **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
-- **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen: Arbeitskleidung
-  und andere Teile für Secondhandläden am unteren Ende, Designerkleidung am oberen. Ohne Preise (Lite) ist sie kostenlos
+- **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen,
+  je nachdem, welche NPCs sie tragen: Was reiche NPCs tragen, kostet so viel wie in den Designerläden, Arbeitskleidung und
+  was arme NPCs tragen, ist billig. Farben eines Schnitts können verschieden viel kosten, wenn verschiedene NPCs sie tragen. Ohne Preise (Lite) ist sie kostenlos
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus

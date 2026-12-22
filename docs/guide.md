@@ -375,8 +375,9 @@ switches them on as well. Any other crash leaves them on, and the message says w
 - **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
-- **Prices** run from the cheapest to the dearest piece the stores sell of the same kind: work clothes and other thrift
-  store pieces at the cheap end, designer clothes at the dear end. With prices off (preset Lite) they are free
+- **Prices** run from the cheapest to the dearest piece the stores sell of the same kind, after the NPCs
+  that wear them: what well-off NPCs wear costs as much as in the designer stores, work clothes and what poor NPCs wear
+  is cheap. Colours of one cut can cost different prices when different NPCs wear them. With prices off (preset Lite) they are free
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
