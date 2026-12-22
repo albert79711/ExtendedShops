@@ -4,7 +4,7 @@
   <img src="docs/images/readme/banner.jpg?v=2" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
-<h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Fitted to Jason and Lucia. No trainer menu.</h3>
+<h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 100 story characters. No trainer menu.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
@@ -44,7 +44,7 @@
 
 **ExtendedShops** puts styles on sale that GTA VI keeps for NPCs, for the other lead or behind editions and story
 chapters. You buy them at the barber, tattoo studio, nail salon or clothing store, and they stay in your save like
-anything else you own.
+anything else you own. You can also play as one of over 100 story characters.
 
 | Shop | What the mod adds |
 |---|---|
