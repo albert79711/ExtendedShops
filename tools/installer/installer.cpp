@@ -83,8 +83,9 @@ const wchar_t* const kConflictsUrlPath = L"/iMex6K/ExtendedShops/main/tools/inst
 const wchar_t* const kModsUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/mods.ini";
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
 const wchar_t* const kSaveWarning =
-    L"Before you remove it: in the game, take off every mod style (barber: Remove Mod Styles) and save. A save made "
-    L"while mod styles are worn can load with a wrong or broken look without the mod.";
+    L"Before you remove it: in the game, open the mod's menu, go to Styles and use Remove all styles of the mod, once as "
+    L"Jason and once as Lucia. Check that nobody wears NPC clothing any more, then save. A save made while styles or "
+    L"clothing of the mod are worn can load with a wrong or broken look without the mod.";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 // The uninstaller the installer puts next to the mod (and lists in Windows' Apps & features): a copy of the Setup
 // itself, which removes instead of installing when its file name says "Uninstall". No second program is built into
@@ -2078,6 +2079,11 @@ std::vector<FoundMod> mods_in(const RunnerList& list, const std::wstring& dir) {
                 ModFit::clashes);
         else add(file_stem(rel.substr(rel.find_last_of(L'\\') + 1)), rel, L"", ModFit::untested);
     }
+    // Protagonist Swap's winmm.dll: known by its ini beside it, winmm.dll alone can be any loader
+    if (file_exists(join(dir, L"winmm.dll")) && file_exists(join(dir, L"protagonist-swap.ini")))
+        for (const auto& c : list.conflicts)
+            if (c.name == L"Protagonist Swap")
+                add(c.name, L"winmm.dll", c.why, c.works ? ModFit::works : ModFit::clashes);
     for (const wchar_t* proxy : {L"dinput8.dll", L"version.dll", L"winmm.dll", L"dsound.dll", L"winhttp.dll", L"wininet.dll"})
         if (file_exists(join(dir, proxy)) && is_asi_loader(join(dir, proxy)))
             add(L"Ultimate ASI Loader", proxy,
@@ -2172,10 +2178,47 @@ std::wstring uninstall_vise(const std::wstring& dir) {
     }
 }
 
-// Removes ExtendedShops from a runner folder. With `keep_settings` the ini, the kept-styles lists and the
-// converted styles stay, so a later install picks up where the player left off.
+std::vector<std::pair<DWORD, std::wstring>> running_programs();
+
+// The file names (lower case) of the programs that run from `dir` or a folder in it.
+std::vector<std::wstring> programs_running_from(const std::wstring& dir, const std::vector<std::pair<DWORD, std::wstring>>& programs) {
+    std::vector<std::wstring> out;
+    const std::wstring prefix = lower(normalize(dir)) + L"\\";
+    for (const auto& [pid, path] : programs)
+        if (path.rfind(prefix, 0) == 0) out.push_back(path.substr(path.find_last_of(L'\\') + 1));
+    return out;
+}
+
+// Why nothing may be removed from `dir` right now: the game or a converter runs from there. "" when nothing does.
+std::wstring running_problem(const std::wstring& dir) {
+    for (const auto& exe : programs_running_from(dir, running_programs())) {
+        if (exe == L"esconvert.exe") return L"The style converter (esconvert.exe) is still running from this folder. Close the game or the converter window and try again";
+        return exe + L" is running from this folder. Close it and try again";
+    }
+    return {};
+}
+
+struct UninstallChoice {
+    bool keep_settings = true;  // the ini and data\ (bought styles, play-as picks): a later install goes on with them
+    bool keep_fitted = true;    // converter\: the fitted NPC styles; stays only together with the settings
+    bool remove_vise = false;
+};
+
+// Removes ExtendedShops from a runner folder. `backed_up`: the save folders this run has a backup of already.
 template <class Report>
-bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Report report) {
+bool uninstall_from(const Runner& r, const UninstallChoice& choice, const RunnerList& list, std::set<std::wstring>& backed_up, Report report) {
+    const bool keep_settings = choice.keep_settings;
+    if (std::wstring problem = running_problem(r.dir); !problem.empty()) {
+        report(InstallStep{false, problem + L". Nothing was removed here"});
+        return false;
+    }
+    // A save the game writes without the mod can't be brought back to the look before, a copy from now can. No saves
+    // are touched here, so a backup that fails does not keep the mod on the PC.
+    const BackupResult backup = backup_saves(list, r, backed_up);
+    if (!backup.error.empty()) report(InstallStep{false, L"Save backup failed (" + backup.error + L"). Your saves were not changed", true});
+    else if (backup.none_found) report(InstallStep{false, L"No saves found in the usual places, so no save backup was made", true});
+    else if (backup.made.empty()) report(InstallStep{true, L"Saves already backed up for another runner in this run (same save folder)"});
+    for (const auto& m : backup.made) report(InstallStep{true, L"Saves backed up to " + m});
     bool all_ok = true;
     auto remove = [&](const std::wstring& rel, const std::wstring& shown) {
         std::wstring full = join(r.dir, rel), err;
@@ -2187,6 +2230,10 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
         }
     };
     remove(L"plugins\\ExtendedShops.asi", L"plugins\\ExtendedShops.asi");
+    if (!all_ok) {  // something holds the mod: the rest stays too, the uninstaller among it
+        report(InstallStep{false, L"Nothing else was removed here. Close the game and run the uninstaller again", true});
+        return false;
+    }
     remove(L"plugins\\ExtendedShops.asi.old", L"plugins\\ExtendedShops.asi.old");
     remove(L"plugins\\.disabled\\ExtendedShops.asi", L"plugins\\.disabled\\ExtendedShops.asi");
     // The pause-menu icon script (0.32.256+) lives in VISE's scripts folder; it holds no player data.
@@ -2214,6 +2261,8 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             if (line.rfind("file ", 0) == 0 && line.find("..") == std::string::npos) files.push_back(widen(line.substr(5)));
         }
         std::vector<std::wstring> done;
+        for (const auto& f : g_payload)
+            if (is_players_own_picture(r.dir, f)) done.push_back(lower(f.rel));  // the player's, as at an update
         for (const auto& rel : files) {
             std::wstring lr = lower(rel);
             bool own_script = lr.rfind(L"scripts\\extendedshops\\", 0) == 0 || lr.rfind(L"scripts\\extendedshops_", 0) == 0;
@@ -2222,8 +2271,6 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             done.push_back(lr);
             remove(rel, rel);
         }
-        if (lower(join(r.dir, kUninstallerRel)) != lower(self_path())) remove(kUninstallerRel, kUninstallerRel);
-        remove(L"plugins\\ExtendedShops\\installed.txt", L"plugins\\ExtendedShops\\installed.txt");
         WIN32_FIND_DATAW fd;
         HANDLE h = FindFirstFileW(join(r.dir, L"plugins\\ExtendedShops\\*.log").c_str(), &fd);
         if (h != INVALID_HANDLE_VALUE) {
@@ -2233,15 +2280,35 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             } while (FindNextFileW(h, &fd));
             FindClose(h);
         }
+        // Folders the mod fills by itself: nothing in them is needed for a later install
+        for (const wchar_t* folder : {L"logs", L"cache", L"reports", L"dev", L"update"}) {
+            std::wstring rel = std::wstring(L"plugins\\ExtendedShops\\") + folder;
+            remove(rel, rel + L"\\");
+        }
+        if (!choice.keep_fitted) {
+            remove(L"plugins\\ExtendedShops\\converter", L"plugins\\ExtendedShops\\converter\\ (fitted NPC styles)");
+            // before 1.1.0 they were at the top
+            for (const wchar_t* name : {L"converted", L"copies", L"faces", L"converted.txt"}) {
+                std::wstring rel = std::wstring(L"plugins\\ExtendedShops\\") + name;
+                remove(rel, rel);
+            }
+            remove(L"mods\\stream\\ExtendedShops", L"mods\\stream\\ExtendedShops\\ (styles fitted to your body)");
+        }
+        // Last, and only when the rest is gone: with them the uninstaller can finish later
+        if (all_ok) {
+            if (lower(join(r.dir, kUninstallerRel)) != lower(self_path())) remove(kUninstallerRel, kUninstallerRel);
+            remove(L"plugins\\ExtendedShops\\installed.txt", L"plugins\\ExtendedShops\\installed.txt");
+        }
         RemoveDirectoryW(join(r.dir, L"plugins\\ExtendedShops\\converter").c_str());  // only when empty
         std::wstring own = join(r.dir, L"plugins\\ExtendedShops");
         if (dir_exists(own) && !RemoveDirectoryW(own.c_str()))  // only goes when nothing of the player's is left
-            report(InstallStep{true, L"Kept your settings and lists in plugins\\ExtendedShops"});
+            report(InstallStep{true, choice.keep_fitted ? L"Kept your settings, lists and fitted styles in plugins\\ExtendedShops"
+                                                        : L"Kept your settings and lists in plugins\\ExtendedShops"});
     } else {
         remove(L"plugins\\ExtendedShops", L"plugins\\ExtendedShops\\ (settings, lists, logs)");
         remove(L"mods\\stream\\ExtendedShops", L"mods\\stream\\ExtendedShops\\ (styles fitted to your body)");
     }
-    if (remove_vise) {
+    if (choice.remove_vise) {
         if (!r.vise && !r.vise_off) {
             report(InstallStep{true, L"No VISE here to remove"});
         } else {
@@ -2254,8 +2321,14 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             }
         }
     }
-    unregister_uninstall(r.dir);
-    if (all_ok) report(InstallStep{true, L"Everything removed went to the Recycle Bin"});
+    // The entry in Installed apps stays as long as the uninstaller it starts: the way to try again after a failure
+    const bool can_try_again = !all_ok && file_exists(join(r.dir, kUninstallerRel));
+    if (!can_try_again) unregister_uninstall(r.dir);
+    if (all_ok) {
+        report(InstallStep{true, L"Everything removed went to the Recycle Bin"});
+    } else if (can_try_again) {
+        report(InstallStep{false, L"Not everything could be removed. Run the uninstaller again to finish", true});
+    }
     return all_ok;
 }
 
@@ -2279,6 +2352,7 @@ enum HotId {
     HOT_VISE_TOGGLE,
     HOT_UNINSTALL_MODE,
     HOT_KEEP_TOGGLE,
+    HOT_KEEP_FITTED_TOGGLE,
     HOT_REMOVE_VISE_TOGGLE,
     HOT_BACKUPS,
     HOT_OWN_RUNNERS,
@@ -2452,7 +2526,8 @@ struct App {
     bool is_update = false;  // a ticked runner holds an older ExtendedShops (the overview and check say what stays)
     bool overview_blocked = false;  // the Overview found something that stops the install (game running, no access)
     bool uninstall = false;    // the window removes the mod instead of installing it
-    bool keep_settings = true; // uninstall: leave the ini, lists and converted styles
+    bool keep_settings = true; // uninstall: leave the ini and the lists of bought styles
+    bool keep_fitted = true;   // uninstall: leave the fitted NPC styles too (only with keep_settings)
     bool remove_vise = false;  // uninstall: also run VISE's uninstaller
     bool installing = false, installed = false;
     std::vector<int> install_targets;
@@ -3184,13 +3259,16 @@ void draw_folder(Graphics& gc, float W, float H) {
         y += note.Height + g.s(4);
     }
     float tools_h = g.s(40);
-    float opts_h = g.uninstall ? g.s(32) + g.s(10) : 0;  // the uninstaller's two options get their own row
+    float opts_h = g.uninstall ? 2 * g.s(32) + g.s(14) : 0;  // the uninstaller's options get two rows of their own
     float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
     panel(gc, g.list_rect);
     // Top right above the list (Nico 2026-12-17): compact rows or with saves and the whole path.
     float dw = g.s(20) + g.s(14) + text_width(gc, L"Show details", g_fonts.small.get()) + g.s(8);
-    option(gc, RectF(c.x + c.w - dw, y - g.s(36), dw, g.s(30)), g.folder_details, L"Show details", HOT_FOLDER_DETAILS, kText2);
+    // The uninstaller has its note there: beside its last option, in the second column
+    RectF details = g.uninstall ? RectF(c.x + (c.w + g.s(16)) / 2, bottom + g.s(16) + g.s(36), dw, g.s(32))
+                                : RectF(c.x + c.w - dw, y - g.s(36), dw, g.s(30));
+    option(gc, details, g.folder_details, L"Show details", HOT_FOLDER_DETAILS, kText2);
 
     if (g.scanning) {
         text(gc, L"Looking for runners on this PC", g_fonts.body.get(), kText2, g.list_rect, StringAlignmentCenter,
@@ -3302,7 +3380,9 @@ void draw_folder(Graphics& gc, float W, float H) {
         float half = (opt.Width - g.s(16)) / 2;
         option(gc, RectF(opt.X, opt.Y, half, opt.Height), g.keep_settings, L"Keep settings and kept styles", HOT_KEEP_TOGGLE,
                kText2);
-        option(gc, RectF(opt.X + half + g.s(16), opt.Y, half, opt.Height), g.remove_vise,
+        option(gc, RectF(opt.X + half + g.s(16), opt.Y, half, opt.Height), g.keep_fitted, L"Keep fitted NPC styles",
+               HOT_KEEP_FITTED_TOGGLE, kText2);
+        option(gc, RectF(opt.X, opt.Y + opt.Height + g.s(4), half, opt.Height), g.remove_vise,
                g.remove_vise ? L"Remove VISE too (other VISE mods stop)" : L"Remove VISE too", HOT_REMOVE_VISE_TOGGLE,
                g.remove_vise ? kWarn : kText2);
         return;
@@ -4131,6 +4211,20 @@ int fit_ticked_count() {
     return n;
 }
 
+uint64_t folder_bytes(const std::wstring& dir, int depth = 0);
+
+// What a full set takes on the drive at most (all kinds for both leads: about 526 MB), less what the target
+// holds already: a run writes over it. "" when there is room, else what is missing.
+std::wstring fit_space_problem(const FitTarget& t) {
+    constexpr uint64_t kFullSet = 560ull << 20, kAir = 64ull << 20;
+    const uint64_t held = folder_bytes(join(t.dir, L"converted")) + folder_bytes(join(t.dir, L"copies"));
+    const uint64_t need = (held < kFullSet ? kFullSet - held : 0) + kAir;
+    ULARGE_INTEGER free{};
+    if (!GetDiskFreeSpaceExW(t.dir.c_str(), &free, nullptr, nullptr) || free.QuadPart >= need) return {};
+    return L"Not enough free space on " + t.conv.substr(0, 2) + L" (up to " + megabytes(need) + L" needed, " +
+           megabytes(free.QuadPart) + L" free)";
+}
+
 // Starts esconvert for target i; false (with a note) when it can't.
 bool start_fit_run(int i) {
     FitTarget& t = g_fit.targets[i];
@@ -4149,6 +4243,12 @@ bool start_fit_run(int i) {
         t.note = L"Waits for the normal set: a face's set is fitted from it";
         return false;
     }
+    if (t.face) make_dirs(t.dir);
+    if (std::wstring problem = fit_space_problem(t); !problem.empty()) {
+        t.outcome = FitOutcome::kFailed;
+        t.note = problem;
+        return false;
+    }
     std::wstring game = t.game.substr(0, t.game.size() - 1), out = t.dir.substr(0, t.dir.size() - 1);
     std::wstring cmd = L"\"" + join(t.conv, L"esconvert.exe") + L"\" --game \"" + game + L"\" --out \"" + out +
                        L"\" --list \"" + join(t.conv, L"convert_models.txt") + L"\" --kinds " + kinds;
@@ -4156,7 +4256,6 @@ bool start_fit_run(int i) {
     if (file_exists(join(t.conv, L"kit_models.txt"))) cmd += L" --kitmodels \"" + join(t.conv, L"kit_models.txt") + L"\"";
     // a face set: the same command as the game's (face_sets.cpp), the change the face makes against the lead's own
     if (t.face) {
-        make_dirs(t.dir);
         DeleteFileW(join(t.dir, L"set_done.txt").c_str());
         cmd += L" --rig " + std::to_wstring(t.rig) + L" --face \"" + face_file_of(t) + L"\" --face-own \"" + own_face_of(t) + L"\"";
     }
@@ -4929,9 +5028,17 @@ void start_uninstall() {
             list += L"\n" + g.runners[i].dir;
         }
     if (jobs.empty()) return;
-    std::wstring msg = L"Remove ExtendedShops from:" + list + L"\n\n" +
-                       (g.keep_settings ? L"Your settings and lists stay." : L"Your settings, lists and fitted styles are removed too.") +
-                       (g.remove_vise ? L"\nVISE is removed as well." : L"") + L"\nRemoved files go to the Recycle Bin.\n\n" +
+    for (const auto& j : jobs)
+        if (std::wstring problem = running_problem(j.second.dir); !problem.empty()) {
+            MessageBoxW(g.hwnd, (j.second.dir + L"\n\n" + problem + L".").c_str(), L"ExtendedShops", MB_OK | MB_ICONWARNING);
+            return;
+        }
+    const wchar_t* stays = !g.keep_settings ? L"Your settings, lists and fitted styles are removed too."
+                           : g.keep_fitted  ? L"Your settings, lists and fitted styles stay."
+                                            : L"Your settings and lists stay, the fitted styles are removed.";
+    std::wstring msg = L"Remove ExtendedShops from:" + list + L"\n\n" + stays +
+                       (g.remove_vise ? L"\nVISE is removed as well." : L"") +
+                       L"\nYour saves are backed up first. Removed files go to the Recycle Bin.\n\n" +
                        kSaveWarning;
     if (MessageBoxW(g.hwnd, msg.c_str(), L"ExtendedShops", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK) return;
     g.install_targets.clear();
@@ -4941,10 +5048,11 @@ void start_uninstall() {
     g.lines.clear();
     g.failed_runners = 0;
     redraw();
-    std::thread([jobs, keep = g.keep_settings, vise = g.remove_vise, hwnd = g.hwnd]() {
+    std::thread([jobs, choice = UninstallChoice{g.keep_settings, g.keep_fitted, g.remove_vise}, known = g.list, hwnd = g.hwnd]() {
         int failed = 0;
+        std::set<std::wstring> backed_up;
         for (const auto& [idx, r] : jobs) {
-            bool ok = uninstall_from(r, keep, vise, [&, idx = idx](const InstallStep& s) {
+            bool ok = uninstall_from(r, choice, known, backed_up, [&, idx = idx](const InstallStep& s) {
                 auto* line = new InstallLine{idx, s.ok, s.text, s.warn, STAGE_INSTALL};
                 PostMessageW(hwnd, WM_APP_STEP, 0, reinterpret_cast<LPARAM>(line));
             });
@@ -5002,7 +5110,7 @@ std::wstring write_problem(const std::wstring& dir) {
            L"allow the Setup there or run it as administrator";
 }
 
-uint64_t folder_bytes(const std::wstring& dir, int depth = 0) {
+uint64_t folder_bytes(const std::wstring& dir, int depth) {
     uint64_t total = 0;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(join(dir, L"*").c_str(), &fd);
@@ -5058,10 +5166,7 @@ void fill_overview() {
         };
         // 1. Nothing may run from the folder: the game holds the mod, the converter writes into it, VISE's own installer
         //    refuses, and a save written during the backup would be half copied.
-        std::wstring prefix = lower(normalize(r.dir)) + L"\\";
-        for (const auto& [pid, path] : programs) {
-            if (path.rfind(prefix, 0) != 0) continue;
-            std::wstring exe = path.substr(path.find_last_of(L'\\') + 1);
+        for (const auto& exe : programs_running_from(r.dir, programs)) {
             if (exe == L"esconvert.exe")
                 block(L"The style converter (esconvert.exe) is still running from here. Let it finish in the game, or close the "
                       L"game, then press Check again");
@@ -5480,7 +5585,15 @@ void on_click(int id) {
         g.page = PAGE_FOLDER;
         if (!g.scanned_once) start_scan();
         break;
-    case HOT_KEEP_TOGGLE: g.keep_settings = !g.keep_settings; break;
+    // The fitted styles stay only together with the settings: one option takes the other along
+    case HOT_KEEP_TOGGLE:
+        g.keep_settings = !g.keep_settings;
+        g.keep_fitted &= g.keep_settings;
+        break;
+    case HOT_KEEP_FITTED_TOGGLE:
+        g.keep_fitted = !g.keep_fitted;
+        g.keep_settings |= g.keep_fitted;
+        break;
     case HOT_REMOVE_VISE_TOGGLE: g.remove_vise = !g.remove_vise; break;
     case HOT_CANCEL: PostMessageW(g.hwnd, WM_CLOSE, 0, 0); break;
     case HOT_ADD: add_folder(); break;
@@ -5904,10 +6017,12 @@ int run_cli(int argc, wchar_t** argv) {
     if (cmd == L"--uninstall" && argc >= 4) {
         FILE* out = _wfopen(argv[3], L"wb");
         if (!out) return 2;
-        bool keep = true, vise = false;
+        UninstallChoice choice;
         for (int i = 4; i < argc; ++i) {
-            keep &= std::wstring(argv[i]) != L"--remove-settings";
-            vise |= std::wstring(argv[i]) == L"--remove-vise";
+            const std::wstring option = argv[i];
+            choice.keep_settings &= option != L"--remove-settings";
+            choice.keep_fitted &= option != L"--remove-settings" && option != L"--remove-fitted";
+            choice.remove_vise |= option == L"--remove-vise";
         }
         RunnerList list = build_runner_list(false);
         Runner r;
@@ -5917,7 +6032,9 @@ int run_cli(int argc, wchar_t** argv) {
             read_status(r);
         }
         append_line(out, L"Removing ExtendedShops from " + r.dir);
-        bool ok = uninstall_from(r, keep, vise, [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : L"FAIL ") + s.text); });
+        std::set<std::wstring> backed_up;
+        bool ok = uninstall_from(r, choice, list, backed_up,
+                                 [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : s.warn ? L"warn " : L"FAIL ") + s.text); });
         append_line(out, ok ? L"done" : L"failed");
         fclose(out);
         return ok ? 0 : 1;

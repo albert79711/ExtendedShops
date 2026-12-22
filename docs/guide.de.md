@@ -163,12 +163,12 @@ mehr geht. Ein Testbuild zwischen zwei Releases trägt die Nummer des kommenden 
 ### Deinstallieren
 
 1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Styles** gehen und für Jason und für Lucia
-   **Remove all styles of the mod** benutzen. Kleidung bleibt dabei an: trägt jemand NPC-Kleidung, Kleidung des Spiels
-   anziehen. Dann speichern, damit deine Spielstände keine NPC-Styles und -Kleidung behalten, die das Spiel ohne den Mod
+   **Remove all styles of the mod** benutzen. Das nimmt auch NPC-Kleidung ab und zieht dafür Kleidung des Spiels an, die
+   du besitzt; muss ein Teil anbleiben, sagt es der Mod. Dann speichern, damit deine Spielstände keine NPC-Styles und -Kleidung behalten, die das Spiel ohne den Mod
    nicht zeigen kann.
 2. Spiel schließen und **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps* oder
-   `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). Deine Einstellungen bleiben, wenn du nichts anderes
-   wählst. Von Hand installiert: `bin\plugins\ExtendedShops.asi`, den Ordner `bin\plugins\ExtendedShops\`,
+   `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). Es sichert zuerst deine Spielstände. Deine
+   Einstellungen und angepassten Styles bleiben, wenn du nichts anderes wählst. Von Hand installiert: `bin\plugins\ExtendedShops.asi`, den Ordner `bin\plugins\ExtendedShops\`,
    `bin\scripts\ExtendedShops_pause_icon.luau` und den Ordner `bin\scripts\ExtendedShops\` löschen.
 
 <a name="deine-wahl"></a>
@@ -348,7 +348,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 - **Zwei Einstellungen:** Mod-Menü > Fit NPC styles hat einen Schalter **Fit NPC styles** (an oder aus) und eine
   Auswahl, **When to fit**: On demand oder All in advance. Um alles andere (welche Arten, Gesichter
   anderer Mods, das eigene Modell des Spiels für deinen Körper, den Spielordner) kümmert sich der Mod selbst. **Fit all
-  again** (bei All in advance) und **Delete fitted files** sind die einzigen Knöpfe
+  again** (bei All in advance) und **Delete fitted files** (alles Angepasste, auch für andere Gesichter und Körper; die
+  Dateien gehen beim nächsten Spielstart) sind die einzigen Knöpfe
 - **On demand (empfohlen, Standard):** der Style, den deine Figur trägt, und der Style, den du dir im Shop ansiehst,
   werden dann angepasst, in wenigen Sekunden. Die Kachel im Shop sagt "Being fitted to Jason" (oder Lucia) und zeigt
   den angepassten Style von selbst, sobald er fertig ist
@@ -390,7 +391,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 - **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
-- **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü lässt Kleidung an
+- **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
+  des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
 
 ### Play as
@@ -1065,8 +1067,9 @@ demand) oder alle (All in advance, Seite **Fit NPC styles** im Menü des Mods).
 - **Einzelne Teile der NPC-Kleidung können falsch aussehen.** Es sind Tausende, und nicht jedes wurde angesehen: ein Teil
   kann eine Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank
   wieder aus und [melde es](#fehler-gefunden) mit seinem Namen.
-- **"Remove all styles of the mod" nimmt NPC-Kleidung nicht ab.** Der Knopf nimmt Styles ab, keine Kleidung. Zieh Jason
-  und Lucia vor dem Deinstallieren Kleidung des Spiels an und speichere.
+- **"Remove all styles of the mod" kann NPC-Kleidung anlassen.** Der Knopf zieht dafür Kleidung des Spiels an, die du
+  besitzt; besitzt du keine passende, bleibt das NPC-Teil an. Zieh dort vor dem Deinstallieren etwas vom Spiel an und
+  speichere.
 - **Play as, NPC-Kleidung und andere Mods:** Play as ist aus, solange Protagonist Swap oder Modmee geladen ist, und die
   NPC-Kleidung, solange Wardrobe Studio geladen ist. Beides kommt wieder, sobald der andere Mod weg ist.
 - **Spielstände von 1.2.1 ohne sichtbare Figur oder die nicht laden.** Das haben einzelne Spieler gemeldet, die Ursache

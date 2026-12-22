@@ -705,6 +705,8 @@ void convert_wipe(bool redo)
         DeleteFileW((g_dir + n).c_str());
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     if (redo) {
+        // a delete asked for earlier in this session would take the new files at the next start
+        DeleteFileW((g_dir + L"converted_delete.request").c_str());
         log("fitted styles deleted, converting anew");
         notify(Notice::Action, "convert", "Fitted styles deleted: converting everything anew in the background");
         convert_start(true);
@@ -728,12 +730,11 @@ void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::stri
     }
     if (GetFileAttributesW((dir + L"converted_delete.request").c_str()) == INVALID_FILE_ATTRIBUTES)
         return;
-    std::error_code ec;
-    const auto n = std::filesystem::remove_all(std::filesystem::path(dir + L"converted"), ec);
+    const DeletedFiles deleted = delete_fitted_files(dir);
     DeleteFileW((dir + L"converted_delete.request").c_str());
     if (logf)
-        logf("convert: deleted the fitted styles' files (" + std::to_string(n) + ")" +
-             (ec ? " - some could not be deleted" : ""));
+        logf("convert: deleted the fitted styles' files (" + std::to_string(deleted.files) + ")" +
+             (deleted.all ? "" : " - some could not be deleted"));
 }
 
 void convert_shutdown()

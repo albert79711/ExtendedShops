@@ -12,6 +12,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <unordered_set>
 #include <vector>
 
@@ -271,6 +272,30 @@ double TimeLeft::seconds_left() const
         return -1.0;
     const double per_second = (b.done - a.done) / span;
     return (total_ - b.done) / per_second;
+}
+
+DeletedFiles delete_fitted_files(const std::wstring& dir)
+{
+    namespace fs = std::filesystem;
+    DeletedFiles result;
+    std::vector<fs::path> gone = {dir + L"converted", dir + L"copies", dir + L"body"};
+    std::error_code ec;
+    for (auto it = fs::directory_iterator(dir + L"faces", ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->is_directory(ec))
+            gone.push_back(it->path());
+    // The lists too: styles fitted again after "Delete fitted files" in the same session are in converted\ as well
+    for (const wchar_t* list :
+         {L"converted.txt", L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt",
+          L"convert_live.txt", L"convert_running.txt", L"convert_progress.txt"})
+        gone.push_back(dir + list);
+    for (const fs::path& path : gone) {
+        const auto n = fs::remove_all(path, ec);
+        if (ec)
+            result.all = false;
+        else
+            result.files += static_cast<size_t>(n);
+    }
+    return result;
 }
 
 bool StallWatch::stood_still(double now, bool have, const ConvertProgress& p)

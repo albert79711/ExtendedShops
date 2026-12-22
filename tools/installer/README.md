@@ -122,12 +122,18 @@ uninstaller removes such copies (no hidden `cmd ... del` after the exit: virus s
 Options:
 
 - **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the files listed in
-  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt` and the logs.
-  `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay. Off: `plugins\ExtendedShops\` and
+  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt`, the logs and the
+  folders the mod fills by itself (`logs\`, `cache\`, `reports\`, `dev\`, `update\`). `ExtendedShops.ini`, `data\`
+  and a `logo.png` or `symbol.png` of the player's own stay. Off: `plugins\ExtendedShops\` and
   `mods\stream\ExtendedShops\` go completely.
+- **Keep fitted NPC styles** (on by default, only together with the settings): off removes `converter\` and
+  `mods\stream\ExtendedShops\`, which can hold several hundred MB.
 - **Remove VISE too** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
 
-Everything removed goes to the Recycle Bin, and the Apps & features entry is removed.
+Nothing is removed while a program runs from the folder (the game, `esconvert.exe`, the converter window). The saves are
+backed up first, as before an install; a failed backup is reported but does not stop the removal, since the uninstaller
+does not touch the saves. Everything removed goes to the Recycle Bin. The Apps & features entry and the
+uninstaller stay when something could not be removed, for another try.
 
 ## VISE
 
@@ -239,5 +245,5 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
 ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # back up saves, install, check (no window)
-ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-vise]
+ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-fitted] [--remove-vise]
 ```

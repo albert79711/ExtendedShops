@@ -156,10 +156,11 @@ counts as older than that release. The update check and the setup only ever offe
 ### Uninstalling
 
 1. **Recommended first:** in game, open the mod's menu, go to **Styles** and use **Remove all styles of the mod** for Jason and
-   for Lucia. That leaves clothes on, so put on clothes of the game where they wear NPC clothing. Then save, so your
-   saves don't keep NPC styles and clothes that the game can't show without the mod.
+   for Lucia. It takes NPC clothing off too and puts on clothes of the game you own; it tells you when a piece had to
+   stay on. Then save, so your saves don't keep NPC styles and clothes that the game can't show without the mod.
 2. Close the game and run **Uninstall ExtendedShops** (in Windows under *Installed apps*, or
-   `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It keeps your settings unless you tell it otherwise.
+   `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It backs up your saves first and keeps your settings and
+   fitted styles unless you tell it otherwise.
    Installed by hand: delete `bin\plugins\ExtendedShops.asi`, the folder `bin\plugins\ExtendedShops\`,
    `bin\scripts\ExtendedShops_pause_icon.luau` and the folder `bin\scripts\ExtendedShops\`.
 
@@ -335,7 +336,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 - **Two settings:** mod menu > Fit NPC styles has a switch **Fit NPC styles** (on or off) and one choice, **When
   to fit**: On demand or All in advance. Everything else (which kinds, faces from other mods, the game's
   own model for your body, the game folder) the mod takes care of by itself. **Fit all again** (with All in advance)
-  and **Delete fitted files** are the only buttons
+  and **Delete fitted files** (everything fitted, also for other faces and bodies; the files go at the next game start)
+  are the only buttons
 - **On demand (recommended, default):** a style your character wears and the style you look at in a shop are fitted
   then, in a few seconds. The shop tile says "Being fitted to Jason" (or Lucia) and shows the fitted style by itself
   once it is ready
@@ -376,7 +378,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 - **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
-- **Taking them off:** put on something else. The menu's "Remove all styles of the mod" leaves clothes on
+- **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
+  puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
 
 ### Play as
@@ -1038,8 +1041,8 @@ character has a face of its own, ExtendedShops fits the styles to that face by i
 - **Single pieces of NPC clothing can look wrong.** There are thousands of them and not each one was looked at: a piece
   can hide a part of the body or not show at all. Take it off again in the changing room or the wardrobe and
   [report it](#found-a-bug) with its name.
-- **NPC clothing does not come off with "Remove all styles of the mod".** That button takes off styles, not clothes.
-  Before you uninstall the mod, put on clothes of the game for Jason and Lucia and save.
+- **"Remove all styles of the mod" can leave NPC clothing on.** It puts clothes of the game you own in its place; where
+  you own none, the NPC piece stays. Put something of the game on there before you uninstall the mod, then save.
 - **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.
@@ -1250,7 +1253,7 @@ scripts in `tools/`).
 | `remove_prompt.cpp` | The barber's Remove Makeup per make-up tab, the plain look on the tile after it, no leftover prompt on other tiles |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_dressing.cpp`, `kept_styles_booking.cpp`, `kept_styles_npc_dressing.cpp`, `kept_styles_load_steps.cpp`, `kept_styles_character_steps.cpp`, `kept_styles_settings.cpp` | Dressing the character with the kept styles, booking them into the game's inventory, dressing an NPC for the developer tests, the tick's steps around loads and for the other character and the shop, the settings the rest of the mod sets |
-| `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
+| `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_garments_off.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |

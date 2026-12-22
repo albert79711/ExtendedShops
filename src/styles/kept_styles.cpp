@@ -1053,6 +1053,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         watch_shop_ped();
         tied_hair_tick(ped, model);
     }
+    check_garments_off(ped, model);
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))

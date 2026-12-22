@@ -60,6 +60,16 @@ std::string compact_priority_list(const std::wstring& dir);
 long long reported_lines_bytes(const std::wstring& dir);
 long long file_bytes(const std::wstring& path); // 0 when it is not there
 
+// Deletes everything esconvert wrote into the converter folder `dir`: the styles fitted to the leads (converted\), the
+// copies for the other body (copies\), the clothes fitted to a played character (body\) and the sets of other faces
+// (faces\<head kit>\), with the lists that name them. The measured faces (faces\*.txt) stay. Only before the game
+// streams any of them.
+struct DeletedFiles {
+    size_t files = 0;
+    bool all = true; // false: some could not be deleted
+};
+DeletedFiles delete_fitted_files(const std::wstring& dir);
+
 // What a converter folder holds: nothing fitted yet, a run cut off, an older fit, or fitted
 enum class FitState { kNone, kCutOff, kOlder, kFitted };
 struct FitStatus {
