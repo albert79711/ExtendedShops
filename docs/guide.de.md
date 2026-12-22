@@ -12,7 +12,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 - [Installation](#installation): [Voraussetzungen](#voraussetzungen) · [Installieren](#installieren) · [Aktualisieren](#aktualisieren) · [Deinstallieren](#deinstallieren)
 - [Deine Wahl](#deine-wahl): die vier Voreinstellungen
 - [Screenshots](#screenshots)
-- [Funktionen](#funktionen): [In den Shops](#in-den-shops) · [NPC-Styles](#npc-styles) · [Passend für deinen Körper](#passend-für-deinen-körper) · [Zufalls-Look](#zufalls-look) · [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
+- [Funktionen](#funktionen): [In den Shops](#in-den-shops) · [NPC-Styles](#npc-styles) · [Passend für deinen Körper](#passend-für-deinen-körper) · [NPC-Kleidung](#npc-kleidung) · [Play as](#play-as) · [Zufalls-Look](#zufalls-look) · [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
 - [Wo du NPC-Kleidung findest](#npc-kleidung-staender)
 - [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
 - [Protagonist Swap](#protagonist-swap)
@@ -116,7 +116,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 legt im selben Ordner eine kommentierte `ExtendedShops.ini` an. Erscheint weder die Einrichtung noch das Log, hilft
 `bin\vise.log`: dort stehen die Plugins, die VISE geladen hat, also auch, ob `ExtendedShops.asi` dabei war.
 
-Dann zu einem Friseur, Haarsalon, Nagelstudio oder Tattoostudio gehen. NPC-Styles werden geladen, sobald der Shop sie
+Dann zu einem Friseur, Haarsalon, Nagelstudio, Tattoostudio oder Kleidungsgeschäft gehen. NPC-Styles werden geladen, sobald der Shop sie
 zeigt, ein neuer Tab kann also ein paar Sekunden zum Füllen brauchen; wirkt eine Liste zu kurz, Menü schließen und neu
 öffnen.
 
@@ -160,9 +160,10 @@ mehr geht. Ein Testbuild zwischen zwei Releases trägt die Nummer des kommenden 
 
 ### Deinstallieren
 
-1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Remove styles** gehen, für Jason und für Lucia
-   **Remove all styles of the mod** benutzen und speichern, damit deine Spielstände keine NPC-Styles behalten, die das
-   Spiel ohne den Mod nicht zeigen kann.
+1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Styles** gehen und für Jason und für Lucia
+   **Remove all styles of the mod** benutzen. Kleidung bleibt dabei an: trägt jemand NPC-Kleidung, Kleidung des Spiels
+   anziehen. Dann speichern, damit deine Spielstände keine NPC-Styles und -Kleidung behalten, die das Spiel ohne den Mod
+   nicht zeigen kann.
 2. Spiel schließen und **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps* oder
    `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). Deine Einstellungen bleiben, wenn du nichts anderes
    wählst. Von Hand installiert: `bin\plugins\ExtendedShops.asi`, den Ordner `bin\plugins\ExtendedShops\`,
@@ -182,15 +183,15 @@ Installation ist **Complete** vorgewählt:
 | **Styles der anderen Figur** | nicht in deinen Shops | in deinen Shops, in einem eigenen Tab | in deinen Shops, in einem eigenen Tab |
 | **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt | wie Immersive | NPC-Styles sind kostenlos |
 | **Verteilung auf die Shops** | wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil; es lohnt sich also, andere Shops zu besuchen | jeder Shop verkauft alles | jeder Shop verkauft alles |
-| **Passend für deinen Körper** | einmalig im Hintergrund aus deinen Spieldateien umgewandelt | umgewandelt | nicht umgewandelt: kein zusätzlicher Speicherplatz, dafür schweben mehr Frisuren, Piercings und Grillz oder sitzen falsch |
-| **Spielen als** | nur Figuren, die du getroffen hast | jede Figur | jede Figur |
+| **Passend für deinen Körper** | ja, aus deinen Spieldateien, sobald du einen Style trägst oder ansiehst | wie Immersive | nicht angepasst: kein zusätzlicher Speicherplatz, dafür schweben mehr Frisuren, Piercings und Grillz oder sitzen falsch |
+| **Play as** | nur Figuren, die du getroffen hast | jede Figur | jede Figur |
 
 **Custom** führt dich stattdessen durch jede Einstellung. Nichts davon ist endgültig: Voreinstellung oder einzelne
 Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **ExtendedShops**) oder in der
 `ExtendedShops.ini`. Jeder Schalter steht unter [Einstellungen](#einstellungen).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=3" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=4" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
@@ -200,7 +201,15 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg" alt="Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
     <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
@@ -215,7 +224,14 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
     <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="Ein zweifarbiger Grill"><br><sub>Ein zweifarbiger Grill</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
+  </tr>
 </table>
+
+<sub>Die Bilder mit einer Kachelreihe stammen aus der Zeit vor dem 3-x-3-Raster; die Einstellung Shop tiles holt die Reihe
+zurück. Einige Namen darauf heißen inzwischen anders.</sub>
 
 <a name="funktionen"></a>
 
@@ -231,6 +247,7 @@ Kacheln sehen aus wie die des Spiels.
 | **Friseur / Haarsalon** | Jede Frisur, jeder Bart, jede Farbe und jedes Make-up des Spiels, die NPC-Frisuren nach Länge und Art (Short ... Mohawk) und ein Tab **Variants**, NPC-Haarfarben nach Farbfamilie, NPC-Make-up, NPC-Bärte und -Schnurrbärte mit ihren Farben, ein Tab **Jason** bzw. **Lucia** für die Styles der anderen Figur, **Remove Mod Styles** in der Hauptliste |
 | **Tattoostudio** | Jedes Tattoo, Piercing und Grillz, ein NPC-Tab für jede Tattoo-Zone und für Piercings, die Gang-Gesichtstattoos unter Kopf & Hals, NPC-Grillz, die Tattoos der anderen Figur, **Remove Mod Tattoos / Piercings / Grillz** neben Grillz |
 | **Nagelstudio** | Jeder Nagel-Style, dazu die Tabs **Fingernails** und **Toenails** mit den NPC-Nägeln |
+| **Kleidungsgeschäfte** | Die Kleidung, die nur NPCs tragen, an den Ständern ihrer Art, in allen ihren Farben (siehe [NPC-Kleidung](#npc-kleidung)) |
 
 - **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft. Oder, wenn du willst,
   Shops mit eigenem Sortiment wie im Originalspiel (`all_styles_everywhere=0`): jeder verkauft seinen eigenen, festen
@@ -266,8 +283,8 @@ Kacheln sehen aus wie die des Spiels.
   einen Tab **NPCs**. Facial Hair Color und Grillz, im Spiel Listen ohne Tabs, bekommen einen Tab für die Artikel des
   Spiels und einen für die NPC-Styles
 - **Grillz in mehr Farben:** jedes Grill-Design des Spiels (Panels, Bejeweled, Window Frame, Canine Panels, Gem
-  Bejeweled, für Jason und Lucia) in White, Gunmetal, Orange, Pink, Cyan, Lime, Red und Beige, 80 Grillz im NPC-Tab
-  der Grillz im Tattoostudio
+  Bejeweled, für Jason und Lucia) in White, Gunmetal, Orange, Pink, Cyan, Lime, Red und Beige, 80 Grillz, und 32
+  zweifarbige (Gold mit farbigen Steinen, Weiß mit goldenen) im NPC-Tab der Grillz im Tattoostudio
 - **Tab für Varianten:** NPC-Frisuren, die das 3D-Modell einer Frisur aus dem Shop nutzen, stehen in einem Tab
   **Variants** hinter den Tabs nach Haarart, so zeigen diese die Frisuren, die nur der Mod bringt
 - **Gang-Gesichtstattoos:** die Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals
@@ -349,10 +366,51 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   sie einmal gesehen hat, und werden mit angepasst
 - **Falschen Style melden:** ein Style, der noch falsch aussieht, lässt sich im Shop melden (<kbd>R3</kbd> +
   Steuerkreuz runter oder <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd>); er wird dann sorgfältiger neu angepasst
-- **Nach einem Absturz:** stürzt das Spiel ab, während es einen umgewandelten Style lädt, schaltet der nächste Start
-  die umgewandelten Styles für diese Mod-Version ab und sagt das im kleinen Fenster. Wieder einschalten im
+- **Nach einem Absturz:** stürzt das Spiel ab, während es einen angepassten Style lädt, schaltet der nächste Start
+  die angepassten Styles für diese Mod-Version ab und sagt das im kleinen Fenster. Wieder einschalten im
   Mod-Fenster unter Fit NPC styles, "Use fitted styles again" (nur dann zu sehen); die nächste Mod-Version schaltet sie
   auch wieder ein. Ein Absturz an anderer Stelle lässt sie an, und das Fenster sagt, wo er passiert ist
+
+### NPC-Kleidung
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg" alt="NPC-Kleidung an einem von Lucias Ständern"><br><sub>NPC-Kleidung an einem von Lucias Ständern</sub></td>
+  </tr>
+</table>
+
+- **Die Kleidung, die nur NPCs tragen, zu kaufen:** über 1.100 Schnitte für Jason und ebenso viele für Lucia, mit allen
+  Farben und Mustern je rund 15.000 Teile. Sie hängen zwischen den eigenen Teilen des Ladens am Ständer ihrer Art;
+  [Wo du NPC-Kleidung findest](#npc-kleidung-staender) zeigt jeden Ständer und seine Läden
+- **Eine Kachel pro Schnitt:** ein Farbrad in der Ecke der Kachel heißt, dass es mehr Farben gibt, <kbd>V</kbd>
+  (Controller: View) geht sie durch, und die Zeile unter dem Namen nennt die Farbe
+- **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels
+- **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
+  **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
+- **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü lässt Kleidung an
+- Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
+
+### Play as
+
+<p align="center">
+  <img src="screenshots/play-as.jpg" alt="Die Seite Play as im Menü des Mods: Jason spielt als Karim" width="100%"><br>
+  <sub>Die Seite Play as im Menü des Mods: Jason spielt als Karim</sub>
+</p>
+
+Spiel als eine von über 100 Figuren der Story: die Männer für Jason, die Frauen für Lucia.
+
+- **Figur wählen** auf der Menüseite **Play as**. Das Aussehen wechselt gleich dort in einem Moment. Dein eigener Name
+  oben in der Liste bringt dich zurück. **Search** filtert die Liste: einen Namen tippen oder am Controller mit links /
+  rechts einen Anfangsbuchstaben wählen
+- **Was sich ändert:** Gesicht, Haut, Brauen und Wimpern. Mit **Body shape and height** (Standard: an) auch der Körper,
+  und deine Kleidung wird daran angepasst
+- **Was deins bleibt:** Kleidung, Haare, jeder gekaufte Style, Waffen, Geld, Spielstand und Stimme. Styles werden von
+  selbst an das neue Gesicht angepasst
+- **Nur Figuren, die du getroffen hast (Only characters you have met):** an in der Voreinstellung Immersive, aus in den
+  anderen. Die Liste wächst dann mit der Story, und eine Meldung nennt jede neue Figur
+- Die Wahl gilt pro Spielstand, für Jason und Lucia getrennt
+- **Neben anderen Mods:** Play as ruht, solange Protagonist Swap oder Modmee geladen ist; die Seite nennt dann den Mod
 
 ### Zufalls-Look
 
@@ -360,7 +418,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 
 - **Ein neuer Look auf Knopfdruck,** aus allen Styles des Spiels, kostenlos. Dein eigener Look wird vorher gesichert
   und kommt zurück, wenn du den Modus verlässt
-- **Öffnen** mit <kbd>R3</kbd> + Steuerkreuz hoch, <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>R</kbd> oder aus dem
+- **Öffnen** mit <kbd>R3</kbd> + Steuerkreuz hoch, <kbd>Strg</kbd> + <kbd>R</kbd> oder aus dem
   Menü des Mods. <kbd>B</kbd> / <kbd>Esc</kbd> beendet ihn
 - **Bewegen** mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, bestätigen mit <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + Steuerkreuz runter oder <kbd>H</kbd> blendet das Panel für Screenshots aus
@@ -388,11 +446,11 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="screenshots/menu-remove.jpg" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
-  <sub>Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
+  <img src="screenshots/menu-styles.jpg" alt="Die Seite Styles im Menü des Mods: Styles abnehmen, sortieren, den Zufalls-Look starten" width="100%"><br>
+  <sub>Die Seite Styles im Menü des Mods: Styles abnehmen, sortieren, den Zufalls-Look starten</sub>
 </p>
 
-Am schnellsten geht es im Menü des Mods: **Remove styles** nimmt alle Styles des Mods oder eine Art sofort ab, ohne Shop. Die
+Am schnellsten geht es im Menü des Mods: die Seite **Styles** nimmt alle Styles des Mods oder eine Art sofort ab, ohne Shop. Die
 Shops haben außerdem eigene Menüpunkte des Mods mit Kacheln zum Abnehmen (`remove_entry=0` schaltet sie ab dem nächsten
 Spielstart ab):
 
@@ -400,12 +458,12 @@ Spielstart ab):
 |---|---|---|
 | Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | je Kachel eine Art: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (Make-up und Brauen) |
 | Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art; Tattoos und Piercings haben eine zweite Kachel, die **alle** abnimmt, auch die des Spiels |
+| Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 <p align="center">
   <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up beim Friseur" width="100%"><br>
   <sub>Remove Mod Make-up beim Friseur</sub>
 </p>
-| Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 Markieren zeigt dich in der Vorschau ohne diese Styles, Kaufen (kostenlos) nimmt sie ab.
 
@@ -682,18 +740,29 @@ Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.7.1 oder neuer
 das Spiel ist in der Mitte des Menüs zu sehen), irgendwo im Spiel <kbd>Strg</kbd> + <kbd>M</kbd> drücken oder
 <kbd>R3</kbd> halten und Steuerkreuz rechts drücken, oder <kbd>F4</kbd> (vise-menu) drücken und dort
 **ExtendedShops** wählen. Die Seiten stehen in der Leiste links, die Zeilen links und rechts von deiner Figur, und
-das Feld unten rechts erklärt die Zeile unter dem Cursor mit ihrem empfohlenen Wert.
+das Feld unten rechts erklärt die Zeile unter dem Cursor mit ihrem empfohlenen Wert. Der rechte Stick (<kbd>Z</kbd> /
+<kbd>C</kbd>, <kbd>Q</kbd> / <kbd>E</kbd>) dreht die Ansicht und zoomt, <kbd>Y</kbd> / <kbd>△</kbd> (<kbd>H</kbd>) blendet
+das Menü für einen Screenshot aus.
 
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=4" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alle Shops, darunter ein Schalter für jede Art"><br><sub>Die Seite Shops: alle Shops, darunter ein Schalter für jede Art</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-controls.jpg" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
+    <td width="50%"><img src="screenshots/menu-help.jpg" alt="Die Seite Help: Problem melden, Status und Logs"><br><sub>Die Seite Help: Problem melden, Status und Logs</sub></td>
   </tr>
 </table>
 
 | Seite | Was dort steht |
 |---|---|
 | **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom. Rechts: der Zufalls-Look und seine Kombinationen, deine Spielstatistik (Spielzeit gesamt und als Jason und als Lucia, gekaufte Styles, Zufalls-Looks, die Art Shop, in der du am meisten kaufst) |
+| **Play as** | Als andere Figur der Story spielen: links die Liste mit Suche, rechts was sich ändert und was bleibt (siehe [Play as](#play-as)) |
 | **Shops** | Was die Shops verkaufen. **Everything in every shop** ist ein Schalter für alles, darunter einer für jede Art Shop. LB / RB (oder Tab) öffnet eine einzelne Art (Friseur, Tattoostudio, Nagelstudio, Kleidung): links ihre Kategorien, rechts die Tabs der Kategorie als Kacheln, rosa = jeder Shop verkauft alles davon, grau = jeder Shop hat sein eigenes Sortiment. Auch hier: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, Raster und Nummern der Kacheln, NPC-Kleidung und das Aussehen der Ständer |
 | **Settings** | Der Hauptschalter des Mods, wie viele Meldungen er zeigt und wo, Updates (melden, laden, aus), Tastensymbole, Töne und Dunkelheit dieses Menüs, **Reset everything on every page** |
 | **Controls** | Die Kombinationen, die dieses Menü und den Zufalls-Look öffnen oder einen falschen Style im Shop melden: Zeile auswählen und die neuen Tasten drücken. Schalter für die Tasten in den Shops und, hinter einer Zeile, für die im Panel des Zufalls-Looks |
@@ -715,9 +784,9 @@ Teil dessen, was er umfasst, ist an). Die unterste Zeile zeigt die Tasten für d
 | Seite wechseln | Steuerkreuz links aus der linken Spalte in die Seitenleiste, dann hoch / runter | <kbd>←</kbd>, dann <kbd>↑</kbd> <kbd>↓</kbd> |
 | Zurück | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
-#### Sort & check
+#### Sortieren
 
-Manche der tausenden NPC-Styles landen im falschen Tab, und manche sehen aus wie ein anderer Style. Diese Seite
+Manche der tausenden NPC-Styles landen im falschen Tab, und manche sehen aus wie ein anderer Style. Die Seite Styles
 korrigiert das im Spiel: **Sort styles into the right tabs**, **Find styles that look the same** und **Export my
 sorting**, um deine Sortierung einzuschicken, damit sie der Standard für alle Spieler wird. Schritt für Schritt:
 [Styles sortieren helfen](#sortieren-helfen).
@@ -816,7 +885,7 @@ oder `off` (der Schalter Fit NPC styles; eine ini einer früheren Version wird e
 Arten `convert_hair`, ... an war). `[Convert] fit_mode=` ist `as_needed` (On demand: getragene und angesehene Styles
 werden dann angepasst) oder `all` (All in advance: jeder Style im Hintergrund, nach einem Update, das das Anpassen
 verbessert, noch einmal).
-`[Random] keys_off=` listet die Tasten, die im Tab Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
+`[Random] keys_off=` listet die Tasten, die auf der Seite Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
 Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus. `[Convert] report_key_mod=` und `report_key_vk=`
 sind die Kombination, die im Shop einen falschen Style meldet, gezählt wie `menu_key_mod` und `menu_key_vk` (0 und 67 =
 Strg + Umschalt + C).
@@ -889,12 +958,10 @@ gelöscht wird nichts). **Help > Open the mod folder** im Fenster des Mods öffn
 
 ### Logs
 
-<table>
-  <tr>
-    <td width="50%"><img src="screenshots/menu-status.jpg" alt="Die Seite Status: was jeder Teil des Mods gerade tut"><br><sub>Die Seite Status: was jeder Teil des Mods gerade tut</sub></td>
-    <td width="50%"><img src="screenshots/menu-logs.jpg" alt="Die Seite Logs: die Logdateien und ihr Platz"><br><sub>Die Seite Logs: die Logdateien und ihr Platz</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/menu-help.jpg" alt="Die Seite Help: was der Mod gerade tut, die neuesten Log-Zeilen und die Logdateien" width="100%"><br>
+  <sub>Die Seite Help: was der Mod gerade tut, die neuesten Log-Zeilen und die Logdateien</sub>
+</p>
 
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
 jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
@@ -910,13 +977,15 @@ viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN
 volle Datei (4 MB bei `ExtendedShops.log`, 2 MB bei einem Teil) kommt nach `logs\archive\`, die Dateien der letzten
 Sitzung bleiben als `.previous.log` und kommen beim nächsten Start ins Archiv, und archivierte Dateien werden nach 14
 Tagen gelöscht oder sobald das Archiv größer als 64 MB wird (die ältesten zuerst). Nach einem Update entfernt der erste
-Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
+Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Menü des Mods zeigt sie auf der Seite **Help**. Abschnitt `[Log]` der ini:
 `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (mit `developer=1`: `all` oder eine Liste wie
 `styles,convert`), `archive_days`, `archive_mb`.
 
 <a name="protagonist-swap"></a>
 
 <img src="images/readme/section-protagonist-swap.de.jpg" alt="Protagonist Swap" width="100%">
+
+ExtendedShops kann das auch selbst, mit seiner Seite [Play as](#play-as), die ruht, solange Protagonist Swap geladen ist.
 
 **Protagonist Swap** (eine andere Story-Figur statt Lucia oder Jason spielen): läuft mit diesen Einstellungen in
 seinem F5-Menü, unter der Figur:
@@ -985,9 +1054,19 @@ demand) oder alle (All in advance, Seite **Fit NPC styles** im Menü des Mods).
 
 <img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
-- **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
-  Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
-  durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Einzelne Styles sehen noch falsch aus.** Der Mod passt die NPC-Styles und die Styles der anderen Figur an Jason und
+  Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder durchragen, oder
+  ein Grill sitzt an der falschen Stelle.
+- **Einzelne Teile der NPC-Kleidung können falsch aussehen.** Es sind Tausende, und nicht jedes wurde angesehen: ein Teil
+  kann eine Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank
+  wieder aus und [melde es](#fehler-gefunden) mit seinem Namen.
+- **"Remove all styles of the mod" nimmt NPC-Kleidung nicht ab.** Der Knopf nimmt Styles ab, keine Kleidung. Zieh Jason
+  und Lucia vor dem Deinstallieren Kleidung des Spiels an und speichere.
+- **Play as, NPC-Kleidung und andere Mods:** Play as ist aus, solange Protagonist Swap oder Modmee geladen ist, und die
+  NPC-Kleidung, solange Wardrobe Studio geladen ist. Beides kommt wieder, sobald der andere Mod weg ist.
+- **Spielstände von 1.2.1 ohne sichtbare Figur oder die nicht laden.** Das haben einzelne Spieler gemeldet, die Ursache
+  ist noch nicht gefunden. Behalte die Sicherung des Setups, und schick einen [Fehlerbericht](#fehler-gefunden) mit den Logs, wenn es
+  dir passiert.
 - **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
   Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
   noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
@@ -1015,8 +1094,8 @@ wenn du aufhörst.
    anderen.
 
 <p align="center">
-  <img src="screenshots/menu-sort-check.jpg" alt="Die Seite Sort & check im Menü des Mods" width="100%"><br>
-  <sub>Die Seite Sort & check im Menü des Mods</sub>
+  <img src="screenshots/menu-styles.jpg" alt="Die Seite Styles im Menü des Mods, die beiden Werkzeuge rechts" width="100%"><br>
+  <sub>Die Seite Styles im Menü des Mods, die beiden Werkzeuge rechts</sub>
 </p>
 
 Das Feld zeigt unten immer seine Tasten, für den Controller oder die Tastatur, die du benutzt. Die Texte im Spiel
@@ -1038,7 +1117,10 @@ und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt is
    <kbd>Bild↓</kbd> den nächsten öffnen. Nach dem letzten Tab einer Liste kommt die nächste Liste.
 5. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es im zuletzt offenen Tab weiter.
 
-<!-- Bild: das Feld Sort styles mit einer Frisur an der Figur (docs/screenshots/sort-styles.jpg) -->
+<p align="center">
+  <img src="screenshots/sort-styles.jpg" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
+  <sub>Das Feld Sort styles mit einer Frisur an der Figur</sub>
+</p>
 
 Weitere Tasten: links / rechts zeigt einen anderen Style, ohne etwas zu verschieben; <kbd>Y</kbd> / <kbd>△</kbd> /
 <kbd>Leertaste</kbd> spielt den Tab von selbst durch (noch einmal: Pause). Wer einen Style zurück in den Tab mit
@@ -1078,7 +1160,10 @@ entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (S
 3. Hoch / runter geht zur nächsten oder vorigen Gruppe.
 4. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es dort weiter, wo du aufgehört hast.
 
-<!-- Bild: das Feld Find copies mit einer Gruppe Frisuren (docs/screenshots/find-copies.jpg) -->
+<p align="center">
+  <img src="screenshots/find-copies.jpg" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
+  <sub>Das Feld Find copies mit einer Gruppe Frisuren</sub>
+</p>
 
 In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht als der Rest, mit <kbd>X</kbd> /
 <kbd>□</kbd> / <kbd>Entf</kbd> markieren (**Outlier**, noch einmal: zurück), dann <kbd>A</kbd> / <kbd>✕</kbd> /
@@ -1113,8 +1198,8 @@ Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [co
 > bekannt und hängen vom Style ab.
 
 <p align="center">
-  <img src="screenshots/menu-about.jpg" alt="Die Seite About mit Report a problem on GitHub" width="100%"><br>
-  <sub>Die Seite About mit Report a problem on GitHub</sub>
+  <img src="screenshots/menu-help.jpg" alt="Die Seite Help mit Report a problem on GitHub" width="100%"><br>
+  <sub>Die Seite Help mit Report a problem on GitHub</sub>
 </p>
 
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **Help** →

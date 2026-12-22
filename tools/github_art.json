@@ -187,11 +187,12 @@
     "header": {
       "title_en": "What you get",
       "title_de": "Das bekommst du",
-      "text_en": "Eight reasons to walk into a shop again.",
-      "text_de": "Acht Gründe, wieder in einen Shop zu gehen."
+      "text_en": "Ten reasons to walk into a shop again.",
+      "text_de": "Zehn Gründe, wieder in einen Shop zu gehen."
     },
     "rows": [
       1,
+      2,
       2,
       3,
       2
@@ -212,10 +213,34 @@
         ]
       },
       {
+        "title_en": "NPC clothing",
+        "text_en": "The clothes, shoes and hats of the NPCs hang in the clothing stores, in all their colors.",
+        "title_de": "NPC-Kleidung",
+        "text_de": "Kleidung, Schuhe und Hüte der NPCs hängen in den Kleidungsgeschäften, in allen Farben.",
+        "shot": [
+          "screenshots/npc-clothing",
+          0.5,
+          0.4,
+          0.85
+        ]
+      },
+      {
+        "title_en": "Play as someone else",
+        "text_en": "More than 100 story characters: their face and body, your clothes, styles and save.",
+        "title_de": "Als jemand anderes spielen",
+        "text_de": "Über 100 Story-Figuren: ihr Gesicht und Körper, deine Kleidung, Styles und dein Spielstand.",
+        "shot": [
+          "screenshots/play-as",
+          0.62,
+          0.42,
+          0.75
+        ]
+      },
+      {
         "title_en": "Every style, every shop",
-        "text_en": "Barbers, tattoo studios and nail salons sell it all. Locked styles are unlocked.",
+        "text_en": "Every branch sells it all, or each its own part. Locked styles are unlocked.",
         "title_de": "Jeder Style, jeder Shop",
-        "text_de": "Friseure, Tattoo- und Nagelstudios verkaufen alles. Gesperrte Styles sind frei.",
+        "text_de": "Jede Filiale verkauft alles, oder jede ihren Teil. Gesperrte Styles sind frei.",
         "shot": [
           "screenshots/hair-variants",
           0.55,
@@ -237,9 +262,9 @@
       },
       {
         "title_en": "Fitted to your body",
-        "text_en": "Converted from your own game files, so everything sits right.",
+        "text_en": "Fitted from your own game files, so everything sits right.",
         "title_de": "Passend für deinen Körper",
-        "text_de": "Aus deinen Spieldateien umgewandelt, damit alles richtig sitzt.",
+        "text_de": "Aus deinen Spieldateien angepasst, damit alles richtig sitzt.",
         "shot": [
           "images/shots/feat-same-hair-group",
           0.5,
@@ -261,14 +286,14 @@
       },
       {
         "title_en": "Your rules",
-        "text_en": "Four presets, prices on or off, every setting in the pause menu.",
+        "text_en": "Four presets, prices on or off, every setting in the mod's menu.",
         "title_de": "Deine Regeln",
-        "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Pause-Menü einstellbar.",
+        "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Menü des Mods einstellbar.",
         "shot": [
           "screenshots/menu",
-          0.3,
-          0.3,
-          0.6
+          0.4,
+          0.36,
+          0.72
         ]
       },
       {

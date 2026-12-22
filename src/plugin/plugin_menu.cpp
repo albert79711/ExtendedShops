@@ -834,7 +834,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     if (g_folder_popup && !setup)
         pages.push_back(game_folder_popup_page());
     pages.push_back(start_page(setup));
-    if (!setup && play_as_page_shown())
+    if (!setup)
         pages.push_back(play_as_page());
     pages.push_back(shops_page());
     pages.push_back(settings_page(setup));

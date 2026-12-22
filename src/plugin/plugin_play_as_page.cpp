@@ -7,7 +7,6 @@
 // The mod window's PLAY AS page (approved design "A", Nico 2026-12-18): the characters on the left (the lead itself
 // first, then the people met, "? ? ?" for the others), what changes on the right. Picking one changes the look with
 // the window open, under a loading ring (styles/kept_styles_play_as_pick.cpp); the lead's own row takes it back.
-// Hidden until the feature is released: [Developer] play_as_page=1 shows it (Nico 12-18: hidden until done).
 #include "plugin/plugin_internal.hpp"
 
 #include "game/played_body.hpp"
@@ -213,13 +212,6 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
 }
 
 } // namespace
-
-// The page only with [Developer] play_as_page=1 until the feature is released; read once per copy of the mod
-bool play_as_page_shown()
-{
-    static const bool shown = GetPrivateProfileIntW(L"Developer", L"play_as_page", 0, g_ini.c_str()) != 0;
-    return shown;
-}
 
 extshops::GuiPage play_as_page()
 {
