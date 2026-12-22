@@ -17,11 +17,7 @@
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
-#include "dev/item_kit_probe.hpp"
-#include "dev/shop_menu_probe.hpp"
-#include "dev/shop_open_probe.hpp"
 #include "dev/shop_trigger_probe.hpp"
-#include "dev/sound_probe.hpp"
 #include "dev/test_state.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
@@ -773,7 +769,6 @@ void VISE_CALL on_tick(void*, double dt)
     log_whether_own_window_is_up(dt);
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
-    extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::model_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
@@ -785,13 +780,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::game_dump_tick(dt);
     extshops::tick_step("menu sounds");
     extshops::menu_sound_tick(g_dir, dt);
-    extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
-    extshops::item_kit_probe_tick(dt);
-    extshops::shop_menu_probe_tick(vise::Host(g_host), dt);
     extshops::test_state_tick(vise::Host(g_host));
     extshops::rack_colours_tick(vise::Host(g_host));
-    extshops::shop_open_probe_tick(vise::Host(g_host), dt);
     extshops::shop_trigger_probe_tick(vise::Host(g_host), dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
@@ -1043,7 +1034,6 @@ void read_developer_switches()
     extshops::set_logo_fallback(GetPrivateProfileIntW(L"Developer", L"logo_fallback", 1, g_ini.c_str()) != 0);
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
-    extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
     // Purchase black box (what the game did in the 5 s before each purchase), on with developer=1
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
@@ -1210,7 +1200,6 @@ void configure_body_fit_and_converter()
         extshops::body_fit_open_early();
     extshops::game_dump_configure(g_image_base, g_dir, &log_dev);
     extshops::store_trace_configure(g_image_base, g_dir, &log_dev);
-    extshops::item_kit_probe_configure(&log_dev);
     extshops::convert_configure(converter, g_ini, g_image_base, &log_convert);
 }
 
@@ -1287,10 +1276,6 @@ void configure_menu_sounds(const extshops::RuleSettings& s)
     if (m.on)
         extshops::own_tones_prepare(volume);
     extshops::menu_sound_configure(m, &log_ui);
-    // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
-    extshops::sound_probe_enable(
-        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0,
-        s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the
@@ -1485,7 +1470,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_fresh_ini = is_new_install_ini(g_ini);
     extshops::worn_styles_configure(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"),
                                     &log_styles);
-    extshops::wheel_probe_configure(g_dir, &log_dev);
     extshops::model_probe_configure(&log_dev);
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");

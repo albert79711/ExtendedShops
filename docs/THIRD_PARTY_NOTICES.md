@@ -25,9 +25,9 @@ Methods, hashes and offsets were found with help from:
 
 `assets/logo/fonts/Anton-Regular.woff2`, Copyright 2020 The Anton Project Authors, SIL Open Font License 1.1 (`assets/logo/fonts/Anton-OFL.txt`). Used to draw the logo, as a TrueType copy in the Setup, and, built into `ExtendedShops.asi` (`tools/gen_ui_font.py`), for the labels and tabs of the mod's own windows.
 
-## Optional logo fonts
+## Other logo fonts
 
-`assets/logo/fonts/alt_Sedgwick.woff2` (Sedgwick Ave Display, The Sedgwick Ave Project Authors), `alt_Yellowtail.woff2` (Yellowtail, Astigmatic), `alt_RubikSprayPaint.woff2` and `alt_RubikWetPaint.woff2` (Rubik Spray Paint / Wet Paint, The Rubik Filtered Project Authors), `alt_Pacifico.woff2` (Pacifico, The Pacifico Project Authors), `alt_Rye.woff2` (Rye, Nicole Fally), `alt_Bungee.woff2` (Bungee, David Jonathan Ross): SIL Open Font License 1.1. `alt_PermanentMarker.woff2` (Permanent Marker, Font Diner): Apache License 2.0. Used for the `{L:alt}` letters in the logo generator; Permanent Marker is also built into `ExtendedShops.asi` (`tools/gen_ui_font.py`) for the titles of the mod's own windows.
+`assets/logo/fonts/alt_Sedgwick.woff2` (Sedgwick Ave Display, The Sedgwick Ave Project Authors): SIL Open Font License 1.1. `alt_PermanentMarker.woff2` (Permanent Marker, Font Diner): Apache License 2.0. Used for the `{L:alt}` letters in the logo generator; Permanent Marker is also built into `ExtendedShops.asi` (`tools/gen_ui_font.py`) for the titles of the mod's own windows.
 
 ## Roboto font
 

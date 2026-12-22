@@ -184,6 +184,9 @@ constexpr Switch kSwitches[] = {
      ";    generators in the source's tools folder read."},
 };
 
+// A developer tool's switch: a player's ini does not get it.
+bool only_for_developers(const Switch& sw) { return sw.field == &RuleSettings::compare_identical; }
+
 bool read_bool(const std::wstring& ini, const wchar_t* section, const wchar_t* key, bool def)
 {
     return GetPrivateProfileIntW(section, key, def ? 1 : 0, ini.c_str()) != 0;
@@ -260,7 +263,8 @@ void write_ini(const std::wstring& path, const RuleSettings& s)
                        "; (Extensions & Custom Menus -> ExtendedShops).\n"
                        "[ExtendedShops]\n";
     for (const Switch& sw : kSwitches)
-        text += "; " + std::string(sw.comment) + "\n" + narrow(sw.key) + "=" + (s.*sw.field ? "1" : "0") + "\n";
+        if (s.developer || !only_for_developers(sw))
+            text += "; " + std::string(sw.comment) + "\n" + narrow(sw.key) + "=" + (s.*sw.field ? "1" : "0") + "\n";
     text += "; Which kinds of styles to open: Hair, FacialHair, Brows, Makeup, Nails, Tattoos, Grills, Piercings\n";
     text += "groups=" + narrow(group_list(s.group_mask)) + "\n";
     text +=
@@ -343,7 +347,8 @@ std::string describe_switches(const RuleSettings& s)
 void save_switches(const std::wstring& ini_path, const RuleSettings& s)
 {
     for (const Switch& sw : kSwitches)
-        WritePrivateProfileStringW(kSection, sw.key, s.*sw.field ? L"1" : L"0", ini_path.c_str());
+        if (s.developer || !only_for_developers(sw))
+            WritePrivateProfileStringW(kSection, sw.key, s.*sw.field ? L"1" : L"0", ini_path.c_str());
     WritePrivateProfileStringW(kSection, L"own_range_tabs", wide(own_range_text(s)).c_str(), ini_path.c_str());
 }
 

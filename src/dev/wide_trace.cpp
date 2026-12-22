@@ -133,7 +133,7 @@ struct BoxEntry {
     uint64_t result;
     bool have_result;
 };
-constexpr size_t kBoxSize = 16384; // 15 s around a shop open
+constexpr size_t kBoxSize = 16384;
 BoxEntry g_box[kBoxSize];
 std::atomic<uint64_t> g_box_head{0};
 std::mutex g_box_mutex;
@@ -141,10 +141,9 @@ std::atomic<uint64_t> g_box_last_ms[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_res[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_args[kSites + kAliases] = {};
 std::atomic<int8_t> g_box_keeps_args[kSites + kAliases] = {}; // 0 not asked yet, 1 yes, -1 no
-constexpr uint64_t kShopOpenBoxMs = 15000;
 
 // Natives that start or hand over things (interactions, activities, script events, script starts): for these a call
-// with other arguments is an event too, so the shop open black box shows every one of them, not one per second.
+// with other arguments is an event too, so the black box shows every one of them, not one per second.
 bool keeps_every_argument(const char* name)
 {
     static const char* const kParts[] = {
@@ -603,13 +602,6 @@ void wide_trace_purchase_started(const std::string& why)
     if (dumps.fetch_add(1) >= 40)
         return;
     write_box("purchase black box", why, 5000, 800);
-}
-
-void wide_trace_shop_opened(const std::string& why)
-{
-    if (!g_box_on.load() || !g_log)
-        return;
-    write_box("shop open black box", why, kShopOpenBoxMs, 3000);
 }
 
 } // namespace extshops
