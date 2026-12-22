@@ -54,7 +54,7 @@ der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 |---|---|
 | **Spiel** | GTA VI, Xbox-Series-Build **1.0.2.1**. Der Mod prüft den Code des Spiels, bevor er ihn anfasst, und bleibt aus, wo er nicht passt. Auf anderen Builds tut er also nichts Sinnvolles. Nur für den Einzelspieler |
 | **Runner** | Ein larp-basierter Runner: LarpCity (getestet mit CNF / LarpCity v1.2.6) oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14). Das Setup findet auch andere larp-Forks und zeigt sie als ungetestet |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.7.1** oder neuer. Ein älteres VISE lädt den Mod zwar noch, seine Installationsprüfung bittet dann aber bei jedem Start ums Aktualisieren. Das Setup-Programm installiert oder aktualisiert VISE für dich |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.9.7** oder neuer. Ein älteres VISE lädt den Mod zwar noch, seine Installationsprüfung bittet dann aber bei jedem Start ums Aktualisieren. Das Setup-Programm installiert oder aktualisiert VISE für dich |
 | **Optional** | `vise-menu.asi` (gehört zu VISE): dessen <kbd>F4</kbd>-Menü hat ebenfalls einen Eintrag, der das Menü des Mods öffnet |
 | **Speicherplatz** | Etwas Platz für die angepassten Kopien der NPC-Styles. Bei On demand (Standard) sind das nur die Styles, die du trägst oder ansiehst; **All in advance** braucht deutlich mehr |
 
@@ -872,7 +872,7 @@ zurück. Einige Namen darauf heißen inzwischen anders.</sub>
 
 ### Das Menü des Mods
 
-Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.7.1 oder neuer; das Pause-Menü schließt sich und
+Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.9.7 oder neuer; das Pause-Menü schließt sich und
 das Spiel ist in der Mitte des Menüs zu sehen), irgendwo im Spiel <kbd>Strg</kbd> + <kbd>M</kbd> drücken oder
 <kbd>R3</kbd> halten und Steuerkreuz rechts drücken, oder <kbd>F4</kbd> (vise-menu) drücken und dort
 **ExtendedShops** wählen. Die Seiten stehen in der Leiste links, die Zeilen links und rechts von deiner Figur, und
@@ -1340,7 +1340,7 @@ seine Runner in `%LOCALAPPDATA%\AmericasLauncher\sources\` ab; ein Vodka, das er
 ### ExtendedShops fehlt im Pause-Menü
 
 Öffne das Menü mit <kbd>Strg</kbd> + <kbd>M</kbd> oder <kbd>R3</kbd> + Steuerkreuz rechts. Die Zeile im Pause-Menü braucht
-VISE 0.7.1 oder neuer.
+VISE 0.9.7 oder neuer.
 
 ### Shops und Styles
 

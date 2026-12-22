@@ -56,7 +56,7 @@ constexpr double kQuickDressSeconds = 0.5; // a pick or the way back: dressed th
 constexpr uint64_t kSettleMs = 1500; // the look is on for this long before the controls are written (probe rounds)
 constexpr const char* kNoticeKey = "play_as";
 constexpr const char* kSaveName = "ExtendedShops.play_as"; // the name of the mod's blob in the story saves
-constexpr const char* kViseTooOld = tr_later("VISE is too old: update it to 0.7.1 or newer");
+constexpr const char* kViseTooOld = tr_later("VISE is too old: update it to 0.9.7 or newer");
 
 struct Played {
     uint64_t character = 0; // its 64-bit model hash

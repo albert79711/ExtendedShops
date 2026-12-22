@@ -3566,8 +3566,8 @@ msgid "The missing parts could not be put back. Load an older save and report th
 msgstr "Impossible de remettre les parties manquantes. Chargez une sauvegarde plus ancienne et signalez le problème sur la page Aide."
 
 #: src/styles/kept_styles_play_as.cpp
-msgid "VISE is too old: update it to 0.7.1 or newer"
-msgstr "VISE est trop ancien : mettez-le à jour en 0.7.1 ou plus récent"
+msgid "VISE is too old: update it to 0.9.7 or newer"
+msgstr "VISE est trop ancien : mettez-le à jour en 0.9.7 ou plus récent"
 
 #: src/styles/kept_styles_play_as.cpp
 msgid "Playing as yourself"

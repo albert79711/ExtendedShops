@@ -99,7 +99,7 @@ constexpr bool kIsConverterApp = true;
 constexpr bool kIsConverterApp = false;
 #endif
 bool plain_window() { return g_is_uninstaller || kIsConverterApp; }  // no pictures, no intro, no update check
-const char* const kMinVise = "0.7.1";  // the oldest VISE the mod is tested on (the mod's install check asks the same)
+const char* const kMinVise = "0.9.7";  // the oldest VISE the mod is tested on (the mod's install check asks the same)
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
 // rv-8e699d7b3911
@@ -564,7 +564,7 @@ struct Runner {
 };
 
 // The mod's version as stored in its .asi: a lone "1.0.31" or "1.1.0-dev.51" string. The .asi also holds the oldest
-// VISE it works with ("0.7.1"), so the highest such string is the mod's own. Empty if none was found.
+// VISE it works with ("0.9.7"), so the highest such string is the mod's own. Empty if none was found.
 std::string asi_version(const std::wstring& asi) {
     std::string data = read_file(asi, 32u << 20);
     std::string found;
@@ -1235,7 +1235,7 @@ struct ViseBundle {
 // The newest VISE release on GitHub: its version and the Windows bundle's address. Asked once per run (the
 // folder search asks it, so the Runner folders and Overview pages can say when a newer VISE is out).
 struct ViseRelease {
-    std::string version;  // "0.7.1", empty when GitHub could not be asked
+    std::string version;  // "0.9.7", empty when GitHub could not be asked
     std::string url;      // VISE-Runner-Bundle-<version>-windows-x64.zip
     std::wstring error;
 };

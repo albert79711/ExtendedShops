@@ -225,7 +225,7 @@ Restart needed: yes
   row. Rows are shorter; Show details opens the rest.</i></sub>
   </details>
 - Setup can update VISE
-- <details><summary>Needs VISE 0.7.1 or newer</summary>
+- <details><summary>Needs VISE 0.9.7 or newer</summary>
   <sub><i>The Setup installs or updates it. With an older VISE the mod still starts but asks at every start to
   update.</i></sub>
   </details>
@@ -235,7 +235,7 @@ Restart needed: yes
   the last page offers it, Done is enough.</i></sub>
   </details>
 - <details><summary>Auto-update also updates an old VISE</summary>
-  <sub><i>When the game closes, the update installs VISE 0.7.1 or newer too if the runner has an older one.</i></sub>
+  <sub><i>When the game closes, the update installs VISE 0.9.7 or newer too if the runner has an older one.</i></sub>
   </details>
 - <details><summary>Uninstaller backs up your saves first</summary>
   <sub><i>It also asks you to close the game first, clears logs and caches, and has an option of its own for the fitted
