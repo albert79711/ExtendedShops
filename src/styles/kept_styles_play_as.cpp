@@ -37,7 +37,6 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -1043,46 +1042,9 @@ size_t write_height_quietly(EntityHandle ped, const Played& p)
     return places.size();
 }
 
-// What the player's ped has now, not only what the character was learnt with: the lead's body has controls the
-// character's does not list, and the lead looked a little broader in the chair than on their feet (Nico 2026-12-22).
-std::vector<BodyControl> controls_of_player(const Played& p)
+int write_body_quietly(EntityHandle ped, const Played& p)
 {
-    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    std::vector<BodyControl> now;
-    if (!player.valid() || !ped_body_controls(player, now) || now.size() < p.controls.size())
-        return p.controls;
-    return now;
-}
-
-// How far the shop's ped and the player are apart before the controls are written, for the log.
-void tell_control_differences(EntityHandle shop, const std::vector<BodyControl>& wanted, const Played& p)
-{
-    std::vector<BodyControl> theirs;
-    if (!g_options.developer || !ped_body_controls(shop, theirs))
-        return;
-    const auto value_in = [](const std::vector<BodyControl>& list, uint32_t hash) {
-        const auto it = std::find_if(list.begin(), list.end(), [&](const BodyControl& c) { return c.hash == hash; });
-        return it != list.end() ? it->value : -999.0f; // not in the list
-    };
-    std::string line;
-    int apart = 0;
-    for (const BodyControl& c : wanted) {
-        const float learnt = value_in(p.controls, c.hash), on_shop = value_in(theirs, c.hash);
-        if (std::fabs(learnt - c.value) < 0.005f || ++apart > 12)
-            continue;
-        char word[96];
-        std::snprintf(word, sizeof word, " %08X=%.3f (learnt %.3f, shop's ped %.3f)", c.hash, double(c.value),
-                      double(learnt), double(on_shop));
-        line += word;
-    }
-    log("dev: play as: the player has %zu controls, the shop's ped %zu, %s was learnt with %zu; %d of the player's are "
-        "not as learnt:%s",
-        wanted.size(), theirs.size(), p.name.c_str(), p.controls.size(), apart, line.c_str());
-}
-
-int write_body_quietly(EntityHandle ped, const Played& p, const std::vector<BodyControl>& controls)
-{
-    const int written = set_ped_body_controls(ped, controls);
+    const int written = set_ped_body_controls(ped, p.controls);
     if (written > 0)
         write_height_quietly(ped, p);
     return written;
@@ -1119,16 +1081,13 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     if (!is_lead_copy || entity_model(host, shop) != model)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
-    const std::vector<BodyControl> controls = controls_of_player(*p);
-    if (!(shop == given))
-        tell_control_differences(shop, controls, *p);
-    const int written = write_body_quietly(shop, *p, controls);
+    const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
-    const bool now_complete = size_t(written) >= controls.size();
+    const bool now_complete = size_t(written) >= p->controls.size();
     if (!(shop == given) || now_complete)
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
-            controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),
+            p->controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),
             static_cast<unsigned long long>(shop.hi));
     given = shop;
     complete = now_complete;
