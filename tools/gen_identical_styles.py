@@ -28,8 +28,10 @@ are 100% sure of go out"): where the look is in the data, the same data is the s
 - Piercings with identical data whose parts name their model: the NPC piercing sets of 13 to 15 variants of one base
   kit, each variant with the same position and tag, so every one shows the base's whole set. The maintainer saw a whole set
   (D344) as the same look in game, with every character (2026-12-17).
+- Nails with identical data: every nail kit names its model (length), material and colour. The maintainer saw the first
+  tiles of the group of 11 (D340) as the same look in game (2026-12-23).
 The style kept is the game's own when one is in the group (it stays in its shop), else the first NPC style by key
-(the lowest number). Make-up, tattoos and nails stay: their look is picked outside the data, so only a look in game
+(the lowest number). Make-up and tattoos stay: their look is picked outside the data, so only a look in game
 can tell (the copy check).
 
 usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder> [<grill kit files>]]
@@ -52,7 +54,7 @@ from kit_records import KitRecords  # noqa: E402
 LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
 COLOUR_PROPERTY = 0xB28C2B3F  # hair and beard colours: (slot type, colour preset); the preset is all a beard colour group differs in
 PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
-PROVEN_WHEN_LOOK_NAMED = ("Piercings",)  # proven only where the data names the model
+PROVEN_WHEN_LOOK_NAMED = ("Piercings", "Nails")  # proven only where the data names the model
 
 zmt, repo = sys.argv[1], sys.argv[2]
 K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None)

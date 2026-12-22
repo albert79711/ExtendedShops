@@ -255,6 +255,12 @@ bool tidy_old_makeup_and_nails(uint32_t model)
             if (std::vector<uint32_t> before, off; backup_lists_of(model, before, off))
                 kept.insert(kept.end(), before.begin(), before.end());
             const auto is_kept = [&](uint32_t kit) { return std::find(kept.begin(), kept.end(), kit) != kept.end(); };
+            // A save of an older version can hold a copy the kept list reads as its original (count_in_save): used
+            // up, the bought style would leave the look at the next load.
+            const auto is_kept_copy = [&](uint32_t kit) {
+                const uint32_t original = original_of_copy(kit);
+                return original && is_kept(original);
+            };
             for (const AppearanceItem& v : kVirtualStyleKits) {
                 // NPC brows and lashes count as the brow / lash make-up they replace (shop/look_layers.hpp)
                 if (v.group != StyleGroup::Nails && look_layer_of(v).group != StyleGroup::Makeup)
@@ -289,7 +295,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 }
                 // Make-ups of the other categories (dev.100) and toenails beside fingernails (1.1.3) are worn beside
                 // the one the inventory marks worn: the kept list says which.
-                if (inventory_item_worn(inv, v.hash) || is_kept(v.hash)) {
+                if (inventory_item_worn(inv, v.hash) || is_kept(v.hash) || is_kept_copy(v.hash)) {
                     ++worn;
                     continue;
                 }

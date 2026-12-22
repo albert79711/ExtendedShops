@@ -126,6 +126,9 @@ Restart needed: yes
 - <details><summary>Piercing Sets tab lists each set once</summary>
   <sub><i>79 sets were copies of six others.</i></sub>
   </details>
+- <details><summary>Fingernails tab lists each look once</summary>
+  <sub><i>21 NPC nails were copies of two others and of Cherry Red Gel. A pair you bought keeps its look.</i></sub>
+  </details>
 - <details><summary>Remove Mod Piercings / Grillz only take off what you wear</summary>
   <sub><i>Only take off what you wear; owned pieces can be put on again with EQUIP.</i></sub>
   </details>

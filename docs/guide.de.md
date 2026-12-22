@@ -258,7 +258,7 @@ Kacheln sehen aus wie die des Spiels.
 
 ### NPC-Styles
 
-- **5.171 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
+- **5.152 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
   Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht, jeweils neben den Artikeln derselben Art
 - **Tabs für jede Art,** damit du nicht durch alles scrollen musst:
 
@@ -292,14 +292,14 @@ Kacheln sehen aus wie die des Spiels.
 
 | | |
 |---|---:|
-| **NPC-Styles als neue Shop-Artikel** | **5.171** |
+| **NPC-Styles als neue Shop-Artikel** | **5.152** |
 | &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 1.759 |
 | &nbsp;&nbsp;Frisuren | 1.290 |
 | &nbsp;&nbsp;Bartfarben | 907 |
 | &nbsp;&nbsp;Haarfarben | 376 |
 | &nbsp;&nbsp;Piercings | 301 |
 | &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nägel | 201 |
+| &nbsp;&nbsp;Nägel | 182 |
 | &nbsp;&nbsp;Bärte und Schnurrbärte | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Styles des Spiels in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |
@@ -1202,8 +1202,8 @@ Neustart des Spiels**.
 ### Gleich aussehende Styles finden
 
 Das Feld heißt **Find copies**. Manche NPC-Styles haben dieselben Spieldaten wie ein anderer Style; die meisten sehen
-gleich aus, ein paar nicht (der Look kann auch woanders herkommen). Styles, deren Daten denselben Look beweisen (336
-Haar- und Bartfarben und Frisuren), sind schon aus dem Mod heraus; hier stehen die Gruppen, die nur deine Augen
+gleich aus, ein paar nicht (der Look kann auch woanders herkommen). Styles, deren Daten denselben Look beweisen (447
+Haar- und Bartfarben, Frisuren, Piercings und Nägel), sind schon aus dem Mod heraus; hier stehen die Gruppen, die nur deine Augen
 entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (Styles mit denselben Daten),
 **H**-Gruppen (eine Frisur des Spiels und die NPC-Frisuren aus demselben 3D-Modell) und **U1** / **U2**
 (Schnurrbart- und Bartfarben, die kein Shop verkauft).
