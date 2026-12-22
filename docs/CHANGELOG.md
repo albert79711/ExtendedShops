@@ -11,14 +11,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
+- NPC clothing in the clothing stores
+- Play as: over 100 characters of the story, with their face and body
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
 - Everything in every shop: for all shops, one kind of shop, a category or a single tab
+- Shop tiles in a 3 x 3 grid, NPC styles with real names
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
-- Brows and lashes of all NPCs at the barber
-- Shop tiles in a 3 x 3 grid
-- 32 new two-tone grillz
-- NPC clothing in the clothing stores
+- Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
 - Less stutter in shop tabs, no bald first preview
 
 Restart needed: yes
@@ -133,6 +133,11 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Added Play as: play as another character of the story</summary>
+  <sub><i>Menu page Play as: the men for Jason, the women for Lucia, with a search. Face, skin, brows and lashes change,
+  body shape and height too if you like; clothes, hair, styles, weapons, money, save and voice stay. Kept per save. Rests
+  while Protagonist Swap or Modmee is loaded.</i></sub>
+  </details>
 - <details><summary>Immersive: play only as characters you have met</summary>
   <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch play_as_met_only.</i></sub>
   </details>
