@@ -18,9 +18,14 @@ asm(".section .rdata,\"dr\"\n"
     "g_language_de:\n"
     ".incbin \"languages/de.po\"\n"
     ".byte 0\n"
+    ".globl g_language_fr\n"
+    "g_language_fr:\n"
+    ".incbin \"languages/fr.po\"\n"
+    ".byte 0\n"
     ".text\n");
 extern "C" const char g_language_template[];
 extern "C" const char g_language_de[];
+extern "C" const char g_language_fr[];
 
 namespace extshops {
 
@@ -28,6 +33,7 @@ namespace {
 
 const BuiltInLanguage kLanguages[] = {
     {"de", g_language_de},
+    {"fr", g_language_fr},
 };
 
 } // namespace
