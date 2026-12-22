@@ -80,6 +80,9 @@ struct FitStatus {
     bool all = false; // a run of all styles finished here (convert_done.txt); else only styles fitted as needed
 };
 FitStatus read_fit_status(const std::wstring& dir);
+// converted.txt is from an older converter and its close-up models (+hi) have no per-character copy yet: grillz and
+// piercings of the other body would sit off close up (an update from 1.2.1 with fitting on demand)
+bool older_list_lacks_close_up_copies(const std::wstring& dir);
 
 // 1.2.2 (Nico 12-19): fitting NPC styles is one switch for every kind, [Convert] fitting=on|off in the mod's ini, read
 // the same by the game and the Setup. An ini of an earlier version (convert_hair, convert_piercings, ... per kind) is

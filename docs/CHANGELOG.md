@@ -222,6 +222,12 @@ Restart needed: yes
   </details>
 - Setup knows Protagonist Swap and Wardrobe Studio
 - Converter checks for free disk space before it starts
+- <details><summary>Auto-update shows when it is done</summary>
+  <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
+  before that and the update waits until it closes again.</i></sub>
+  </details>
+- A failed install puts all your old files back
+- Your own logo.png and symbol.png survive an update
 
 ### Bug Fixes
 

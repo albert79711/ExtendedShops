@@ -254,6 +254,12 @@ struct PayloadFile {
 std::string g_payload_blob;
 std::vector<PayloadFile> g_payload;
 
+// The pictures the guide lets the player replace with own ones.
+bool is_replaceable_picture(const PayloadFile& f) {
+    const std::wstring rel = lower(f.rel);
+    return rel == L"plugins\\extendedshops\\logo.png" || rel == L"plugins\\extendedshops\\symbol.png";
+}
+
 std::string hex_of(const uint8_t* bytes, size_t n) {
     static const char digits[] = "0123456789abcdef";
     std::string out;
@@ -1371,10 +1377,15 @@ int run_vise_installer(const ViseBundle& b, const wchar_t* verb, const std::wstr
     return wait == WAIT_OBJECT_0 ? (int)code : -1;
 }
 
+// Called right before files in a runner folder change (VISE's, then the mod's): --update-after waits here while the
+// game was started again in the meantime (the VISE download can take minutes). Unset everywhere else.
+std::function<void()> g_before_writing;
+
 // Installs or updates VISE in `dir` with VISE's own installer. Returns an empty string on success.
 std::wstring install_vise(const std::wstring& dir) {
     ViseBundle& b = vise_bundle();
     if (!b.ok) return b.error;
+    if (g_before_writing) g_before_writing();
     std::wstring log = join(b.root, L"install-" + std::to_wstring(GetTickCount64()) + L".log");
     int rc = run_vise_installer(b, L"/install", dir, log);
     if (rc == 0) return {};
@@ -1796,6 +1807,79 @@ void drop_files_moved_in_this_version(const std::wstring& runner_dir, Report rep
     }
 }
 
+// The tile picture and the symbol may be replaced by the player (guide, "Logo and symbol"): an install leaves such a
+// picture alone. It is the player's when it is none of the ones the mod has shipped. Releases up to 1.2.1 did not
+// write down what they put there, so theirs are listed here; from 1.2.2 on installed.txt says it ("picture" lines).
+bool is_players_own_picture(const std::wstring& runner_dir, const PayloadFile& f) {
+    static const std::set<std::string> kShippedBefore122 = {
+        // logo.png
+        "38a37faedb415b07cd1bfe49dee579a87e56aa9c899e72fa8cf5bd7adbe02e4f",
+        "5fe5d550c92b01684d97d20938b4ac235b784812416bfb5a950fb6850f7a879a",
+        "7e592268ab86ac5b49b8a727bf96f8c41160efed723d1b3eeb9318b0ba2f7762",
+        "810e748c1cda49de7d326aebc31ef0056810e3b0f64560dc48d568a436725601",
+        "847d8a97b05c2024f47bd9d53d0d662e57e8c801bfe7e7940c3f53a065c908d4",
+        "91ea6b002ac722fc2c98384f5d66cb046e924f3b9af265357de83d89d8db1107",
+        "93cc2344c3c1d56f8b5e8c28477f9f765d6d1cd275d1569577593ab91ef6323a",
+        "d73fb1ad194c14580442829a336d6964cb079f326cb2801beb353467c95e2672",
+        "e7ac191ab4e87b2414bac5fb87cf976b5b82b8c85f56527fd3b1f1b73d58d648",
+        // symbol.png
+        "9a2f6ca9dd96148f223c7dca75c07126c5a54673f0293d0f9c02000ed6a9e5d8",
+        "da51bfa0502297098e031ac2e97cca3d4e54d8a3913d47fbc731eddaa96be408",
+    };
+    if (!is_replaceable_picture(f)) return false;
+    const std::wstring path = join(runner_dir, f.rel);
+    if (!file_exists(path) || read_file(path, 1).empty()) return false;
+    const std::string there = sha256_file(path);
+    if (there.empty() || there == f.sha256 || kShippedBefore122.count(there)) return false;
+    const std::string listed = read_file(join(runner_dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
+    return listed.find("picture " + there) == std::string::npos;
+}
+
+// The files an install replaces, as they were: a failed install puts them all back, so no folder is left with half
+// of the old and half of the new version.
+class ReplacedFiles {
+public:
+    // Before `rel` is written. False: the present file can't be read, so it could not be put back.
+    bool remember(const std::wstring& dir, const std::wstring& rel) {
+        Old old{rel, file_exists(join(dir, rel)), {}};
+        if (old.there) {
+            old.bytes = read_file(join(dir, rel), 512u << 20);
+            WIN32_FILE_ATTRIBUTE_DATA a{};
+            if (!GetFileAttributesExW(join(dir, rel).c_str(), GetFileExInfoStandard, &a) || a.nFileSizeHigh ||
+                a.nFileSizeLow != old.bytes.size())
+                return false;
+        }
+        files_.push_back(std::move(old));
+        return true;
+    }
+    template <class Report>
+    void put_back(const std::wstring& dir, Report report) {
+        bool all = true;
+        for (auto it = files_.rbegin(); it != files_.rend(); ++it) {
+            const std::wstring path = join(dir, it->rel);
+            std::wstring err;
+            if (!it->there) {
+                if (!file_exists(path) || DeleteFileW(path.c_str())) continue;
+                err = error_text(GetLastError());
+            } else if (read_file(path, 512u << 20) == it->bytes ||
+                       write_file_atomic(path, it->bytes.data(), it->bytes.size(), err)) {
+                continue;
+            }
+            all = false;
+            report(InstallStep{false, it->rel + L" could not be put back: " + err});
+        }
+        if (all) report(InstallStep{true, L"The files from before are back, nothing was changed"});
+    }
+
+private:
+    struct Old {
+        std::wstring rel;
+        bool there;
+        std::string bytes;
+    };
+    std::vector<Old> files_;
+};
+
 template <class Report>
 bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& list, std::set<std::wstring>& backed_up, BackupResult& backup,
                   Report report) {
@@ -1828,7 +1912,7 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
             }
         }
     }
-    drop_files_moved_in_this_version(r.dir, report);
+    if (g_before_writing) g_before_writing();
     bool files_ok = true;
     // The .asi goes last: with VISE's plugin watch the running game reloads it at once, and its pictures and
     // tools must already be the new ones by then.
@@ -1837,17 +1921,26 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
     std::stable_partition(order.begin(), order.end(), [](const PayloadFile* f) {
         return lower(f->rel).size() < 4 || lower(f->rel).substr(lower(f->rel).size() - 4) != L".asi";
     });
+    ReplacedFiles replaced;
     for (const PayloadFile* fp : order) {
         const PayloadFile& f = *fp;
-        std::wstring err;
-        if (write_file_atomic(join(r.dir, f.rel), f.data, f.size, err)) {
-            report(InstallStep{true, f.rel});
-        } else {
-            report(InstallStep{false, f.rel + L": " + err});
-            all_ok = files_ok = false;
+        if (is_players_own_picture(r.dir, f)) {
+            report(InstallStep{true, f.rel + L" is your own picture and stays"});
+            continue;
         }
+        std::wstring err;
+        if (!replaced.remember(r.dir, f.rel)) err = L"the present file can't be read";
+        else if (write_file_atomic(join(r.dir, f.rel), f.data, f.size, err)) {
+            report(InstallStep{true, f.rel});
+            continue;
+        }
+        report(InstallStep{false, f.rel + L": " + err});
+        all_ok = files_ok = false;
+        replaced.put_back(r.dir, report);
+        break;
     }
     if (files_ok) {
+        drop_files_moved_in_this_version(r.dir, report);
         // The uninstaller goes next to the mod and into Apps & features; installed.txt lists what was put here,
         // so the uninstaller (which carries no mod files) knows what to take away.
         std::string uninst = read_file(self_path(), 512u << 20);  // the Setup itself, see kUninstallerRel
@@ -1864,6 +1957,9 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
         }
         std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
         for (const auto& f : g_payload) stamp += "file " + narrow(f.rel) + "\n";
+        // is_players_own_picture of the next version tells by these what was shipped here
+        for (const auto& f : g_payload)
+            if (is_replaceable_picture(f)) stamp += "picture " + f.sha256 + "\n";
         write_file_atomic(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), stamp.data(), stamp.size(), err);
     }
     // The mod's old name: its loader would fight ExtendedShops, so it goes to plugins\.disabled (VISE skips it).
@@ -2013,13 +2109,14 @@ void check_install(Runner r, const RunnerList& list, const BackupResult& backup,
                                       L" is too old: the mod needs " + widen(kMinVise) + L" or newer"});
     else report(InstallStep{true, L"VISE " + widen(r.vise_version) + L" found"});
 
-    // Every file of this installer, with the right size.
+    // Every file of this installer, with the right size (a picture the player replaced is right as it is).
     int missing = 0;
     for (const auto& f : g_payload) {
         WIN32_FILE_ATTRIBUTE_DATA a{};
         bool there = GetFileAttributesExW(join(r.dir, f.rel).c_str(), GetFileExInfoStandard, &a) && a.nFileSizeHigh == 0 &&
                      a.nFileSizeLow == f.size && sha256_file(join(r.dir, f.rel)) == f.sha256;
-        if (!there && ++missing <= 5) report(InstallStep{false, f.rel + L" is missing or not the one from this installer"});
+        if (there || is_players_own_picture(r.dir, f)) continue;
+        if (++missing <= 5) report(InstallStep{false, f.rel + L" is missing or not the one from this installer"});
     }
     if (missing > 5) report(InstallStep{false, L"and " + std::to_wstring(missing - 5) + L" more files"});
     if (!missing) report(InstallStep{true, L"All " + std::to_wstring(g_payload.size()) + L" mod files are in place"});
@@ -2164,6 +2261,8 @@ bool uninstall_from(const Runner& r, const UninstallChoice& choice, const Runner
             if (line.rfind("file ", 0) == 0 && line.find("..") == std::string::npos) files.push_back(widen(line.substr(5)));
         }
         std::vector<std::wstring> done;
+        for (const auto& f : g_payload)
+            if (is_players_own_picture(r.dir, f)) done.push_back(lower(f.rel));  // the player's, as at an update
         for (const auto& rel : files) {
             std::wstring lr = lower(rel);
             bool own_script = lr.rfind(L"scripts\\extendedshops\\", 0) == 0 || lr.rfind(L"scripts\\extendedshops_", 0) == 0;
@@ -5758,16 +5857,136 @@ int install_from_cli(const std::wstring& folder, const std::wstring& log, bool w
     return ok ? 0 : 1;
 }
 
+// A small sign at the top of the screen while --update-after works: the game is closed then, and without it nothing
+// says that starting it again has to wait a moment. A window of its own thread (the install blocks this one).
+class UpdateSign {
+public:
+    void show(const std::wstring& text) {
+        hide();
+        text_ = text;
+        HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        thread_ = std::thread([this, ready] { run(ready); });
+        WaitForSingleObject(ready, INFINITE);
+        CloseHandle(ready);
+    }
+    void hide() {
+        if (!thread_.joinable()) return;
+        PostThreadMessageW(thread_id_, WM_QUIT, 0, 0);
+        thread_.join();
+    }
+    ~UpdateSign() { hide(); }
+
+private:
+    static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+        if (msg != WM_PAINT) return DefWindowProcW(hwnd, msg, wp, lp);
+        const auto* sign = reinterpret_cast<const UpdateSign*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(hwnd, &ps);
+        RECT all;
+        GetClientRect(hwnd, &all);
+        HBRUSH ground = CreateSolidBrush(kCard.ToCOLORREF()), mark = CreateSolidBrush(kPink.ToCOLORREF());
+        FillRect(dc, &all, ground);
+        RECT edge = all;
+        edge.right = all.bottom / 14;
+        FillRect(dc, &edge, mark);
+        DeleteObject(ground);
+        DeleteObject(mark);
+        HFONT font = CreateFontW(-all.bottom / 4, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0,
+                                 CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        HGDIOBJ before = SelectObject(dc, font);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, kText.ToCOLORREF());
+        RECT text = all;
+        text.left = all.bottom / 3;
+        text.top = all.bottom / 6;
+        if (sign) DrawTextW(dc, sign->text_.c_str(), -1, &text, DT_LEFT | DT_NOPREFIX);
+        SelectObject(dc, before);
+        DeleteObject(font);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    void run(HANDLE ready) {
+        MSG msg;
+        PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // makes the queue hide() posts to
+        thread_id_ = GetCurrentThreadId();
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = proc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = L"ExtendedShopsUpdateSign";
+        RegisterClassW(&wc);  // fails the second time: the class is there already
+        const int dpi = int(GetDpiForSystem()), w = 460 * dpi / 96, h = 72 * dpi / 96;
+        HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"ExtendedShops",
+                                    WS_POPUP, (GetSystemMetrics(SM_CXSCREEN) - w) / 2, h / 2, w, h, nullptr, nullptr, wc.hInstance,
+                                    nullptr);
+        if (hwnd) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            UpdateWindow(hwnd);
+        }
+        SetEvent(ready);
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+        if (hwnd) DestroyWindow(hwnd);
+    }
+
+    std::wstring text_;
+    std::thread thread_;
+    std::atomic<DWORD> thread_id_{0};
+};
+
+// The pid of a program running from `exe` (full path, lower case), 0 when there is none.
+DWORD program_running_from(const std::wstring& exe) {
+    if (exe.empty()) return 0;
+    for (const auto& [pid, path] : running_programs())
+        if (path == exe) return pid;
+    return 0;
+}
+
+// Waits until no game runs from `exe` any more, also one started again meanwhile. True when it had to wait.
+bool wait_for_game_end(const std::wstring& exe) {
+    bool waited = false;
+    while (const DWORD pid = program_running_from(exe)) {
+        waited = true;
+        HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid);
+        if (game) {
+            WaitForSingleObject(game, INFINITE);
+            CloseHandle(game);
+        }
+        Sleep(3000);  // the runner and VISE let go of the plugin files
+    }
+    return waited;
+}
+
 // The mod's auto-update (src/plugin/auto_update.cpp) starts the Setup while the game runs, after the player chose
 // "Install when the game closes": it waits here, without a window, until that game process has ended, then installs.
 // A VISE older than the mod needs is updated too: the game is closed now, so VISE's installer can replace it.
 int update_after_game(DWORD pid, const std::wstring& folder, const std::wstring& log) {
-    if (HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+    std::wstring exe;  // the game's program: a player may start it again before the files are in
+    if (HANDLE game = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[MAX_PATH * 2];
+        DWORD len = MAX_PATH * 2;
+        if (QueryFullProcessImageNameW(game, 0, path, &len)) exe = lower(std::wstring(path, len));
         WaitForSingleObject(game, INFINITE);
         CloseHandle(game);
         Sleep(3000);  // the runner and VISE let go of the plugin files
     }
-    return install_from_cli(folder, log, true);
+    UpdateSign sign;
+    const std::wstring working = L"ExtendedShops " + std::wstring(kVersion) + L" is being installed\nPlease start the game when this is gone";
+    wait_for_game_end(exe);
+    sign.show(working);
+    g_before_writing = [&] {
+        if (!program_running_from(exe)) return;
+        sign.hide();  // the player is in the game: the update goes on when it closes
+        wait_for_game_end(exe);
+        sign.show(working);
+    };
+    const int rc = install_from_cli(folder, log, true);
+    g_before_writing = nullptr;
+    sign.show(rc == 0 ? L"ExtendedShops " + std::wstring(kVersion) + L" is installed\nYou can start the game"
+                      : L"ExtendedShops was not updated\nYou can start the game, your version stays");
+    Sleep(4000);
+    return rc;
 }
 
 int run_cli(int argc, wchar_t** argv) {

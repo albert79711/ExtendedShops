@@ -214,6 +214,30 @@ std::wstring group_list(uint32_t mask)
     return out;
 }
 
+bool has_key(const std::wstring& ini, const wchar_t* key)
+{
+    wchar_t text[8] = {};
+    return GetPrivateProfileStringW(kSection, key, L"", text, static_cast<DWORD>(std::size(text)), ini.c_str()) != 0;
+}
+
+// An ini from before 1.2.2 (no play_as_met_only): 1.2.1 wrote npc_brows=0, its default then, into every ini, and no
+// menu shows the switch, so an update would leave the NPC brows and lashes out for good. Set to the new default once;
+// play_as_met_only gets the value that fits the player's other switches. Writing it marks the ini as done: a 0 the
+// player sets later stays.
+void bring_old_ini_up_to_date(const std::wstring& ini)
+{
+    if (has_key(ini, L"play_as_met_only"))
+        return;
+    if (has_key(ini, L"npc_brows"))
+        WritePrivateProfileStringW(kSection, L"npc_brows", L"1", ini.c_str());
+    const RuleSettings defaults;
+    // on when the other switches are those of the preset Immersive
+    const bool met_only = !read_bool(ini, kSection, L"cross_character", defaults.cross_character) &&
+                          !read_bool(ini, kSection, L"all_styles_everywhere", defaults.all_styles_everywhere) &&
+                          read_bool(ini, kSection, L"prices", defaults.prices);
+    WritePrivateProfileStringW(kSection, L"play_as_met_only", met_only ? L"1" : L"0", ini.c_str());
+}
+
 // Writes a complete, commented ini with the given values.
 void write_ini(const std::wstring& path, const RuleSettings& s)
 {
@@ -270,13 +294,11 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
         if (hair)
             save_hair_template(ini_path, hair);
     }
+    bring_old_ini_up_to_date(ini_path);
 
     RuleSettings s;
     for (const Switch& sw : kSwitches)
         s.*sw.field = read_bool(ini_path, kSection, sw.key, s.*sw.field);
-    // An ini from before play_as_met_only (the key missing: 2): on when the other switches are those of the preset Immersive.
-    if (GetPrivateProfileIntW(kSection, L"play_as_met_only", 2, ini_path.c_str()) == 2)
-        s.play_as_met_only = !s.cross_character && !s.all_styles_everywhere && s.prices;
     // A developer tool (Nico 2026-12-15: "nur fuer mich als DEV, in keinen Release"): only with developer=1.
     s.compare_identical = s.compare_identical && s.developer;
     wchar_t groups[512] = {};
