@@ -9,8 +9,9 @@
 
     python3 tools/installer/make_images.py <shots folder> [repo root] [--slides-only]
 
-The shots folder is the maintainer's screenshot set for 1.2.0 (not in the repository, its
-LISTE.txt names every shot): A* are scenes without UI, B* the shops and the mod's menus. A name starting with docs/ is
+The shots folder is the maintainer's screenshot set for 1.3.0 (not in the repository, its
+LISTE.txt names every shot): P* are people without UI, S* the shops, M* the mod's menus, W* the street, A* scenes kept
+from 1.2.0. A name starting with docs/ is
 read from the repository instead (a shot already cleaned up there). --slides-only makes only s/b.
 
 The logo, the welcome picture and the fonts come from make_look.py.
@@ -29,21 +30,16 @@ shots = args[0]
 root = os.path.abspath(args[1] if len(args) > 1 else os.path.join(os.path.dirname(__file__), "..", ".."))
 out = os.path.join(root, "tools", "installer", "images")
 
-# (shot, x of the person's head 0..1, y 0..1, zoom): the people of the 1.2.0 scenes, Jason and Lucia in turn.
+# (shot, x of the person's head 0..1, y 0..1, zoom): the people of the 1.3.0 set, each with a look of their own.
 kSlides = [
-    ("A10-scene-6.jpg", 0.5, 0.5, 1), ("docs/images/shots/site-lucia-pink-jacket.jpg", 0.43, 0.5, 1),
-    ("A08-scene-4.jpg", 0.43, 0.5, 1), ("A06-scene-2.jpg", 0.56, 0.5, 1),
-    ("A09-scene-5.jpg", 0.42, 0.5, 1), ("A07-scene-3.jpg", 0.56, 0.5, 1),
-    ("extra/lucia-straight-2.jpg", 0.46, 0.5, 1), ("extra/lucia-blue-curls.jpg", 0.37, 0.5, 1),
+    ("P1.jpg", 0.5, 0.5, 1), ("P2.jpg", 0.5, 0.5, 1), ("P3.jpg", 0.5, 0.5, 1), ("P4.jpg", 0.5, 0.5, 1),
+    ("P5.jpg", 0.5, 0.5, 1), ("P6.jpg", 0.5, 0.5, 1), ("P7.jpg", 0.5, 0.5, 1), ("P8.jpg", 0.5, 0.5, 1),
 ]
 # one shot per caption of kShopShots; (shot, x, y, zoom) where a small window must fill the frame
 kShots = [
-    "B11-barber-hair-tabs.jpg", "B12-other-character-tab.jpg", "B13-hair-variants.jpg",
-    "A01-jason-lucia-same-hair.jpg", "A02-same-hair-group.jpg", "A02b-same-hair-beard-group.jpg",
-    "A04-face-tattoo-piercing.jpg", "B20-makeup-tabs.jpg", "B19-remove-makeup.jpg", "B16-nail-studio.jpg",
-    "B17-piercings.jpg", "B18-grillz.jpg", "B14-tattoo-camera.jpg", "B15-remove-mod-tattoos.jpg",
-    "B21-random-panel.jpg", ("B01-menu-start.png", 0.5, 0.5, 1.12), "B10-pause-row.jpg",
-    ("B08-update-popup.png", 0.5, 0.5, 1.7),
+    "S1.jpg", "S2.jpg", "S3.jpg", "A01-jason-lucia-same-hair.jpg", "A02-same-hair-group.jpg",
+    "A02b-same-hair-beard-group.jpg", "A04-face-tattoo-piercing.jpg", "S4.jpg", "S5.jpg", "S6.jpg", "S7.jpg", "S8.jpg",
+    "S9.jpg", "S10.jpg", "M1.jpg", "W1.jpg", "W2.jpg", "M2.jpg",
 ]
 
 def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):
