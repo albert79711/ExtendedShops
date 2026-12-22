@@ -1102,7 +1102,7 @@ extshops::TileGridSizes read_tile_grid_sizes()
     extshops::TileGridSizes sizes;
     sizes.width = 712;  // three tiles of about 236 px
     sizes.height = 708; // three rows
-    sizes.ahead = 30;   // tiles made ahead: 6 stopped five columns at tile 18
+    sizes.ahead = 6;    // tiles made ahead, as the game's own grid: with 30 Down jumped from tile 15 to 30
     if (g_grid_developer_sizes.load()) {
         const auto developer = [](const wchar_t* key, int value) {
             const int set = static_cast<int>(GetPrivateProfileIntW(L"Developer", key, 0, g_ini.c_str()));

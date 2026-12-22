@@ -92,14 +92,17 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
         if (theirs && theirs != model) {
             g_other_ped_ms.store(0, std::memory_order_relaxed);
             // The other character (standing by, called over): the game dresses them from their inventory like the
-            // player after a load, without the NPC styles. Their own kept styles are put on once per ped.
+            // player after a load, without the NPC styles. Their own kept styles are put on after every such dressing:
+            // the same ped is dressed anew too (other clothes at home), and Lucia stood there bald (2026-12-22 17:21).
+            // A new ped gets a second try, its first look may still be loading.
             static EntityHandle dressed{};
-            if (g_options.companion_look && is_lead_model(theirs) && !(other == dressed)) {
+            if (g_options.companion_look && is_lead_model(theirs)) {
+                const bool new_ped = !(other == dressed);
                 dressed = other;
                 g_companion = other;
                 g_companion_model = theirs;
                 g_companion_due = GetTickCount64() + 3000;
-                g_companion_tries = 2;
+                g_companion_tries = new_ped ? 2 : std::max(g_companion_tries, 1);
                 char v[64];
                 std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi,
                               theirs);

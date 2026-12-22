@@ -57,7 +57,7 @@ counter sits above the grid's right edge instead of the row's. `256` renames the
 (round 13). So part `256` also turns it off with a second leaf the row lacks: the left arrow's numeric
 `IgnoreWidthConstraintOnRawSize` leaf is renamed to `scrollHorizontally`, set to no and moved (relinked) under the
 viewer's `ScrollViewerParams`. `512` sets the panel's `VirtualizationThreshold` (6 in the row) to
-`[Developer] tile_grid_ahead` (0 = 30): five columns stopped at tile 18 with 6 (round 15); 60 and 10 got past it but
+`[Developer] tile_grid_ahead` (0 = 6; five columns want 30): five columns stopped at tile 18 with 6 (round 15); 60 and 10 got past it but
 stopped the game (80000003) when a second category opened in the same visit (rounds 29, 30; 4081: 6 stays at 18, 15
 and 30 get past it, 30 shows three rows, all three stopped at the second category). The cause is the game's wrap
 panel: before it has measured a tile of the new list it counts 0 columns and divides by them (C0000094 at

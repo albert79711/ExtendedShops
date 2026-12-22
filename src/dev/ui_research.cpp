@@ -876,8 +876,10 @@ constexpr int kGridDownScroll = 256;
 constexpr int kGridRealizeMore = 512;
 // Tiles the virtualizing panel keeps made ahead (the row and the game's own grid have 6). With five columns 6 stopped
 // at tile 18, 15 got past it with two rows showing, 30 with three (round 4081); the crash at a category switch that
-// came with it is the wrap panel's (native_hooks_ui.cpp). [Developer] tile_grid_ahead tries others.
-constexpr int kGridRealized = 30;
+// came with it is the wrap panel's (native_hooks_ui.cpp). With three columns 30 made Down jump from tile 15 to 30 (the
+// first 17 are made at once, then up to 30), and 6 goes row by row to the end (dev.4259). [Developer] tile_grid_ahead
+// tries others.
+constexpr int kGridRealized = 6;
 std::atomic<int> g_tile_grid_ahead{0};
 std::atomic<TileGridSizesReader> g_read_grid_sizes{nullptr};
 int g_game_grid_lines = 0;
