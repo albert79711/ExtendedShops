@@ -53,7 +53,7 @@ works inside. The [README](../README.md) is the short version. The
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. The mod checks the game's code before it touches it and stays off where it doesn't match, so on other builds it does nothing useful. Single player only |
 | **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.7.1** or newer. An older VISE still loads the mod, but its install check asks you at every start to update. The setup program installs or updates VISE for you |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.9.7** or newer. An older VISE still loads the mod, but its install check asks you at every start to update. The setup program installs or updates VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
 | **Disk space** | Some room for the fitted copies of NPC styles. On demand (the default) that is only the styles you wear or look at; **All in advance** needs much more |
 
@@ -857,7 +857,7 @@ Some names on them have changed since.</sub>
 
 ### The mod's menu
 
-Open the pause menu and choose **ExtendedShops** (needs VISE 0.7.1 or newer; the pause menu closes and the game shows
+Open the pause menu and choose **ExtendedShops** (needs VISE 0.9.7 or newer; the pause menu closes and the game shows
 in the middle of the menu), press <kbd>Ctrl</kbd> + <kbd>M</kbd> or hold <kbd>R3</kbd> and press D-pad right anywhere
 in the game, or press <kbd>F4</kbd> (vise-menu) and pick **ExtendedShops** there. The pages are in the bar on the
 left, the rows stand left and right of your character, and the box at the bottom right explains the row under the
@@ -1303,7 +1303,7 @@ keeps its runners in `%LOCALAPPDATA%\AmericasLauncher\sources\`; a Vodka it buil
 
 ### ExtendedShops is missing from the pause menu
 
-Open the menu with <kbd>Ctrl</kbd> + <kbd>M</kbd> or <kbd>R3</kbd> + D-pad right. The pause menu row needs VISE 0.7.1 or
+Open the menu with <kbd>Ctrl</kbd> + <kbd>M</kbd> or <kbd>R3</kbd> + D-pad right. The pause menu row needs VISE 0.9.7 or
 newer.
 
 ### Shops and styles

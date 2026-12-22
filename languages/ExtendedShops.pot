@@ -3546,7 +3546,7 @@ msgid "The missing parts could not be put back. Load an older save and report th
 msgstr ""
 
 #: src/styles/kept_styles_play_as.cpp
-msgid "VISE is too old: update it to 0.7.1 or newer"
+msgid "VISE is too old: update it to 0.9.7 or newer"
 msgstr ""
 
 #: src/styles/kept_styles_play_as.cpp

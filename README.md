@@ -19,7 +19,7 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Tested on LarpCity and Vodka">
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.7.1%2B-1f1f2e?style=for-the-badge" alt="VISE 0.7.1 or newer"></a>
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.9.7%2B-1f1f2e?style=for-the-badge" alt="VISE 0.9.7 or newer"></a>
 </p>
 
 <p align="center"><b>
@@ -86,7 +86,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 |---|---|
 | **Game** | GTA VI build 1.0.2.1. On other builds the mod does nothing. Single player only |
 | **Runner** | A larp-based runner. Tested on LarpCity v1.2.6 / CNF and Vodka 0.4.14 |
-| **VISE** | 0.7.1 or newer; the setup can install it |
+| **VISE** | 0.9.7 or newer; the setup can install it |
 
 <a name="virus-scanner"></a>
 

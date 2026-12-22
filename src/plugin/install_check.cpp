@@ -26,7 +26,7 @@ namespace extshops {
 
 namespace {
 
-constexpr const char* kMinVise = "0.7.1"; // the oldest VISE the mod is tested on (the setup asks the same)
+constexpr const char* kMinVise = "0.9.7"; // the oldest VISE the mod is tested on (the setup asks the same)
 constexpr size_t kFilesPerTick = 400;     // fitted files looked at per tick, at most
 constexpr double kBudgetMs = 1.0;
 
