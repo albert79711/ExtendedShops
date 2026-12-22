@@ -13,6 +13,7 @@
 
 #include "generated/appearance_items.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/wardrobe_shelves.hpp"
 #include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
 #include "generated/item_names.hpp"
@@ -369,7 +370,8 @@ bool is_own_text_label(uint32_t label)
         return false;
     const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
                                      [](const OwnText& t, uint32_t l) { return t.label < l; });
-    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr || rack_tab_title(label);
+    return (it != g_texts.end() && it->label == label) || late_text(label) != nullptr || rack_tab_title(label) ||
+           wardrobe_shelf_title(label);
 }
 
 TextEntry* own_text_entry(uint32_t label)
@@ -386,6 +388,11 @@ TextEntry* own_text_entry(uint32_t label)
             TextEntry& e = rack_tabs[label & 0xF];
             e = {vtable, title};
             return &e;
+        }
+        if (const char* title = wardrobe_shelf_title(label)) {
+            static TextEntry shelves; // one title for all of them
+            shelves = {vtable, title};
+            return &shelves;
         }
         OwnText* late = late_text(label);
         if (!late)

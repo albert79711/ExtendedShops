@@ -385,7 +385,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   [Wo du NPC-Kleidung findest](#npc-kleidung-staender) zeigt jeden Ständer und seine Läden
 - **Eine Kachel pro Schnitt:** ein Farbrad in der Ecke der Kachel heißt, dass es mehr Farben gibt, <kbd>V</kbd>
   (Controller: View) geht sie durch, und die Zeile unter dem Namen nennt die Farbe
-- **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels
+- **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels. Im
+  Kleiderschrank hat jede Gruppe dafür ein eigenes Fach „ExtendedShops“, zum Beispiel unter Tops > Shirts
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü lässt Kleidung an

@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -157,14 +158,28 @@ struct ItemNode {
     std::vector<TabItem> items;
 };
 bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out);
-// Every item list of the loaded catalog, of all shop types and the wardrobe: where it lies as {items, count, capacity}.
-// False while the catalog is not loaded. Script thread.
+// Every item list of the loaded catalog, of the shop types `wanted` says yes to: where it lies as {items, count,
+// capacity}. False while the catalog is not loaded. Script thread.
 struct ItemList {
     TabItem* items;
     uint16_t count;
     uint16_t capacity;
 };
-bool all_item_lists(uintptr_t image_base, std::vector<ItemList*>& out);
+bool all_item_lists(uintptr_t image_base, bool (*wanted)(uint32_t shop_type), std::vector<ItemList*>& out);
+// Gives a list these items (its own memory, never freed: the game reads it for as long as it runs, also after a reload
+// of the mod). Script thread.
+bool replace_items(ItemList& list, const std::vector<TabItem>& items);
+// A node with the item lists right below it (Shirts with Casual, Denim, Hawaiian ...).
+struct ShelfGroup {
+    uint32_t key;
+    std::vector<std::pair<uint32_t, ItemList*>> shelves; // node key, its list
+};
+// Every such node of a shop type. False while the catalog is not loaded or the type is not there. Script thread.
+bool shelf_groups(uintptr_t image_base, uint32_t shop_type, std::vector<ShelfGroup>& out);
+// Adds a shelf `key` with these items at the end of the node `group`, made like the group's shelf `model`. False when
+// it could not be made; the caller looks first whether the group has it. Script thread; never freed.
+bool add_shelf(uintptr_t image_base, uint32_t shop_type, uint32_t group, uint32_t model, uint32_t key,
+               const std::vector<TabItem>& items);
 // A node to add below another: its key, kind, child nodes; `takes_items` moves the parent's items into it (the
 // first tab of a list made a row of tabs).
 struct NewNode {

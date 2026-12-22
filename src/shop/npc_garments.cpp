@@ -256,6 +256,8 @@ bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || ty
 
 bool is_wardrobe_type(uint32_t type) { return type == kWardrobeJason || type == kWardrobeLucia; }
 
+std::array<uint32_t, 2> wardrobe_types() { return {kWardrobeJason, kWardrobeLucia}; }
+
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count)
 {
     std::vector<uint32_t> out;

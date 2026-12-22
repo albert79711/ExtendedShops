@@ -239,6 +239,16 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   appended (the template's entry, key changed). It walks the catalog from the game's own pointer (`0xABB8E50`, all
   records and their nodes, as VISE's `_ITEM_SET_ADD_LIKE` does); up to 1.2.2-dev.4258 it searched the memory for the
   image. A record holds a list of its own at +0x18 besides its nodes.
+- 1.2.2-dev.4261 (Nico 2026-12-22): in the two wardrobes (`584369CB` Jason, `D1F7F979` Lucia) the garments no longer go
+  on the game's shelves (all 466 casual shirts share one template, so they all lay under Hawaiian). Each group with a
+  shelf that holds a template gets one more shelf at its end, key `0xE59.....`, title "ExtendedShops", copied from the
+  sibling (kind, flags). The racks' lists are filled as before.
+- The wardrobe's tree (root `8B4AFEEF`, 124 nodes for Jason, 158 for Lucia, each key once): kind `BAEE5C24` the page's
+  tabs (Tops `F037FB2C`, Bottoms `9429D50A`, Footwear `BCBE8C8A`, Accessories `022D877B`, One Pieces `A9077E07`),
+  `B9FDE434` groups of shelves (Jackets, Shirts `EEF07A0D`, Pants ...), `89BA4F9A` shelves, which hold items or a row of
+  tabs `70734FA0` (T-Shirts, Tank Tops, Crop Tops, Baseball Caps). Tops, Footwear and One Pieces hold shelves and groups
+  side by side, so their own shelf mixes hoodies, sweatshirts ... Two more small types (`18A93C8A`, `78A16518`) have the
+  same root; what they are is not known.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

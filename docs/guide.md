@@ -371,7 +371,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   [Where to find NPC clothing](#npc-clothing-racks) lists every rack and its stores
 - **One tile per cut:** a color wheel in the tile's corner says that it comes in more colours, <kbd>V</kbd> (controller:
   View) steps through them, and the line under the name shows the colour
-- **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own
+- **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own. The
+  wardrobe has a shelf "ExtendedShops" for them in each group, such as Tops > Shirts > ExtendedShops
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" leaves clothes on

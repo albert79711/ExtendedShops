@@ -28,6 +28,7 @@
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
@@ -1570,6 +1571,79 @@ void tile_places_count_per_view()
     CHECK(places.place(1939) == 41);
 }
 
+// A small shop catalog as the game holds it: Jason's wardrobe with Shirts > Casual, Hawaiian, and one rack.
+void wardrobe_groups_get_a_shelf_for_the_npc_garments()
+{
+    using namespace extshops;
+    struct Node {
+        uint32_t key, kind;
+        uint64_t flags = 0, flag = 0;
+        Node** children = nullptr;
+        uint16_t child_count = 0, child_capacity = 0;
+        ItemList list{};
+    };
+    struct Type {
+        uint64_t key;
+        Node** roots;
+        uint64_t root_count;
+        ItemList list{};
+    };
+    struct Catalog {
+        uint64_t head[2] = {};
+        Type* types;
+        uint64_t type_count;
+    };
+    static_assert(sizeof(Node) == 0x38 && sizeof(Type) == 40);
+    constexpr uint32_t kHawaiian = 0x01054C8Cu;
+    uint32_t garment = 0;
+    size_t garments = 0;
+    for (const GarmentPair& g : garment_pairs())
+        if (g.tmpl == kHawaiian) {
+            garment = g.key;
+            ++garments;
+        }
+    CHECK(garments > 1);
+    const auto item = [](uint32_t key) { return TabItem{key, {7, 0, 0, 0, 0}}; };
+    std::vector<TabItem> casual_items{item(1), item(2)};
+    // An earlier version put the garments on the game's own shelf.
+    std::vector<TabItem> hawaiian_items{item(3), item(kHawaiian), item(garment)};
+    std::vector<TabItem> rack_items{item(kHawaiian)};
+    const auto list_of = [](std::vector<TabItem>& v) {
+        return ItemList{v.data(), uint16_t(v.size()), uint16_t(v.size())};
+    };
+    Node casual{0x8ED27279u, 5}, hawaiian{0x11111111u, 5}, shirts{0x22222222u, 4}, root{0x8B4AFEEFu, 3},
+        rack{0x33333333u, 9};
+    casual.list = list_of(casual_items);
+    hawaiian.list = list_of(hawaiian_items);
+    hawaiian.flags = 6;
+    rack.list = list_of(rack_items);
+    Node* shelves[] = {&casual, &hawaiian};
+    Node* tops[] = {&shirts};
+    Node* roots[] = {&root};
+    Node* racks[] = {&rack};
+    shirts.children = shelves;
+    shirts.child_count = shirts.child_capacity = 2;
+    root.children = tops;
+    root.child_count = root.child_capacity = 1;
+    Type types[] = {{0x39C5D33Fu, racks, 1}, {0x584369CBu, roots, 1}};
+    Catalog catalog{{}, types, 2};
+    Catalog* at = &catalog;
+    const uintptr_t image_base = reinterpret_cast<uintptr_t>(&at) - 0x0ABB8E50u;
+
+    wardrobe_shelves_tick(image_base);
+    CHECK(shirts.child_count == 3);
+    if (shirts.child_count != 3)
+        return;
+    const Node& own = *shirts.children[2];
+    CHECK(shirts.children[0] == &casual && shirts.children[1] == &hawaiian);
+    CHECK(own.kind == 5 && own.flags == 6 && own.child_count == 0);
+    CHECK(own.list.count == garments && is_npc_garment(own.list.items[0].item) && own.list.items[0].fields[0] == 7);
+    CHECK(wardrobe_shelf_title(own.key) && std::string(wardrobe_shelf_title(own.key)) == "ExtendedShops");
+    CHECK(!wardrobe_shelf_title(casual.key));
+    CHECK(casual.list.count == 2 && hawaiian.list.count == 2 && hawaiian.list.items[1].item == kHawaiian);
+    CHECK(rack.list.count == garments + 1 && rack.child_count == 0);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -1615,6 +1689,7 @@ int main()
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
     item_names_are_sorted_and_unique();
+    wardrobe_groups_get_a_shelf_for_the_npc_garments();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

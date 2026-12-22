@@ -69,7 +69,8 @@ Restart needed: yes
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose
   body they fit. Bags, gloves, socks, ties, helmets, costumes and other pieces no store sells a rack for hang on the
   closest rack; the guide's page "Where to find NPC clothing" lists every rack and the stores that have it. Bought
-  pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
+  pieces are real clothes: wardrobe, saves and changing room as with the game's own. In the
+  wardrobe they lie on a shelf "ExtendedShops" of their own in each group (Tops > Shirts > ExtendedShops). Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
   all of them in every store. Setting "NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
   rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,

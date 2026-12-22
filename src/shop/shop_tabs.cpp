@@ -11,6 +11,7 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -736,6 +737,24 @@ void walk_item_lists(const NodeList& nodes, int depth, std::vector<ItemList*>& o
         }
 }
 
+void walk_shelf_groups(uint8_t* node, int depth, std::vector<ShelfGroup>& out)
+{
+    const NodeList children = children_of(node);
+    if (depth > kDeepest || !list_ok(children, kMostRackChildren))
+        return;
+    ShelfGroup group{key_of(node), {}};
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (uint8_t* child = node_at(children, i)) {
+            std::vector<ItemList*> list;
+            note_item_list(child + 0x28, list);
+            if (!list.empty())
+                group.shelves.emplace_back(key_of(child), list.front());
+            walk_shelf_groups(child, depth + 1, out);
+        }
+    if (!group.shelves.empty())
+        out.push_back(std::move(group));
+}
+
 // The nodes of `specs` below `parent`, made like `tab_model` (tabs) or like the parent (other kinds). Counts into
 // `made`.
 uint8_t** make_nodes(uint8_t* parent, const uint8_t* tab_model, const std::vector<NewNode>& specs, int& made)
@@ -785,7 +804,7 @@ bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<Item
     return true;
 }
 
-bool all_item_lists(uintptr_t image_base, std::vector<ItemList*>& out)
+bool all_item_lists(uintptr_t image_base, bool (*wanted)(uint32_t shop_type), std::vector<ItemList*>& out)
 {
     auto* catalog = *reinterpret_cast<uint8_t**>(image_base + kCatalogRva);
     if (!catalog || !readable(catalog, 0x20))
@@ -796,9 +815,74 @@ bool all_item_lists(uintptr_t image_base, std::vector<ItemList*>& out)
         return false;
     for (uint16_t i = 0; i < type_count; ++i) {
         uint8_t* type = types + i * kTypeBytes;
+        if (!wanted(*reinterpret_cast<const uint32_t*>(type)))
+            continue;
         note_item_list(type + 0x18, out);
         walk_item_lists({reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)}, 0, out);
     }
+    return true;
+}
+
+bool replace_items(ItemList& list, const std::vector<TabItem>& items)
+{
+    if (items.empty() || items.size() > 0xFFFF || !readable(&list, sizeof list, true))
+        return false;
+    auto* own = static_cast<TabItem*>(_aligned_malloc(items.size() * sizeof(TabItem), 16));
+    if (!own)
+        return false;
+    std::memcpy(own, items.data(), items.size() * sizeof(TabItem));
+    const auto count = static_cast<uint16_t>(items.size());
+    auto& shown = reinterpret_cast<std::atomic<uint16_t>&>(list.count);
+    // A reader in between never sees a count beyond the list it goes with: a shorter count goes in first.
+    if (count < list.count)
+        shown.store(count, std::memory_order_release);
+    reinterpret_cast<std::atomic<TabItem*>&>(list.items).store(own, std::memory_order_release);
+    list.capacity = count;
+    shown.store(count, std::memory_order_release);
+    return true;
+}
+
+bool shelf_groups(uintptr_t image_base, uint32_t shop_type, std::vector<ShelfGroup>& out)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready) || !list_ok(roots, kMostRackChildren))
+        return false;
+    for (uint16_t i = 0; i < *roots.count; ++i)
+        if (uint8_t* node = node_at(roots, i))
+            walk_shelf_groups(node, 0, out);
+    return true;
+}
+
+bool add_shelf(uintptr_t image_base, uint32_t shop_type, uint32_t group, uint32_t model, uint32_t key,
+               const std::vector<TabItem>& items)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    uint8_t* const parent = find_node_deep(roots, group, 0);
+    if (!parent || !readable(parent, kNodeBytes, true))
+        return false;
+    const NodeList shelves = children_of(parent);
+    const uint8_t* const like = list_ok(shelves, kMostRackChildren) ? find_in(shelves, model) : nullptr;
+    if (!like || *shelves.count >= kMostRackChildren)
+        return false;
+    const uint16_t count = *shelves.count;
+    auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+    auto** list = static_cast<uint8_t**>(std::malloc((count + 1u) * sizeof(void*)));
+    if (!node || !list || !replace_items(*reinterpret_cast<ItemList*>(node + 0x28), items)) {
+        std::free(node);
+        std::free(list);
+        return false;
+    }
+    std::memcpy(node, like, 0x18);
+    *reinterpret_cast<uint32_t*>(node) = key;
+    std::memcpy(list, *shelves.nodes, count * sizeof(void*));
+    list[count] = node;
+    *shelves.nodes = reinterpret_cast<uint8_t*>(list); // the game's old array stays as it is
+    shelves.count[1] = static_cast<uint16_t>(count + 1);
+    shelves.count[0] = static_cast<uint16_t>(count + 1);
     return true;
 }
 
