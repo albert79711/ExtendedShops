@@ -867,7 +867,8 @@ buttons), and `[Convert] game_folder=` names the game folder for fitting NPC sty
 fitting asks you to pick it in a folder window and keeps it here. `[Convert] fitting=` is `on` or `off` (the switch
 Fit NPC styles; an ini of an earlier version is moved over once: on when any of its kinds `convert_hair`, ... was on).
 `[Convert] fit_mode=` is `as_needed` (On demand: styles worn or looked at are fitted then) or `all` (All in advance:
-every style in the background, again after an update that improves the fitting).
+every style in the background, again after an update that improves the fitting). `[Convert] close_up_copies=done` is
+the mod's own note that styles fitted by 1.2.1 have their close-up copies.
 `[Random] keys_off=` lists the keys switched off on the Controls page (for example `panel_hide,tie_hair`); the random
 look's controller combo is off with `pad_toggle=none`. `[Convert] report_key_mod=` and `report_key_vk=` are the combo that
 reports a wrong style in a shop, counted like `menu_key_mod` and `menu_key_vk` (0 and 67 = Ctrl + Shift + C).

@@ -886,7 +886,9 @@ Mod ihn nicht selbst, fragt das Anpassen beim Start in einem Ordnerfenster danac
 oder `off` (der Schalter Fit NPC styles; eine ini einer früheren Version wird einmal übernommen: an, wenn eine ihrer
 Arten `convert_hair`, ... an war). `[Convert] fit_mode=` ist `as_needed` (On demand: getragene und angesehene Styles
 werden dann angepasst) oder `all` (All in advance: jeder Style im Hintergrund, nach einem Update, das das Anpassen
-verbessert, noch einmal).
+verbessert, noch einmal). `[Convert]
+close_up_copies=done` ist die eigene Notiz des Mods, dass die von 1.2.1 angepassten Styles ihre Kopien für die
+Nahansicht haben.
 `[Random] keys_off=` listet die Tasten, die auf der Seite Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
 Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus. `[Convert] report_key_mod=` und `report_key_vk=`
 sind die Kombination, die im Shop einen falschen Style meldet, gezählt wie `menu_key_mod` und `menu_key_vk` (0 und 67 =
