@@ -16,7 +16,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
 - Everything in every shop: for all shops, one kind of shop, a category or a single tab
 - Shop tiles in a 3 x 3 grid, NPC styles with real names
-- Mod menu in English or German, open for translations by players
+- Mod menu in English, German or French, open for translations by players
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
