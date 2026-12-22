@@ -352,6 +352,8 @@ int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange
 
 int kept_styles_take_male_makeup_change() { return g_male_makeup_change.exchange(-1); }
 
+Body played_body() { return static_cast<Body>(g_player_body.load(std::memory_order_relaxed)); }
+
 bool female_body_played() { return g_player_body.load(std::memory_order_relaxed) == kFemaleBody; }
 
 bool kept_styles_random_tag(int i) { return tag_on(i); }

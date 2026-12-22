@@ -79,6 +79,9 @@ constexpr Switch kSwitches[] = {
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
      "1: the barbers get tabs of their own for the NPC hairstyles (Short, Medium, Long, Dreads); 0: they are in\n"
      ";    the Special tab."},
+    {L"hair_own_body", nullptr, &RuleSettings::hair_own_body,
+     "1: the barbers list only the NPC hairstyles made for the body you play (male at Jason's, female at Lucia's).\n"
+     ";    0: those of both bodies."},
     {L"hair_variants_tab", nullptr, &RuleSettings::hair_variants_tab,
      "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"
      ";    behind the NPC tab (its title: [Texts] variants_tab); the NPC tab keeps the hairstyles only the mod\n"

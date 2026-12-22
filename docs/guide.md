@@ -929,6 +929,7 @@ Changes in the ini are read at the next game start.
 | `clothing_colours_in_tile` | 1 | A cut of the NPC clothing is one tile on a rack; V (controller: View) steps through its colors and prints (Page Up / Page Down step back and forth) |
 | `clothing_look_tabs` | 0 | The racks with the most NPC clothing get tabs: All (the store's own pieces, then every cut), then Casual, Sport, Swim, Going Out, Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart |
 | `npc_tab` | 1 | NPC hairstyles (barber: Short, Medium, Long, Dreads) and NPC nails (nail salon) get tabs of their own; `0` puts them into *Special* and the salon's own tabs |
+| `hair_own_body` | 0 | `1`: the barbers list only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Counts from the next visit to a barber (Shops > Only hair for this body) |
 | `hair_variant_tiles` | 1 | NPC hairstyles with the same 3D model are one tile; V (controller: View) steps through its variants (in the one-row view D-pad up / down). `0`: every hairstyle a tile of its own. Needs a game restart |
 | `hair_variant_native` | 1 | With `hair_variant_tiles`: the variant tiles use the game's own variant groups, as in the tattoo studio |
 | `hair_variants_tab` | 1 | NPC hairstyles that use the 3D model of a game hairstyle go into a **Variants** tab behind the NPC tab. Needs `npc_tab` and a game restart |
@@ -1433,6 +1434,7 @@ scripts in `tools/`).
 | `vise_clothing.cpp` | Lets VISE's hook for clothing of other mods stand behind the mod's own on the item lookup |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
 | `category_fixes.cpp` | Kinds corrected by hand (`data\category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
+| `hair_bodies.cpp` | The body each NPC hairstyle is made for (`generated/hair_bodies.hpp` from `tools/gen_hair_bodies.py`), for the switch `hair_own_body` |
 | `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `data\copy_check.txt`; a kept copy counts as its original |
 | `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`reports\shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |

@@ -98,6 +98,10 @@ Restart needed: yes
   brow and lash make-ups. One brows and one lashes are worn at a time; those made for Lucia show Jason's own on him
   and the other way round.</i></sub>
   </details>
+- <details><summary>NPC hairstyles for your character's body only, if you like</summary>
+  <sub><i>New setting "Only hair for this body" on the menu page Shops: the barber lists only the NPC hairstyles made
+  for men (Jason) or women (Lucia). Off by default.</i></sub>
+  </details>
 - <details><summary>Added 32 two-tone grillz</summary>
   <sub><i>Gold with coloured stones, and white with gold stones, in the studio.</i></sub>
   </details>

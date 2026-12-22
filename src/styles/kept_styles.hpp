@@ -22,6 +22,8 @@
 
 #include <vise.hpp>
 
+#include "game/played_body.hpp"
+
 #include <cstdint>
 #include <map>
 #include <string>
@@ -174,7 +176,9 @@ void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_note_garment_bought(uint32_t kit);
 void kept_styles_set_report_keys(uint16_t pad, int key_mod, int key_vk); // 0.32.210
 bool kept_styles_take_menu_combo(); // the combo that opens the mod menu was pressed since the last call (dev.2001)
-void kept_styles_random_look();     // asks for one; done on the next tick outside a loading screen
+// The body played now: a lead's, or what the game says of a swapped model; kNoBody before the first tick.
+Body played_body();
+void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
 void kept_styles_random_loop(
     bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
