@@ -740,7 +740,7 @@ inline constexpr IdenticalStyle kIdenticalStyles[] = {
     {0x8E4C9A00u, 350, 0x00000000u, nullptr},
 };
 
-// Beard colour groups whose colour preset no item the game sells uses (Nico 2026-12-15: whole groups
+// Beard colour groups whose colour preset no item the game sells uses (2026-12-15: whole groups
 // look the same). The copy check shows them as one list to compare across groups.
 inline constexpr uint16_t kUnsoldColourBeardGroups[] = {
     4, 5, 6, 8, 9, 10, 12, 14, 16, 17, 19, 20, 21, 22, 23, 25,

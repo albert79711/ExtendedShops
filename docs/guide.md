@@ -40,7 +40,8 @@ works inside. The [README](../README.md) is the short version. The
 
 > [!IMPORTANT]
 > **Download:** [**latest release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Take `ExtendedShops-Setup-<version>.exe` (recommended, installs
-> everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
+> everything for you). The `ExtendedShops-<version>.zip` is for installing by hand; the
+> setup is in it as well.
 
 > [!WARNING]
 > **Back up your saves first.** The mod should not harm them, but you never know. The setup does it for you before
@@ -126,7 +127,8 @@ store. NPC styles load when the shop shows them, so a new tab can take a few sec
 >
 > You can check it yourself: the [source](../tools/installer) is here, [GitHub Actions](../.github/workflows/release.yml)
 > builds the release files from it, the release page shows each file's SHA-256, and the release notes link the VirusTotal
-> results. If you'd rather not run the setup, install the zip by hand; it has the same files.
+> results. If you'd rather not run the setup, install the mod by hand from the zip: it has the same files, and
+> you can leave the setup in it alone.
 
 ### Updating
 

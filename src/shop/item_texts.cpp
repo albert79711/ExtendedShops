@@ -51,7 +51,7 @@ constexpr uint32_t mix(uint32_t key)
     return h ? h : 1;
 }
 
-// 1.1.0-dev.92 (Nico 2026-12-15): the mod's tabs of one kind of style are named after the kind.
+// 1.1.0-dev.92 (2026-12-15): the mod's tabs of one kind of style are named after the kind.
 struct KindTabTitle {
     uint32_t tab;
     const char* title;
@@ -221,12 +221,12 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     const IdenticalGroups identical = identical_groups ? identical_groups_by_kit() : IdenticalGroups{};
     char name[96];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
-    // Hairstyles of one 3D model are one tile with variants and count once (Nico 16:57): they share the
+    // Hairstyles of one 3D model are one tile with variants and count once (16:57): they share the
     // number, the tile's name shows the variant shown now (a text buffer of its own, rewritten on each step).
     size_t n = 0;
     std::unordered_map<uint32_t, size_t> group_number; // tile -> number
     // A kit taken out of the list keeps its number unused, so every other hairstyle keeps the number
-    // Nico knows it by. 5EA5E8E8 ("NPC Hairstyle 472") was the back crest of the green iguana
+    // players know it by. 5EA5E8E8 ("NPC Hairstyle 472") was the back crest of the green iguana
     // (crr_iguana_green_m_02_crown_00), which the game files under the hair category.
     static constexpr uint32_t kRetiredHair[] = {0x5EA5E8E8u}; // sorted
     size_t retired = 0;
@@ -301,7 +301,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         }
     // NPC garments: a name of their own instead of the game garment they copy (item_tables.cpp gives them the label).
     // With a cut's colours in one tile the line under the name says which colour is shown, how many there are and
-    // the keys (Nico 2026-12-20: always visible, near the game's own look; a bare "3/12" after the name was read as
+    // the keys (2026-12-20: always visible, near the game's own look; a bare "3/12" after the name was read as
     // the tile counter).
     for (const GarmentPair& g : garment_pairs()) {
         if (std::string garment = generated_name(g.key); !garment.empty())

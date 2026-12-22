@@ -106,7 +106,7 @@ void hair_variants_configure(bool on, bool native, bool page_keys, void (*log)(c
     }
     // A group is the hairstyles of one 3D model AND one kind: the group's node sits in the tab of its kind, so a
     // hairstyle filed under another kind by hand (Fix categories) was only in its first hairstyle's tab and could
-    // not be found where it was filed (Nico 2026-12-15 18:3x, 10 groups of his category_fixes.txt).
+    // not be found where it was filed (2026-12-15 18:3x, 10 groups of his category_fixes.txt).
     std::unordered_map<uint32_t, Group*> by_key;
     std::vector<uint32_t> order;
     for (const HairDuplicate& h : kHairDuplicates) {
@@ -254,7 +254,7 @@ bool hair_variant_page_keys() { return g_page_keys; }
 void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 
 // A plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
-// converter's new file for a previewed style only loads when the shop puts the style on anew (Nico 23:27)
+// converter's new file for a previewed style only loads when the shop puts the style on anew (23:27)
 namespace {
 int g_rehop = 0;
 uint64_t g_rehop_at = 0;

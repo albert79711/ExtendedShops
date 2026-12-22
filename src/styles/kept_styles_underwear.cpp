@@ -16,7 +16,7 @@ namespace extshops {
 
 namespace {
 
-// ---- 0.32.65: underwear only (Nico), so tattoos can be seen while randomizing ----
+// ---- 0.32.65: underwear only, so tattoos can be seen while randomizing ----
 // On: the whole look is copied into an outfit collection (the kit probe's way, proven), then every worn kit of the
 // clothing kit types comes off the ped. The game's own scripts strip an outfit the same way: they remove the
 // elements of kit types 1, 3, 5, 6, 7, 8 and 9 (shared.cs, flag 2048). Off: the collection is loaded again. The
@@ -212,7 +212,7 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
             if (const uint32_t c = kit_category(k); c && !in(cats, c) && !in(style_cats, c))
                 cats.push_back(c);
     if (add.empty() && model && !cats.empty()) {
-        // 0.32.253 (Nico: Jason's underwear only took off the shoes): Jason wears his underwear under his clothes all
+        // 0.32.253 (Jason's underwear only took off the shoes): Jason wears his underwear under his clothes all
         // the time, so the studio copy wears no kit he lacks and nothing was learned after the first outfit. When the
         // copy wears the known underwear, the player's other categories are his current clothes: learn them too.
         const auto known = g_uw_looks.find(model);
@@ -259,7 +259,7 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
                line.c_str(), l.cats.size());
 }
 
-// 0.32.151 (Nico: find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
+// 0.32.151 (find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
 // studio underwear's categories (bikini top, bottom). Every such piece becomes a set; a lone top or bottom is paired
 // with the studio's other piece. So browsing a clothing store's swimwear fills the underwear choice.
 void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& shop_clothes, uint32_t model)
@@ -294,7 +294,7 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         return;
     // Nothing new when every piece is in a set already: the tidy-up pairs the pieces anew (one set per piece), so
     // a known top with a known bottom of another set was taken apart again and found anew at the shop's next
-    // preview, with its notice every time (Nico 2026-12-14: "Underwear set 5 found" again and again)
+    // preview, with its notice every time (2026-12-14: "Underwear set 5 found" again and again)
     const auto known_piece = [&](uint32_t k) {
         return std::any_of(l.studio.begin(), l.studio.end(), [&](const std::vector<uint32_t>& have) {
             return std::find(have.begin(), have.end(), k) != have.end();
@@ -310,7 +310,7 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         std::snprintf(w, sizeof w, " %08X", k);
         line += w;
     }
-    // Log only, no notice: it came at nearly every shop visit (Nico 2026-12-17)
+    // Log only, no notice: it came at nearly every shop visit (2026-12-17)
     log_random("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(),
                l.studio.size());
 }
@@ -342,7 +342,7 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
 }
 
 // The studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
-// player's hairstyle and is no underwear ("Studio set 2" was that hair, Nico 15:50). Sets holding one are dropped.
+// player's hairstyle and is no underwear ("Studio set 2" was that hair, 15:50). Sets holding one are dropped.
 void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
 {
     static uint64_t last = 0;
@@ -401,7 +401,7 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
                 l.studio[i].clear();
                 changed = true;
             }
-    // 0.32.242 (Nico: some sets change only the top or only the bottom, some hold normal clothes): a studio set is
+    // 0.32.242 (some sets change only the top or only the bottom, some hold normal clothes): a studio set is
     // one piece of every category of the studio's own underwear (Lucia: top 768BC00A, bottom A997270C); pieces of
     // other categories go, and the pieces found are paired anew so every set changes every piece.
     {
@@ -469,7 +469,7 @@ namespace {
 
 // The steps of underwear_tick below, in the order it runs them. A step that answers true ends the tick.
 
-// 0.32.75 research (Nico: underwear like in the tattoo studio): in a shop menu, what the shop's ped and the
+// 0.32.75 research (underwear like in the tattoo studio): in a shop menu, what the shop's ped and the
 // player wear, with kit type and category, once per new set.
 void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
 {

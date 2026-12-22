@@ -268,7 +268,7 @@ void finish_dressing()
 } // namespace
 
 // The list of kept styles is one per model, not per save: a style this save's inventory does not hold is another
-// save's and is left out (always: each save has its own styles, Nico 2026-12-14). What the inventory says about each style is logged whenever it
+// save's and is left out (always: each save has its own styles, 2026-12-14). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
 // A grill of the studio's list was shown in this shop visit (set by the previews), and the first dressing of the
@@ -423,7 +423,7 @@ void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
         kits, [&](uint32_t kit) { return std::find(it->second.begin(), it->second.end(), kit) != it->second.end(); });
 }
 
-// 1.1.3-dev.471 (Nico 2026-12-16 15:29: a new hair colour bought, the hairstyles' previews still showed the old one):
+// 1.1.3-dev.471 (2026-12-16 15:29: a new hair colour bought, the hairstyles' previews still showed the old one):
 // a replaced style goes back onto the kept list for the saves that still hold it, and the previews took it in again
 // until the next dressing read the inventory (log 15:25:44-15:27:14: three old colours after the new one, the last
 // one put in wins the slot).
@@ -508,7 +508,7 @@ void store_players_look(EntityHandle ped, uint32_t model)
         return;
     }
     // A face another mod gave the lead (Modmee) must not become the lead's stored look: that mod's way back to the
-    // own face reads it from the game, and the save keeps it (Nico 12-17, Jason stuck in another face)
+    // own face reads it from the game, and the save keeps it (12-17, Jason stuck in another face)
     if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model))) {
         log("stored outfit: not written while the lead wears another face (head kit %08X)", head);
         return;
@@ -565,7 +565,7 @@ size_t g_dress_put_on = 0;
 } // namespace
 
 // A style filed under brows that draws brows of its own. Some draw none: a colour or texture on the face (776B20B8 /
-// 72C83830), or only lashes (28F74D48 from the brows page, Nico 2026-12-16 16:35: counted as brows, Lucia's own brows
+// 72C83830), or only lashes (28F74D48 from the brows page, 2026-12-16 16:35: counted as brows, Lucia's own brows
 // never came back after a random roll that had taken them out). A style with part models the face-part table does not
 // know counts as brows.
 bool brows_style_draws_brows(uint32_t k)
@@ -657,7 +657,7 @@ bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
 
 // A ped model other than Jason's and Lucia's (another mod made the player an NPC): its own brows and lashes
 // (remembered, g_own_face) out where a style of the look brings its own, back in where nothing else draws them.
-// Its own kits had counted as a style with brows: they stayed on under a bought brow make-up (Nico 2026-12-17).
+// Its own kits had counted as a style with brows: they stayed on under a bought brow make-up (2026-12-17).
 size_t fit_own_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
 {
     const std::vector<uint32_t> own = own_face_kits_of(model, 3);
@@ -688,7 +688,7 @@ size_t fit_own_face_kits_to_look(uint32_t coll, uint32_t model, const std::vecto
 
 // The character's own base brows and lashes in the look the mod loads: out where a style of the look brings its own
 // (two rows were drawn), back in where nothing in the look draws them.
-// dev.451 (Nico 2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
+// dev.451 (2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
 // random look had taken them): base_face_tick put them back afterwards, only in the 12 s after a look event, every
 // 3 s and not within 30 s of a shop preview. Now the same load that takes the brow make-up off puts them on.
 // `played_face`: lashes (1) and brows (2) the kits of a character the lead plays as bring.
@@ -727,7 +727,7 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
 }
 // Pieces the player wears that the kit store no longer holds (another mod's outfit, e.g. Modmee's "keep current
 // clothing" after a look of another person, let go of its memory) are still drawn, but a look loaded anew leaves them
-// out: Jason went naked at the mod's next dressing and that look went into his stored outfit (Nico 2026-12-17,
+// out: Jason went naked at the mod's next dressing and that look went into his stored outfit (2026-12-17,
 // shirt D79C53C7, trousers CEFAA225 and hair BFE8C7D1 of Drequan's look). Like the NPC dressing, the look is then left
 // as it is until the game dresses the player itself.
 bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const std::vector<uint32_t>& take_off)
@@ -1047,7 +1047,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
     // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
-    // random rolls in a row used that up and the double rows stayed (Nico 2026-12-13 21:13)
+    // random rolls in a row used that up and the double rows stayed (2026-12-13 21:13)
     size_t face_out = 0;
     if (copied) {
         std::vector<uint32_t> look = on_ped;
@@ -1234,7 +1234,7 @@ void poll_dressing(double dt)
             log("kept NPC styles put back on");
         else
             warn(LogArea::Styles, "STYL-W01", "kept NPC styles could not be put on");
-        // 1.0.28 (Nico): these are log lines only, no messages on screen
+        // 1.0.28: these are log lines only, no messages on screen
         if (g_dress_why && ok && g_dress_put_on) {
             const std::string n = std::to_string(g_dress_put_on);
             const std::string why = g_dress_why;

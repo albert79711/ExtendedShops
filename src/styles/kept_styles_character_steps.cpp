@@ -61,7 +61,7 @@ void tell_copies_both_characters_styles(uint32_t model)
             if (auto it = g_kept.find(other); other && it != g_kept.end())
                 theirs = it->second;
         }
-        // 0.32.368 (Nico 01:43, wheel picture: Jason with long braids sitting wrong): the other character
+        // 0.32.368 (01:43, wheel picture: Jason with long braids sitting wrong): the other character
         // wore a style that is not on the kept list (female box braids 8722E103 from their inventory, booked
         // by a saved random look), so nothing asked for the files fitted for them. What their ped really
         // wears counts as well.
@@ -225,7 +225,7 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
 
 namespace {
 
-// Nico 2026-12-15: removing a brow make-up or lashes gives back the character's own brows and lashes, as the
+// 2026-12-15: removing a brow make-up or lashes gives back the character's own brows and lashes, as the
 // game does with its own make-up, instead of leaving none.
 void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed)
 {
@@ -334,7 +334,7 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
 
 namespace kept_styles_parts {
 
-// 0.32.374 (Nico 2026-12-14: an NPC make-up looked at in the barber's list stayed on without a purchase, back in the
+// 0.32.374 (2026-12-14: an NPC make-up looked at in the barber's list stayed on without a purchase, back in the
 // barber's main menu and after leaving). The game takes the make-up shown before off its ped by kit category; NPC
 // make-ups and nails have categories of their own, so nothing of the game's ever took them off again. Like the
 // game's own preview, a style that was shown but not bought leaves the player and the shop's ped as soon as the shop
@@ -415,9 +415,9 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
     if (AppearanceItem a{}; mark && inv && describe(mark, a)) {
         int others = 0;
         // The older ones of the kind leave the inventory, as the game's own styles do at a purchase (they
-        // stayed owned: small tick on the tile, not selectable; Nico's screenshot of 2026-12-11 23:16). Used
+        // stayed owned: small tick on the tile, not selectable; the maintainer's screenshot of 2026-12-11 23:16). Used
         // up with the game's own call. NPC make-ups only replace one of their own category, NPC nails only fingernails
-        // or toenails: the others stay owned and worn (Nico 2026-12-15: make-ups of all categories at once; 2026-12-16:
+        // or toenails: the others stay owned and worn (2026-12-15: make-ups of all categories at once; 2026-12-16:
         // fingernails and toenails at once).
         if (use_up_ready() && pass == 1 && !mark_only) {
             int gone = 0, kept_owned = 0;
@@ -446,7 +446,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                 ++others;
             }
         // Off the player too: every other NPC style of the kind the ped itself wears (several were seen at once,
-        // Nico 2026-12-11 22:13), whether the kept list knows it or not.
+        // 2026-12-11 22:13), whether the kept list knows it or not.
         if (std::vector<uint32_t> on, parts; pass == 1 && !mark_only && ped_worn_kits(ped, on, parts)) {
             int taken = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
@@ -480,7 +480,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
 
 // The inventory has one worn mark for all make-ups (one slot, also in the game), and a dressing gives it to the make-up
 // it puts on last: after a load the tick sat on another kept make-up than the one bought last (round 29, 2026-12-20).
-// Nico 2026-12-20: the tick at least always on the newest purchase. Kept lists keep purchase order, so the last NPC
+// 2026-12-20: the tick at least always on the newest purchase. Kept lists keep purchase order, so the last NPC
 // make-up on it that this save holds is the newest.
 void mark_newest_makeup_after_own_dressing(uint32_t model)
 {
@@ -594,7 +594,7 @@ std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<u
     return out;
 }
 
-// Nico 2026-12-20: under an NPC shirt, t-shirt, sweatshirt or hoodie no tank top: the game keeps the lead's tank top
+// 2026-12-20: under an NPC shirt, t-shirt, sweatshirt or hoodie no tank top: the game keeps the lead's tank top
 // as the layer under a top (its own shirts hide it, "SHOW TANK TOP"), but NPC models are not made for one and it
 // showed through at the neckline and shoulders. It stays out of the look the mod loads, so the look stored for the
 // save has none either (taken off the ped after the load, it came back from the stored look at every dressing,
@@ -609,7 +609,7 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
     for (uint32_t kit : look)
         if (is_main_top(kit) && std::find(tops.begin(), tops.end(), kit) == tops.end())
             tops.push_back(kit);
-    // Nico 2026-12-21: a crop T-shirt (the game's C0AF643D) in Jason's look under his casual shirt drew as a white
+    // 2026-12-21: a crop T-shirt (the game's C0AF643D) in Jason's look under his casual shirt drew as a white
     // bra-shaped band through it, also while playing as someone: a crop top has no way of being worn under another top,
     // so beside one it stays out.
     // Unless it is the crop or tank top just picked to wear: then the other tops go (self-test 2026-12-22, 05D26CC3
@@ -1060,7 +1060,7 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
     if (g_in_loading) {
         SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", nullptr); // a load: that ped is gone
     } else if (static bool tried = false; !tried && g_hot_reload && model && !g_companion.valid()) {
-        // 0.32.362 (Nico 01:21: Jason still wrong in the wheel after Lucia was fixed): after a hot reload the other
+        // 0.32.362 (01:21: Jason still wrong in the wheel after Lucia was fixed): after a hot reload the other
         // character's ped was unknown (it is learned when the scripts dress it), so neither their kept styles nor
         // their wheel portrait were looked after for the rest of the session
         tried = true;
@@ -1094,7 +1094,7 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
 
 // A kept style of the other character came back into the kit store after it had left (an NPC outfit that
 // brought it was given back, an NPC nearby went away): the ped standing by wore it meanwhile without its
-// model (Nico 17:59: Lucia bald beside Jason after a game start, in the world and in the wheel, until he
+// model (17:59: Lucia bald beside Jason after a game start, in the world and in the wheel, until he
 // switched to her; her hair 062C9306 left the store with an outfit, came back 8 s later, nothing dressed her).
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model)
 {
@@ -1324,7 +1324,7 @@ namespace {
 // back), and not for ever should the look not take it.
 // Styles a remove tile took off that the game put on again from the inventory: off again. Only at an event (the
 // game dressed the player, the mod dressed the player), never on a timer: a look another mod gives the player is
-// left as it is (Nico 2026-12-15).
+// left as it is (2026-12-15).
 void take_off_removed_styles_again(EntityHandle ped, uint32_t model)
 {
     const std::vector<uint32_t> worn = off_styles_worn(ped, model);
@@ -1381,7 +1381,7 @@ void log_styles_left_off(EntityHandle ped, const std::vector<uint32_t>& missing)
 namespace kept_styles_parts {
 
 // A moment after the mod dressed the player, once: a hairstyle the load lost goes on again, a bare head gets the own
-// hairstyle. Nothing here runs on a timer (Nico 2026-12-15: no check whether our styles are still on, for other
+// hairstyle. Nothing here runs on a timer (2026-12-15: no check whether our styles are still on, for other
 // mods' sake).
 bool check_look_after_dressing(EntityHandle ped, uint32_t model)
 {

@@ -312,7 +312,7 @@ void log_wardrobe_slots(const std::vector<uint32_t>& keys)
 // Developer: plugins\ExtendedShops\lookup_callers.request with item keys (hex): see watch_item_lookup_callers.
 namespace {
 
-// Developer (Nico 2026-12-21: Lucia's G-String 41102F7B showed on Jason's chest; the game put it into his look while a
+// Developer (2026-12-21: Lucia's G-String 41102F7B showed on Jason's chest; the game put it into his look while a
 // save was loaded, and the recorder missed those calls): look_trail.request with up to eight kits (hex) runs the
 // lookup_callers watch for as long as the file is there, so it also covers a game start and a load. A collection a
 // watched kit goes into is watched from then on (on_preview_collection): its copy into a character's stored outfit
@@ -359,7 +359,7 @@ void lookup_callers_probe_tick()
     }
 }
 
-// Developer (Nico 2026-12-21: a white piece through Jason's shirt that no inventory item explains): kits (hex) in
+// Developer (2026-12-21: a white piece through Jason's shirt that no inventory item explains): kits (hex) in
 // look_without.request leave the played lead's look at once and stay out of every look the mod dresses this session,
 // to find the kit that draws something by taking it off.
 // A kit of an earlier list that the new one leaves out goes back into the look at the next dressing.

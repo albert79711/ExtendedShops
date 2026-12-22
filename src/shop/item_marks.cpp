@@ -371,7 +371,7 @@ TilePlaces g_places(is_numbered_item, rack_tile_of); // the mod's items: their p
 
 uint32_t place_of(uint32_t key)
 {
-    // A colour stepped in a rack tile has the tile's number (Nico 2026-12-20 14:01: the logo changed while stepping:
+    // A colour stepped in a rack tile has the tile's number (2026-12-20 14:01: the logo changed while stepping:
     // the colour had no place and got the plain logo instead of the numbered one).
     std::lock_guard<SafeMutex> g(g_places_mutex);
     return g_places.place(key);
@@ -509,7 +509,7 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     if (number && !tile) {
-        // A garment tile with colours to step shows the colour wheel too (Nico 2026-12-20 14:05).
+        // A garment tile with colours to step shows the colour wheel too (2026-12-20 14:05).
         const bool wheel = garment && rack_tile_has_colours(key);
         uint64_t numbered = tile_number_picture(place_of(key), wheel);
         if (!numbered && wheel)

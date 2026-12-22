@@ -121,7 +121,7 @@ bool g_vise_pages = false; // [Developer] vise_menu_pages (0.32.137): the old fu
 void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
 
 // ---- the mod's own menu window (0.32.137, mod_gui.cpp) -------------------------------------------------------------
-// Nico 2026-12-12: a centered window with the banner; on the first start with the mod it is the setup (his defaults
+// 2026-12-12: a centered window with the banner; on the first start with the mod it is the setup (his defaults
 // preselected, every setting explained), later it opens from the one VISE menu entry. This part builds its pages from
 // the live settings and carries out what is chosen; mod_gui.cpp draws and reads the keys.
 
@@ -345,13 +345,13 @@ const GuiHelpKind kGuiHelpKinds[] = {
      help_bit(extshops::StyleGroup::Nails)},
 };
 
-// The update popup (Nico 2026-12-15: ask in game, never update on its own): the first page of the mod window while it
+// The update popup (2026-12-15: ask in game, never update on its own): the first page of the mod window while it
 // is up, with what the player can do now. "Later" asks again at the next game start.
 bool g_update_popup = false;
 // Developer "Show the update popup now": the popup opens as soon as the offer is known, even with the window open.
 bool g_update_popup_forced = false;
 
-// The game folder popup (Nico 12-17): a run was asked for and the mod does not find the game's files; the player picks
+// The game folder popup (12-17): a run was asked for and the mod does not find the game's files; the player picks
 // the folder in Windows' folder picker, opened from here once the window is closed. A wrong pick asks again.
 bool g_folder_popup = false;
 bool g_pick_folder_when_closed = false;
@@ -448,7 +448,7 @@ extshops::GuiPage update_popup_page()
                 : u.hot_reload  ? tr("No restart needed")
                                 : tr("Installs when the game closes");
     page.news = extshops::release_highlights(extshops::auto_update_notes_markdown(), 3);
-    // Nico 2026-12-15: the popup needs a big line that says what it is about.
+    // 2026-12-15: the popup needs a big line that says what it is about.
     extshops::GuiRow headline;
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;
@@ -509,7 +509,7 @@ extshops::GuiPage update_popup_page()
     return page;
 }
 
-// What happens with a new release at game start, one choice (Nico 2026-12-22, two switches before): [ExtendedShops]
+// What happens with a new release at game start, one choice (2026-12-22, two switches before): [ExtendedShops]
 // check_updates and auto_update
 const char* kUpdateModeNames[] = {tr_later("Off"), tr_later("Tell me"), tr_later("Download")};
 
@@ -588,7 +588,7 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
     page.rows.push_back(action_row("update_now", tr("Check for updates now"),
                                    tr("Asks GitHub right now whether a newer ExtendedShops release exists; the answer "
                                       "shows in the small window.")));
-    // The popup's "Open changelog" here too (Nico 2026-12-15: the About page had no way to the notes).
+    // The popup's "Open changelog" here too (2026-12-15: the About page had no way to the notes).
     if (u.stage != extshops::UpdateStage::None)
         page.rows.push_back(changelog_row(u.version));
 }
@@ -650,7 +650,7 @@ void add_menu_rows(extshops::GuiPage& page)
                                    tr(kMenuShadeNames[menu_shade_level()]), tr("Normal")));
 }
 
-// One switch and one choice (Nico 12-19); the kinds, the faces, the game folder and the game's own models for the body
+// One switch and one choice (12-19); the kinds, the faces, the game folder and the game's own models for the body
 // are taken care of by the mod.
 void add_fitting_rows(extshops::GuiPage& page, const std::string& head)
 {
@@ -667,7 +667,7 @@ void add_fitting_rows(extshops::GuiPage& page, const std::string& head)
             extshops::convert_fit_all() ? tr("All in advance") : tr("On demand"), tr("On demand")));
 }
 
-// The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: Nico 12-19, it is no clothes fitting). Left the
+// The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: 12-19, it is no clothes fitting). Left the
 // two settings, right the progress and the few buttons.
 extshops::GuiPage conversion_page()
 {
@@ -748,7 +748,7 @@ extshops::GuiRow reset_row()
 }
 
 // The mod itself, its messages and the updates on the left, this menu on the right. What the shops sell has the page
-// Shops (Nico 2026-12-22). In the setup the fitting has no page of its own: its two rows stand here.
+// Shops (2026-12-22). In the setup the fitting has no page of its own: its two rows stand here.
 extshops::GuiPage settings_page(bool setup)
 {
     extshops::GuiPage page{tr_later("Settings"), tr("The mod itself, its messages, this menu, and updates."), {}};
@@ -795,7 +795,7 @@ extshops::GuiPage styles_page()
     return page;
 }
 
-// The old Status, Logs and About tabs in one (dev.2001, Nico 2026-12-18): getting help and the state on the left,
+// The old Status, Logs and About tabs in one (dev.2001, 2026-12-18): getting help and the state on the left,
 // the logs and everything else on the right; the long lists open in a window over the menu.
 extshops::GuiPage help_page()
 {
@@ -906,7 +906,7 @@ void apply_preset(int i, bool keep_fitting = false)
     log_line(std::string("menu window: preset ") + p.name);
 }
 
-// 1.2.2 (Nico 12-19): with "When to fit: On demand" a preset starts no run of all styles; the styles worn or looked at
+// 1.2.2 (12-19): with "When to fit: On demand" a preset starts no run of all styles; the styles worn or looked at
 // are fitted then
 void start_fitting_if_needed()
 {
@@ -1048,7 +1048,7 @@ void gui_do(const extshops::GuiInput& in)
     if (id == "__closed") {
         g_update_popup = false;
         g_folder_popup = false;
-        // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
+        // No message after it (1.0.2): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
             finish_setup();
         return;
@@ -1130,7 +1130,7 @@ void gui_do(const extshops::GuiInput& in)
         log_update("auto-update: popup: later");
         extshops::gui_close();
     } else if (id == "upd_notes") {
-        // Nico 2026-12-15: full screen, laid out like the release page on GitHub
+        // 2026-12-15: full screen, laid out like the release page on GitHub
         const std::string title =
             tr("What's new in version {version}", {{"version", extshops::auto_update_state().version}});
         const std::string notes = extshops::auto_update_notes_markdown();
@@ -1143,7 +1143,7 @@ void gui_do(const extshops::GuiInput& in)
             extshops::gui_show_notes(title, notes);
         }
     } else if (id == "upd_github") {
-        // Nico 2026-12-15: the release page itself, beside the notes shown in the game
+        // 2026-12-15: the release page itself, beside the notes shown in the game
         const std::string url =
             "https://github.com/iMex6K/ExtendedShops/releases/tag/v" + extshops::auto_update_state().version;
         ShellExecuteW(nullptr, L"open", extshops::wide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -1271,7 +1271,7 @@ void ask_about_game_folder(const vise::Host& host)
 // Plugin thread, every frame.
 namespace {
 
-// The player's line top right and the stats on the Start page (dev.2001, Nico 2026-12-18: play time in total and for
+// The player's line top right and the stats on the Start page (dev.2001, 2026-12-18: play time in total and for
 // each character)
 extshops::GuiSide side_info()
 {
@@ -1308,7 +1308,7 @@ void set_gui_content()
     }
 }
 
-// dev.2001 (Nico 2026-12-18): the menu opens anywhere in the game with its key or controller combo, not over a
+// dev.2001 (2026-12-18): the menu opens anywhere in the game with its key or controller combo, not over a
 // shop's own menu (its keys would reach the shop) and not in a loading screen
 void open_menu_on_combo(const vise::Host& host)
 {
@@ -1365,7 +1365,7 @@ void gui_main_tick(double dt)
     pause_entry_tick();
     open_menu_on_combo(host);
     if (!extshops::gui_is_open()) {
-        // dev.1112 (Nico 2026-12-17, LarpCity: the window from the pause menu came up empty): there the window opens
+        // dev.1112 (2026-12-17, LarpCity: the window from the pause menu came up empty): there the window opens
         // while this tick stands still, so its pages must be there before it opens; built every 2 s while closed
         static double idle = 2.0; // the first tick after a load or hot reload builds them at once
         if ((idle += dt) < 2.0)

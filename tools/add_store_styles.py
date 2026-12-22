@@ -76,7 +76,7 @@ for k, gp in styles.items():
 
 # Categories no style of the mod's had yet: the mod's own sorting (tools/style_categories.tsv) tells group and page.
 # Only the face pieces every character wears (the brows' and lashes' own categories): the bare lash kits joined so
-# (Nico 2026-12-17: the brows and lashes of all characters as styles).
+# (2026-12-17: the brows and lashes of all characters as styles).
 SORTED_ONLY = {"83A664E7"}  # lashes
 sorting = {}
 for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "style_categories.tsv"), encoding="utf-8"):

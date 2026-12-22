@@ -78,7 +78,7 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
     }
     const auto it = map.find(kit);
     if (it == map.end()) {
-        // 0.32.237 (Nico: the random look left original tattoos and make-up on): kits of no shop item (the
+        // 0.32.237 (the random look left original tattoos and make-up on): kits of no shop item (the
         // character's own tattoos, nails ... from its base look) by their kit category, learnt from the NPC styles of
         // that category. Not hair (the base hair is no style to strip).
         static const std::unordered_map<uint32_t, StyleGroup> by_category = [] {
@@ -104,7 +104,7 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
 }
 
 // Style kits (NPC and game) the ped wears now, of `groups`.
-// 0.32.274 (Nico: lag in the random look): what a worn kit is, remembered (the lookup walks the item tables;
+// 0.32.274 (lag in the random look): what a worn kit is, remembered (the lookup walks the item tables;
 // the random look's watch asks for every worn kit each 1.5 s). Per thread, emptied every 2 minutes.
 bool style_of_kit_cached(uint32_t kit, uint32_t& item, StyleGroup& group)
 {
@@ -138,7 +138,7 @@ std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
     for (uint32_t k : kits) {
         uint32_t item = 0;
         StyleGroup g{};
-        // dev.451 (Nico 2026-12-16: the random look took the own eyebrows off): the base brows, lashes and Lucia's
+        // dev.451 (2026-12-16: the random look took the own eyebrows off): the base brows, lashes and Lucia's
         // brow colour kits are in every game make-up's kit list, so they read as worn make-up, and the random look's
         // strip and its watch after a roll took them off. They are the character's face, never a style.
         if (is_base_face_kit(k))
@@ -341,7 +341,7 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
     }
     // A new random session starts from what is worn now. Styles an EARLIER session rolled (and that were
     // kept or bought since) are part of this look: they were left out of the backup and taken off at the restore,
-    // so a kept rolled hairstyle went away after the next random session (Nico 12:57).
+    // so a kept rolled hairstyle went away after the next random session (12:57).
     g_rolled.clear();
     LookBackup b;
     b.model = model;
@@ -525,7 +525,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         }
         b = *g_backup;
         if (g_backup_from_file) {
-            // After a game start: not before the game has settled and reads the inventory. 0.32.61 (Nico): after a
+            // After a game start: not before the game has settled and reads the inventory. 0.32.61: after a
             // hot reload in game the mode ends and the look comes back right away.
             static uint64_t first = 0;
             if (!first)
@@ -612,7 +612,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_dressing = true;
     // A rolled hairstyle stays on until the dressing puts the old one over it (no bald moment); the check
     // after the put-back takes it off if it is still there.
-    // 0.32.82 (Nico: still no hair, then the random hair, then the right one): the rolled hair comes out of the same
+    // 0.32.82 (still no hair, then the random hair, then the right one): the rolled hair comes out of the same
     // outfit load that puts the old hair on (one swap), not off the ped before it.
     const bool snapshot_hair = !worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair)).empty() ||
                                std::any_of(b.ped_npc.begin(), b.ped_npc.end(), is_game_hairstyle);
@@ -635,7 +635,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
         // Kept styles too: a look kept from the random look has no inventory count, so the dressing of the
-        // kept list skips it (per_save) and only the check 2 s later put it on (the flicker Nico saw).
+        // kept list skips it (per_save) and only the check 2 s later put it on (the flicker the maintainer saw).
         for (uint32_t k : b.ped_npc)
             if (!wears(on, parts, k) && !in(g_put_on_extra, k)) {
                 g_put_on_extra.push_back(k);

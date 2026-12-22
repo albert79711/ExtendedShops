@@ -430,7 +430,7 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     // A tile that takes the mod's styles off is checked here when it is bought (the menu's own checks at
     // highlighting do not come this way): the check that asked for this notes it and refuses the purchase
     // (native_aliases.cpp), so nothing is booked or paid.
-    // 0.32.233 (Nico 07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
+    // 0.32.233 (07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
     // real, like the game's own shave item - the game takes the worn beard out itself and builds its tiles again.
     if (is_reset_item(id) && !is_booked_reset_tile(id) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
@@ -707,7 +707,7 @@ bool add_watched_lookup_key(uint32_t key)
     return false;
 }
 
-// Nico 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:
+// 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:
 // the new copy knew no studio and no list.
 void studio_hand_over(std::vector<uint64_t>& out)
 {

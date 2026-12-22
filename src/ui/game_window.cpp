@@ -136,7 +136,7 @@ void SentKey::send(WORD vk)
     if (down_)
         key_event(down_, true);
     key_event(vk, false);
-    input_device_ignore_keys(400); // 0.32.138 (Nico 16:07: panel always showed the keyboard keys)
+    input_device_ignore_keys(400); // 0.32.138 (16:07: panel always showed the keyboard keys)
     down_ = vk;
     down_at_ = GetTickCount64();
 }

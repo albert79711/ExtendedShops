@@ -7,7 +7,7 @@
 // ExtendedShops - corrections of the kind a style is filed under (which tab of a shop row lists it), made by hand.
 //
 // The mod files NPC styles by kind from what the game's data says (3D model names, colour family property); some
-// land in the wrong tab (Nico 2026-12-15: hair colours, hairstyles, earrings among the piercings). "Sort styles"
+// land in the wrong tab (2026-12-15: hair colours, hairstyles, earrings among the piercings). "Sort styles"
 // (the mod window's Sort & check page, the copy check's sort mode) walks the styles of a kind and moves one to
 // another kind; the player's corrections are kept in category_fixes.txt beside the ini. The mod also ships
 // corrections players sent in (generated/default_category_fixes.hpp, tools/gen_default_category_fixes.py); a
@@ -26,7 +26,7 @@ namespace extshops {
 // HairColour: the colour family (1 blonde ... 7 other, generated/hair_colour_families.hpp).
 // Beard: 0 beard, 1 moustache. Piercing: the kind of generated/style_kinds.hpp (0 other, 1 set, 2 earring ...).
 // MoustacheColour, BeardColour (appearance pages 6 and 4): a colour family the mod does not know by itself (0 not
-// sorted yet, 1 black ... 8 other); sorted by hand first (Nico 2026-12-15: the moustache colours not sold hold
+// sorted yet, 1 black ... 8 other); sorted by hand first (2026-12-15: the moustache colours not sold hold
 // nearly every colour).
 enum class FixList : uint8_t { Hairstyle, HairColour, Beard, Piercing, MoustacheColour, BeardColour };
 constexpr int kFixListCount = 6;

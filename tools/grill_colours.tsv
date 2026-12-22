@@ -2,7 +2,7 @@
 # number (never given again: kit name E57D6000 + number)<TAB>game grill<TAB>tint bytes of zones 1 2 3 (00-3F)<TAB>name
 # in the shops<TAB>1 = developer only
 # Every design of the game's grills (Lucia's from 5E8B3D38, Jason's from 11E6C54D) with all three zones in one of the
-# palette colours Nico picked from the palette test of 1.1.3-dev.499 (numbers 1024-1151, taken out again). The palette
+# palette colours the maintainer picked from the palette test of 1.1.3-dev.499 (numbers 1024-1151, taken out again). The palette
 # holds shades of these colours only; other colours would need textures of the mod's own.
 1	14A3ED98	060606	White Panels	0
 2	14A3ED98	0C0C0C	Gunmetal Panels	0
@@ -128,7 +128,7 @@
 116	3FC7A60F	3B3F3F	Texture test teal (Jason)	1	42633fdcfca6128a
 117	3FC7A60F	3B3F3F	Texture test Lucia's grill (Jason)	1	db74b93326beaf3f
 118	27DAF62E	3B223F	Texture test pink (Jason)	1	0f53929ab5821e66
-# Lucia's colours of Panels, Bejeweled, Window Frame and Canine Panels all looked alike (Nico 2026-12-18), Gem
+# Lucia's colours of Panels, Bejeweled, Window Frame and Canine Panels all looked alike (2026-12-18), Gem
 # Bejeweled (2D949F89) did not: it has record +0x1C 2071BB12 and its body slot in texture 6EB9DCFF (the others 0 and
 # DB74B933). Every own colour now has 2071BB12; this tile also has 6EB9DCFF, in case the texture decides it.
 119	14A3ED98	1E1E1E	Tint test Pink Panels in texture 6EB9DCFF (Lucia)	1	6eb9dcffa44d73e3

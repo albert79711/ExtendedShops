@@ -579,8 +579,8 @@ std::string row_name(const void* row)
 // VISE (0.5.0 to 0.9.7) puts its rows into the pause list only when the list's layout source has exactly seven
 // children: the game's six rows (Settings the sixth) and a hidden rage__fwuiStackPanel. LarpCity patches the same
 // source with a row of its own ("Settings PC", PREFAB_List_Item_LarpSettings, under Settings; its play.log: "pause
-// menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row (Nico
-// 2026-12-17 in CNF). Here the copy of the Settings row is put in the way VISE does it (the game's own element copy
+// menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row
+// (2026-12-17 in CNF). Here the copy of the Settings row is put in the way VISE does it (the game's own element copy
 // and insert-after, the same addresses VISE's profile checks), right under Settings, before VISE's detour and the
 // game read the list. VISE's attach still finds Settings as the sixth row and gives the rows after it its labels in
 // order, so the copy becomes the mod's row; the runner's row moves one down and keeps its own label.
@@ -732,7 +732,7 @@ void pause_icon_before_parse(void* element)
                 for (const Leaf& d : dict)
                     if (d.text == "pausemenu_textures")
                         (rewrite_leaf(d.element, kIconName) ? changed : failed)++;
-                // 0.32.275 (Nico 13:15: the logo turned black on the highlighted row): the row's styled states tint
+                // 0.32.275 (13:15: the logo turned black on the highlighted row): the row's styled states tint
                 // both icon pictures with the label's text colour (white, dark when highlighted), made for white
                 // symbols. Their target paths are pointed at nothing in the copy, so the logo keeps its colours.
                 std::vector<Leaf> paths;
@@ -745,7 +745,7 @@ void pause_icon_before_parse(void* element)
                         p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon_Focused")
                         (rewrite_leaf(p.element, "GRD_List_Item_Content.PAN_Icon.NO_TINT") ? untinted : failed)++;
                 changed += untinted;
-                // 0.32.276 (Nico 13:24-13:27: the row stayed drawn as highlighted after the cursor left it, also with
+                // 0.32.276 (13:24-13:27: the row stayed drawn as highlighted after the cursor left it, also with
                 // the game's own icon): the copy keeps the Settings row's name PREFAB_List_Item_Settings, so two rows of
                 // the list share one name and the highlight is taken off the first of them only. The copy gets a name
                 // of its own. [ExtendedShops] pause_row_name=0 leaves it.
@@ -778,7 +778,7 @@ void pause_icon_before_parse(void* element)
 }
 } // namespace extshops
 
-// ---- dev.2141 research: the shop menu's tile row (Nico 2026-12-19: several columns / a grid instead of one row) ----
+// ---- dev.2141 research: the shop menu's tile row (2026-12-19: several columns / a grid instead of one row) ----
 // The shop script only fills data-bound lists and is told which tile has the focus; it reads no left/right keys. So
 // where the tiles stand and how the D-pad moves between them is in the menu's layout source. Every element tree the
 // parser is handed at its outermost call (not at boot) goes to ExtendedShops_ui_trees.txt with a timestamp, read
@@ -850,7 +850,7 @@ void shop_layout_research(void* element)
 }
 } // namespace extshops
 
-// ---- research (Nico 2026-12-19: shop tiles in several columns): the tile row as a wrapping grid ---------------------
+// ---- research (2026-12-19: shop tiles in several columns): the tile row as a wrapping grid ---------------------
 // The first round of ui_trees showed the style shops' tile row: GRD_Tile_Row > SP_List_And_ScrollBar > SV_List
 // (rage__fwuiScrollViewer, hScrollBarVisibility) > SP_List (rage__fwuiVirtualizingStackPanel, StackPanelParams
 // orientation horizontal, bound to shop_controller_menu.ItemSource). The game's own full-list view uses the same items
@@ -1209,7 +1209,7 @@ std::string allow_up_down(const void* scroll)
 }
 
 // The counter ("9 / 239") sits at the right edge of the description grid above the row, which keeps the row's
-// full width (1432). Above the grid's right edge a long item name ran over it (clothing racks, Nico 2026-12-20), so
+// full width (1432). Above the grid's right edge a long item name ran over it (clothing racks, 2026-12-20), so
 // it stands right of the grid's top row (~56 px of 900 wide = ~240 layout units, plus a gap).
 constexpr int kCounterRightOfGrid = 280;
 void narrow_counter_container(const void* list, int width)

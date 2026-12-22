@@ -2405,7 +2405,7 @@ const Color kTeal(255, 47, 214, 201);       // #2fd6c9
 const Color kGood(255, 61, 220, 151);       // #3ddc97
 const Color kWarn(255, 245, 165, 36);       // #f5a524
 const Color kBad(255, 239, 83, 80);         // red, for what is known not to work and for errors
-const Color kNote(255, 250, 204, 21);       // #facc15 yellow: notes worth reading, not errors (Nico 2026-12-17)
+const Color kNote(255, 250, 204, 21);       // #facc15 yellow: notes worth reading, not errors (2026-12-17)
 
 struct Hot {
     RectF r;
@@ -3155,7 +3155,7 @@ void draw_welcome(Graphics& gc, float W, float H) {
     }
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
-    float cap = g.s(28);  // whole shot so the shop menu shows (Nico 2026-12-13): narrower when the height is short
+    float cap = g.s(28);  // whole shot so the shop menu shows (2026-12-13): narrower when the height is short
     float ph = std::min(c.y + c.h - y - cap, c.w * 674 / 1280), pw = ph * 1280 / 674;
     if (ph > g.s(120)) {
         RectF pr(c.x, y, pw, ph);
@@ -3263,7 +3263,7 @@ void draw_folder(Graphics& gc, float W, float H) {
     float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
     panel(gc, g.list_rect);
-    // Top right above the list (Nico 2026-12-17): compact rows or with saves and the whole path.
+    // Top right above the list (2026-12-17): compact rows or with saves and the whole path.
     float dw = g.s(20) + g.s(14) + text_width(gc, L"Show details", g_fonts.small.get()) + g.s(8);
     // The uninstaller has its note there: beside its last option, in the second column
     RectF details = g.uninstall ? RectF(c.x + (c.w + g.s(16)) / 2, bottom + g.s(16) + g.s(36), dw, g.s(32))
@@ -3282,7 +3282,7 @@ void draw_folder(Graphics& gc, float W, float H) {
                            L"runner's .exe (for CNF-Larp that is the bin folder).",
              g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
-        // Compact by default: name, tested, installed version and VISE (Nico 2026-12-17: the full rows were hard to read).
+        // Compact by default: name, tested, installed version and VISE (2026-12-17: the full rows were hard to read).
         // Show details adds the saves and the whole path, on two lines when it is long (never cut).
         float row_h = g.folder_details ? g.s(96) : g.s(62);
         float content = row_h * g.runners.size();
@@ -3323,7 +3323,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (!g.uninstall && g.folder_details) add(L"Saves in " + r.found_saves);
             if (r.running) add(L"Running");
             // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
-            // path, on two lines when it is long (Nico 2026-12-15: never cut it).
+            // path, on two lines when it is long (2026-12-15: never cut it).
             float tx = row.X + g.s(50), right = row.X + row.Width - g.s(16);
             float vw = text_width(gc, vise, g_fonts.small.get()) + g.s(16);
             std::wstring title = r.version.empty() ? r.name : r.name + L" " + r.version;
@@ -3331,7 +3331,7 @@ void draw_folder(Graphics& gc, float W, float H) {
                  RectF(tx, row.Y + g.s(10), right - tx - vw - g.s(16), g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
             text(gc, vise, g_fonts.small.get(), vc, RectF(right - vw, row.Y + g.s(12), vw, g.s(20)), StringAlignmentFar,
                  StringAlignmentNear, true);
-            // Tested green, untested orange, not supported red (Nico 2026-12-15); of no use when removing.
+            // Tested green, untested orange, not supported red (2026-12-15); of no use when removing.
             float mx = tx;
             if (!g.uninstall) {
                 const wchar_t* label = r.unsupported ? L"Not supported" : r.tested ? L"Tested" : L"Untested";
@@ -3441,7 +3441,7 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         else if (l.warn)
             text(gc, L"!", g_fonts.body_semi.get(), kNote, RectF(x, ly, g.s(16), g.s(28)), StringAlignmentCenter, StringAlignmentCenter, true);
         else stroke_cross(gc, x + g.s(8), icy, g.s(14), kBad, g.s(2.5f));
-        // Errors red, notes yellow (Nico 2026-12-17).
+        // Errors red, notes yellow (2026-12-17).
         float text_h = lh - (l.vise_tick ? g.s(34) : 0);
         text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : l.warn ? kNote : kBad, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), text_h - g.s(5)));
         RectF tick(x + g.s(28), ly + text_h, w - g.s(28), g.s(30));
@@ -3499,7 +3499,7 @@ void draw_check(Graphics& gc, float W, float H) {
 
 float text_height(Graphics& gc, const std::wstring& t, const Font* f, float width);
 
-// What stops the install, in a red box above the list, apart from the notes (Nico 2026-12-17: closing the game is
+// What stops the install, in a red box above the list, apart from the notes (2026-12-17: closing the game is
 // critical, an untested mod is not). Returns the height used.
 float draw_blockers(Graphics& gc, const Content& c, float y) {
     if (g.blockers.empty()) return 0;
@@ -3576,7 +3576,7 @@ void draw_bar(Graphics& gc, float W, float H) {
         return;
     }
     if (g.page == PAGE_CHECK) {
-        // Nico 2026-12-19: fitting is done on demand in the game; its two settings and fitting all here are a choice
+        // 2026-12-19: fitting is done on demand in the game; its two settings and fitting all here are a choice
         right(L"Done", HOT_CANCEL, true, true);
         right(L"Fit NPC styles", HOT_FIT_OPEN, false, true);
         if (need) right(L"Get VISE", HOT_VISE, false, true);
@@ -4019,7 +4019,7 @@ void place_saves_edit() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Fitting styles without the game (1.2.2, Nico: on weak PCs the fitting should run before playing, not inside the
+// Fitting styles without the game (1.2.2: on weak PCs the fitting should run before playing, not inside the
 // game where it eats the game's frames). The Setup offers it after the install; "ExtendedShops Converter.exe" in
 // the mod's converter folder (and esconvert.exe started by hand) opens the same page later. One esconvert at a time:
 // a run of the game holds kEsconvertMutex, and when the game starts during a run here it sets kHandOverEvent, this
@@ -4053,7 +4053,7 @@ struct FitRun {
     int stall_restarts = 0;      // of this window, twice at most
     bool game_running = false;   // the mod holds kGameMutex
     bool other_running = false;  // an esconvert of the game (or of another window) holds kEsconvertMutex
-    // 1.2.2 (Nico 12-19): the mod's two fitting settings, the same as its page Fit NPC styles; read from the first
+    // 1.2.2 (12-19): the mod's two fitting settings, the same as its page Fit NPC styles; read from the first
     // runner's ini, written into every listed runner's ini
     bool fitting_on = true;
     bool fit_all = false;
@@ -4378,7 +4378,7 @@ void finish_fit_run(DWORD code) {
     start_next_fit();
 }
 
-// Nico (1.2.2): a hanging converter must not hold the window forever. A run whose progress stood still for
+// 1.2.2: a hanging converter must not hold the window forever. A run whose progress stood still for
 // kStallSeconds is ended and started again (it goes on where it stopped), twice at most; then it stops with a note.
 void restart_stuck_fit(int i) {
     FitTarget& t = g_fit.targets[i];
@@ -4808,7 +4808,7 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
     g.runners = std::move(merged);
     for (auto& r : g.runners) read_save_state(g.list, r);
     if (g.uninstall) {
-        // Only folders that hold the mod are worth listing here (Nico 2026-12-13).
+        // Only folders that hold the mod are worth listing here (2026-12-13).
         std::erase_if(g.runners, [](const Runner& r) { return !r.es_installed; });
         for (auto& r : g.runners) r.checked = true;
     }
@@ -5174,7 +5174,7 @@ void fill_overview() {
         }
         // 2. Write access and room on the drives.
         std::wstring problem = write_problem(r.dir);
-        // An update (Nico 2026-12-19: say what it keeps): the install copies only the mod's own files
+        // An update (2026-12-19: say what it keeps): the install copies only the mod's own files
         if (r.es_installed && !r.es_newer && !r.es_version.empty() && r.es_version != narrow(kVersion)) {
             g.is_update = true;
             line(true, L"Update " + widen(r.es_version) + L" \u2192 " + kVersion +
@@ -5196,7 +5196,7 @@ void fill_overview() {
         }
         else line(true, L"VISE " + widen(r.vise_version) + (g.list.vise_latest.empty() ? L"" : L", the newest"));
         // 4. Every other mod in the folder: each clash on its own line (it needs doing something), the untested and the
-        //    working ones each in one line of names (Nico 2026-12-17: one line per mod was hard to read).
+        //    working ones each in one line of names (2026-12-17: one line per mod was hard to read).
         auto mods = mods_in(g.list, r.dir);
         if (mods.empty()) line(true, L"No other mods in this folder");
         std::wstring works, untested;

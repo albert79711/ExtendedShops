@@ -13,7 +13,7 @@ namespace es_plugin {
 
 namespace {
 
-// ---- Fit NPC styles (0.32.13x; 1.2.2, Nico 12-19: one switch and one choice, the rest is the mod's job)
+// ---- Fit NPC styles (0.32.13x; 1.2.2, 12-19: one switch and one choice, the rest is the mod's job)
 void VISE_CALL on_fitting(void*, int32_t on) { extshops::convert_set_fitting(on != 0); }
 
 void VISE_CALL on_fit_all(void*, int32_t on) { extshops::convert_set_fit_all(on != 0); }
@@ -240,7 +240,7 @@ void try_register_menu(double dt)
         "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
         &on_loop_speed, nullptr, next_handle());
     if (g_menu_tags_page) {
-        // 0.32.102 (Nico: the shops' categories): one switch per tag of "Everything", the same as the panel's menu
+        // 0.32.102 (the shops' categories): one switch per tag of "Everything", the same as the panel's menu
         static std::string labels[extshops::kRandomTagCount];
         for (int i = 0; i < extshops::kRandomTagCount; ++i) {
             labels[i] = extshops::random_tag_title(i);

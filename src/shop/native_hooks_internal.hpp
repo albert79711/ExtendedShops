@@ -145,7 +145,7 @@ struct NpcKindTab {
 };
 constexpr uint64_t kAllPages = ~0ull;
 constexpr NpcKindTab kNpcKindTabs[] = {
-    // Hair colours by the game's colour families (Nico 2026-12-15), blonde first.
+    // Hair colours by the game's colour families (2026-12-15), blonde first.
     {kNpcHairColorTabNode, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1, "hair colours, blonde", 0,
      0, KindFilter::ColourFamily, 1},
     {kNpcHairColourFamilyTabNode + 3, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
@@ -175,7 +175,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcMakeupPageTabNode + 5, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup),
      ~((1ull << 11) | (1ull << 12) | (1ull << 13) | (1ull << 14) | (1ull << 15) | (1ull << 16)), "make-up, other", 0,
      kNpcMakeupPageTabNode + 4},
-    // Beards and moustaches apart (Nico 2026-12-15), by 3D model (generated/beard_kinds.hpp) and page.
+    // Beards and moustaches apart (2026-12-15), by 3D model (generated/beard_kinds.hpp) and page.
     {kNpcBeardTabNode, 0x509DE9C8u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards", 0,
      0, KindFilter::Beards},
     {kNpcMoustacheTabNode, 0x509DE9C8u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
@@ -184,7 +184,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
      kBeardColorOwnTabNode},
     {kNpcMoustacheColorTabNode, 0x3F76EDD7u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 6,
      "moustache colours", 0, kNpcBeardColorTabNode},
-    // Grillz: no tabs (Nico 2026-12-12: with them the studio menu did not open Grillz); NPC grillz are in its list.
+    // Grillz: no tabs (2026-12-12: with them the studio menu did not open Grillz); NPC grillz are in its list.
     {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, -1, kAllPages, "tattoos, head and neck"},
     {kNpcTattooTabNode + 1, 0x70A61001u, true, -1, kAllPages, "tattoos, torso"},
     {kNpcTattooTabNode + 2, 0x12D4399Au, true, -1, kAllPages, "tattoos, back"},
@@ -198,7 +198,7 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 10, 0x04E63643u, true, -1, kAllPages, "tattoos, right leg back"},
     // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
     // studio rows have, so by category the tab held 52).
-    // By where they sit (generated/style_kinds.hpp; 1.1.0-dev.99, Nico 2026-12-15: earrings apart from the face's
+    // By where they sit (generated/style_kinds.hpp; 1.1.0-dev.99, 2026-12-15: earrings apart from the face's
     // piercings): sets first.
     {kNpcPiercingTabNode, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages, "piercings, sets", 0,
      0, KindFilter::PiercingKind, 1},

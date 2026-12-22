@@ -221,7 +221,7 @@ std::vector<uint32_t> body_fit_played_kept()
     std::lock_guard<std::mutex> l(g_mx);
     return g_played_kept;
 }
-// 0.32.338 (Nico: how do I know a style is done?): worn styles and the one looked at in the shop whose models were
+// 0.32.338 (how do I know a style is done?): worn styles and the one looked at in the shop whose models were
 // fitted since the last call: (kit, worn)
 std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles()
 {

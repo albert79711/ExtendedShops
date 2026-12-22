@@ -62,7 +62,7 @@ void apply_random_options(const extshops::RuleSettings& s)
 }
 
 namespace {
-// [Convert] report_key_mod / report_key_vk, as the other combos since the menu takes any key (Nico 2026-12-22). An ini
+// [Convert] report_key_mod / report_key_vk, as the other combos since the menu takes any key (2026-12-22). An ini
 // from before holds report_key: Ctrl + Shift + C, X or V, or off (3).
 void load_report_key()
 {
@@ -173,7 +173,7 @@ void load_random_options(const extshops::RuleSettings& s)
         GetPrivateProfileStringW(L"ExtendedShops", L"menu_pad", L"right", text, 16, g_ini.c_str());
         g_random.pad_menu = button_bits(text);
     }
-    // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
+    // 0.32.110 (he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"pad_switch_a_done", L"1", g_ini.c_str());

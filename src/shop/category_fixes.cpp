@@ -54,7 +54,7 @@ constexpr const char* kHairColourNames[] = {nullptr,
 constexpr const char* kBeardNames[] = {tr_later("Beard"), tr_later("Moustache")};
 constexpr const char* kPiercingNames[] = {tr_later("Other"), tr_later("Set"),  tr_later("Earring"),
                                           tr_later("Nose"),  tr_later("Lips"), tr_later("Brows")};
-// What belongs in each kind, shown under the list (Nico 2026-12-15: unclear what some names mean).
+// What belongs in each kind, shown under the list (2026-12-15: unclear what some names mean).
 constexpr const char* kHairstyleMeanings[] = {tr_later("Above the ears"),
                                               tr_later("Down to the chin or shoulders"),
                                               tr_later("Past the shoulders"),
@@ -232,7 +232,7 @@ std::vector<uint32_t> same_model_hairstyles(uint32_t kit)
 }
 
 // A shipped correction of a hairstyle holds for every NPC hairstyle of its 3D model: one model has one length and
-// style, and its variants stay one tile in one tab (Nico sorted single hairstyles; their siblings stayed behind).
+// style, and its variants stay one tile in one tab (the maintainer sorted single hairstyles; their siblings stayed behind).
 bool shipped_fix_of_same_model(uint32_t kit, uint8_t& value)
 {
     if (g_defaults.empty())

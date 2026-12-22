@@ -165,7 +165,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_k
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_off;
 
-// ped model -> bought styles whose slot another mod's look took over (Nico 2026-12-17: what another mod changes
+// ped model -> bought styles whose slot another mod's look took over (2026-12-17: what another mod changes
 // belongs to that mod, the rest stays with this one). Unequipped in the inventory when it happened; a save that marks
 // one worn again (an older save, or the player put it on in a shop) wears it. Buying one again takes it and its slot
 // off this list. Guarded by g_mutex.
@@ -178,7 +178,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 
 // ped model other than Jason's and Lucia's -> the kits that draw its own brows and lashes, seen on the ped while no
 // bought style brought any. Jason and Lucia have fixed base kits; a model another mod makes the player has its own,
-// which stayed on under a bought brow make-up (Nico 2026-12-17). Guarded by g_mutex.
+// which stayed on under a bought brow make-up (2026-12-17). Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 std::map<uint32_t, std::vector<uint32_t>> g_character_look;
 
@@ -532,10 +532,10 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     // 21:36: two held at once, the barber's "remove" then used up the older one): the tick does that.
     if (AppearanceItem a{};
         slot && g_options.makeup_replace && describe_layer(kit, a) &&
-        (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
+        (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (21:38)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
-        // 0.32.278 (Nico: his own NPC make-up 160 was gone / came back during random): a random roll is no
+        // 0.32.278 (his own NPC make-up 160 was gone / came back during random): a random roll is no
         // purchase - no tick passes, nothing owned is used up (log 12:53:32: the roll's 8C73BF94 had the game use
         // up his bought C1F078D6), only the kept list changes (the backup puts it back)
         if (!rolled) {
@@ -552,7 +552,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             g_mark_pass = 0;
             g_mark_only = false;
         }
-        // One set of nails, one make-up of each category at a time (Nico, 2026-12-11; categories 2026-12-15): the
+        // One set of nails, one make-up of each category at a time (2026-12-11; categories 2026-12-15): the
         // kept ones of the KIND go, whatever slot their kits name. They stayed on the kept list before, so every look
         // check put all of them back on (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
         for (uint32_t k : kits)
@@ -697,7 +697,7 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
             log_after_load_snapshot(ped, model, kSnapshotSeconds[i]);
         }
     // The first inventory questions right after the game is entered held the tick 5 s (HANG WATCH 18:10
-    // and 19:02 local, step "inventory watch", Nico: freeze when entering the game): wait until the game has run
+    // and 19:02 local, step "inventory watch": freeze when entering the game): wait until the game has run
     // 30 s without a loading screen.
     {
         static uint64_t ready_since = 0;
@@ -900,7 +900,7 @@ SafeMutex g_filled_mutex;
 
 std::unordered_map<uint32_t, FilledCollection> g_filled;
 
-// 0.32.232 (Nico 07:57: make-up removed, scrolled through others, "suddenly I have make-up again"; log 07:56:47: the
+// 0.32.232 (07:57: make-up removed, scrolled through others, "suddenly I have make-up again"; log 07:56:47: the
 // shop's own ped wore E3ACEF9D again, the player did not): NPC styles the shop's own remove used up. The shop keeps
 // filling its looks with them; they stay out unless they are the style looked at, until they are bought again.
 SafeMutex g_removed_mutex;
@@ -1035,7 +1035,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("lost styles");
         explain_lost_styles(host, ped, model, loading);
     }
-    // Every 2 s, not every 0.5 s: one round held the tick up to 21 ms (dev.96), a hitch Nico felt as shop lag.
+    // Every 2 s, not every 0.5 s: one round held the tick up to 21 ms (dev.96), a hitch the maintainer felt as shop lag.
     if (static uint64_t last = 0; g_options.developer && (loading || GetTickCount64() - last >= 2000)) {
         last = GetTickCount64();
         SlowPart t("inventory watch");
@@ -1046,7 +1046,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     dress_after_look_swap(ped, model, loading);
     // Before the steps that can end the tick: the studio's first Head & Neck tile waited ~1 s for the tied hair
-    // while the NPC outfit step dressed the player again (Nico 2026-12-19 15:56, log 15:55:43.95 tied in the
+    // while the NPC outfit step dressed the player again (2026-12-19 15:56, log 15:55:43.95 tied in the
     // previews, the tick's first look at the studio's ped only 15:55:44.98).
     if (!tied_hair_now) {
         tick_step("look: shop ped, tied hair");

@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - an overview on the clothing store racks with thousands of NPC garments.
 //
-// Nico 2026-12-20: a rack of NPC garments held up to ~2,300 tiles in one row (Lucia's crop tops). The garments draw
+// 2026-12-20: a rack of NPC garments held up to ~2,300 tiles in one row (Lucia's crop tops). The garments draw
 // only ~1,700 3D models, the rest are other colours and prints of the same cut. A rack reads its list only when it
 // opens and draws no variant groups (1.2.2-dev.4049 / 4051). With ini clothing_colours_in_tile a cut is one tile
 // and Page Up / Down write its other colours into the store script's copy of the tile (rack_colours.hpp); else a

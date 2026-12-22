@@ -91,7 +91,8 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 > [!NOTE]
 > **Your virus scanner complains?** A few scanners flag the setup because it carries other programs inside, writes into
 > your runner folder and isn't code-signed. These are heuristic hits, not known malware. The source and the build are
-> public, every release lists its SHA-256 and the VirusTotal results, and the zip has the same files without the setup.
+> public, every release lists its SHA-256 and the VirusTotal results, and the zip has the same files for an
+> installation by hand (the setup is in it as well).
 > [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
 
 <details>

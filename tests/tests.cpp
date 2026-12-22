@@ -1483,7 +1483,7 @@ void game_folder_is_found_above_the_runner()
     CHECK(find_game_above(L"larp.exe").empty());
 }
 
-// 1.2.2 (Nico 12-19): one switch for every kind; an earlier ini's per-kind keys move over once, a missing ini stays
+// 1.2.2 (12-19): one switch for every kind; an earlier ini's per-kind keys move over once, a missing ini stays
 void fitting_switch_takes_over_the_kinds_of_an_older_ini()
 {
     const std::wstring ini = temp_folder() + L"fitting.ini";
@@ -1655,7 +1655,7 @@ void npc_garments_go_to_the_stores_of_their_style()
     set_garment_settings({});
 }
 
-// One rack tile per model (Nico 2026-12-20): every NPC garment has a group and a look, a store sells a group whole or
+// One rack tile per model (2026-12-20): every NPC garment has a group and a look, a store sells a group whole or
 // not at all, and the groups are far fewer than the garments.
 void npc_garments_of_one_model_go_together()
 {
@@ -1685,7 +1685,7 @@ void npc_garments_of_one_model_go_together()
     set_garment_settings({});
 }
 
-// Numbers on the mod's tiles count per view (Nico 2026-12-21: the 7th tile of a rack read 1225).
+// Numbers on the mod's tiles count per view (2026-12-21: the 7th tile of a rack read 1225).
 void tile_places_count_per_view()
 {
     using extshops::TilePlaces;

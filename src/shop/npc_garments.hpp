@@ -32,7 +32,7 @@ struct GarmentSettings {
     bool every_store = false; // all_styles_everywhere: every clothing store sells every garment of its kinds
     std::bitset<kOwnRangeBits> own_range = {}; // but for the racks (shop/shop_ranges.hpp) in here
 };
-// From the plugin's settings; Wardrobe Studio loaded turns the garments off (Nico 2026-12-20).
+// From the plugin's settings; Wardrobe Studio loaded turns the garments off (2026-12-20).
 void set_garment_settings(const GarmentSettings& s);
 // The shops list NPC garments (the switch is on and Wardrobe Studio is not loaded). Any thread.
 bool npc_clothing_on();
@@ -91,7 +91,7 @@ uint8_t garment_look(uint32_t kit);
 // made to hide it.
 bool is_tank_top(uint32_t kit);
 // An NPC top a tank top shows through (shirts, t-shirts, sweatshirts, hoodies): NPC models are not made for one under
-// them, so none is worn there (Nico 2026-12-20).
+// them, so none is worn there (2026-12-20).
 bool is_npc_top_without_under_top(uint32_t kit);
 // A shirt, t-shirt, sweatshirt or hoodie (the game's or an NPC's): the top a lead wears one of
 bool is_main_top(uint32_t kit);

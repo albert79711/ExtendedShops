@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - the place of a tile in the view the menu shows, for the number on the mod's tiles.
 //
-// Nico 2026-12-21: the number counts per view, as the game's own "7 / 2394" (the 7th tile of a rack read 1225). One
+// 2026-12-21: the number counts per view, as the game's own "7 / 2394" (the 7th tile of a rack read 1225). One
 // item stands in several lists (a cut on two racks, a garment in "All" and in a look tab) and a rack asks for its list
 // only when it opens the first time in a visit, so "the list asked last" is not the list on screen. The view is the
 // list holding the tiles the menu binds: a tile of another list switches to the list asked last that holds it.

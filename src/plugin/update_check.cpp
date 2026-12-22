@@ -117,7 +117,7 @@ DWORD WINAPI worker(void*)
         if (!shown.empty() && (shown[0] == 'v' || shown[0] == 'V'))
             shown.erase(0, 1);
         // At game start the popup in the mod window asks (auto_update.hpp); only without it a message.
-        // Only the check at game start asks in the popup (Nico 2026-12-15: a popup later in the game annoys); later
+        // Only the check at game start asks in the popup (2026-12-15: a popup later in the game annoys); later
         // checks give one small message per version.
         static std::string told; // while playing: one message per version
         const bool quiet = g_again.load() && told == tag;

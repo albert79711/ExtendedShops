@@ -9,7 +9,7 @@
 300 x 280 PNG bytes each with alpha (decoded with WIC at run time).
 
 Each row starts with the cut-out person of one of the mod page's scenes (docs/images/site/<scene>-figure.webp, made by
-tools/gen_site_art.py), head to waist, with no ground behind (Nico 2026-12-18: the people without a box), so the menu
+tools/gen_site_art.py), head to waist, with no ground behind (2026-12-18: the people without a box), so the menu
 and the page show the same people.
 
   python3 tools/gen_gui_presets.py"""
@@ -21,7 +21,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "docs", "images", "site")
 W, H = 300, 280
-# Immersive, Complete, Lite, Custom: Jason and Lucia in turn, the new scenes of round A (Nico 2026-12-16): beach,
+# Immersive, Complete, Lite, Custom: Jason and Lucia in turn, the new scenes of round A (2026-12-16): beach,
 # balcony, purple hair, blue curls
 SCENES = ["presets", "hero", "features", "screenshots"]
 SHOWN = 0.6  # how much of the person's height the row shows, from just above the head (the upper body)

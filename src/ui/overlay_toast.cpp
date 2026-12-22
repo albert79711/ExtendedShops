@@ -60,10 +60,10 @@ bool g_first_came = false;               // UI thread: the start message arrived
 constexpr UINT_PTR kWaitTimer = 3;       // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;             // UI thread only
-constexpr ULONGLONG kCooldownMs = 10000; // The same message at most every 10 s (Nico: a small cooldown)
+constexpr ULONGLONG kCooldownMs = 10000; // The same message at most every 10 s (a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-// While the mod's own menu or the random look panel is up, the conversion's messages are held back (Nico, 0.32.401
+// While the mod's own menu or the random look panel is up, the conversion's messages are held back (0.32.401
 // and 0.32.403: its progress disturbs there, every other message belongs there). Held messages wait like behind
 // another program, old ones are dropped. The note in the middle of the screen stays hidden behind both.
 std::atomic<bool> g_side_up{false};
@@ -79,7 +79,7 @@ Picture g_icon, g_mark_icon; // the round ES icon (gui_art.hpp) at the sizes dra
 HBITMAP g_bitmap = nullptr;  // build()'s result
 SIZE g_size{};
 
-// Up to four messages at once, stacked from the corner (Nico); one window each.
+// Up to four messages at once, stacked from the corner; one window each.
 struct Slot {
     HWND window = nullptr;
     HBITMAP bitmap = nullptr;
@@ -139,8 +139,8 @@ void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF 
 }
 
 // A title that is the mod's name shows it as the page's wordmark (marker letters, white with the ink outline, over the
-// pink brush) instead of small orange capitals, which were hard to read over the game (Nico 2026-12-17). Players see
-// only the name there: whatever a title adds after it (a version, "mod info") is left out (Nico 2026-12-17). Other
+// pink brush) instead of small orange capitals, which were hard to read over the game (2026-12-17). Players see
+// only the name there: whatever a title adds after it (a version, "mod info") is left out (2026-12-17). Other
 // titles stay condensed capitals in the message's colour.
 constexpr wchar_t kModName[] = L"ExtendedShops";
 
@@ -309,7 +309,7 @@ void hide(Slot& sl)
 void show_in(Slot& sl, const Text& t, bool replace)
 {
     // A new line of the same busy message (progress) keeps the spinner where it is and its timer running: restarting
-    // both at every line made it jump back and stall while lines came faster than a step (Nico 12-17)
+    // both at every line made it jump back and stall while lines came faster than a step (12-17)
     const bool keeps_spinning = sl.spinning && t.busy && t.spinner;
     if (!keeps_spinning)
         sl.spin = 0;
@@ -473,7 +473,7 @@ void build_panel(const Text& t)
     g_panel_place = {area.right - screen_w / 40 - g_size.cx, area.top + top};
 }
 
-// ---- 0.32.171: one centered window (Nico: the restart hint must not go by itself) ----
+// ---- 0.32.171: one centered window (the restart hint must not go by itself) ----
 constexpr UINT kCenterMsg = WM_APP + 0x55; // lParam = new Text, 0 = hide
 HWND g_center_window = nullptr;
 HBITMAP g_center_bitmap = nullptr;
@@ -558,7 +558,7 @@ void side_push(bool show)
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
-// The panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
+// The panel is drawn from a small markup, one entry per line (the panel can look better):
 //   ~+text / ~-text  a chip under the title (teal / grey)   =TEXT     small section label
 //   ^text            the big current value                  *i|a|b|c  chips, chip i lit
 //   >KEY|label       a key cap and what it does             -         a thin separator line
@@ -753,7 +753,7 @@ void side_build()
                     const int cy = y + row / 2;
                     if (button) {
                         // A slanted plate, pink under the cursor. "Randomize" stays pink when the cursor is
-                        // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484, Nico: a white line at its
+                        // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484: a white line at its
                         // top was all that changed).
                         const int slant = row / 4;
                         const COLORREF dim_pink =
@@ -842,7 +842,7 @@ void side_build()
         layout(m, false); // again with the final width (rows and bars reach to the right edge)
     }
 
-    // 0.32.280 (Nico: the tooltip as a speech bubble right of the panel, at the height of its row): the "?text" line.
+    // 0.32.280 (the tooltip as a speech bubble right of the panel, at the height of its row): the "?text" line.
     // The picture gets wider by the bubble; only the panel and the bubble are shown.
     int bub_w = 0, bub_h = 0, bub_x = 0, bub_y = 0;
     const int bub_gap = u * 3 / 2, bub_pad = u * 3 / 2;

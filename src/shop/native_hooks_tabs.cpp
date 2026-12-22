@@ -38,7 +38,7 @@ bool is_npc_hair_kind_tab(uint32_t node)
     return std::find(std::begin(kNpcHairKindTabs), std::end(kNpcHairKindTabs), node) != std::end(kNpcHairKindTabs);
 }
 
-// 0.32.180 (Nico 17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
+// 0.32.180 (17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
 // 2587FED1 below the tab, holding the group's hairstyles; the tattoo studios' Standard tabs and Lucia's Signature tab
 // have them): the menu shows one tile per group and steps through its hairstyles with up / down itself.
 std::atomic<bool> g_hair_groups{false};
@@ -788,7 +788,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // The beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
-        // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
+        // 0.32.234 (08:22): not in the beard colours tab (same group, pages 4 and 6).
         if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
             (t->pages & (1ull << 3)) && t->filter != KindFilter::Moustaches && g_rules->settings().remove_entry) {
             static bool templated = false;
@@ -806,7 +806,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     g_log(line);
                 }
             }
-            // 0.32.250 (Nico 09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
+            // 0.32.250 (09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
             // own check of the purchase answers 59CD03F1 for the mod's tile E57D5A3E - no kit of that name exists -
             // so nothing is booked and the shop never moves its tick). The barber's own "Shaves" list (node
             // 6683B22B, Jason's shop; Lucia's shows it too) holds the game's real shave items: the one named clean
@@ -961,7 +961,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     }
     on_style_shop_visit();
     set_current_studio(studio ? type : 0);
-    // Research (Nico 2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
+    // Research (2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
     // tab's first style are written down, anew every 30 s the tab is asked.
     if (static uint64_t last = 0; g_log && g_rules->settings().developer && node == kNpcBeardColorTabNode &&
                                   !made.list.empty() && GetTickCount64() - last > 30000) {
