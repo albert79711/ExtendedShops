@@ -879,8 +879,13 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         std::vector<uint32_t> on, parts;
         if (ped_worn_kits(ped, on, parts)) {
             const std::unordered_set<uint32_t> worn(on.begin(), on.end());
+            // A game beard is made of kits NPCs wear too: Remove Mod Beards took half of the Half Horseshoe Mustache
+            // off (Nico 2026-12-22). Clean Shaven takes the game's beard as well.
+            const std::vector<uint32_t> game_beard =
+                tile == kBeardOffTile || f.all ? std::vector<uint32_t>{} : worn_game_beard_kits();
             const auto add = [&](uint32_t kit) {
                 if (is_reset_item(kit) || is_base_face_kit(kit) || !worn.count(kit) ||
+                    std::find(game_beard.begin(), game_beard.end(), kit) != game_beard.end() ||
                     std::find(g_take_off.begin(), g_take_off.end(), kit) != g_take_off.end())
                     return;
                 g_take_off.push_back(kit);

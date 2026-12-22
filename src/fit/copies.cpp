@@ -722,7 +722,6 @@ void copies_tick()
     const CopyList* l = list_now();
     if (!l || l->models.empty())
         return;
-    open_files_ahead(*l, g_dir_utf8);
     tell_counts();
     // kits of NPC looks whose copies were not registered yet (their next look gets the copies)
     std::vector<std::pair<uint32_t, int>> waiting = take_kits_waiting();
@@ -778,7 +777,6 @@ void copies_shutdown()
     if (!text.empty())
         log_write(LogLevel::Debug, LogArea::Fit, nullptr, "dev: copies: " + text);
     g_on.store(false, std::memory_order_release);
-    stop_opening_files_ahead();
 }
 
 } // namespace extshops

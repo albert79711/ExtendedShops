@@ -2375,7 +2375,8 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         std::vector<uint32_t> worn;
         if (player.valid() && ped_worn_kits(player, on, parts))
             for (uint32_t kit : take)
-                if (wears(on, parts, kit))
+                // the character's own brows and lashes, which some make-up names, stay on
+                if (!is_base_face_kit(kit) && wears(on, parts, kit))
                     worn.push_back(kit);
         take.swap(worn);
     }

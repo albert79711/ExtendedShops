@@ -82,9 +82,6 @@ extern std::atomic<uint32_t> g_ready_generation; // counts copies that became re
 
 // A body copy's own model data (without the original's cloth parts), made when the original's is loaded; nullptr
 // until then. Inside the game's model data lookup.
-// copies_open_ahead.cpp: opens every listed file once, on a thread of its own, once per session of the mod.
-void open_files_ahead(const CopyList& list, const std::string& folder);
-void stop_opening_files_ahead();
 uint8_t* body_copy_model_data(const CopyList& list, uint32_t index);
 
 // ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
