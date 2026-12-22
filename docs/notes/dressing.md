@@ -265,6 +265,8 @@ before that build.
   controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). The character's
   controls and the ped's own four height places are written once to each new shop ped, as soon as its control table
   is made (the stance places stay the lead's; `play_as_shop_ped_tick`, log line "written to the shop's ped").
+  A ped sitting in the nail salon gets the lead's own height back once the feet are shown: its middle stays at the
+  lead's own height, so a taller character's feet were 9 cm in the floor (2026-12-22, `shop_ped_sits_at_own_height`).
   Writes every tick while a shop showed previews (dev.4014) are gone again: the game does not set them back.
 - What looked like a reset was not one: a probe (dev.4016) never saw the controls of the studio's ped set back. The flash came from
   the copy hook above: the studio copies its ped's look for every tile, the mod copies the player's look for each of
