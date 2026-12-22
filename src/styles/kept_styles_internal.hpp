@@ -811,6 +811,8 @@ extern uint32_t g_companion_model;
 extern uint64_t g_companion_due;
 extern std::vector<uint32_t> g_companion_worn;
 extern int g_companion_tries;
+extern bool g_companion_new_clothes;  // the game dressed the known ped anew since
+extern bool g_companion_clothes_stay; // the next dressing is that ped's: hair and other styles only
 extern SafeMutex g_kit_back_mutex;
 extern std::vector<uint32_t> g_kit_back;
 

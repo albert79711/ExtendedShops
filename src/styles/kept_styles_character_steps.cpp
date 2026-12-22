@@ -103,6 +103,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
                 g_companion_model = theirs;
                 g_companion_due = GetTickCount64() + 3000;
                 g_companion_tries = new_ped ? 2 : std::max(g_companion_tries, 1);
+                g_companion_new_clothes = !new_ped;
                 char v[64];
                 std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi,
                               theirs);
@@ -1162,6 +1163,7 @@ bool dress_companion_when_due(const vise::Host& host)
                 }
             }
             g_dress_why = "companion";
+            g_companion_clothes_stay = std::exchange(g_companion_new_clothes, false);
             start_dressing(g_companion, g_companion_model, true);
             portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
             return true;

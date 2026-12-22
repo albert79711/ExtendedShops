@@ -2499,6 +2499,8 @@ uint64_t g_companion_due = 0;
 std::vector<uint32_t> g_companion_worn; // Kits the other character's ped was last seen wearing
 
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
+bool g_companion_new_clothes = false;
+bool g_companion_clothes_stay = false;
 
 // kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
 SafeMutex g_kit_back_mutex;

@@ -869,6 +869,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
+    // The game has just put other clothes on the lead standing by (a bikini top for the bed): those stay.
+    if (std::exchange(g_companion_clothes_stay, false))
+        std::erase_if(kits, [](uint32_t kit) { return is_npc_garment(kit); });
     const bool players = ped == current_player_ped() && model == g_player_model.load(std::memory_order_relaxed);
     const bool plays_as = players && !play_as_name(model).empty();
     if ((kits.empty() && !refresh && !plays_as && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
