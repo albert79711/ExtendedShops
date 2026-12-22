@@ -1081,29 +1081,32 @@ void copies_leave_one_style_of_each_look()
     CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
     CHECK(extshops::is_proven_copy(0xD91BE0EEu) && extshops::original_of_copy(0xD91BE0EEu) == 0x0025EDABu);
     CHECK(!extshops::is_left_out_copy(0x0025EDABu));
+    // Nails with the same data: one of the 11 stays, a copy of the game's Cherry Red Gel counts as that
+    CHECK(!extshops::is_left_out_copy(0x100FFEBAu) && extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
+    CHECK(extshops::original_of_copy(0x8E492096u) == 0x3AE6F9CFu);
     const std::wstring file = temp_folder() + L"copy_check.txt";
     std::FILE* f = _wfopen(file.c_str(), L"w");
     CHECK(f != nullptr);
     if (!f)
         return;
     std::fputs("# ExtendedShops copy check\n"
-               "U1 same Moustache colours, not sold: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20\n"
-               "D340 same Nails: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20 | 331C43CE NPC Nails 35\n"
-               "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
+               "U1 same Moustache colours, not sold: 00F9E728 NPC Nails 1 | 053F5FF4 NPC Nails 2\n"
+               "D340 same Nails: 00F9E728 NPC Nails 1 | 053F5FF4 NPC Nails 2 | 08C5CE09 NPC Nails 3\n"
+               "D341 different Nails: 0F7B832D NPC Nails 8 | 1D10B1A6 NPC Nails 16\n",
                f);
     std::fclose(f);
     extshops::style_copies_load(file, nullptr);
     CHECK(extshops::marked_copy_count() == 2);
-    CHECK(!extshops::is_left_out_copy(0x100FFEBAu));
-    CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
-    CHECK(extshops::original_of_copy(0x331C43CEu) == 0x100FFEBAu);
-    CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
+    CHECK(!extshops::is_left_out_copy(0x00F9E728u));
+    CHECK(extshops::original_of_copy(0x053F5FF4u) == 0x00F9E728u);
+    CHECK(extshops::original_of_copy(0x08C5CE09u) == 0x00F9E728u);
+    CHECK(!extshops::is_left_out_copy(0x1D10B1A6u));
     // A save of an older version holds the copy: the kept original finds it (1.2.1 -> 1.2.2 piercing copies)
-    const auto marked = extshops::copies_of_original(0x100FFEBAu);
+    const auto marked = extshops::copies_of_original(0x00F9E728u);
     CHECK(marked.size() == 2);
     const auto proven = extshops::copies_of_original(0x000E713Eu);
     CHECK(std::find(proven.begin(), proven.end(), 0x01277490u) != proven.end());
-    CHECK(extshops::copies_of_original(0x2E8DF06Du).empty());
+    CHECK(extshops::copies_of_original(0x1D10B1A6u).empty());
 }
 
 // The problem report's zip (plugin/plugin_report.cpp): CRC-32 as zip wants it, text shrinks, the archive's frame

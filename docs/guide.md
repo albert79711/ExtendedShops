@@ -252,7 +252,7 @@ like the game's own.
 
 ### NPC styles
 
-- **5,171 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
+- **5,152 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
 - **Tabs for each kind,** so you don't have to scroll through everything:
 
@@ -285,14 +285,14 @@ like the game's own.
 
 | | |
 |---|---:|
-| **NPC styles as new shop items** | **5,171** |
+| **NPC styles as new shop items** | **5,152** |
 | &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 1,759 |
 | &nbsp;&nbsp;Hairstyles | 1,290 |
 | &nbsp;&nbsp;Beard colours | 907 |
 | &nbsp;&nbsp;Hair colours | 376 |
 | &nbsp;&nbsp;Piercings | 301 |
 | &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nails | 201 |
+| &nbsp;&nbsp;Nails | 182 |
 | &nbsp;&nbsp;Beards and moustaches | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
@@ -1173,8 +1173,8 @@ Your moves are saved at once in `data\category_fixes.txt`. The shops show them *
 ### Find styles that look the same
 
 The panel is called **Find copies**. Some NPC styles have the same game data as another style; most look the same,
-a few do not (the look can come from somewhere else). Styles whose data proves the same look (336 hair and beard
-colours and hairstyles) are already out of the mod; the groups here are the ones only your eyes can decide. The tool shows them group by group: **D** groups (styles with
+a few do not (the look can come from somewhere else). Styles whose data proves the same look (447 hair and beard
+colours, hairstyles, piercings and nails) are already out of the mod; the groups here are the ones only your eyes can decide. The tool shows them group by group: **D** groups (styles with
 the same data), **H** groups (a hairstyle of the game and the NPC hairstyles made from the same 3D model) and **U1**
 / **U2** (moustache and beard colours that no shop sells).
 
