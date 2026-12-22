@@ -28,6 +28,35 @@ std::atomic<uint32_t> g_rack_asks_at_switch{0};
 
 } // namespace
 
+namespace {
+
+// What a shop visit left behind is about the lead who was there: carried over, the other lead's own styles counted as
+// previews not bought and came off, and tiles read "Applied" for what the first one had bought (2026-12-22).
+void forget_the_shop_visit()
+{
+    forget_bought_makeup();
+    forget_bought_nails();
+    forget_remove_tile_preview();
+    forget_what_was_worn_before_the_visit();
+    {
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        g_removed_in_shop.clear();
+    }
+    std::lock_guard<SafeMutex> g(g_preview_mutex);
+    g_previewed_ms.clear();
+}
+
+// Kits the next dressing was to put on or take off, and the check after the last one: not the other lead's
+void forget_the_next_dressing()
+{
+    g_take_off.clear();
+    g_put_on_extra.clear();
+    g_hair_before_load.clear();
+    g_verify_at = 0;
+}
+
+} // namespace
+
 void note_played_lead(uint32_t before, uint32_t now)
 {
     if (before == now || !is_lead_model(before) || !is_lead_model(now))
@@ -35,6 +64,11 @@ void note_played_lead(uint32_t before, uint32_t now)
     g_rack_asks_at_switch = rack_list_asks();
     g_switched_ms = GetTickCount64();
     g_last_kit_ms = 0; // the other lead's shop visit is over
+    forget_the_shop_visit();
+    forget_the_next_dressing();
+    copy_check_stop();
+    park_underwear_of(before);
+    random_look_at_switch(now);
 }
 
 void hold_worn_garments_of_both_leads()

@@ -384,10 +384,30 @@ bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model)
     return false;
 }
 
+namespace {
+
+// Copies asked for by the lead played before come in after a switch too: only what this one wears or keeps is put on.
+void drop_styles_of_the_other_lead(std::vector<uint32_t>& due, EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> on, parts;
+    if (due.empty() || !ped_worn_kits(ped, on, parts))
+        return;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto kept = g_kept.find(model);
+    std::erase_if(due, [&](uint32_t kit) {
+        return !wears(on, parts, kit) &&
+               (kept == g_kept.end() || std::find(kept->second.begin(), kept->second.end(), kit) == kept->second.end());
+    });
+}
+
+} // namespace
+
 // body fit: worn styles whose grill parts were fixed or whose copies came only now go off and on again
 bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 {
     static std::vector<uint32_t> due;
+    if (static uint32_t due_for = 0; std::exchange(due_for, model) != model)
+        due.clear(); // the lead played before wears them, not this one
     for (uint32_t kit : body_fit_tick(ped, model, dt))
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
@@ -396,6 +416,7 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
     tick_step("look: refit: dress again, park");
+    drop_styles_of_the_other_lead(due, ped, model);
     if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
         for (uint32_t kit : due)
             take_style_off_ped(ped, kit);
@@ -429,7 +450,7 @@ void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
                 inventory, asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
             break;
         }
-    if (const uint32_t stored = stored_outfit_of_player(); stored && model == g_player_model.load()) {
+    if (const uint32_t stored = stored_outfit_of_lead(model); stored && model == g_player_model.load()) {
         const bool was =
             g_dressing.exchange(true); // else the insert counts as a shop's preview (round 4227, in the street)
         for (uint32_t k : own)

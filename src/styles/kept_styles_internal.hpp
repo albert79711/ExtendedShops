@@ -495,6 +495,7 @@ extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 // The tattoo the game took out for the purchase just made leaves the player, at the first tick after it.
 void take_off_tattoo_the_game_took_out(EntityHandle ped, uint32_t model);
+void take_off_what_a_purchase_replaced(); // both, for the lead the purchase was booked for
 // Takes `kit` off the kept list as replaced by a purchase (take_off_replaced_styles does the rest); false: not on it.
 bool replace_kept_style(uint32_t model, uint32_t kit);
 void watch_out_item_tick();
@@ -519,11 +520,12 @@ void watch_shop_ped();
 // minutes at most), and every change is logged.
 struct TakeOffWatch {
     uint32_t item;
+    uint32_t inventory, model; // whose style it was
     uint64_t asked_at;
     uint64_t last_ask;
     int asks;
 };
-extern bool g_take_off_now;
+void take_off_styles_out_of_the_inventory();
 void check_removals();
 bool style_is_of(uint32_t key, uint32_t groups);
 // kept_styles_purchase.cpp: a remove tile's preview took styles off the player; a tick step puts them back once the
@@ -652,6 +654,9 @@ extern const bool g_hot_reload;
 std::wstring backup_file();
 void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list);
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
+uint32_t lead_whose_look_waits(); // the model whose look before a random one is still to be put back, 0: none
+void random_look_at_switch(uint32_t now);
+bool other_leads_look_waits(uint32_t model); // says so and ends random mode
 
 // Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through
 // the inventory. `keep`: styles that stay (the new roll).
@@ -960,6 +965,9 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
 // The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
 uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 bool underwear_busy();
+void park_underwear_of(uint32_t model); // the player switched away from this lead
+void parked_underwear_hand_over(std::vector<uint64_t>& out);
+size_t parked_underwear_take_over(const std::vector<uint64_t>& in);
 
 // The underwear look as the tattoo studio shows it (underwear like at the tattoo artist). The studio
 // dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
@@ -1019,7 +1027,8 @@ void owed_hair_hand_over(std::vector<uint64_t>& out);             // hot reload:
 size_t owed_hair_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many kits
 void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload: styles taken off in the last seconds
 size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-void worn_before_visit_hand_over(std::vector<uint64_t>& out);     // hot reload: the look worn as the shop visit began
+void forget_what_was_worn_before_the_visit();
+void worn_before_visit_hand_over(std::vector<uint64_t>& out); // hot reload: the look worn as the shop visit began
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 bool describe_style(uint32_t key, AppearanceItem& out);
 const char* random_what_name(RandomWhat w);
@@ -1075,7 +1084,9 @@ uint32_t lead_model_of_ped(EntityHandle ped); // the player's, the shop's or the
 EntityHandle ped_of_lead(uint32_t model);     // the player or the lead standing by
 // What follows a purchase is done on the lead it was for: changes `ped` and `model` to the one standing by.
 void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, uint32_t& model);
-uint32_t stored_outfit_of_lead(uint32_t model); // the collection the character's look is stored in, 0: not known
+uint32_t stored_outfit_of_lead(uint32_t model);     // the collection the character's look is stored in, 0: not known
+uint32_t inventory_of_lead_or_last(uint32_t model); // a swap mod's model has none: the inventory checked last
+bool is_the_other_leads_ped(EntityHandle ped, uint32_t model);
 bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model);
 void note_shops_new_ped(const vise::Host& host); // every tick: whose copy a ped is that a shop has just dressed
 // Forgets the copy once it is gone; valid when it was no copy but the lead standing by.

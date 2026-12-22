@@ -829,6 +829,8 @@ void ask_for_outfits_not_loaded(const std::vector<uint32_t>& picks)
 
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
+    if (other_leads_look_waits(model))
+        return;
     const uint64_t started = GetTickCount64();
     g_loop_since = 0.0; // a look by hand starts the loop's countdown again
     play_stats_count_random_look();

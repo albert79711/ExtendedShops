@@ -85,7 +85,7 @@ bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory)
     for (const auto* kits : {&plan.off, &marked})
         for (uint32_t kit : *kits)
             take_off_inventory_item(inventory, kit);
-    if (const uint32_t stored = stored_outfit_of_player()) {
+    if (const uint32_t stored = stored_outfit_of_lead(model)) {
         for (uint32_t kit : plan.off)
             remove_collection_item(stored, kit);
         for (uint32_t item : plan.put_on)

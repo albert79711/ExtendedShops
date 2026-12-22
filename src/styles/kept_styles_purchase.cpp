@@ -147,7 +147,7 @@ bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups)
 std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh = false)
 {
     static SafeMutex m;
-    static std::map<int, std::pair<uint64_t, std::vector<uint32_t>>> cache;
+    static std::map<std::pair<uint32_t, int>, std::pair<uint64_t, std::vector<uint32_t>>> cache; // by inventory, kind
     PriceKind want;
     switch (group) {
     case StyleGroup::FacialHair:
@@ -165,12 +165,12 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
     default:
         return {};
     }
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(shop_lead_model());
     if (!inventory || !inventory_calls_ready())
         return {};
     const uint64_t now = GetTickCount64();
     std::lock_guard<SafeMutex> g(m);
-    auto& slot = cache[static_cast<int>(group)];
+    auto& slot = cache[{inventory, static_cast<int>(group)}];
     if (slot.first && now - slot.first < 2000 && !asked_afresh)
         return slot.second;
     slot.first = now;
@@ -1355,8 +1355,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         if (other.valid() && !(other == ped))
             take_style_off_ped(other, kit);
     }
-    uint32_t who = 0, outfit = 0;
-    const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+    const uint32_t stored = stored_outfit_of_lead(model);
     size_t kept_out = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -1387,6 +1386,17 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         "%zu left the kept "
         "list, stored outfit %08X cleared of the kind",
         in, off.size(), words.empty() ? " none" : words.c_str(), kept_out, stored);
+}
+
+// For the lead the purchase was booked for: the inventory checked last (purchase_model) can be the other lead's by now.
+void take_off_what_a_purchase_replaced()
+{
+    const uint32_t booked_for = g_record_model.load(std::memory_order_relaxed);
+    if (!booked_for)
+        return;
+    take_off_tattoo_the_game_took_out(ped_of_lead(booked_for), booked_for);
+    if (g_clean_in.load(std::memory_order_relaxed))
+        clean_kind_leftovers(ped_of_lead(booked_for), booked_for);
 }
 
 namespace {
@@ -1951,7 +1961,7 @@ std::vector<uint32_t> g_shop_look_kits;
 
 bool g_shop_look_ok = false;
 
-// g_shop_look_mutex held. The player's own look (`own`), else the shop ped's.
+// g_shop_look_mutex held. The own look of the lead the shop serves (`own`), else the shop ped's.
 // The shop ped wears the focused tile's preview, which takes the place of the worn make-up of that category: a worn
 // make-up read "Applied" only when the tab opened on its own tile (round 25, 2026-12-19 23:20:40 and 23:21:19).
 void read_shop_look(bool own = false)
@@ -1964,7 +1974,9 @@ void read_shop_look(bool own = false)
     read_ms = now;
     read_own = own;
     EntityHandle ped = own ? EntityHandle{} : shown_shop_ped();
-    if (!ped.valid())
+    if (own && shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
+        ped = g_companion_model == shop_lead_model() ? g_companion : EntityHandle{}; // not there: the game's own answer
+    else if (!ped.valid())
         ped = current_player_ped();
     std::vector<uint32_t> parts;
     g_shop_look_kits.clear();
@@ -2302,7 +2314,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     // Styles tile stays in the inventory as the worn hair item, so the shop puts it first into every look it builds
     // of what the player wears ("+E57D5A31 0A10293E ..."), not only into its own preview. Such a look is a pick only
     // when the other tiles of the list follow it, as they do in every tile's preview.
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(shop_lead_model());
     const bool held = is_booked_reset_tile(tile) && inventory && inventory_item_count(inventory, tile) > 0;
     {
         std::lock_guard<SafeMutex> fg(g_filled_mutex);
@@ -2498,7 +2510,7 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
             kept = it->second;
     }
     std::vector<uint32_t> on, parts;
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(model);
     const bool inventory_ready = inventory && inventory_calls_ready();
     size_t missing = 0;
     if (ped_worn_kits(ped, on, parts))
@@ -2583,6 +2595,9 @@ void repair_other_characters_outfit(uint32_t model)
     uint32_t who = 0, own_outfit = 0;
     if (!stored_outfit_of_player(&who, &own_outfit) || (who != kCharacters[0] && who != kCharacters[1]))
         return; // not known yet: asked again at the next tick
+    // During a switch the game can name the other lead already: "the other one's" outfit would be this lead's own
+    if (is_lead_model(model) && lead_of_character(who) != lead_of_model(model))
+        return;
     done.insert(model);
     const uint32_t other = who == kCharacters[0] ? kCharacters[1] : kCharacters[0];
     uint32_t outfit = 0;

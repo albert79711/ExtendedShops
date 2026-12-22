@@ -267,6 +267,8 @@ void kept_styles_keep_random_look()
         std::lock_guard<SafeMutex> g(g_backup_mutex);
         if (g_backup)
             model = g_backup->model;
+        if (is_lead_model(model) && model != g_player_model.load())
+            return; // the player has just switched: the mode ends by itself
         g_backup.reset();
         g_backup_from_file = false;
     }

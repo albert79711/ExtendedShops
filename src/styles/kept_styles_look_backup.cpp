@@ -691,6 +691,51 @@ bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<ui
     return true;
 }
 
+uint32_t lead_whose_look_waits()
+{
+    std::lock_guard<SafeMutex> g(g_backup_mutex);
+    return g_backup ? g_backup->model : 0;
+}
+
+// The rolls went on for the lead the player switched to, whose look nobody had backed up: they stayed on for good
+// (found 2026-12-22). Random mode ends at the switch; the backup waits until its lead is played again.
+void random_look_at_switch(uint32_t now)
+{
+    const uint32_t waits = lead_whose_look_waits();
+    if (g_random_on.load()) {
+        kept_styles_random_mode(false);
+        if (waits && waits != now)
+            notify(Notice::Action, "random-switch",
+                   tr("Random look ended by the character switch: {lead}'s look comes back when you play {lead} again",
+                      {{"lead", lead_name(lead_of_model(waits))}}));
+    }
+    g_history.clear();
+    g_history_pos = 0;
+    g_forced.reset();
+    {
+        std::lock_guard<SafeMutex> g(g_random_wait_mutex);
+        g_random_wait_kits.clear();
+    }
+    // Rolled styles and the bare look of underwear only stay out of the stored outfit until the look before is back
+    g_no_store = waits == now || underwear_busy();
+}
+
+// Only one look can be backed up: while another lead's still waits, nothing is rolled.
+bool other_leads_look_waits(uint32_t model)
+{
+    const uint32_t waits = lead_whose_look_waits();
+    if (!g_random_on.load() || !waits || waits == model || !is_lead_model(waits) || !is_lead_model(model))
+        return false;
+    kept_styles_random_mode(false);
+    g_no_store = g_underwear_on;
+    log_random("random look: not started on model %08X, the look of model %08X still waits to be put back", model,
+               waits);
+    notify(Notice::Action, "random-other-lead",
+           tr("Play {lead} first: their look from before the random look still has to come back",
+              {{"lead", lead_name(lead_of_model(waits))}}));
+    return true;
+}
+
 // A loading screen while a random look is on (a save loaded, a mission start): the mod's lists go back to the look
 // before it at once, and random mode ends; the game dresses the player from the save it loads.
 void random_look_end_at_loading()

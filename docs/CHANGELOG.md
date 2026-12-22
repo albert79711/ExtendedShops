@@ -257,6 +257,10 @@ Restart needed: yes
   - <details><summary>Fixed bald first preview</summary>
     <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
     </details>
+  - <details><summary>Fixed a purchase or removal for one lead changing the other</summary>
+    <sub><i>With both out together or right after a switch: the old make-up, beard or tattoo came off the wrong lead,
+    and tiles read "Applied" for what the other one had bought.</i></sub>
+    </details>
   - Fixed stutter while a tab builds its previews
   - <details><summary>Fixed short freezes in shops, after loads and character switches</summary>
     <sub><i>The first shop menu of a session, the first look at a hairstyle, buying a piece of clothing, and the
@@ -356,6 +360,10 @@ Restart needed: yes
     hairstyle, beard and make-up back.</i></sub>
     </details>
 - **Random look**
+  - <details><summary>Fixed the random look and "Underwear only" going over to the other lead at a switch</summary>
+    <sub><i>Both now end when you switch between Jason and Lucia; the look and the clothes from before come back when
+    you play that lead again.</i></sub>
+    </details>
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
   - Fixed bought tattoos and hairstyles being gone for good after a random look

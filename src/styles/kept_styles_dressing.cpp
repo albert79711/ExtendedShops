@@ -909,6 +909,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
 {
     const char* why = g_dress_why; // only for this dressing, and only once it really runs
     g_dress_why = nullptr;
+    if (is_the_other_leads_ped(ped, model)) {
+        g_take_off.clear();
+        g_put_on_extra.clear();
+        log("dressing: not done, the ped is the other lead's and not model %08X's%s%s", model, why ? ": " : "",
+            why ? why : "");
+        return;
+    }
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -928,7 +935,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
-    kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
+    if (model == g_player_model.load(std::memory_order_relaxed)) // the developer's tests run on the player
+        kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
     // The game has just put other clothes on the lead standing by (a bikini top for the bed): those stay.
     if (std::exchange(g_companion_clothes_stay, false))
         std::erase_if(kits, [](uint32_t kit) { return is_npc_garment(kit); });

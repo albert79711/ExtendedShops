@@ -3529,6 +3529,14 @@ msgstr "Coiffure"
 msgid "Random look ended by the mod's reload: your look is back"
 msgstr "Look au hasard terminé par le rechargement du mod : le vôtre est revenu"
 
+#: src/styles/kept_styles_look_backup.cpp
+msgid "Random look ended by the character switch: {lead}'s look comes back when you play {lead} again"
+msgstr "Look aléatoire arrêté par le changement de personnage : le look de {lead} revient quand vous rejouez {lead}"
+
+#: src/styles/kept_styles_look_backup.cpp
+msgid "Play {lead} first: their look from before the random look still has to come back"
+msgstr "Jouez d'abord {lead} : son look d'avant le look aléatoire doit encore revenir"
+
 #: src/styles/kept_styles_met.cpp
 msgid "You met a new playable character: {name}"
 msgstr "Vous avez rencontré un nouveau personnage jouable : {name}"

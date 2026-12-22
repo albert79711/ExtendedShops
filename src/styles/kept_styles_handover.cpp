@@ -68,6 +68,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     look_as_hand_over(out["look_as"]);
     play_as_pick_hand_over(out["play_as_pick"]);
     stance_hand_over(out["stance_written"]);
+    parked_underwear_hand_over(out["parked_underwear"]);
     out["menu_kind"] = tile_row_menu_hand_over();
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
@@ -129,8 +130,9 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t look_as = look_as_take_over(list("look_as"));
     const size_t play_as_pick = play_as_pick_take_over(list("play_as_pick"));
     const size_t stance = stance_take_over(list("stance_written"));
+    const size_t parked = parked_underwear_take_over(list("parked_underwear"));
     tile_row_menu_take_over(list("menu_kind"));
-    char line[940];
+    char line[1000];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
     std::snprintf(
         line, sizeof line,
@@ -140,13 +142,14 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
         "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
         "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles, "
-        "%zu play-as picks, %zu stance places written, %zu styles a clothing store took off%s",
+        "%zu play-as picks, %zu stance places written, %zu styles a clothing store took off, "
+        "%zu kits of the other lead's underwear only%s",
         static_cast<unsigned long long>(visit[kOtherPedLo]), static_cast<unsigned long long>(visit[kOtherPedHi]),
         seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
         just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance, lost_at_rack,
-        menu_is_wardrobe() ? ", a wardrobe's menu" : "");
+        parked, menu_is_wardrobe() ? ", a wardrobe's menu" : "");
     return line;
 }
 
