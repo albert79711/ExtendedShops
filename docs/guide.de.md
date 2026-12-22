@@ -145,7 +145,9 @@ Shop und geh wieder hinein.
 **Start update**, **Later** (fragt beim nächsten Start wieder) oder **Open changelog** (im Vollbild wie auf GitHub; X / Viereck oder Tab öffnet die Release-Seite). **Start update** lädt das
 Setup aus dem GitHub-Release, prüft es gegen die SHA-256, die GitHub dafür angibt, sichert deine Dateien nach
 `plugins\ExtendedShops\update\backup-<Version>\` und installiert es: sofort per Hot Reload, oder wenn du das Spiel
-schließt, falls das Release einen Neustart braucht oder VISEs Plugin-Watch aus ist. Klappt die Installation nicht,
+schließt, falls das Release einen Neustart braucht oder VISEs Plugin-Watch aus ist. Nach dem Schließen zeigt ein
+kleines Schild oben am Bildschirm, wann das Update fertig ist; starte das Spiel wieder, wenn es weg ist (startest du
+früher, wartet das Update, bis das Spiel wieder zu ist). Klappt die Installation nicht,
 kommen deine alten Dateien zurück. **Settings** hat dieselben Knöpfe unter Updates; die Schalter sind `check_updates`,
 `update_check_minutes` und `auto_update` (siehe [Schalter](#schalter)). Ohne deine Wahl wird nichts installiert.
 
@@ -884,7 +886,9 @@ Mod ihn nicht selbst, fragt das Anpassen beim Start in einem Ordnerfenster danac
 oder `off` (der Schalter Fit NPC styles; eine ini einer früheren Version wird einmal übernommen: an, wenn eine ihrer
 Arten `convert_hair`, ... an war). `[Convert] fit_mode=` ist `as_needed` (On demand: getragene und angesehene Styles
 werden dann angepasst) oder `all` (All in advance: jeder Style im Hintergrund, nach einem Update, das das Anpassen
-verbessert, noch einmal).
+verbessert, noch einmal). `[Convert]
+close_up_copies=done` ist die eigene Notiz des Mods, dass die von 1.2.1 angepassten Styles ihre Kopien für die
+Nahansicht haben.
 `[Random] keys_off=` listet die Tasten, die auf der Seite Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
 Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus. `[Convert] report_key_mod=` und `report_key_vk=`
 sind die Kombination, die im Shop einen falschen Style meldet, gezählt wie `menu_key_mod` und `menu_key_vk` (0 und 67 =
@@ -925,7 +929,8 @@ Zufalls-Look-Panel sind englisch.
 ### Logo und Symbol
 
 `logo.png` und `symbol.png` in `bin\plugins\ExtendedShops\` lassen sich durch eigene Bilder ersetzen (PNG, quadratisch,
-transparent, höchstens 512 × 512). Eine geänderte Datei gilt ab dem nächsten Spielstart. Quelle und Generator des Logos
+transparent, höchstens 512 × 512). Eine geänderte Datei gilt ab dem nächsten Spielstart, und Updates lassen dein
+eigenes Bild in Ruhe (lösch es, dann bringt die nächste Installation das des Mods zurück). Quelle und Generator des Logos
 liegen in [`assets/logo`](../assets/logo).
 
 ### Dateien

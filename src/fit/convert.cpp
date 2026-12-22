@@ -53,6 +53,7 @@ bool g_want[kConvKinds] = {true, true, true, true};
 HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
 bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
+bool g_copies_run = false;   // that run brings the close-up copies of an older list
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 // 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start). A full run stops while the player is in a
@@ -756,7 +757,8 @@ bool esconvert_running_elsewhere()
 }
 // The lines of converted.txt that body_fit does not have yet (end of a run: no reload of the whole list,
 // so worn styles are not all taken off and on again)
-static void merge_converted_list()
+// `with_copies`: the per-character copies too (they came with the end of the run, not through convert_live.txt)
+static void merge_converted_list(bool with_copies = false)
 {
     FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
     if (!f)
@@ -764,7 +766,7 @@ static void merge_converted_list()
     std::vector<std::string> lines;
     char line[512];
     while (fgets(line, sizeof line, f))
-        if (!strncmp(line, "replace", 7))
+        if (!strncmp(line, "replace", 7) || (with_copies && !strncmp(line, "copy", 4)))
             lines.emplace_back(line);
     fclose(f);
     body_fit_add_lines_later(std::move(lines), false);
@@ -1074,6 +1076,22 @@ static void forget_conversion_of_lost_folder()
                        "back on their own when that is done.");
 }
 
+// The older files stay in use, but 1.2.1 made no per-character copies of the close-up models. Every short run writes
+// the copies of all fitted files anew, so one run without a wanted style brings them (no style is fitted for it).
+// The ini remembers that it was done: a list whose close-up models need no copy would start a run at every start.
+static void copy_close_up_models_of_older_list()
+{
+    if (!convert_fitting_on() || g_proc || !older_list_lacks_close_up_copies(g_dir))
+        return;
+    wchar_t done[8] = {};
+    GetPrivateProfileStringW(L"Convert", L"close_up_copies", L"", done, 8, g_ini.c_str());
+    if (done[0])
+        return;
+    log("the older fitted files have no copies of their close-up models: a short run makes them");
+    start_priority_run();
+    g_copies_run = g_proc != nullptr;
+}
+
 static void refresh_old_conversion()
 {
     static bool checked = false, redone = false, reloaded = false;
@@ -1094,7 +1112,7 @@ static void refresh_old_conversion()
         if (!ready)
             return;
     }
-    if (std::exchange(g_tell_fit_mode, false))
+    if (std::exchange(g_tell_fit_mode, false) && convert_fitting_on())
         notify(Notice::Action, "fit_mode",
                "NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit "
                "NPC styles, When to fit: All in advance");
@@ -1151,6 +1169,7 @@ static void refresh_old_conversion()
         // the older files stay in use; worn and looked-at styles not fitted yet come as needed ("Fit all again" in the
         // menu brings every style the newest fit)
         log("converted styles are from an older converter: kept in use (fit mode as needed)");
+        copy_close_up_models_of_older_list();
         return;
     }
     log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "
@@ -1341,7 +1360,10 @@ void convert_tick(double dt)
     if (was_only) {
         log(std::string("short run for ") + (was_report ? "a reported style" : "styles worn or looked at") +
             " ended with " + std::to_string(code));
-        merge_converted_list();
+        const bool copies_run = std::exchange(g_copies_run, false);
+        if (copies_run && code == 0)
+            ini_set(L"close_up_copies", L"done");
+        merge_converted_list(copies_run);
         if (was_report)
             overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
                          OverlayTone::Done);

@@ -217,6 +217,24 @@ FitStatus read_fit_status(const std::wstring& dir)
     return st;
 }
 
+bool older_list_lacks_close_up_copies(const std::wstring& dir)
+{
+    FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return false;
+    char line[512];
+    bool fitted = false, copied = false;
+    const bool older = fgets(line, sizeof line, f) && !strstr(line, kFitHeader);
+    while (older && !copied && fgets(line, sizeof line, f)) {
+        if (!strstr(line, "+hi.zdd"))
+            continue;
+        fitted = fitted || !strncmp(line, "replace ", 8);
+        copied = !strncmp(line, "copy ", 5);
+    }
+    fclose(f);
+    return fitted && !copied;
+}
+
 namespace {
 constexpr double kSpeedWindow = 300.0; // seconds of progress the speed is taken from
 constexpr double kFirstGuessAfter = 30.0;
