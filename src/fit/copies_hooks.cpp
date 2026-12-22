@@ -1799,8 +1799,10 @@ std::vector<std::pair<uint32_t, int>> take_kits_waiting()
     return out;
 }
 
-bool kit_models(uint32_t kit, std::vector<uint64_t>& models)
+bool kit_models(uint32_t kit, std::vector<uint64_t>& models, bool* whole)
 {
+    if (whole)
+        *whole = false;
     GameCallMark mark("fit", "copies: kit models");
     const KitLookup lookup = game_fn(g_orig_kit_lookup, kKitLookupRva);
     const uint8_t* rec = lookup(0, kit);
@@ -1821,7 +1823,10 @@ bool kit_models(uint32_t kit, std::vector<uint64_t>& models)
                 std::find(models.begin(), models.end(), model) == models.end())
                 models.push_back(model);
         }
-        rec = base && base != kit ? lookup(0, base) : nullptr;
+        const bool has_base = base && base != kit;
+        if (whole && !has_base)
+            *whole = true;
+        rec = has_base ? lookup(0, base) : nullptr;
     }
     return true;
 }
