@@ -12,10 +12,12 @@
 // garment's template gets the garment too (a list of its own, made by the mod, with the template's entry copied).
 #pragma once
 
+#include <cstdint>
+
 namespace extshops {
 
-// Script thread, about once a second while NPC styles are on: finds the loaded catalog (a little per call), adds
-// the garments that are missing and checks afterwards that the catalog is still the one it changed. Cheap when done.
-void wardrobe_shelves_tick();
+// Script thread, about once a second while NPC styles are on: once the game has loaded its catalog, adds the garments
+// that are missing, and looks again every 10 s (the game may load the catalog anew).
+void wardrobe_shelves_tick(uintptr_t image_base);
 
 } // namespace extshops

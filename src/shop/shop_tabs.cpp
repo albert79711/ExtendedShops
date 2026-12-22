@@ -716,6 +716,24 @@ uint8_t* find_node_deep(NodeList l, uint32_t key, int depth)
     return nullptr;
 }
 
+void note_item_list(uint8_t* at, std::vector<ItemList*>& out)
+{
+    auto* list = reinterpret_cast<ItemList*>(at);
+    if (list->items && list->count && readable_remembered(list->items, list->count * sizeof(TabItem)))
+        out.push_back(list);
+}
+
+void walk_item_lists(const NodeList& nodes, int depth, std::vector<ItemList*>& out)
+{
+    if (depth > kDeepest || !list_ok(nodes, kMostRackChildren))
+        return;
+    for (uint16_t i = 0; i < *nodes.count; ++i)
+        if (uint8_t* node = node_at(nodes, i)) {
+            note_item_list(node + 0x28, out);
+            walk_item_lists(children_of(node), depth + 1, out);
+        }
+}
+
 // The nodes of `specs` below `parent`, made like `tab_model` (tabs) or like the parent (other kinds). Counts into
 // `made`.
 uint8_t** make_nodes(uint8_t* parent, const uint8_t* tab_model, const std::vector<NewNode>& specs, int& made)
@@ -762,6 +780,23 @@ bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<Item
     for (uint16_t i = 0; i < *roots.count; ++i)
         if (uint8_t* node = node_at(roots, i))
             walk_items(node, 0, 0, out);
+    return true;
+}
+
+bool all_item_lists(uintptr_t image_base, std::vector<ItemList*>& out)
+{
+    auto* catalog = *reinterpret_cast<uint8_t**>(image_base + kCatalogRva);
+    if (!catalog || !readable(catalog, 0x20))
+        return false;
+    auto* types = *reinterpret_cast<uint8_t**>(catalog + 0x10);
+    const uint16_t type_count = *reinterpret_cast<const uint16_t*>(catalog + 0x18);
+    if (!types || !type_count || !readable(types, type_count * kTypeBytes))
+        return false;
+    for (uint16_t i = 0; i < type_count; ++i) {
+        uint8_t* type = types + i * kTypeBytes;
+        note_item_list(type + 0x18, out);
+        walk_item_lists({reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)}, 0, out);
+    }
     return true;
 }
 

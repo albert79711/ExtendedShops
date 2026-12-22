@@ -157,6 +157,14 @@ struct ItemNode {
     std::vector<TabItem> items;
 };
 bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out);
+// Every item list of the loaded catalog, of all shop types and the wardrobe: where it lies as {items, count, capacity}.
+// False while the catalog is not loaded. Script thread.
+struct ItemList {
+    TabItem* items;
+    uint16_t count;
+    uint16_t capacity;
+};
+bool all_item_lists(uintptr_t image_base, std::vector<ItemList*>& out);
 // A node to add below another: its key, kind, child nodes; `takes_items` moves the parent's items into it (the
 // first tab of a list made a row of tabs).
 struct NewNode {

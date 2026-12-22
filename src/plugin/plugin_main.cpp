@@ -842,7 +842,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
         g_since_tables = 0.0;
         extshops::item_tables_tick(g_image_base);
-        extshops::wardrobe_shelves_tick();
+        extshops::wardrobe_shelves_tick(g_image_base);
     }
     if (g_dump_requested) {
         g_dump_requested = false;

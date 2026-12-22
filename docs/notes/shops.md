@@ -229,7 +229,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   +0x28 `{entries*, u16 count, u16 count, u32 0}`. The script reads the entries directly, no native in between.
 - A sorted table item key -> group (2480 pairs) in the same file is not what the wardrobe reads.
 - `wardrobe_shelves.cpp` gives every shelf that lists an NPC garment's template a list of its own with the garment
-  appended (the template's entry, key changed).
+  appended (the template's entry, key changed). It walks the catalog from the game's own pointer (`0xABB8E50`, all
+  records and their nodes, as VISE's `_ITEM_SET_ADD_LIKE` does); up to 1.2.2-dev.4258 it searched the memory for the
+  image. A record holds a list of its own at +0x18 besides its nodes.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

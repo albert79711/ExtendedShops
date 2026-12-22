@@ -66,7 +66,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"SHOP-W11",
      "wardrobe shelves: the game's shop catalog was not found in memory, bought NPC clothing stays out of "
      "the wardrobe",
-     "a game update moved or changed the catalog (catalog_shop_sp)", "shop/wardrobe_shelves.cpp"},
+     "the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it",
+     "shop/wardrobe_shelves.cpp"},
     {"SHOP-W12",
      "the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after "
      "a load until the next game start",
