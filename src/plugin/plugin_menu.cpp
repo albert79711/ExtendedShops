@@ -945,7 +945,7 @@ void reset_to_recommended()
     g_notice_corner = 0;
     extshops::overlay_set_corner(0);
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
-    choose_language("en");
+    choose_language("auto");
     set_menu_sound_level(2);
     ini_write(L"ExtendedShops", L"menu_shade", L"1");
     extshops::gui_set_shade(1);

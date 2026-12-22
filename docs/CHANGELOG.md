@@ -149,7 +149,7 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Added a language setting: English and German, more languages can be added by players</summary>
-  <sub><i>Settings > Language: English (default), German, or Automatic, the language of Windows. Covers the menu, messages, the random look panel and the
+  <sub><i>Settings > Language: Automatic (default, the language of Windows), English or German. Covers the menu, messages, the random look panel and the
   mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
   yourself makes a file with every text; changes show in the game at once.</i></sub>
   </details>
