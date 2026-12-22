@@ -86,6 +86,8 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
 // The same for garment kits the lead does not wear yet (a clothing rack's tiles while the lead plays as a character of
 // the big body): their kits must be in the kit store. Game thread.
 bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const std::string& name);
+// Whether a garment's model was never fitted to that body (nor tried): the next run makes a copy of it. Game thread.
+bool copies_kit_needs_fit(uint32_t kit, int body);
 // True once after a look of the lead's big body was built with a garment that has no copy for that body (drawn in
 // the lead's own shape meanwhile): the worn clothes are to be fitted. Any thread.
 bool copies_take_body_copy_missing();

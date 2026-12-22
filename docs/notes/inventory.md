@@ -76,3 +76,10 @@ item list holds pointers only, no item key; the item being bought is the one las
   same type.
 - `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
   inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
+
+## A tattoo purchase takes out by the shop's place, not by the kit category (2026-12-22)
+
+The game took 029D01B0 (category `7FEA21F5`) out of the inventory when 021C498D (`86CC072B`) was bought, count 0 in the
+first tick. The mod compared kit categories and left the old one on the player; 0.4 s later the shop wrote both into the
+stored look, and after the next load the old one was drawn. So the game's own out record decides (dev.4252,
+`take_off_tattoo_the_game_took_out`).

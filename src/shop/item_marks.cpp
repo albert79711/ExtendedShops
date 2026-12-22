@@ -419,6 +419,12 @@ void note_tile_places(const void* entries, uint32_t count, size_t stride, bool l
     tile_wheels_want(wheels ? highest : 0);
 }
 
+std::vector<uint32_t> tiles_beside(uint32_t item, size_t ahead)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    return g_places.neighbours(item, ahead);
+}
+
 void note_garment_stock(uint32_t item, bool sold)
 {
     std::lock_guard<SafeMutex> g(g_places_mutex);

@@ -47,6 +47,8 @@ public:
     void note_stock(uint32_t item, bool sold);
     // The item's place in the view (1 = first tile), 0: not known.
     uint32_t place(uint32_t item);
+    // The items on the `ahead` tiles after the item's in the view and on the one before it, the nearest first.
+    std::vector<uint32_t> neighbours(uint32_t item, size_t ahead);
 
 private:
     struct View {

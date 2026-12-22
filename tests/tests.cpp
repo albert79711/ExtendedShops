@@ -1473,6 +1473,14 @@ void tile_places_count_per_view()
     std::vector<Entry> c = {{10, {}}, {11, {}}, {12, {}}, {1500, {}}};
     places.note_list(c.data(), uint32_t(c.size()), sizeof(Entry), false, 0);
     CHECK(places.place(1500) == 4); // no game tile seen yet: every one counts
+    // The tiles beside one, the nearest first, in the view on screen: rack A's, though rack B holds 1002 too.
+    places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false, 0);
+    places.note_bound(1);
+    CHECK((places.neighbours(1002, 6) == std::vector<uint32_t>{1003, 1001}));
+    CHECK((places.neighbours(6, 2) == std::vector<uint32_t>{1001, 5, 1002}));
+    CHECK((places.neighbours(5000, 1) == std::vector<uint32_t>{1002, 6}));
+    CHECK(places.neighbours(77, 6).empty());
+    places.note_list(c.data(), uint32_t(c.size()), sizeof(Entry), false, 0);
     places.note_bound(10);
     places.note_bound(12);
     CHECK(places.place(1500) == 3);

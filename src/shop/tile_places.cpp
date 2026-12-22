@@ -196,4 +196,25 @@ uint32_t TilePlaces::place(uint32_t item)
     return place_in(*v, v->keys[i]);
 }
 
+std::vector<uint32_t> TilePlaces::neighbours(uint32_t item, size_t ahead)
+{
+    std::vector<uint32_t> out;
+    int at = -1;
+    View* v = holding(item, &at);
+    if (!v && tile_of_)
+        v = holding(tile_of_(item), &at);
+    if (!v)
+        return out;
+    place_in(*v, v->keys[at]); // the places are counted
+    for (size_t i = static_cast<size_t>(at) + 1; i < v->count && out.size() < ahead; ++i)
+        if (v->places[i])
+            out.push_back(v->keys[i]);
+    for (int i = at - 1; i >= 0; --i)
+        if (v->places[i]) {
+            out.insert(out.begin() + (out.empty() ? 0 : 1), v->keys[i]);
+            break;
+        }
+    return out;
+}
+
 } // namespace extshops

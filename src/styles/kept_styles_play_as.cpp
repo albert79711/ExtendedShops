@@ -26,6 +26,8 @@
 #include "game/mod_files.hpp"
 #include "game/save_data.hpp"
 #include "game/state_file.hpp"
+#include "shop/garment_models.hpp"
+#include "shop/npc_garments.hpp"
 #include "styles/hair_variants.hpp"
 #include "styles/npc_outfits.hpp"
 #include "styles/play_as_picks.hpp"
@@ -1093,6 +1095,7 @@ constexpr size_t kMostQueuedFits = 32;
 constexpr uint64_t kGatherFitsMs = 1500;
 constexpr uint64_t kRehopAfterFitMs = 1500; // the new copies are registered by the copies' tick first
 uint64_t g_rehop_at = 0;
+std::vector<uint32_t> g_being_fitted; // the garments that had no copy yet when the last run began
 
 void fit_queued_garments(uint32_t model)
 {
@@ -1115,11 +1118,16 @@ void fit_queued_garments(uint32_t model)
             return true;
         });
     }
-    if (!ready.empty() && copies_fit_kits_for_body(ready, p->big_body, p->name))
+    std::erase_if(ready, [&](uint32_t kit) { return !copies_kit_needs_fit(kit, p->big_body); });
+    if (!ready.empty() && copies_fit_kits_for_body(ready, p->big_body, p->name)) {
         log("play as: %zu clothing rack garments are fitted to the big body before they are worn", ready.size());
+        g_being_fitted = std::move(ready);
+    }
 }
 
-// A run ended while a shop is open: its preview is put on again (one tile hop), so it draws the new copies.
+// A run ended while a shop is open: the tile looked at is previewed again (one tile hop) when it got a new copy. The
+// tiles ahead need none: hopping for those too made the garment looked at go and come back up to a second after every
+// step (Raina's crop rack, night of 2026-12-22). Their looks loaded ahead were made without the copies: made anew.
 void show_preview_with_new_copies()
 {
     if (!shop_menu_open()) {
@@ -1129,8 +1137,15 @@ void show_preview_with_new_copies()
     }
     if (copies_take_body_fit_ended_in_shop())
         g_rehop_at = GetTickCount64() + kRehopAfterFitMs;
+    const auto was_fitted = [&](uint32_t kit) {
+        return std::find(g_being_fitted.begin(), g_being_fitted.end(), kit) != g_being_fitted.end();
+    };
     if (g_rehop_at && GetTickCount64() >= g_rehop_at) {
         g_rehop_at = 0;
+        release_garment_models();
+        const uint32_t focused = focused_tile_this_tick();
+        if ((is_npc_garment(focused) || is_game_garment(focused)) && !was_fitted(focused))
+            return;
         if (menu_rehop(true))
             log("play as: clothes were fitted while the shop is open: its preview is shown again");
     }

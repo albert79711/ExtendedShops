@@ -101,12 +101,6 @@ bool is_crop_top(uint32_t kit);
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();
 
-// The racks' lists as the mod answered them (rack node -> items in tile order), and the NPC garments on the next
-// `ahead` tiles after `focused` (and the one before) in the list that holds it: a rack builds a tile's preview
-// once, so their holder outfits are asked for before the player gets there. Any thread.
-void note_rack_list(uint32_t node, std::vector<uint32_t> items);
-std::vector<uint32_t> garments_near(uint32_t focused, size_t ahead);
-
 // The garments' tick: every few seconds until it is found, whether Wardrobe Studio is loaded.
 void garments_tick(void (*log)(const std::string&));
 

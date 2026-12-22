@@ -452,6 +452,10 @@ uint64_t ms_since_last_preview();
 uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
+// The tattoo the game took out for the purchase just made leaves the player, at the first tick after it.
+void take_off_tattoo_the_game_took_out(EntityHandle ped, uint32_t model);
+// Takes `kit` off the kept list as replaced by a purchase (take_off_replaced_styles does the rest); false: not on it.
+bool replace_kept_style(uint32_t model, uint32_t kit);
 void watch_out_item_tick();
 // kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);
@@ -944,6 +948,9 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model);
 void note_player_look_event(const char* what, const char* by);
 void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
+// Bought styles a clothing store's look took off, owed back once the rack has closed (hot reload).
+void lost_at_rack_hand_over(std::vector<uint64_t>& out);
+size_t lost_at_rack_take_over(const std::vector<uint64_t>& in);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
 // The kits of `worn` (other than `leaving`) the game's kit store does not hold: a copy of the ped's look applied to it
 // would lose them (an NPC's own clothes or head can be such kits). Asks the game for each kit.

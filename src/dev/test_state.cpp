@@ -10,6 +10,7 @@
 #include "dev/dev_triggers.hpp"
 #include "game/game_calls.hpp"
 #include "game/log.hpp"
+#include "game/played_body.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/virtual_items.hpp"
@@ -58,7 +59,8 @@ void test_state_tick(const vise::Host& host)
     if (tile != last_tile || now - asked >= kInventoryEveryMs) {
         last_tile = tile;
         asked = now;
-        const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+        // The played lead's own: the last purchase check can be the other lead's, or none yet after a hot reload.
+        const uint32_t inventory = inventory_of_model(g_player_model.load(std::memory_order_relaxed));
         count = tile && inventory ? inventory_item_count(inventory, tile) : 0;
         worn = count && inventory_item_worn(inventory, tile);
     }

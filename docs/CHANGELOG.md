@@ -241,6 +241,8 @@ Restart needed: yes
     </details>
   - Fixed Lucia leaving bald when a kept hairstyle was not in the save
   - Fixed Remove Mod Tattoos taking a piercing off in its preview
+  - Fixed a bought tattoo giving way to the one it replaced after the next load
+  - Fixed tiles reading "Applied" while you only looked at them, so buying did nothing
   - Fixed the other character's worn styles reading "Owned" instead of "Applied"
 - **Piercings and grillz**
   - <details><summary>Fixed owned NPC piercings and grillz not staying on</summary>
@@ -311,6 +313,10 @@ Restart needed: yes
   - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
   - Fixed wrong numbers on clothing rack tiles, also in the look tabs
+  - Fixed clothes on a rack disappearing for a moment while playing as another character
+  - Fixed a crash after looking at many NPC clothes
+  - Fixed a bought piercing coming off when buying clothes
+  - Fixed the body showing for a moment at the first look at some NPC clothes
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
   - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as

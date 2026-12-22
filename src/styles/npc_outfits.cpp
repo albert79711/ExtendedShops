@@ -10,8 +10,6 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
-#include "fit/copies.hpp"
-#include "shop/garment_models.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_actions.hpp"
 #include "generated/npc_kit_models.hpp"
@@ -600,7 +598,9 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
 
 // The outfits of NPC models that wear a garment the player looks at on a clothing store's rack (or bought). Kept
 // apart from the NPC styles' models: a rack is walked tile by tile, so only the last few are held.
-constexpr size_t kMostGarmentHolders = 8; // the focused tile and the ones ahead of it
+// The focused tile, the ones ahead of it and the first tiles of the rack's other tabs: with 8 those took the places of
+// the tiles ahead when a rack opened.
+constexpr size_t kMostGarmentHolders = 20;
 constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
 constexpr uint32_t kNoJump = 0xFFFFFFFFu;
@@ -626,27 +626,15 @@ struct GarmentHold {
 SafeMutex g_garment_mutex;
 std::vector<GarmentHold> g_garment_holds; // under g_garment_mutex; requests made and given back on the script thread
 
-// Round 4102: 074D7686 and 088D71FE had their kit record in the store at outfit 1 of 40 of their holder, but not their
-// models, and stayed naked: the kit file brings every kit of an NPC model, an outfit streams only its own models. So an
-// outfit counts as the right one once the garment's models are loaded (copies_kit_models_loaded). That check is
-// trusted only after it said "loaded" once this session (else, were the game's model data map read wrongly, every
-// garment would be held back): until then the kit record decides, as before.
-std::atomic<bool> g_models_check_proven{false};
-// The outfit that brought a garment's models, per garment: a tile looked at again asks for it at once.
-std::vector<std::pair<uint32_t, uint32_t>> g_outfit_of_garment; // under g_garment_mutex
+// The outfit has done its part once the garment's kit is in the kit store: its models come with the look the mod loads for
+// the tile (shop/garment_models.hpp), whichever outfit brought the kit (22000 garments loaded that way, 2026-12-22).
+// Up to dev.4252 outfit after outfit was asked for until a check of the models said yes, which it does for some garments
+// only: dozens of outfits given back and asked for every second and a half, after a while in one tick, until the game
+// hit its own trap (+0xB46F7C, twice in the garment check as Jason).
+bool garment_came(uint32_t kit) { return kit_in_store_now(kit); }
 
-bool garment_came(uint32_t kit)
-{
-    if (!kit_in_store_now(kit))
-        return false;
-    if (garment_models_ready(kit))
-        return true; // the mod's own look brought them
-    if (copies_kit_models_loaded(kit)) {
-        g_models_check_proven.store(true, std::memory_order_relaxed);
-        return true;
-    }
-    return !g_models_check_proven.load(std::memory_order_relaxed);
-}
+// The outfit that brought a garment's kit, per garment: a tile looked at again asks for it at once.
+std::vector<std::pair<uint32_t, uint32_t>> g_outfit_of_garment; // under g_garment_mutex
 
 // Once per held outfit, 1.5 s after it was taken: whether it brought the garment.
 void tell_whether_garment_came(GarmentHold& h, bool came, void (*log)(const std::string&))
@@ -655,11 +643,9 @@ void tell_whether_garment_came(GarmentHold& h, bool came, void (*log)(const std:
     if (!log)
         return;
     char line[200];
-    std::snprintf(
-        line, sizeof line, "dev: NPC garment %08X, outfit %u of %u of model %016llX held 1.5 s: kit %s, models %s%s",
-        h.kit, h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
-        kit_in_store_now(h.kit) ? "in the store" : "not in the store",
-        copies_kit_models_loaded(h.kit) ? "loaded" : "NOT loaded", came ? "" : ", the next outfit is asked for");
+    std::snprintf(line, sizeof line, "dev: NPC garment %08X, outfit %u of %u of model %016llX held 1.5 s: kit %s",
+                  h.kit, h.outfit + 1, h.outfits, static_cast<unsigned long long>(h.model),
+                  came ? "in the store" : "not in the store, the next outfit is asked for");
     log(line);
 }
 

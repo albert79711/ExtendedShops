@@ -366,5 +366,22 @@ before that build.
 - `copies_kit_models_loaded` is no loading check: 37 of the crop rack's 106 garments read "loaded" and 69 "not loaded" on
   two builds and after two starts alike, and garments of both groups are drawn. The model data map holds some models only.
   Whether a garment can be put on is told by the request of the look the mod holds for it (`garment_models_ready`).
-- `garments_near` reads the list as the game asked for it, not the overview's tiles, so up to dev.4250 nothing the next
-  tiles need was loaded ahead (0 of 113 looks ready at the focus). `rack_tiles_near` reads the tiles as shown.
+- A big body's rack (play as) flickered up to a second after a step: each fitting run for the tiles ahead ended in a
+  tile hop. The hop is only made when the tile looked at got a copy itself (dev.4252).
+- An NPC's outfit is only needed for the garment's kit record; the look the mod loads brings the models, whichever outfit
+  it was (garment check: 13875 of 13879 of Lucia's, dev.4252). Asking outfit after outfit until the model data map
+  said yes kept dozens of them going, 12 to 19 given back and asked for in one tick, and the game stopped itself
+  (+0xB46F7C, twice as Jason). From dev.4253 an outfit counts as soon as the kit is in the store.
+- A garment the lead wears is taken out of the copied look before it is put in: a second insert is refused, and the
+  garment read "NOT loaded" (`052AE6B1`).
+- A store asks for the lists of all its racks and tabs when it opens, so the list asked for last does not name the rack
+  on screen. Up to dev.4253 the tiles loaded ahead were taken from it: `00D82766` follows `00BE8414` on the screen and
+  its look was only asked for at the focus (187 ms); a garment on two racks got the other rack's neighbours
+  (`0B9482A1`, dev.4254). Now they come from the view the menu binds tiles of (`tile_places.hpp`), without the tiles the
+  store does not stock, for the game's own racks too.
+- The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
+  `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+- Buying a garment with wear dresses the lead anew and can take off a bought piercing (`07686BAD`, with the set
+  `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
+- After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
+  by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.

@@ -178,6 +178,31 @@ void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::v
         g_redress_asked = true;
 }
 
+// Bought styles the game's own look took off while a clothing rack was open or just closed: buying a garment dresses
+// the lead anew, and a piercing was gone until the next load (07686BAD, 2026-12-22). A clothing store sells no styles, so
+// that is no choice of the player's: once the rack has closed they go on again with one dressing.
+constexpr uint64_t kStillTheRacksMs = 5000;
+uint64_t g_rack_open_ms = 0; // when a rack was last open
+std::vector<uint32_t> g_lost_at_rack;
+
+bool at_a_rack() { return g_rack_open_ms && GetTickCount64() - g_rack_open_ms < kStillTheRacksMs; }
+
+void put_back_lost_at_rack(EntityHandle ped, uint32_t model)
+{
+    if (rack_kit_asked_for())
+        g_rack_open_ms = GetTickCount64();
+    if (g_lost_at_rack.empty() || rack_kit_asked_for() || shop_menu_open())
+        return;
+    const std::vector<uint32_t> missing = missing_kept_styles(ped, model);
+    std::erase_if(g_lost_at_rack, [&](uint32_t kit) { return !holds(missing, kit); });
+    if (!g_lost_at_rack.empty()) {
+        log_info(LogArea::Styles, "a clothing store's look took bought styles off: they go on again",
+                 {{"styles", styles_text(g_lost_at_rack)}});
+        g_redress_asked = true;
+    }
+    g_lost_at_rack.clear();
+}
+
 // Items put into outfit collections outside a style shop lately: what another mod chose for its look.
 struct ChosenLook {
     uint32_t coll = 0;
@@ -397,10 +422,20 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
                  {{"by", by}, {"look", look}, {"in", in_list.empty() ? "-" : in_list}});
 }
 
+void lost_at_rack_hand_over(std::vector<uint64_t>& out) { out.assign(g_lost_at_rack.begin(), g_lost_at_rack.end()); }
+
+size_t lost_at_rack_take_over(const std::vector<uint64_t>& in)
+{
+    for (uint64_t kit : in)
+        g_lost_at_rack.push_back(static_cast<uint32_t>(kit));
+    return in.size();
+}
+
 void forget_look_baseline()
 {
     g_known = false;
     g_missing.clear();
+    g_lost_at_rack.clear();
 }
 
 // A step of kept_styles_tick (every 0.5 s round). Costs nothing while no event came.
@@ -412,6 +447,7 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
         forget_look_baseline();
         return;
     }
+    put_back_lost_at_rack(ped, model);
     const uint64_t at = g_event_ms.load(std::memory_order_relaxed);
     if (!g_events.load(std::memory_order_relaxed) || GetTickCount64() - at < kQuietAfterEventMs)
         return;
@@ -454,6 +490,10 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
         tell_lost(lost, kept.size(), cause, clock);
     if (!lost.empty() && by != "game" && by != "the mod")
         put_back_where_slot_is_empty(ped, model, lost, by);
+    if (by == "game" && at_a_rack())
+        for (uint32_t kit : lost)
+            if (!holds(g_lost_at_rack, kit))
+                g_lost_at_rack.push_back(kit);
     recorder_trigger(lost.empty() ? "styles back" : "styles lost", lost.empty() ? back.front() : lost.front());
 }
 

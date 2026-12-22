@@ -59,6 +59,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     remove_preview_hand_over(out["remove_preview_off"]);
     owed_hair_hand_over(out["owed_hair"]);
     just_taken_off_hand_over(out["just_taken_off"]);
+    lost_at_rack_hand_over(out["lost_at_rack"]);
     worn_before_visit_hand_over(out["worn_before_visit"]);
     tiles_without_kit_hand_over(out["tiles_without_kit"]);
     fitting_kits_hand_over(out["fitting_kits"]);
@@ -118,6 +119,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t preview_off = remove_preview_take_over(list("remove_preview_off"));
     const size_t owed = owed_hair_take_over(list("owed_hair"));
     const size_t just_off = just_taken_off_take_over(list("just_taken_off"));
+    const size_t lost_at_rack = lost_at_rack_take_over(list("lost_at_rack"));
     const size_t worn_before = worn_before_visit_take_over(list("worn_before_visit"));
     const size_t without_kit = tiles_without_kit_take_over(list("tiles_without_kit"));
     const size_t fitting = fitting_kits_take_over(list("fitting_kits"));
@@ -125,7 +127,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t look_as = look_as_take_over(list("look_as"));
     const size_t play_as_pick = play_as_pick_take_over(list("play_as_pick"));
     const size_t stance = stance_take_over(list("stance_written"));
-    char line[880];
+    char line[940];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
     std::snprintf(
         line, sizeof line,
@@ -135,12 +137,12 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
         "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
         "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles, "
-        "%zu play-as picks, %zu stance places written",
+        "%zu play-as picks, %zu stance places written, %zu styles a clothing store took off",
         static_cast<unsigned long long>(visit[kOtherPedLo]), static_cast<unsigned long long>(visit[kOtherPedHi]),
         seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
-        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance);
+        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance, lost_at_rack);
     return line;
 }
 

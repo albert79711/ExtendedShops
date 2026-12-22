@@ -642,11 +642,6 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
                           node, type, span->count, garments.size());
             g_log(line);
         }
-        std::vector<uint32_t> tiles;
-        tiles.reserve(list.size());
-        for (const SetEntry& e : list)
-            tiles.push_back(e.item);
-        note_rack_list(node, std::move(tiles));
         g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
         m.list = std::move(list);
         m.from = span->entries;

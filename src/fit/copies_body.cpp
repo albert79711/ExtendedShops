@@ -273,6 +273,13 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
     return copies_fit_kits_for_body(kits, body, name);
 }
 
+bool copies_kit_needs_fit(uint32_t kit, int body)
+{
+    std::vector<uint64_t> models;
+    return list_now() && kit_models(kit, models) &&
+           std::any_of(models.begin(), models.end(), [&](uint64_t m) { return !g_tried.count({m, body}); });
+}
+
 bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const std::string& name)
 {
     const char* const word = body_name(body);

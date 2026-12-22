@@ -12,6 +12,7 @@
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/garment_check.hpp"
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
@@ -590,6 +591,20 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
         g_kept.erase(model);
 }
 
+bool replace_kept_style(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    if (it == g_kept.end() || std::erase(it->second, kit) == 0)
+        return false;
+    g_dirty = true;
+    if (std::find(g_use_up.begin(), g_use_up.end(), kit) == g_use_up.end())
+        g_use_up.push_back(kit);
+    g_use_up_model = model;
+    g_use_up_ms = GetTickCount64() + 1500;
+    return true;
+}
+
 EntityHandle player_ped(const vise::Host& host)
 {
     vise::NativeCall c;
@@ -888,6 +903,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     hold_owned_garments_probe_tick();
     lookup_callers_probe_tick();
     look_without_probe_tick();
+    if (!g_in_loading)
+        garment_check_tick(current_player_ped(), g_player_model.load() == kJasonModel, dt);
     skin_probe_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");
@@ -937,6 +954,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
+    take_off_tattoo_the_game_took_out(current_player_ped(), purchase_model());
     if (g_clean_in.load(std::memory_order_relaxed))
         clean_kind_leftovers(current_player_ped(), purchase_model());
     watch_out_item_tick();
