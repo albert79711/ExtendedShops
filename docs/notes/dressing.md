@@ -258,7 +258,8 @@ before that build.
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
-- The body controls stay after one write over a load, a teleport and a hot reload (dev.2235 to dev.2311), but not over
+- The body controls stay after one write over a teleport and a hot reload (dev.2235 to dev.2311), but not over a look
+  that goes on (35 of them are set back, see below, 1.2.2-dev.4272), nor over
   a new look (measured 2026-12-22, below).
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
@@ -370,6 +371,13 @@ before that build.
   writes the character's values itself for the 3 s after a look goes on (`game/body_control_hook.cpp`). That the look
   goes through this setter is an inference from the code (16 callers, best candidate `0x556CB00`), not seen in the
   game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
+- Seen in the game (1.2.2-dev.4274): at a shop tile the look sets 49 controls from `+0x1184325` (35 kept at the
+  character's) and 52 from `+0x3998155` (21 kept), through this setter; the flash is gone.
+- A skeleton read right after a load or a switch can be unposed: 253 or 280 bones, `SKEL_Head` `34C53E77` with rotation
+  0 0 0 1 at 0 0 1.35 (1.75). A face written from it moves every strand fitted to it 1.3 to 1.8 m to the side (a lock
+  floating beside Jason, 1.2.2-dev.4272). Since 1.2.2-dev.4275 such a reading is not written and is read again every
+  5 s, such files count as missing, and face sets with strands far off are deleted once at a game start
+  (`fit/face_files.cpp`). The boxes in a strand file do not show it, only the points do.
 - The control table is built anew by `0x54F9A40` (only caller `0x2BA9DA0`): it saves the values into the body's map
   (`+0xA8`) first and takes them from there, so it does not reset anything.
 - The lead standing by gets its character's controls, height and stance too, each ped with its own places (`g_stances`,

@@ -15,6 +15,8 @@
 #include <windows.h>
 
 #include <cstdarg>
+#include <map>
+#include <tuple>
 #include <utility>
 
 namespace extshops {
@@ -149,7 +151,12 @@ void body_control_hook_tick()
         seen.swap(g_seen);
         dropped = std::exchange(g_seen_dropped, 0);
     }
+    // each caller of each kind of body a few times a session: some come at every tick of a shop visit (900 lines in 10 s)
+    constexpr int kMostLines = 5;
+    static std::map<std::tuple<uintptr_t, int, bool>, int> told;
     for (const Seen& s : seen) {
+        if (++told[{s.caller, s.place, s.rebuild}] > kMostLines)
+            continue;
         const auto ms = static_cast<unsigned long long>(s.after_look_ms);
         const auto caller = static_cast<unsigned long long>(s.caller);
         if (s.rebuild)
@@ -160,7 +167,7 @@ void body_control_hook_tick()
                      "%llu ms after the look, from +0x%llX",
                      name_of_place(s.place), s.body, s.calls, s.kept, s.hash, double(s.value), ms, caller);
     }
-    if (dropped)
+    if (static bool told_dropped = false; dropped && !std::exchange(told_dropped, true))
         log_seen("dev: body controls: %u more calls from other places", dropped);
 }
 

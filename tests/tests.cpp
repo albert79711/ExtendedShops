@@ -55,6 +55,8 @@
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "fit/convert_files.hpp"
+#include "fit/face_files.hpp"
+#include "generated/own_faces.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -63,6 +65,9 @@
 #include "game/zip_file.hpp"
 
 #include <windows.h>
+
+#include <filesystem>
+#include <fstream>
 
 #include <algorithm>
 #include <string>
@@ -2079,6 +2084,57 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
+// A converted strand part file with ten points `x` (a half float) sideways
+std::vector<uint8_t> strand_file(uint16_t x)
+{
+    constexpr uint32_t kVirtual = 0x80, kPoints = 0x60;
+    std::vector<uint8_t> file(16 + kVirtual + kPoints + 10 * 8);
+    const auto put = [&](size_t at, const auto& v) { std::memcpy(file.data() + at, &v, sizeof v); };
+    put(8, kVirtual | 0x80000000u);
+    put(16 + kVirtual + 4 * 17, kPoints);
+    put(16 + kVirtual + 4 * 18, kPoints + 10 * 8);
+    for (size_t i = 0; i < 10; ++i)
+        put(16 + kVirtual + kPoints + 8 * i, x);
+    return file;
+}
+
+void a_face_read_too_early_is_not_used()
+{
+    for (const OwnFace& own : kOwnFaces)
+        CHECK(face_text_is_whole(own.text));
+    const std::string bones = "# played face  model 1545B75D  head kit BF43D9DD  controls 164  body bones ";
+    CHECK(!face_text_is_whole(bones + "560\n34C53E77: 0.00000 0.00000 0.00000 1.00000 0 0 1.35 1 1 1\n"));
+    CHECK(!face_text_is_whole(bones + "253\n34C53E77: -0.09 -0.69 0.02 0.71 0 0 0.5 1 1 1\n"));
+    CHECK(face_text_is_whole(bones + "560\n34C53E77: -0.09 -0.69 0.02 0.71 0 0 0.5 1 1 1\n"));
+
+    const std::vector<uint8_t> right = strand_file(0x2E66), off = strand_file(0xBD66); // 0.1 and -1.35
+    CHECK(!strands_lie_far_off(right));
+    CHECK(strands_lie_far_off(off));
+    CHECK(!strands_lie_far_off({}));
+    CHECK(!strands_lie_far_off(std::vector<uint8_t>(off.begin(), off.begin() + 0x100)));
+
+    namespace fs = std::filesystem;
+    const fs::path faces = fs::temp_directory_path() / L"es_face_sets_test";
+    fs::remove_all(faces);
+    const auto write = [&](const wchar_t* set, const std::vector<uint8_t>& data) {
+        fs::create_directories(faces / set / L"r2");
+        std::ofstream(faces / set / L"r2" / L"hair.strands", std::ios::binary)
+            .write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+    };
+    write(L"AAAAAAAA", right);
+    write(L"BBBBBBBB", off);
+    const auto look = [&] {
+        drop_misplaced_face_sets(faces.wstring() + L"\\", {L"BBBBBBBB"}, 60000, [](const std::string&) {});
+    };
+    look();
+    CHECK(fs::exists(faces / L"AAAAAAAA" / L"r2" / L"hair.strands"));
+    CHECK(!fs::exists(faces / L"BBBBBBBB" / L"r2"));
+    write(L"BBBBBBBB", off); // looked at once only
+    look();
+    CHECK(fs::exists(faces / L"BBBBBBBB" / L"r2"));
+    fs::remove_all(faces);
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2140,6 +2196,7 @@ int main()
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
+    a_face_read_too_early_is_not_used();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

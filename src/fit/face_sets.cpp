@@ -13,6 +13,7 @@
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
 #include "fit/convert_files.hpp"
+#include "fit/face_files.hpp"
 #include "game/log.hpp"
 #include "generated/own_faces.hpp"
 #include "game/mod_files.hpp"
@@ -41,6 +42,7 @@ std::vector<BodyControl> g_controls;    // the last reading; the face is written
 uint32_t g_head = 0;
 bool g_settled = false;
 std::set<uint32_t> g_written; // faces written this session (own faces as 1 and 2)
+bool g_face_unread = false;   // the settled face could not be written yet: its skeleton is read again
 std::set<uint32_t> g_failed;  // sets whose run ended with an error this session: not started again
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
@@ -212,24 +214,35 @@ uint32_t worn_head_kit(EntityHandle ped)
 namespace {
 
 // Every body bone in the ped's space: the converter's input (esconvert face.rs reads it; the header names the model)
-// A skeleton read with fewer bones has no face bones yet (Lucia 12-17: 70 body bones right after a switch, a whole
-// skeleton has over 500): such a face is not written, it is read again at the next face check.
-constexpr uint32_t kFaceBonesAtLeast = 200;
-
-uint32_t bones_in_face_file(const std::wstring& path)
+// A skeleton read too early (fewer bones, not posed yet) is not written; it is read again at the next face check.
+std::string text_of(const std::wstring& path)
 {
-    unsigned bones = 0;
-    if (FILE* f = _wfopen(path.c_str(), L"r")) {
-        char line[160];
-        if (std::fgets(line, sizeof line, f))
-            if (const char* at = std::strstr(line, "body bones "))
-                std::sscanf(at + 11, "%u", &bones);
+    std::string text;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char part[4096];
+        for (size_t n; (n = std::fread(part, 1, sizeof part, f)) > 0;)
+            text.append(part, n);
         std::fclose(f);
     }
-    return bones;
+    return text;
 }
 
-bool face_file_ready(const std::wstring& path) { return bones_in_face_file(path) >= kFaceBonesAtLeast; }
+bool face_file_ready(const std::wstring& path) { return face_text_is_whole(text_of(path)); }
+
+uint32_t body_bones(const SkeletonReading& r)
+{
+    return std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
+}
+
+bool skeleton_is_posed(const SkeletonReading& r)
+{
+    const uint32_t body = body_bones(r);
+    if (body < kFaceBonesAtLeast)
+        return false;
+    const auto head =
+        std::find_if(r.bones.begin(), r.bones.begin() + body, [](const BonePose& b) { return b.hash == kHeadBone; });
+    return head != r.bones.begin() + body && head->has_in_ped && head_is_posed(head->in_ped);
+}
 
 // A lead's own face file carries this line. Before 1.2.2-dev.3912 the own face was also read while the lead played as
 // another character (that character's face shape under the lead's own head kit): a file without the line is put back
@@ -255,19 +268,18 @@ bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstr
     SkeletonReading r;
     if (!ped_skeleton_pose(ped, r))
         return false;
-    if (std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size())) < kFaceBonesAtLeast) {
+    if (!skeleton_is_posed(r)) {
         static std::set<uint32_t> told;
         if (told.insert(head).second)
-            log("face " + narrow(hex(head)) + ": the skeleton has only " +
-                std::to_string(std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()))) +
-                " bones yet (no face bones), read again later");
+            log("face " + narrow(hex(head)) + ": the skeleton is not posed yet (" + std::to_string(body_bones(r)) +
+                " bones), read again in a moment");
         return false;
     }
     CreateDirectoryW(faces_dir().c_str(), nullptr);
     FILE* f = open_new_version(path);
     if (!f)
         return false;
-    const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
+    const uint32_t body = body_bones(r);
     std::fprintf(f, "# played face  model %08X  head kit %08X  controls %zu  body bones %u\n", model, head,
                  g_controls.size(), body);
     std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
@@ -636,6 +648,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
 {
     g_settled_rig = rig;
     g_settled_head = head;
+    g_face_unread = false;
     // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
@@ -646,8 +659,10 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         if (g_written.insert(uint32_t(rig)).second) {
             if (write_face(ped, model, head, own_face_file(rig), true))
                 log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
-            else
+            else {
                 g_written.erase(uint32_t(rig));
+                g_face_unread = true;
+            }
         }
         use_set(rig, 0);
         return;
@@ -656,8 +671,10 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     if (g_written.insert(head).second) {
         if (write_face(ped, model, head, face_file(head), false))
             log("face " + narrow(hex(head)) + " written (" + (rig == 1 ? "Lucia" : "Jason") + ")");
-        else
+        else {
             g_written.erase(head);
+            g_face_unread = true;
+        }
     }
     if (set_done(head)) {
         use_set(rig, head);
@@ -711,22 +728,46 @@ void put_in_own_faces()
 
 } // namespace
 
-void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const std::string&))
+namespace {
+
+// The head kits in worn.txt, per rig
+std::map<int, uint32_t> faces_worn_last()
+{
+    std::map<int, uint32_t> worn;
+    if (FILE* f = _wfopen((faces_dir() + L"worn.txt").c_str(), L"r")) {
+        char line[64];
+        while (std::fgets(line, sizeof line, f)) {
+            unsigned rig = 0, head = 0;
+            if (std::sscanf(line, "%u %x", &rig, &head) == 2 && (rig == 1 || rig == 2))
+                worn[int(rig)] = head;
+        }
+        std::fclose(f);
+    }
+    return worn;
+}
+
+void repair_misplaced_sets()
+{
+    std::vector<std::wstring> first;
+    for (const auto& [rig, head] : faces_worn_last())
+        first.push_back(hex(head));
+    drop_misplaced_face_sets(faces_dir(), first, 4000, log);
+}
+
+} // namespace
+
+void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const std::string&), bool game_start)
 {
     g_dir = converter_dir;
     g_log = log_fn;
     DeleteFileW((faces_dir() + L"choices.txt").c_str()); // the per-face answers before 1.2.2: faces need none now
     read_names();
     put_in_own_faces();
-    if (FILE* f = _wfopen((faces_dir() + L"worn.txt").c_str(), L"r")) {
-        char line[64];
-        while (std::fgets(line, sizeof line, f)) {
-            unsigned rig = 0, head = 0;
-            if (std::sscanf(line, "%u %x", &rig, &head) == 2 && (rig == 1 || rig == 2) && (!head || set_done(head)))
-                g_active[rig] = head;
-        }
-        std::fclose(f);
-    }
+    if (game_start)
+        repair_misplaced_sets();
+    for (const auto& [rig, head] : faces_worn_last())
+        if (!head || set_done(head))
+            g_active[rig] = head;
 }
 
 void face_sets_teach_name(uint32_t head, const std::string& name)
@@ -810,6 +851,11 @@ void face_sets_tick(EntityHandle ped, uint32_t model, PlayedFace played)
     }
     // a face whose run could not start (another run going, the own face not seen yet) is looked at again
     if (static int wait = 0; g_settled && g_worn_unfitted && !g_run && ++wait >= 30) {
+        wait = 0;
+        g_settled = false;
+    }
+    // so is one whose skeleton was not posed yet: right after a load or a switch it takes a few seconds
+    if (static int wait = 0; g_settled && g_face_unread && ++wait >= 5) {
         wait = 0;
         g_settled = false;
     }
