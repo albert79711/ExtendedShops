@@ -24,7 +24,8 @@ mkdir -p build
 
 if [[ "$(uname -s)" == Linux ]]; then
     WINE="$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)"
-    WINEDEBUG=-all "$WINE" build/tests.exe
+    # Wine 9 ends with "free(): invalid pointer" at its start in a shell with a very full environment: a bare one here
+    env -i PATH="$PATH" HOME="$HOME" WINEPREFIX="${WINEPREFIX:-$HOME/.wine}" WINEDEBUG=-all "$WINE" build/tests.exe
 else
     build/tests.exe
 fi

@@ -77,6 +77,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - The guide's tables of NPC clothing racks (between the `npc-racks` marks, both languages) are written by
   `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
   The stores' English names there are in `tools/store_names.tsv`.
+- After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
+  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files) and
+  `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
   in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
   toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
