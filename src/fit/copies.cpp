@@ -16,6 +16,7 @@
 #include "dev/start_watch.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "fit/list_line.hpp"
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -39,9 +40,10 @@ namespace {
 void (*g_log)(const std::string&) = nullptr;
 std::atomic<bool> g_on{false};
 std::atomic<const CopyList*> g_list{nullptr};
-SafeMutex g_list_mutex;     // making a new list
-SafeMutex g_register_mutex; // registering copies (tick, shop preview, save read)
-std::string g_dir_utf8;     // the folder of converted.txt
+std::atomic<uint32_t> g_list_serial{0}; // counts the lists published
+SafeMutex g_list_mutex;                 // making a new list
+SafeMutex g_register_mutex;             // registering copies (tick, shop preview, save read)
+std::string g_dir_utf8;                 // the folder of converted.txt
 std::atomic<bool> g_any_registered{false};
 
 void log_line(const std::string& text)
@@ -50,40 +52,56 @@ void log_line(const std::string& text)
         g_log("copies: " + text);
 }
 
+// A garment of the lead for a character of the big body type (reskin.txt): rig 3 (fb1) or 4 (mb1); 0: no such word
+uint32_t big_body_rig(std::string_view word) { return word == "fb1" ? 3 : word == "mb1" ? 4 : 0; }
+
+// "copy <original> <copy> <rig> <path>", "copyt 88 <original> <copy> <rig> <path>" (a strand part) or
+// "copyb <original> <copy> fb1|mb1 <path>"
 bool parse_copy_line(const char* line, CopyEntry& c, uint32_t& type)
 {
-    unsigned long long original = 0, copy = 0;
-    unsigned rig = 0, t = 0;
-    char path[300] = {};
-    if (!strncmp(line, "copyb ", 6)) {
-        // a garment of the lead for a character of the big body type (reskin.txt): rig 3 (fb1) or 4 (mb1). Told by
-        // its word first: "copy %llx" also reads "copyb <hash>" (the b as a number), and a copy whose hash starts
-        // with a digit then gave a rig no body has (round 22 of 2026-12-18: one of seven garments was drawn)
-        char body[8] = {};
-        if (sscanf(line, "copyb %llx %llx %7s %299[^\r\n]", &original, &copy, body, path) != 4)
+    ListLine l(line);
+    const std::string_view word = l.word();
+    type = 4;
+    if (word == "copyt") {
+        if (!l.number(type) || type != 88)
             return false;
-        type = 4;
-        rig = !strcmp(body, "fb1") ? 3 : !strcmp(body, "mb1") ? 4 : 0;
-    } else if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
-        type = 88;
-    } else if (sscanf(line, "copy %llx %llx %u %299[^\r\n]", &original, &copy, &rig, path) == 4) {
-        type = 4;
-    } else {
+    } else if (word != "copy" && word != "copyb") {
         return false;
     }
-    if (rig < 1 || rig >= unsigned(kRigs) || !original || !copy)
+    uint64_t original = 0, copy = 0;
+    uint32_t rig = 0;
+    if (!l.number(original, 16) || !l.number(copy, 16))
+        return false;
+    if (word == "copyb")
+        rig = big_body_rig(l.word());
+    else if (!l.number(rig))
+        return false;
+    std::string path = l.rest();
+    if (rig < 1 || rig >= unsigned(kRigs) || !original || !copy || path.empty())
         return false;
     c.original = original;
     c.copy = copy;
     c.rig = uint8_t(rig);
-    c.path = path;
+    c.path = std::move(path);
     return true;
+}
+
+bool is_face_set_path(const std::string& path) { return path.rfind("faces\\", 0) == 0; }
+
+// Whether a list has no place for this file: its copy is listed already, or another one is for the same original. A
+// face set's copy takes the original's place from the normal set's.
+bool is_listed_already(const CopyList& l, const CopyEntry& c, uint32_t type)
+{
+    const auto& by_copy = type == 88 ? l.strand_of_copy : l.model_of_copy;
+    const auto& by_original = type == 88 ? l.strand_of_original[c.rig] : l.model_of_original[c.rig];
+    const auto had = by_original.find(c.original);
+    if (had == by_original.end())
+        return by_copy.count(c.copy) != 0;
+    return !is_face_set_path(c.path) || is_face_set_path((type == 88 ? l.strands : l.models)[had->second].path);
 }
 
 // A new list from the files of `before` (its registered copies stay ready: the game holds what they handed it) and
 // the new lines; a copy listed twice keeps its first line.
-bool is_face_set_path(const std::string& path) { return path.rfind("faces\\", 0) == 0; }
-
 const CopyList* make_list(const CopyList* before, const std::vector<std::string>& lines)
 {
     auto* l = new CopyList;
@@ -107,10 +125,7 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
         // a face set's copy takes the original's place from the normal set's: the played lead wears that face now (a
         // set fitted as needed brings its copies while the game runs). A model copy has the normal copy's hash
         // (fit/face_sets.cpp): registered already, the game keeps the normal file under it until the next start.
-        const auto had = by_original.find(c.original);
-        const bool takes_place =
-            had != by_original.end() && is_face_set_path(c.path) && !is_face_set_path(to[had->second].path);
-        if (!takes_place && (by_copy.count(c.copy) || had != by_original.end()))
+        if (is_listed_already(*l, c, type))
             continue;
         by_copy[c.copy] = uint32_t(to.size());
         by_original[c.original] = uint32_t(to.size());
@@ -138,6 +153,58 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
         }
     }
     return l;
+}
+
+// ---- lists no longer used ---------------------------------------------------------------------------------------------
+// A list is some 4 MB and a conversion that runs brings a new one every two seconds: kept for good, a long run left
+// hundreds of MB behind. A lookup on another thread may still read the list it took a moment ago, never longer than
+// the call it is in, so a replaced list is given back a minute and many ticks later (the ticks: a game Windows had
+// stopped meanwhile goes on in the middle of such a call).
+struct RetiredList {
+    const CopyList* list;
+    uint64_t since_ms;
+    uint32_t ticks;
+};
+std::vector<RetiredList> g_retired; // g_list_mutex; oldest first
+constexpr uint64_t kRetiredKeptMs = 60000;
+constexpr uint32_t kRetiredKeptTicks = 600;
+
+// g_list_mutex held
+void publish_list(const CopyList* l)
+{
+    if (const CopyList* const before = g_list.exchange(l, std::memory_order_acq_rel))
+        g_retired.push_back({before, GetTickCount64(), 0});
+    g_list_serial.fetch_add(1, std::memory_order_acq_rel);
+}
+
+// Every tick: a piece of the oldest list that is due (all of it at once took milliseconds)
+void give_back_retired_lists()
+{
+    std::unique_lock<SafeMutex> g(g_list_mutex, std::try_to_lock);
+    if (!g.owns_lock() || g_retired.empty())
+        return;
+    for (RetiredList& r : g_retired)
+        ++r.ticks;
+    const RetiredList& oldest = g_retired.front();
+    if (oldest.ticks < kRetiredKeptTicks || GetTickCount64() - oldest.since_ms < kRetiredKeptMs)
+        return;
+    static int piece = 0;
+    // made by make_list and out of use: no longer the const list the lookups read
+    auto* const l = const_cast<CopyList*>(oldest.list);
+    if (piece < kRigs) {
+        l->strand_of_path[piece] = {};
+        l->strand_of_original[piece] = {};
+        l->model_of_original[piece] = {};
+        ++piece;
+    } else if (piece == kRigs) {
+        l->strand_of_copy = {};
+        l->model_of_copy = {};
+        ++piece;
+    } else {
+        delete l;
+        g_retired.erase(g_retired.begin());
+        piece = 0;
+    }
 }
 
 // ---- registration -----------------------------------------------------------------------------------------------
@@ -168,18 +235,20 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth);
 // copy's LODs once, when the look is built, and a LOD whose copy was not registered then stayed the other body's
 // part for that look (round 10, 2026-12-18: flat discs of hair floating above Lucia's head on Jason's hairstyles,
 // "LODs asked before their copies were registered" at every such tile).
-void register_lods_by_name(const CopyList& l, const CopyEntry& c)
+std::vector<uint32_t> lods_by_name(const CopyList& l, const CopyEntry& c)
 {
     static const std::string kEnd = ".strands";
+    std::vector<uint32_t> out;
     if (c.path.size() <= kEnd.size() || c.path.compare(c.path.size() - kEnd.size(), kEnd.size(), kEnd) != 0)
-        return;
+        return out;
     const std::string stem = c.path.substr(0, c.path.size() - kEnd.size());
     for (int lod = 1; lod <= 7; ++lod) {
         const auto it = l.strand_of_path[c.rig].find(stem + "_lod" + std::to_string(lod) + kEnd);
         if (it == l.strand_of_path[c.rig].end())
             break;
-        register_strand(l, it->second, 1);
+        out.push_back(it->second);
     }
+    return out;
 }
 
 bool register_strand(const CopyList& l, uint32_t idx, int depth)
@@ -202,46 +271,61 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
     if (depth == 0)
-        register_lods_by_name(l, c);
+        for (uint32_t lod : lods_by_name(l, c))
+            register_strand(l, lod, 1);
     return true;
 }
 
-// The original's model data object with the copies' strand parts in its list (dev.231: object +0x10 -> u32 header,
-// then the part hashes; a copy of 0x40 + 0x110 bytes was proven); nullptr when the original has none.
-uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
+constexpr size_t kObjectSize = 0x40, kStrandListSize = 0x110;
+
+// The model data object of a copy's original (dev.231: object +0x10 -> u32 header, then the part hashes; a copy of
+// 0x40 + 0x110 bytes was proven). False: none loaded, or it has no strand list (a grill, a piercing).
+bool read_strand_list(const CopyEntry& c, uint8_t (&head)[kObjectSize], uint8_t (&strands)[kStrandListSize])
 {
-    constexpr size_t kObjectSize = 0x40, kListSize = 0x110;
     const uint8_t* const data = model_data_of(c.original);
-    if (!data)
-        return nullptr;
-    // read first: a model without a strand list (a grill, a piercing) must not leave lasting memory behind at each ask
-    uint8_t head[kObjectSize], strands[kListSize];
     uint64_t list = 0;
     SIZE_T got = 0;
-    if (!readable(data, kObjectSize, false))
-        return nullptr;
-    std::memcpy(head, data, kObjectSize);
+    // read in one go: this is asked for every kit a shop previews, and readable() costs a memory query each time
+    if (!data || !ReadProcessMemory(GetCurrentProcess(), data, head, kObjectSize, &got) || got != kObjectSize)
+        return false;
     std::memcpy(&list, head + 0x10, 8);
-    if (!list ||
-        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), strands, kListSize, &got) ||
-        got != kListSize)
+    return list &&
+           ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), strands, kStrandListSize,
+                             &got) &&
+           got == kStrandListSize;
+}
+
+// The strand part copies the list names, by their place in it; `each(place in the list, strand index)`.
+template <typename Each>
+void for_each_strand(const CopyList& l, int rig, const uint8_t (&strands)[kStrandListSize], const Each& each)
+{
+    const auto& parts = l.strand_of_original[rig];
+    for (size_t at = 4; at + 8 <= kStrandListSize; at += 4) {
+        uint64_t part = 0;
+        std::memcpy(&part, strands + at, 8);
+        if (const auto it = parts.find(part); it != parts.end() && each(at, it->second))
+            at += 4; // the next part starts behind this one
+    }
+}
+
+// The original's model data object with the copies' strand parts in its list; nullptr when the original has none.
+uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
+{
+    uint8_t head[kObjectSize], strands[kStrandListSize];
+    if (!read_strand_list(c, head, strands)) // first: such a model must not leave lasting memory behind at each ask
         return nullptr;
-    uint8_t* const object = lasting_bytes(kObjectSize + kListSize);
+    uint8_t* const object = lasting_bytes(kObjectSize + kStrandListSize);
     if (!object)
         return nullptr;
     std::memcpy(object, head, kObjectSize);
     uint8_t* const own_list = object + kObjectSize;
-    std::memcpy(own_list, strands, kListSize);
-    for (size_t at = 4; at + 8 <= kListSize; at += 4) {
-        uint64_t part = 0;
-        std::memcpy(&part, own_list + at, 8);
-        const auto& parts = l.strand_of_original[c.rig];
-        const auto it = parts.find(part);
-        if (it != parts.end() && register_strand(l, it->second, 0)) {
-            std::memcpy(own_list + at, &l.strands[it->second].copy, 8);
-            at += 4; // the next part starts behind this one
-        }
-    }
+    std::memcpy(own_list, strands, kStrandListSize);
+    for_each_strand(l, c.rig, strands, [&](size_t at, uint32_t strand) {
+        if (!register_strand(l, strand, 0))
+            return false;
+        std::memcpy(own_list + at, &l.strands[strand].copy, 8);
+        return true;
+    });
     // a garment for another body: its list names its cloth parts (particles and springs in the shape of the lead's
     // body, which pull the garment back under the bigger body's skin: the skin under a T-shirt's collar on a big
     // body, 2026-12-18); the copy hangs on the body's bones alone
@@ -327,6 +411,56 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     return true;
 }
 
+// Whether anything of a model copy can be made now: its registration, or model data of its own (with its strand parts)
+// once the original's is loaded.
+bool has_work_left(const CopyList& l, uint32_t model)
+{
+    const ModelCopyState& s = l.model_state[model];
+    uint8_t head[kObjectSize], strands[kStrandListSize];
+    return s.state.load() == CopyState::NotYet ||
+           (s.state.load() == CopyState::Ready && !s.data.load(std::memory_order_acquire) &&
+            read_strand_list(l.models[model], head, strands));
+}
+
+// One strand part file of a model copy that is not registered yet, a LOD before the part it belongs to (registered,
+// a part must have its LODs ready). False: none is left.
+bool register_next_strand_of(const CopyList& l, uint32_t model)
+{
+    const CopyEntry& c = l.models[model];
+    uint8_t head[kObjectSize], strands[kStrandListSize];
+    if (!read_strand_list(c, head, strands))
+        return false;
+    bool registered = false;
+    for_each_strand(l, c.rig, strands, [&](size_t, uint32_t strand) {
+        if (registered || l.strand_state[strand].state.load() != CopyState::NotYet)
+            return registered || l.strand_state[strand].state.load() == CopyState::Ready;
+        registered = true;
+        for (uint32_t lod : lods_by_name(l, l.strands[strand]))
+            if (l.strand_state[lod].state.load() == CopyState::NotYet) {
+                register_strand(l, lod, 1);
+                return true;
+            }
+        register_strand(l, strand, 0);
+        return true;
+    });
+    return registered;
+}
+
+// One file of a wanted model copy, so that the tick keeps to its time: a hairstyle is a dozen strand parts with their
+// LODs, 7 ms and more in one go. False: the model is done.
+bool register_next_file_of(const CopyList& l, uint32_t model)
+{
+    if (!has_work_left(l, model))
+        return false;
+    if (register_next_strand_of(l, model))
+        return true;
+    if (l.model_state[model].state.load() == CopyState::NotYet)
+        register_model(l, model, 0);
+    else if (body_copy_model_data(l, model))
+        g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
+    return false;
+}
+
 // A copy registered while its original's model data was not loaded has none of its own (its strands would be the
 // other body's): made as soon as the original's is there, before the next preview of the kit.
 void give_copies_their_model_data(const CopyList& l, uint32_t kit, int rig)
@@ -377,6 +511,41 @@ std::vector<uint32_t> waiting_models_of(const CopyList& l, uint32_t kit, int rig
             out.push_back(it->second);
     }
     return out;
+}
+
+// A shop puts every kit of a look into its preview again and again (some 5,000 a second at a tab switch, 0.1 ms each
+// for reading the kit's record and its models: the game fell to 15 pictures a second). A kit whose copies all have
+// their final state is left alone from then on; one that still lacks something (a copy without model data of its own
+// because the original's is not loaded, or has none) is looked at again after a moment.
+constexpr uint64_t kUnfinishedKitMs = 50;
+std::unordered_map<uint64_t, uint64_t> g_prepared; // kit << 8 | rig -> left alone until (ms), g_register_mutex
+
+// g_register_mutex held. With another list every kit is looked at anew.
+bool is_preview_prepared(uint32_t kit, int rig)
+{
+    static uint32_t serial = 0;
+    if (const uint32_t now = g_list_serial.load(std::memory_order_acquire); now != serial) {
+        serial = now;
+        g_prepared.clear();
+    }
+    const auto it = g_prepared.find(uint64_t(kit) << 8 | uint64_t(rig));
+    return it != g_prepared.end() && GetTickCount64() < it->second;
+}
+
+void note_preview_prepared(const CopyList& l, uint32_t kit, int rig)
+{
+    std::vector<uint64_t> models;
+    bool finished = false;
+    if (!kit || !kit_models(kit, models, &finished))
+        return; // not in the kit store yet
+    for (uint64_t model : models) {
+        const int from = l.copy_rig(model, rig);
+        if (!from)
+            continue;
+        const ModelCopyState& s = l.model_state[l.model_of_original[from].find(model)->second];
+        finished = finished && (s.state.load() == CopyState::Failed || s.data.load(std::memory_order_acquire));
+    }
+    g_prepared[uint64_t(kit) << 8 | uint64_t(rig)] = finished ? ~0ull : GetTickCount64() + kUnfinishedKitMs;
 }
 
 // The models of the characters' styles that have copies, with when they were last asked for: written to
@@ -448,6 +617,57 @@ void queue_models(const std::vector<uint32_t>& models)
     for (uint32_t m : models)
         if (g_queued.insert(m).second)
             g_queue.push_back(m);
+}
+
+// Styles whose tiles a shop's menu shows: their copies are registered bit by bit before the player gets to them
+struct ExpectedKit {
+    uint32_t kit;
+    int rig;
+    uint64_t since_ms;
+};
+SafeMutex g_expected_mutex;
+std::deque<ExpectedKit> g_expected;
+constexpr uint64_t kExpectedKitMs = 15000; // an NPC style's kit and models come some seconds after its tile
+
+// The model copies of the kit with work left are queued. False: the kit or a model of it is not loaded yet.
+bool queue_kit(const CopyList& l, const ExpectedKit& e)
+{
+    std::vector<uint64_t> models;
+    if (!kit_models(e.kit, models))
+        return false;
+    bool all_loaded = true;
+    std::vector<uint32_t> wanted;
+    for (uint64_t model : models) {
+        const int from = l.copy_rig(model, e.rig);
+        if (!from)
+            continue;
+        const uint32_t at = l.model_of_original[from].find(model)->second;
+        if (!model_data_of(model))
+            all_loaded = false; // registered now it would get no strand parts: they would all come at the preview
+        else if (has_work_left(l, at))
+            wanted.push_back(at);
+    }
+    queue_models(wanted);
+    return all_loaded;
+}
+
+// g_register_mutex held, game thread: two of them each tick
+void queue_expected_kits(const CopyList& l)
+{
+    for (int n = 0; n < 2; ++n) {
+        ExpectedKit e{};
+        {
+            std::lock_guard<SafeMutex> g(g_expected_mutex);
+            if (g_expected.empty())
+                return;
+            e = g_expected.front();
+            g_expected.pop_front();
+        }
+        if (queue_kit(l, e) || GetTickCount64() - e.since_ms >= kExpectedKitMs)
+            continue;
+        std::lock_guard<SafeMutex> g(g_expected_mutex);
+        g_expected.push_back(e);
+    }
 }
 
 bool ms_budget_left(LARGE_INTEGER t0, double ms)
@@ -590,7 +810,7 @@ void copies_load_list(const std::wstring& file)
     std::lock_guard<SafeMutex> r(g_register_mutex);
     // a list read anew: copies registered before stay registered with the game and are found again (str index)
     const CopyList* l = make_list(nullptr, lines);
-    g_list.store(l, std::memory_order_release);
+    publish_list(l);
     g_queue.clear();
     g_queued.clear();
     g_worn_waiting.clear();
@@ -611,10 +831,20 @@ void copies_add_lines(const std::vector<std::string>& lines)
     if (mine.empty())
         return;
     std::lock_guard<SafeMutex> g(g_list_mutex);
+    const CopyList* const before = g_list.load();
+    // the end of a run hands over the whole of converted.txt again: only what is new is worth a new list
+    if (before)
+        std::erase_if(mine, [&](const std::string& line) {
+            CopyEntry c;
+            uint32_t type = 0;
+            return !parse_copy_line(line.c_str(), c, type) || is_listed_already(*before, c, type);
+        });
+    if (mine.empty())
+        return;
     std::lock_guard<SafeMutex> r(g_register_mutex);
-    const CopyList* l = make_list(g_list.load(), mine);
-    g_list.store(l, std::memory_order_release); // the old list stays (a lookup may still read it)
-    g_queue.clear();                            // indices of the old list
+    const CopyList* l = make_list(before, mine);
+    publish_list(l);
+    g_queue.clear(); // indices of the old list
     g_queued.clear();
     g_worn_waiting.clear();
     // a kit asked for before its copies were listed was noted as drawing none: asked anew
@@ -676,10 +906,29 @@ void copies_prepare_preview(uint32_t kit, int rig)
     if (!l || l->models.empty() || rig < 1 || rig >= kRigs)
         return;
     std::lock_guard<SafeMutex> g(g_register_mutex);
+    if (is_preview_prepared(kit, rig))
+        return;
     // before the shop builds the preview: a hairstyle is one model and a dozen strand parts, a few ms the first time
     for (uint32_t m : waiting_models_of(*l, kit, rig))
         register_model(*l, m, 0);
     give_copies_their_model_data(*l, kit, rig);
+    note_preview_prepared(*l, kit, rig);
+}
+
+void copies_expect_preview(uint32_t kit, int rig)
+{
+    if (!kit || rig < 1 || rig >= kRigs)
+        return;
+    std::lock_guard<SafeMutex> g(g_expected_mutex);
+    // the menu binds a tile many times: once per style and body, anew with another list
+    static uint32_t serial = 0;
+    static std::unordered_set<uint64_t> asked;
+    if (const uint32_t now = g_list_serial.load(std::memory_order_acquire); now != serial) {
+        serial = now;
+        asked.clear();
+    }
+    if (g_expected.size() < 512 && asked.insert(uint64_t(kit) << 8 | uint64_t(rig)).second)
+        g_expected.push_back({kit, rig, GetTickCount64()});
 }
 
 void copies_early()
@@ -719,6 +968,7 @@ void copies_early()
 void copies_tick()
 {
     body_copies_tick();
+    give_back_retired_lists();
     const CopyList* l = list_now();
     if (!l || l->models.empty())
         return;
@@ -733,6 +983,7 @@ void copies_tick()
     }
     for (const auto& [kit, rig] : waiting)
         queue_models(waiting_models_of(*l, kit, rig));
+    queue_expected_kits(*l);
     save_needed_models();
     register_strands_waiting(*l);
     if (g_queue.empty() && g_worn_waiting.empty())
@@ -741,10 +992,10 @@ void copies_tick()
     QueryPerformanceCounter(&t0);
     while (!g_queue.empty() && ms_budget_left(t0, 1.0)) {
         const uint32_t m = g_queue.front();
+        if (m < l->models.size() && register_next_file_of(*l, m))
+            continue;
         g_queue.pop_front();
         g_queued.erase(m);
-        if (m < l->models.size())
-            register_model(*l, m, 0);
     }
     // worn styles whose copies are all there now: dressed again once (kept_styles' refit)
     for (auto it = g_worn_waiting.begin(); it != g_worn_waiting.end();) {

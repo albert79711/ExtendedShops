@@ -42,6 +42,9 @@ bool copies_copy_is_from_face_set(uint64_t model, int rig);
 void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn);
 // A shop previews a kit on the played body (script thread, before the look is built): its copies at once.
 void copies_prepare_preview(uint32_t kit, int rig);
+// A shop's menu shows a tile of this style: its copies are registered by copies_tick, so that the preview finds them
+// ready. Any thread.
+void copies_expect_preview(uint32_t kit, int rig);
 // Game start, while the save is read (body_fit_early_hook): the copies of the styles of the last session
 // (needed_models.txt, written from what copies_want_kits was asked for).
 void copies_early();

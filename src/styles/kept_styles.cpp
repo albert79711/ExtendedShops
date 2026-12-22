@@ -819,6 +819,8 @@ int played_rig()
 }
 } // namespace
 
+void on_style_tile_shown(uint32_t kit) { copies_expect_preview(kit, played_rig()); }
+
 void on_preview_kit(uint32_t kit)
 {
     // The mod's dressing of an NPC is no preview of the player's
@@ -982,6 +984,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("style not fitted notice");
     tell_when_focused_style_is_unfitted(host, current_player_ped());
     body_fit_note_tick_running();
+    tick_step("worn garments");
+    garment_scans_tick();
     tick_step("copies");
     copies_tick();
     tick_step("kit templates");

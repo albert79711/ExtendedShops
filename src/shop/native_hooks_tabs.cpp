@@ -553,6 +553,20 @@ private:
     std::string text_;
 };
 
+// Developer: the clothing trees as the game made them (once, before the mod changes them), for the racks' research
+// (1.2.2-dev.4049: tabs on a rack crashed the game, colour groups were not drawn).
+void describe_clothing_trees_once()
+{
+    static bool described = false;
+    if (described)
+        return;
+    const std::string trees = describe_clothing_trees(g_game_base);
+    if (trees.find(" kind ") == std::string::npos)
+        return;
+    described = true;
+    g_log("dev: clothing store trees:\n" + trees);
+}
+
 } // namespace
 
 // The shop trees are the game's own data, and more than one script asks for them at a time (the barber's and the
@@ -572,19 +586,9 @@ void prepare_shop_trees()
     times.run("NPC nails tab", add_npc_nails_tab); // before the entry that stands behind it
     times.run("remove entry", add_reset_entry);
     times.run("logo", load_logo_now);
-    times.run("clothing racks", [] {
-        // Developer: the clothing trees as the game made them (once, before the mod changes them), for the racks'
-        // research (1.2.2-dev.4049: tabs on a rack crashed the game, colour groups were not drawn).
-        static bool described = false;
-        if (!described && g_log && developer()) {
-            const std::string trees = describe_clothing_trees(g_game_base);
-            if (trees.find(" kind ") != std::string::npos) {
-                described = true;
-                g_log("dev: clothing store trees:\n" + trees);
-            }
-        }
-        prepare_racks(g_game_base, g_log);
-    });
+    if (g_log && developer())
+        times.run("trees written to the log", describe_clothing_trees_once);
+    times.run("clothing racks", [] { prepare_racks(g_game_base, g_log); });
     if (g_log && times.total_ms() >= 5.0)
         g_log("dev: shop trees prepared at a menu's tabs in " + times.text());
 }

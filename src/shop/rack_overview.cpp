@@ -82,32 +82,44 @@ struct Rack {
     size_t listed = 0; // NPC garments the rack's own list held already
 };
 
-void sort_by_cut(std::vector<uint32_t>& kits)
+// A garment with its cut, looked up once: the racks of both store types hold some 60,000, and asking for the cut in
+// every comparison of a sort made the first shop menu of a session wait 170-190 ms (1.2.2-dev.4272).
+struct CutKit {
+    uint32_t kit = 0;
+    uint16_t group = 0xFFFF; // 0xFFFF: no cut
+};
+
+// The table's order within a cut, the cuts in the order their first garment has in the table.
+void sort_by_cut(std::vector<CutKit>& kits)
 {
-    // The table's order within a cut, the cuts in the order their first garment has in the table.
-    std::unordered_map<uint16_t, size_t> first;
-    for (size_t i = 0; i < kits.size(); ++i)
-        first.emplace(garment_group(kits[i]), i);
-    std::stable_sort(kits.begin(), kits.end(),
-                     [&](uint32_t a, uint32_t b) { return first.at(garment_group(a)) < first.at(garment_group(b)); });
+    std::unordered_map<uint16_t, size_t> place_of_group;
+    std::vector<std::vector<CutKit>> cuts;
+    for (const CutKit& k : kits) {
+        const auto [it, first] = place_of_group.emplace(k.group, cuts.size());
+        if (first)
+            cuts.emplace_back();
+        cuts[it->second].push_back(k);
+    }
+    kits.clear();
+    for (const std::vector<CutKit>& cut : cuts)
+        kits.insert(kits.end(), cut.begin(), cut.end());
 }
 
 // One tile per cut: the first colour stands for the cut; the others are stepped in that tile (rack_colours.hpp).
-void keep_one_per_cut(std::vector<uint32_t>& kits)
+void keep_one_per_cut(std::vector<CutKit>& kits)
 {
-    std::vector<uint32_t> tiles;
+    std::vector<CutKit> tiles;
     std::unordered_map<uint16_t, uint32_t> tile_of_group;
     std::unordered_map<uint32_t, std::vector<uint32_t>> colours;
-    for (uint32_t kit : kits) {
-        const uint16_t group = garment_group(kit);
-        if (group == 0xFFFF) {
-            tiles.push_back(kit); // a garment without a cut is a tile of its own
+    for (const CutKit& k : kits) {
+        if (k.group == 0xFFFF) {
+            tiles.push_back(k); // a garment without a cut is a tile of its own
             continue;
         }
-        const auto [it, first] = tile_of_group.emplace(group, kit);
+        const auto [it, first] = tile_of_group.emplace(k.group, k.kit);
         if (first)
-            tiles.push_back(kit);
-        colours[it->second].push_back(kit);
+            tiles.push_back(k);
+        colours[it->second].push_back(k.kit);
     }
     for (auto& [tile, list] : colours) { // a cut on two racks (or in two loads) has the same colours
         for (uint32_t kit : list)
@@ -138,6 +150,39 @@ void join_racks_of_one_key(std::vector<Rack>& racks)
     racks = std::move(out);
 }
 
+// A rack's garments by look, sorted and put together by cut as the settings say.
+void put_on_rack(Rack& r, const std::vector<uint32_t>& kits)
+{
+    const bool tabs = g_look_tabs.load();
+    const bool one_tile = g_colours_in_tile.load();
+    std::vector<CutKit> by_look[kGarmentLookCount];
+    // With the colours in one tile a cut stays in one look tab (its first garment's), so a tile has all its
+    // colours and the "3/12" in the names counts right.
+    std::unordered_map<uint16_t, uint8_t> look_of_cut;
+    for (uint32_t kit : kits) {
+        const CutKit k{kit, garment_group(kit)};
+        uint8_t look = 0;
+        if (const auto cut = look_of_cut.find(k.group); tabs && cut != look_of_cut.end()) {
+            look = cut->second;
+        } else if (tabs) {
+            look = std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1);
+            if (one_tile && k.group != 0xFFFF)
+                look_of_cut.emplace(k.group, look);
+        }
+        by_look[look].push_back(k);
+    }
+    for (size_t look = 0; look < kGarmentLookCount; ++look) {
+        if (one_tile || g_cuts_together.load())
+            sort_by_cut(by_look[look]);
+        if (one_tile)
+            keep_one_per_cut(by_look[look]);
+        r.by_look[look].reserve(by_look[look].size());
+        for (const CutKit& k : by_look[look])
+            r.by_look[look].push_back(k.kit);
+        r.garments += by_look[look].size();
+    }
+}
+
 // The racks of a store type: nodes with items that are not the mod's, and the first tabs an earlier load made (their
 // rack is the node above).
 std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
@@ -158,7 +203,6 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         out.push_back(std::move(r));
     }
     join_racks_of_one_key(out);
-    const bool tabs = g_look_tabs.load();
     for (size_t i = 0; i < out.size(); ++i) {
         Rack& r = out[i];
         r.number = static_cast<uint32_t>(i);
@@ -167,35 +211,23 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         // The rack's list can hold NPC garments already, every colour a tile of its own (round 4223: 424 of the crop
         // tops' 531 tiles). They are the mod's: they stand once, by cut, like the others.
         std::vector<uint32_t> listed;
-        for (const TabItem& t : r.items)
-            (is_npc_garment(t.item) ? listed : keys).push_back(t.item);
+        std::vector<TabItem> own;
+        for (const TabItem& t : r.items) {
+            if (is_npc_garment(t.item)) {
+                listed.push_back(t.item);
+                continue;
+            }
+            keys.push_back(t.item);
+            own.push_back(t);
+        }
         r.listed = listed.size();
-        if (r.listed)
-            r.items.erase(
-                std::remove_if(r.items.begin(), r.items.end(), [](const TabItem& t) { return is_npc_garment(t.item); }),
-                r.items.end());
+        r.items = std::move(own);
         std::vector<uint32_t> kits = garments_for_rack(type, keys.data(), keys.size());
         const std::unordered_set<uint32_t> of_kinds(kits.begin(), kits.end());
         for (uint32_t kit : listed)
             if (!of_kinds.count(kit) && !is_left_out_of_racks(kit))
                 kits.push_back(kit);
-        // With the colours in one tile a cut stays in one look tab (its first garment's), so a tile has all its
-        // colours and the "3/12" in the names counts right.
-        std::unordered_map<uint16_t, uint8_t> look_of_cut;
-        for (uint32_t kit : kits) {
-            uint8_t look = tabs ? std::min<uint8_t>(garment_look(kit), kGarmentLookCount - 1) : 0;
-            if (g_colours_in_tile.load() && garment_group(kit) != 0xFFFF)
-                look = look_of_cut.emplace(garment_group(kit), look).first->second;
-            r.by_look[look].push_back(kit);
-        }
-        if (g_cuts_together.load() || g_colours_in_tile.load())
-            for (std::vector<uint32_t>& kits : r.by_look)
-                sort_by_cut(kits);
-        if (g_colours_in_tile.load())
-            for (std::vector<uint32_t>& kits : r.by_look)
-                keep_one_per_cut(kits);
-        for (const std::vector<uint32_t>& kits : r.by_look)
-            r.garments += kits.size();
+        put_on_rack(r, kits);
     }
     return out;
 }

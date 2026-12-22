@@ -517,8 +517,10 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
         if (g_tile_styles.emplace(key, true).second)
             g_new_tile_styles.push_back(key);
     }
-    if (!tile && !garment)
+    if (!tile && !garment) {
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
+        on_style_tile_shown(key);
+    }
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     if (number && !tile) {

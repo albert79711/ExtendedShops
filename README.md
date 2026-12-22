@@ -184,9 +184,9 @@ Most mods run next to ExtendedShops without any setup. A look another mod gives 
 
 - **A few styles still sit wrong.** Hair can float or clip, or a grill is off its place. Nearly all NPC styles and
   styles of the other character fit Jason and Lucia by now; please [report](#found-a-bug) the ones that don't.
-- **Some NPC clothing looks wrong.** There are thousands of pieces and we haven't looked at every one: a piece can hide
-  part of the body or not show at all. Take it off in the changing room or at the wardrobe and
-  [report it](#found-a-bug) with its name.
+- **Some NPC clothing looks wrong.** With over 27,800 pieces we couldn't look at every one: a piece can hide part of the
+  body or not show at all. Take it off in the changing room or at the wardrobe. Please [report](#found-a-bug) what you
+  find, best as a list: collect a few pieces with their names and send them in one report, not one report per piece.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod swaps it for clothes of the game you own. Where
   you own none, the NPC piece stays on. Put on something from the game there and save before you uninstall.
 - **Play as and NPC clothing switch off next to some mods:** Play as while Protagonist Swap or Modmee is loaded, NPC

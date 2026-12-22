@@ -86,6 +86,10 @@ Restart needed: yes
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
   one replaces it.</i></sub>
   </details>
+- <details><summary>Not every piece of NPC clothing is checked: please report what looks wrong, as a list</summary>
+  <sub><i>With over 27,800 pieces we couldn't look at every one. Collect a few pieces with their names and send them in
+  one report, not one report per piece.</i></sub>
+  </details>
 - <details><summary>NPC styles and clothes have real names</summary>
   <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly
   Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a number. NPC clothes
@@ -258,6 +262,13 @@ Restart needed: yes
     <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
     </details>
   - Fixed stutter while a tab builds its previews
+  - <details><summary>Fixed short freezes in shops, after loads and character switches</summary>
+    <sub><i>The first shop menu of a session, the first look at a hairstyle, buying a piece of clothing, and the
+    moment after a load or a character switch.</i></sub>
+    </details>
+  - <details><summary>Fixed memory growing while NPC styles are fitted</summary>
+    <sub><i>Most with All in advance: the game kept several MB more every few seconds until it was closed.</i></sub>
+    </details>
   - <details><summary>Fixed every barber having every NPC hairstyle</summary>
     <sub><i>With "Everything in every shop" off; each barber now has its own part.</i></sub>
     </details>

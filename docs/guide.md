@@ -383,6 +383,8 @@ switches them on as well. Any other crash leaves them on, and the message says w
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
+- **Something looks wrong?** With this many pieces we couldn't look at every one. [Report](#found-a-bug) what you find,
+  best as a list: several pieces with their names in one report
 
 ### Play as
 
@@ -1331,9 +1333,9 @@ Still stuck? Look at the [known issues](#known-issues), then [report it](#found-
 
 - **A few styles still sit wrong.** Hair can float or clip, or a grill is off its place. Nearly all NPC styles and
   styles of the other character fit Jason and Lucia by now; please [report](#found-a-bug) the ones that don't.
-- **Some NPC clothing looks wrong.** There are thousands of pieces and we haven't looked at every one: a piece can hide
-  part of the body or not show at all. Take it off in the changing room or at the wardrobe and
-  [report it](#found-a-bug) with its name.
+- **Some NPC clothing looks wrong.** With over 27,800 pieces we couldn't look at every one: a piece can hide part of the
+  body or not show at all. Take it off in the changing room or at the wardrobe. Please [report](#found-a-bug) what you
+  find, best as a list: collect a few pieces with their names and send them in one report, not one report per piece.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod swaps it for clothes of the game you own. Where
   you own none, the NPC piece stays on. Put on something from the game there and save before you uninstall.
 - **Play as and NPC clothing switch off next to some mods:** Play as while Protagonist Swap or Modmee is loaded, NPC
