@@ -52,7 +52,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4263";
+constexpr const char* kVersion = "1.2.2-dev.4264";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1552,8 +1552,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::tattoo_camera_set_title(g_start_title);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
     configure_tile_numbers(s);
-    extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) !=
-                                        0);
     extshops::mod_picture_fill(
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 100, g_ini.c_str())));
     g_outfit_keep_seconds =

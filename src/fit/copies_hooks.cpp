@@ -1372,6 +1372,23 @@ void note_recent_look(uint8_t* look)
         word, std::memory_order_relaxed);
 }
 
+uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked);
+
+// The look's list names each kit with its way of wearing; for a way without a part the build asks for no kit object at
+// all, so it is put right before it (a look the game dresses from the inventory or a save, dev.4263).
+void wear_listed_garments_with_a_part(uint8_t* look)
+{
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
+    uint8_t* const list = *reinterpret_cast<uint8_t**>(look + 0x190);
+    if (!list || !count || count > 256 || !readable_remembered(list, size_t(count) * 24, true))
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t* const entry = reinterpret_cast<uint32_t*>(list + size_t(i) * 24);
+        if (entry[2] != kKitRefTag && is_npc_garment(entry[0]))
+            entry[2] = way_with_a_part(0, entry[0], entry[2]);
+    }
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("fit", "copies: look build");
@@ -1379,6 +1396,7 @@ void detour_look_build(void* look)
     const int rig_before = t_look_rig;
     t_look = static_cast<uint8_t*>(look);
     t_look_rig = -1;
+    wear_listed_garments_with_a_part(t_look);
     g_orig_look_build(look);
     t_look = before;
     t_look_rig = rig_before;
@@ -1677,6 +1695,10 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // stayed on the next character's feet (self-test 2026-12-22).
     if (t_look && t_look_rig > 0 && (t_look_rig > 2 || g_has_aliases.load(std::memory_order_relaxed)))
         kit = game_kit_of_own(store & 0xFF, kit);
+    // A bare template bought before the racks left them out draws nothing: drawn as the garment made from it (the
+    // hospital gown 640582EB in the wardrobe, Nico 2026-12-22). The look goes on naming the template.
+    if (const uint32_t shown = t_look ? garment_drawn_for(kit) : 0; shown && game_record(store & 0xFF, shown))
+        kit = shown;
     if (t_look && part == kKitRefTag && is_npc_garment(kit))
         if (const uint32_t way = own_way_of_npc_garment(store & 0xFF, kit))
             kit_part = way;
@@ -1719,7 +1741,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
         }
     }
     if (!own) {
-        if (kit != asked)
+        if (kit != asked && !is_npc_garment(asked))
             swap_look_list_entry(t_look, asked, part, kit);
         return g_orig_fill_kit_object(store, kit, kit_part, kit_object);
     }
@@ -1990,6 +2012,11 @@ bool copies_kit_models_loaded(uint32_t kit)
             return true;
     return false;
 }
+uint32_t garment_way_with_a_part(uint32_t kit, uint32_t way)
+{
+    return copies_parts::g_base && is_npc_garment(kit) ? copies_parts::way_with_a_part(0, kit, way) : way;
+}
+
 using namespace copies_parts;
 
 HookTally copies_hook(uintptr_t image_base, std::string& details)

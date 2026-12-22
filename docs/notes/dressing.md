@@ -356,7 +356,8 @@ before that build.
 - Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
   NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
   (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
-  the lead after the purchase. Since 1.2.2-dev.4262 the mod draws them the plain way (`way_with_a_part`).
+  the lead after the purchase. The look build asks for no kit object then, so the way is changed to the plain one where a
+  script names it and in the look's list before the build (`way_with_a_part`, 1.2.2-dev.4264).
 - 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
   (0 to 6 and more): an open collar shows the inside. Of the game's own garments with such a plain way (141) none lists it
   first. Since 1.2.2-dev.4263 they are drawn in the way with the same model that leaves the neck (`way_with_a_neck`).

@@ -83,10 +83,6 @@ Fn game_fn(uint32_t rva)
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
-// With the logo's own entry (0.30.0) the menus draw red and blue swapped (Nico's screenshot on 2026-12-12
-// 03:05: orange sun blue, cyan waves yellow), so the pixels go to the game as blue, green, red, alpha.
-// [Developer] logo_swap_red_blue=0 hands them over unchanged. Takes effect at a game start (the texture stays).
-std::atomic<bool> g_swap_red_blue{true};
 // The symbol's width in percent of the tile's, and its distance from the tile's bottom right corner: where the game
 // shows its own tag symbol.
 constexpr uint32_t kSymbolPercent = 24, kSymbolMarginPercent = 11;
@@ -101,6 +97,9 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     IWICBitmapFrameDecode* frame = nullptr;
     IWICFormatConverter* converter = nullptr;
     IWICBitmapScaler* scaler = nullptr;
+    // The scaler hands its pixels out as blue, green, red: a scaled logo needed red and blue swapped, one in its own
+    // size came out swapped by that (the wardrobe's tiles, Nico 2026-12-22 18:12).
+    IWICFormatConverter* back = nullptr;
     bool ok = false;
     uint32_t own_width = 0, own_height = 0;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
@@ -117,13 +116,18 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
             width = own_width;
             height = own_height;
         } else if ((width != own_width || height != own_height) && SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
-                   SUCCEEDED(scaler->Initialize(converter, width, height, WICBitmapInterpolationModeFant))) {
-            source = scaler;
+                   SUCCEEDED(scaler->Initialize(converter, width, height, WICBitmapInterpolationModeFant)) &&
+                   SUCCEEDED(factory->CreateFormatConverter(&back)) &&
+                   SUCCEEDED(back->Initialize(scaler, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr,
+                                              0.0, WICBitmapPaletteTypeCustom))) {
+            source = back;
         }
         pixels.assign(static_cast<size_t>(width) * height * 4, 0);
-        ok = (source == scaler || (width == own_width && height == own_height)) &&
+        ok = (source == back || (width == own_width && height == own_height)) &&
              SUCCEEDED(source->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
     }
+    if (back)
+        back->Release();
     if (scaler)
         scaler->Release();
     if (converter)
@@ -348,9 +352,6 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
         log("logo: logo.png is missing, not a picture or larger than 512 x 512; tiles stay without it");
         return;
     }
-    if (g_swap_red_blue.load())
-        for (size_t i = 0; i + 3 < pixels.size(); i += 4)
-            std::swap(pixels[i], pixels[i + 2]);
     g_width.store(width); // also kept when the texture is already in the store from before a reload
     g_height.store(height);
     if (!mod_picture_store_ready(log)) {
@@ -396,12 +397,12 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     if (opaque + 3 >= pixels.size())
         opaque = centre;
     std::snprintf(line, sizeof line,
-                  "logo: bytes handed over (byte order 0 1 2 3, red and blue swapped: %s): first opaque pixel %u: %02X "
+                  "logo: bytes handed over (red, green, blue, alpha): first opaque pixel %u: %02X "
                   "%02X %02X %02X, centre: "
                   "%02X %02X %02X %02X, format %02X",
-                  g_swap_red_blue.load() ? "yes" : "no", static_cast<unsigned>(opaque / 4), pixels[opaque],
-                  pixels[opaque + 1], pixels[opaque + 2], pixels[opaque + 3], pixels[centre], pixels[centre + 1],
-                  pixels[centre + 2], pixels[centre + 3], TextureDescription{}.format);
+                  static_cast<unsigned>(opaque / 4), pixels[opaque], pixels[opaque + 1], pixels[opaque + 2],
+                  pixels[opaque + 3], pixels[centre], pixels[centre + 1], pixels[centre + 2], pixels[centre + 3],
+                  TextureDescription{}.format);
     log(line);
 }
 
@@ -502,9 +503,6 @@ void mod_picture_size(uint32_t& width, uint32_t& height)
     width = g_width.load();
     height = g_height.load();
 }
-
-void mod_picture_swap_red_blue(bool on) { g_swap_red_blue.store(on); }
-bool mod_picture_swaps_red_blue() { return g_swap_red_blue.load(); }
 
 void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }
 

@@ -787,8 +787,8 @@ extshops::GuiPage help_page()
                    "write what happened and submit. You need a GitHub account."));
     help.rows.push_back(action_row("repair_body", "Repair invisible character",
                                    "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body "
-                                   "back on the current character and loads the look again. Your styles stay. Save "
-                                   "the game afterwards."));
+                                   "back on the current character and loads the look again; the other one follows "
+                                   "the next time you play them. Your styles stay. Save the game afterwards."));
     help.rows.push_back(half_button("open_guide", "Open the guide",
                                     "Opens the mod's guide (the wiki on GitHub) in your browser: every setting, the "
                                     "shops, the conversion and what to do when something goes wrong."));

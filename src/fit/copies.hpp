@@ -117,6 +117,9 @@ bool copies_body_fit_running();
 // models). False says little: the game keeps model data of some models only (69 of 106 tiles of a rack read "not
 // loaded" and were drawn, 2026-12-22); garment_models_ready (shop/garment_models.hpp) is the real answer. Game thread.
 bool copies_kit_models_loaded(uint32_t kit);
+// The way of wearing (part tag) an NPC garment asked for as `way` can be drawn in: `way`, or the plain one when the
+// garment has no part for it (it names 255 times one it has not). Any thread the game asks kits on.
+uint32_t garment_way_with_a_part(uint32_t kit, uint32_t way);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();

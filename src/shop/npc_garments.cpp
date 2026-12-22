@@ -115,6 +115,14 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
 
 // A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
 // it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
+uint32_t garment_drawn_for(uint32_t kit)
+{
+    const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
+    const auto it = std::lower_bound(std::begin(kGarmentCopies), end, kit,
+                                     [](const GarmentCopy& c, uint32_t k) { return c.kit < k; });
+    return it != end && it->kit == kit ? it->original : 0;
+}
+
 bool is_left_out_of_racks(uint32_t kit)
 {
     if (std::find(std::begin(kGarmentsWithoutModels), std::end(kGarmentsWithoutModels), kit) !=

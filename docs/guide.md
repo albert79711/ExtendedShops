@@ -1136,7 +1136,7 @@ character has a face of its own, ExtendedShops fits the styles to that face by i
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.
   A Jason or Lucia without a head is given head, eyes and body again a few seconds after a load; **Repair invisible
-  character** on the menu page **Help** does it by hand. Save the game afterwards. For a save that doesn't load, keep the
+  character** on the menu page **Help** does it by hand, on the other lead too once you switch to them. Save the game afterwards. For a save that doesn't load, keep the
   setup's save backup and send a [bug report](#found-a-bug) with the logs.
 - **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
   Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait

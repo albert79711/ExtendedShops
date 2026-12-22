@@ -490,6 +490,17 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     return true;
 }
 
+// The scripts name a garment with the first way of wearing its record lists; 255 NPC garments have no part for that
+// one, and the game then draws nothing (468E7EA4 as F656C40F, bare in the store and the wardrobe, 2026-12-22).
+void ask_for_ways_with_a_part(const NativeCallContext* c)
+{
+    for (uint32_t i = 1; c->args && i < static_cast<uint32_t>(c->arg_count); ++i) {
+        const uint32_t kit = low(c->args[i]), way = static_cast<uint32_t>(c->args[i] >> 32);
+        if (way && way != kKitRefTag && is_npc_garment(kit))
+            c->args[i] = (uint64_t(garment_way_with_a_part(kit, way)) << 32) | kit;
+    }
+}
+
 // While a rack is open the store builds looks of the lead alone. Under a shirt or gown it lays a piece it picks itself,
 // and for Jason's hospital gowns that was the G-String Lucia wears (2026-12-22): a garment of the other body stays out.
 bool refuse_garment_of_other_body(const NativeCallContext* c)
@@ -1231,6 +1242,8 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    if (I == g_insert_outfit_item || I == g_apply_with_overrides)
+        ask_for_ways_with_a_part(c);
     if (I == g_fillout_item_info && c->arg_count >= 1 && c->args)
         remove_prompt_note_item_info(low(c->args[0]));
     if (g_trace_until.load(std::memory_order_relaxed) &&
