@@ -2084,7 +2084,7 @@ msgid "NPC styles have prices"
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
-msgid "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always keep their prices."
+msgid "On: NPC styles and NPC clothing cost as much as similar shop items. Off: both are free. The game's own items always keep their prices."
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp

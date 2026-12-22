@@ -64,8 +64,8 @@ constexpr Switch kSwitches[] = {
      ";    same in every game session. 1: every shop offers all of them, but for the tabs in own_range_tabs. The\n"
      ";    game's own styles are not changed."},
     {L"prices", nullptr, &RuleSettings::prices,
-     "1: an NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles\n"
-     ";    keep their prices either way."},
+     "1: an NPC style costs what the shop item it stands on costs, NPC clothing what the stores' own pieces of its\n"
+     ";    kind cost, from the cheapest to the dearest. 0: both are free. The game's own items keep their prices."},
     {L"price_range", nullptr, &RuleSettings::price_range,
      "Experimental. 1: with prices on, an NPC style costs what one fixed style of the game of the same kind costs,\n"
      ";    so prices differ (bought and charged in a test with NPC hairstyles; other kinds not checked yet)."},
