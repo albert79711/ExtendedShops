@@ -239,6 +239,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - The key symbol in the name covered the number of the tile counter: the menu seems to measure the line without the
   symbol (read from one picture, not from code). No-break spaces behind it make the room.
 
+- The shop knows only the tile: the purchase books the tile's own hairstyle and dresses the player in it. The look is no
+  help (the variant put into it right before `_ADD_INVENTORY_ITEM_TO_PED` did not show, dev.4267): the call's 4th
+  argument seems to be the script's array of the look's kits, read earlier. dev.4268 corrects that array
+  (`correct_read_kits`, its layout is logged) and books and wears the variant itself a moment after the purchase
+  (`kept_styles_bought_variant.cpp`). Untested when written.
+
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 
 - The wardrobe (script Story000, 5B5EEFFE) does not list what the player owns. Each shelf (Tops > Shirts > Casual ...)

@@ -287,6 +287,15 @@ void store_look_soon(uint32_t model); // the player's look goes into the stored 
 bool lead_lacks_head(EntityHandle ped, uint32_t model); // the look was read and holds no head at all
 void look_for_missing_body_after_load();                // at a load or a new ped: looked at once it is quiet
 bool bring_back_missing_body(EntityHandle ped, uint32_t model);
+// kept_styles_switch.cpp: the lead played before and now (0: not known yet), every look round.
+void note_played_lead(uint32_t before, uint32_t now);
+// The NPC garment bought last per lead, once the inventory marked it worn (0: none).
+uint32_t worn_garment_of(uint32_t model);
+// The game's own dressing right after a character switch, which is no shop's preview.
+bool is_switch_dressing();
+// kept_styles_bought_variant.cpp: the hairstyle variant `kit` was bought through the tile `tile`.
+void note_bought_variant(uint32_t model, uint32_t tile, uint32_t kit);
+bool put_bought_variant_on(EntityHandle ped, uint32_t model);
 } // namespace kept_styles_parts
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never

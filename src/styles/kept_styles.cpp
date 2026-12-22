@@ -855,6 +855,8 @@ void on_preview_kit(uint32_t kit)
         watch_item_texts(); // research: the NPC beard colour the tab code watches ("Applied" on every tile)
     if (g_loading_now.load(std::memory_order_relaxed))
         return; // behind a loading screen: the game dresses the characters, no shop previews anything
+    if (is_switch_dressing())
+        return;
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
@@ -1008,7 +1010,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return ped.valid() ? entity_model(host, ped) : 0;
     }();
     if (model) {
-        g_player_model.store(model, std::memory_order_relaxed);
+        note_played_lead(g_player_model.exchange(model, std::memory_order_relaxed), model);
         // 1.2.2: a model that is not a lead's (a swap mod's "Body: theirs", Menyoo "Become") is asked for its body
         g_player_body.store(is_lead_model(model) ? body_of_model(model) : npc_body(host, ped),
                             std::memory_order_relaxed);
@@ -1071,6 +1073,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (release_asked_slots(ped, model))
         return;
     if (do_what_was_asked(host, ped, model))
+        return;
+    if (put_bought_variant_on(ped, model))
         return;
     if (bring_back_missing_body(ped, model))
         return;

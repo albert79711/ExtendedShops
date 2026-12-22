@@ -1030,12 +1030,21 @@ namespace {
 // 2026-12-19).
 // The character's controls and the ped's own four height places, without a line. The stance places are left alone:
 // behind a shop's ped they are the lead's, and the lead's follow at settle_look.
+size_t write_height_quietly(EntityHandle ped, const Played& p)
+{
+    if (!p.has_size)
+        return 0;
+    const std::vector<float*> places = size_places(ped);
+    for (float* at : places)
+        write_game_memory(at, &p.size, 4);
+    return places.size();
+}
+
 int write_body_quietly(EntityHandle ped, const Played& p)
 {
     const int written = set_ped_body_controls(ped, p.controls);
-    if (written > 0 && p.has_size)
-        for (float* at : size_places(ped))
-            write_game_memory(at, &p.size, 4);
+    if (written > 0)
+        write_height_quietly(ped, p);
     return written;
 }
 
@@ -1046,8 +1055,6 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     static EntityHandle checked{}, given{};
     static bool is_lead_copy = false, complete = false;
     static uint64_t given_at_dressing = 0;
-    if (!g_shop_ped_alive_ms.load(std::memory_order_relaxed))
-        return;
     const EntityHandle shop = shop_ped();
     const uint64_t dressed = g_other_ped_ms.load(std::memory_order_relaxed);
     if (shop == given && (complete || dressed == given_at_dressing))
@@ -1056,10 +1063,18 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
         return;
     if (!(shop == checked)) {
+        const uint32_t theirs = entity_model(host, shop);
+        if (!theirs)
+            return;
         checked = shop;
-        is_lead_copy = entity_model(host, shop) == model;
+        is_lead_copy = theirs == model;
+        // The height first: its controls come up to half a second later, and until then the player saw the lead's own
+        // height, then the ped changed its size in the chair (Nico 2026-12-22)
+        if (is_lead_copy)
+            log("play as: height factor %.3f written to %zu places of the shop's ped", p->size + 1.0f,
+                write_height_quietly(shop, *p));
     }
-    if (!is_lead_copy)
+    if (!is_lead_copy || !g_shop_ped_alive_ms.load(std::memory_order_relaxed))
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
     const int written = write_body_quietly(shop, *p);

@@ -1412,6 +1412,12 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 
 namespace {
 
+// What refresh_shop_look changed in the look: the game's list of the look's kits, read earlier, gets the same.
+struct KitChange {
+    uint32_t from = 0, to = 0; // to 0: taken out
+};
+std::vector<KitChange> g_list_changes; // script thread
+
 // The shop builds a hairstyle tile's look once, with the variant the tile stood for then, and puts it on again at every
 // return to the tile and on the player at the purchase. A variant stepped to since is only on the preview ped, so the
 // look gets it right before the game uses it (Nico 2026-12-22: the variant was bought, the first one was worn).
@@ -1438,8 +1444,10 @@ void put_chosen_variant_in(uint32_t coll)
         return;
     const bool was = g_dressing.exchange(true);
     for (uint32_t k = 0; k < count; ++k)
-        if (const uint32_t other = hair_variant_at(tile, k); other != chosen)
+        if (const uint32_t other = hair_variant_at(tile, k); other != chosen) {
             remove_collection_item(coll, other);
+            g_list_changes.push_back({other, chosen});
+        }
     const bool in = insert_kit(coll, chosen);
     g_dressing = was;
     static int lines = 0;
@@ -1503,6 +1511,7 @@ bool tile_takes_place_of(uint32_t tile, uint32_t kept)
 // their place goes in - except where the tile looked at is of that kind, as when the look was filled.
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
+    g_list_changes.clear();
     if (!coll || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() || !outfit_calls_ready())
         return;
     const EntityHandle ped{ped_lo, ped_hi};
@@ -1555,6 +1564,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
             continue;
         if (!remove_collection_item(coll, kit))
             continue;
+        g_list_changes.push_back({kit, 0});
         ++out;
         const uint32_t now_kept = whole ? 0 : kept_style_in_place_of(kit, current);
         if (!now_kept || now_kept == shown || tile_takes_place_of(shown, now_kept) ||
@@ -1570,6 +1580,63 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         log("shop look %08X put on %s again: %zu styles the player no longer has taken out, %zu kept styles in their "
             "place",
             coll, player ? "the player" : "the shop's ped", out, in);
+}
+
+// The shop script reads a look's kits into an array of its own when it builds the look and hands that array to the
+// dressing, which goes by it: a kit taken out of the look only came back (the variant's tile, the beard of a remove
+// tile, 2026-12-22). The array: count at +8, entry size at +0x10, entries from +0x28 (as the inventory's arrays).
+void correct_read_kits(uint64_t array)
+{
+    const std::vector<KitChange> changes = std::exchange(g_list_changes, {});
+    auto* const base = reinterpret_cast<uint8_t*>(array);
+    if (changes.empty() || array < 0x10000 || (array & 7) || !readable(base, 0x28, true))
+        return;
+    uint32_t count = 0, size = 0;
+    std::memcpy(&count, base + 8, 4);
+    std::memcpy(&size, base + 0x10, 4);
+    static int lines = 0;
+    const bool as_expected = count && count <= 512 && size >= 8 && size <= 0x80 && size % 8 == 0 &&
+                             readable(base + 0x28, size_t(count) * size, true);
+    size_t changed = 0, out = 0;
+    if (as_expected)
+        for (uint32_t i = 0; i < count;) {
+            uint8_t* const entry = base + 0x28 + size_t(i) * size;
+            bool gone = false;
+            for (uint32_t at = 0; at + 4 <= size && !gone; at += 4) {
+                uint32_t kit = 0;
+                std::memcpy(&kit, entry + at, 4);
+                const auto c = std::find_if(changes.begin(), changes.end(),
+                                            [&](const KitChange& k) { return kit && k.from == kit; });
+                if (c == changes.end())
+                    continue;
+                if (c->to) {
+                    std::memcpy(entry + at, &c->to, 4);
+                    ++changed;
+                } else {
+                    gone = true;
+                }
+            }
+            if (!gone) {
+                ++i;
+                continue;
+            }
+            std::memmove(entry, base + 0x28 + size_t(count - 1) * size, size);
+            --count;
+            ++out;
+        }
+    if (out)
+        std::memcpy(base + 8, &count, 4);
+    if (lines >= 40)
+        return;
+    ++lines;
+    uint64_t cells[8] = {};
+    std::memcpy(cells, base, 0x28);
+    if (readable(base + 0x28, 0x18))
+        std::memcpy(cells + 5, base + 0x28, 0x18);
+    log("shop look: the kits the script read earlier: %s, %zu changed, %zu taken out (%llX %llX %llX %llX %llX | %llX "
+        "%llX %llX)",
+        as_expected ? "corrected" : "not laid out as expected, left alone", changed, out, cells[0], cells[1], cells[2],
+        cells[3], cells[4], cells[5], cells[6], cells[7]);
 }
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
@@ -1889,6 +1956,8 @@ void on_purchase_applied(bool ok)
         note_held_again(model, hair_variant_chosen(item));
     if (model && g_options.remember)
         note_bought(model, hair_variant_chosen(item));
+    if (model)
+        kept_styles_parts::note_bought_variant(model, item, hair_variant_chosen(item));
     g_record_booked.store(item, std::memory_order_relaxed);
     g_record_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_clean_in.store(item, std::memory_order_relaxed);

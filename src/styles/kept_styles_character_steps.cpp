@@ -517,7 +517,6 @@ void mark_newest_makeup_after_own_dressing(uint32_t model)
     }
 }
 
-namespace {
 // The NPC garment bought last per lead (g_worn_garment), once the inventory marked it worn. The mod's own dressing
 // takes that mark off again (rounds 4137-4139: marked at pass 3, unmarked right after the next "dressing step"): it
 // gets the mark back after each of them, as the newest make-up does.
@@ -535,6 +534,8 @@ uint32_t worn_garment_of(uint32_t model)
     }
     return it->second;
 }
+
+namespace {
 
 void forget_worn_garment(uint32_t model)
 {
