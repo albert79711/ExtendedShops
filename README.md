@@ -90,8 +90,8 @@ newer. On other game builds the mod does nothing.
 - **Update:** the mod tells you at game start when a new release is out: **Start update** downloads it, checks it
   and installs it. Or run the setup: it offers its newest version itself. Your settings stay. New styles need a game
   restart.
-- **Uninstall:** first, in the mod's menu, **Styles → Remove all styles of the mod** for Jason and Lucia, put on
-  clothes of the game if they wear NPC clothing, and save. Then run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
+- **Uninstall:** first, in the mod's menu, **Styles → Remove all styles of the mod** for Jason and Lucia (NPC
+  clothing comes off too), and save. Then run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
 </details>
 
@@ -164,8 +164,8 @@ Some names on them have changed since.</sub>
 - **Single pieces of NPC clothing can look wrong.** There are thousands of them and not each one was looked at: a piece
   can hide a part of the body or not show at all. Take it off again in the changing room or the wardrobe and
   [report it](#found-a-bug) with its name.
-- **NPC clothing does not come off with "Remove all styles of the mod".** That button takes off styles, not clothes.
-  Before you uninstall the mod, put on clothes of the game for Jason and Lucia and save.
+- **"Remove all styles of the mod" can leave NPC clothing on.** It puts clothes of the game you own in its place; where
+  you own none, the NPC piece stays. Put something of the game on there before you uninstall the mod, then save.
 - **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.

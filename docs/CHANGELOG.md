@@ -188,6 +188,10 @@ Restart needed: yes
 - <details><summary>"New underwear set found" notice removed</summary>
   <sub><i>Sets are still learned in shops. The mod's name in its messages is written like the logo.</i></sub>
   </details>
+- <details><summary>Remove all styles of the mod also takes NPC clothing off</summary>
+  <sub><i>Clothes of the game you own go on in its place. Where you own none, the NPC piece stays on and the mod tells
+  you. The NPC pieces stay yours.</i></sub>
+  </details>
 
 ### Updates and Setup
 
@@ -212,6 +216,12 @@ Restart needed: yes
 - <details><summary>Auto-update also updates an old VISE</summary>
   <sub><i>When the game closes, the update installs VISE 0.7.1 or newer too if the runner has an older one.</i></sub>
   </details>
+- <details><summary>Uninstaller backs up your saves first</summary>
+  <sub><i>It also asks you to close the game first, clears logs and caches, and has an option of its own for the fitted
+  NPC styles. Its entry in Windows' Installed apps goes only once everything is removed.</i></sub>
+  </details>
+- Setup knows Protagonist Swap and Wardrobe Studio
+- Converter checks for free disk space before it starts
 
 ### Bug Fixes
 
@@ -264,6 +274,7 @@ Restart needed: yes
   - Fixed a moustache color or a beard color being gone after the next load when both were worn
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
+  - Fixed Delete fitted files leaving the files for other faces, other bodies and copies behind
   - <details><summary>Fixed some bought piercings gone after the update</summary>
     <sub><i>Piercings bought in 1.2.1 that are now listed only once (copies of another piercing) stayed off after
     loading a save.</i></sub>

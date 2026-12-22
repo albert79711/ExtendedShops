@@ -288,6 +288,48 @@ void npc_garments_follow_the_range_of_their_rack()
     set_garment_settings({});
 }
 
+// Taking the NPC clothing off: a lead is never left bare, only what is replaced comes off
+void npc_clothing_off_leaves_nobody_bare()
+{
+    const auto starts = [](uint16_t kind, const char* p) {
+        return std::strncmp(kGarmentKindNames[kind], p, std::strlen(p)) == 0;
+    };
+    const auto npc = [&](const char* kind) {
+        for (const NpcGarment& g : kNpcGarments)
+            if (starts(g.kind, kind))
+                return g.kit;
+        return 0u;
+    };
+    const auto game = [&](const char* kind) {
+        for (const GameGarment& g : kGameGarments)
+            if (starts(g.kind, kind))
+                return g.item;
+        return 0u;
+    };
+    using Kits = std::vector<uint32_t>;
+    const uint32_t npc_shirt = npc("shirtcasual"), npc_jeans = npc("pantsjeans"), npc_dress = npc("dress"),
+                   npc_hat = npc("hat"), npc_jacket = npc("jacket");
+    const uint32_t shirt = game("shirtcasual"), tee = game("tshirtcrewneck"), jeans = game("pantsjeans"),
+                   shorts = game("shorts"), tank = game("tanktop"), jacket = game("jacket");
+    CHECK(npc_shirt && npc_jeans && npc_dress && npc_hat && npc_jacket);
+    CHECK(shirt && tee && jeans && shorts && tank && jacket);
+
+    GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
+    CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
+    p = plan_garments_off({npc_shirt, npc_jeans}, {tee});
+    CHECK(p.off == Kits{npc_shirt} && p.put_on == Kits{tee} && p.stay == Kits{npc_jeans});
+    p = plan_garments_off({npc_dress}, {tee, shorts});
+    CHECK(p.off == Kits{npc_dress} && (p.put_on == Kits{tee, shorts}) && p.stay.empty());
+    p = plan_garments_off({npc_dress}, {tee});
+    CHECK(p.off.empty() && p.put_on.empty() && p.stay == Kits{npc_dress}); // half a stand-in is none
+    p = plan_garments_off({npc_jacket, tee, jeans}, {});
+    CHECK(p.off == Kits{npc_jacket} && p.put_on.empty() && p.stay.empty());
+    p = plan_garments_off({npc_shirt, jacket}, {tank});
+    CHECK(p.off.empty() && p.stay == Kits{npc_shirt}); // no open jacket over nothing
+    p = plan_garments_off({shirt, jeans}, {tee});
+    CHECK(p.off.empty() && p.put_on.empty() && p.stay.empty());
+}
+
 // The generated characters' model hashes are the game's hashes of their names (cs_vicki = 63073D1EE4A0783A, seen in
 // the game).
 void play_as_candidates_carry_their_model_hash()
@@ -880,6 +922,27 @@ std::wstring fresh_folder(const wchar_t* name)
     const std::wstring folder = temp_folder() + name + std::to_wstring(GetTickCount64()) + L"\\";
     CreateDirectoryW(folder.c_str(), nullptr);
     return folder;
+}
+
+void deleting_the_fitted_files_keeps_the_measured_faces()
+{
+    const std::wstring f = fresh_folder(L"fitted");
+    for (const wchar_t* folder : {L"converted", L"converted\\r1", L"copies", L"body", L"faces", L"faces\\0A1B2C3D"})
+        CreateDirectoryW((f + folder).c_str(), nullptr);
+    const wchar_t* const gone[] = {L"converted\\r1\\a.zdd",   L"copies\\b.zdd", L"body\\body_copies.txt",
+                                   L"faces\\0A1B2C3D\\c.zdd", L"converted.txt", L"convert_done.txt"};
+    const wchar_t* const kept[] = {L"faces\\face_0A1B2C3D.txt", L"faces\\own_1.txt", L"convert_models.txt",
+                                   L"game_folder.txt", L"esconvert.exe"};
+    for (const wchar_t* name : gone)
+        write_text(f + name, "x");
+    for (const wchar_t* name : kept)
+        write_text(f + name, "x");
+    CHECK(delete_fitted_files(f).all);
+    for (const wchar_t* name : gone)
+        CHECK(!file_there(f + name));
+    for (const wchar_t* name : kept)
+        CHECK(file_there(f + name));
+    CHECK(delete_fitted_files(f).all); // nothing there: nothing to do
 }
 
 void old_files_move_into_the_mod_folders()
@@ -1563,6 +1626,7 @@ int main()
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
     npc_garments_follow_the_range_of_their_rack();
+    npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
@@ -1585,6 +1649,7 @@ int main()
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
+    deleting_the_fitted_files_keeps_the_measured_faces();
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
     body_fit_crash_tells_a_converted_file_from_elsewhere();

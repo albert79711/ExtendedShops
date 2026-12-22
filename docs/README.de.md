@@ -90,8 +90,8 @@ Alles Weitere: [Changelog](CHANGELOG.md) (englisch).
 - **Aktualisieren:** der Mod sagt dir beim Spielstart, wenn ein neues Release da ist: **Start update** lädt es, prüft
   es und installiert es. Oder das Setup starten: Es bietet seine neueste Version selbst an. Deine Einstellungen
   bleiben. Neue Styles brauchen einen Neustart des Spiels.
-- **Deinstallieren:** zuerst im Menü des Mods **Styles → Remove all styles of the mod** für Jason und Lucia benutzen, statt
-  NPC-Kleidung Kleidung des Spiels anziehen und speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
+- **Deinstallieren:** zuerst im Menü des Mods **Styles → Remove all styles of the mod** für Jason und Lucia benutzen
+  (nimmt auch NPC-Kleidung ab) und speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
 
 </details>
 
@@ -164,8 +164,9 @@ zurück. Einige Namen darauf heißen inzwischen anders.</sub>
 - **Einzelne Teile der NPC-Kleidung können falsch aussehen.** Es sind Tausende, und nicht jedes wurde angesehen: ein Teil
   kann eine Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank
   wieder aus und [melde es](#fehler-gefunden) mit seinem Namen.
-- **"Remove all styles of the mod" nimmt NPC-Kleidung nicht ab.** Der Knopf nimmt Styles ab, keine Kleidung. Zieh Jason
-  und Lucia vor dem Deinstallieren Kleidung des Spiels an und speichere.
+- **"Remove all styles of the mod" kann NPC-Kleidung anlassen.** Der Knopf zieht dafür Kleidung des Spiels an, die du
+  besitzt; besitzt du keine passende, bleibt das NPC-Teil an. Zieh dort vor dem Deinstallieren etwas vom Spiel an und
+  speichere.
 - **Play as, NPC-Kleidung und andere Mods:** Play as ist aus, solange Protagonist Swap oder Modmee geladen ist, und die
   NPC-Kleidung, solange Wardrobe Studio geladen ist. Beides kommt wieder, sobald der andere Mod weg ist.
 - **Spielstände von 1.2.1 ohne sichtbare Figur oder die nicht laden.** Das haben einzelne Spieler gemeldet, die Ursache

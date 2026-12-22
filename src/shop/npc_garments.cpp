@@ -439,4 +439,95 @@ bool is_npc_top_without_under_top(uint32_t kit)
     return g && kind_starts_with(g->kind, {"shirt", "tshirt", "sweatshirt", "hoodie"});
 }
 
+namespace {
+// The parts of the body a garment covers. Underwear and jackets cover them too, but do not dress anyone alone.
+enum BodyRegion : uint8_t { kUpperBody = 1, kLowerBody = 2, kFeet = 4 };
+
+uint16_t garment_kind(uint32_t kit)
+{
+    const NpcGarment* g = find_garment(kit);
+    return g ? g->kind : kind_of_game_item(kit);
+}
+
+uint8_t dressed_regions(uint16_t kind)
+{
+    if (kind_starts_with(kind, {"shirt", "tshirt", "sweatshirt", "hoodie", "tanktop", "bodice"}))
+        return kUpperBody;
+    if (kind_starts_with(kind, {"pants", "shorts", "skirt"}))
+        return kLowerBody;
+    if (kind_starts_with(kind, {"dress", "fullbody"}))
+        return kUpperBody | kLowerBody;
+    return kind_starts_with(kind, {"boots", "shoes"}) ? kFeet : 0;
+}
+
+uint8_t half_dressed_regions(uint16_t kind)
+{
+    if (kind_starts_with(kind, {"swimsuit", "lingerie"}))
+        return kUpperBody | kLowerBody;
+    if (kind_starts_with(kind, {"bra", "basetops", "jacket", "gilet"}) && !kind_starts_with(kind, {"bracelet"}))
+        return kUpperBody;
+    return kind_starts_with(kind, {"undies", "basebottoms"}) ? kLowerBody : 0;
+}
+
+// A game garment that dresses a region by itself. No jacket (open over nothing), no crop or tank top: the dressing
+// leaves those out beside the NPC top that is still on the lead (tops_left_out_of_look).
+bool can_stand_in(uint32_t item, uint8_t region)
+{
+    return dressed_regions(garment_kind(item)) == region &&
+           (region != kUpperBody || (is_main_top(item) && !is_crop_top(item)));
+}
+
+// The owned game garment for `region`: of the kind that comes off when there is one, else the first; 0: none.
+uint32_t stand_in_for(uint8_t region, const std::vector<uint32_t>& off, const std::vector<uint32_t>& owned)
+{
+    uint32_t first = 0;
+    for (uint32_t item : owned) {
+        if (!can_stand_in(item, region))
+            continue;
+        if (std::any_of(off.begin(), off.end(), [&](uint32_t k) { return garment_kind(k) == garment_kind(item); }))
+            return item;
+        if (!first)
+            first = item;
+    }
+    return first;
+}
+} // namespace
+
+GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned)
+{
+    GarmentsOffPlan plan;
+    uint8_t dressed = 0; // by what stays on anyway
+    for (uint32_t kit : worn) {
+        if (is_npc_garment(kit))
+            plan.off.push_back(kit);
+        else
+            dressed |= dressed_regions(garment_kind(kit));
+    }
+    for (uint8_t region : {uint8_t(kUpperBody), uint8_t(kLowerBody), uint8_t(kFeet)}) {
+        const auto covers = [&](uint32_t kit) {
+            const uint16_t kind = garment_kind(kit);
+            return ((dressed_regions(kind) | half_dressed_regions(kind)) & region) != 0;
+        };
+        if ((dressed & region) || std::none_of(plan.off.begin(), plan.off.end(), covers))
+            continue;
+        if (const uint32_t item = stand_in_for(region, plan.off, owned)) {
+            plan.put_on.push_back(item);
+            continue;
+        }
+        for (uint32_t kit : plan.off)
+            if (covers(kit)) {
+                plan.stay.push_back(kit);
+                dressed |= dressed_regions(garment_kind(kit)); // a dress that stays covers the legs as well
+            }
+        std::erase_if(plan.off, covers);
+    }
+    // A dress that stays for the legs' sake needs no top beside it
+    std::erase_if(plan.put_on, [&](uint32_t item) {
+        return std::any_of(plan.stay.begin(), plan.stay.end(), [&](uint32_t kit) {
+            return (dressed_regions(garment_kind(kit)) & dressed_regions(garment_kind(item))) != 0;
+        });
+    });
+    return plan;
+}
+
 } // namespace extshops
