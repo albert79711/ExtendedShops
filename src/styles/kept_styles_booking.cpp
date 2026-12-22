@@ -705,7 +705,9 @@ bool book_unplaced_styles_again(BookJob& job)
     auto placed = std::move(job.placed);
     job.placed.clear();
     for (auto& [item, rest] : placed) {
-        if (inventory_item_count(job.inventory, item))
+        // Beard and moustache colour share one place: with the other one in it, both are worn
+        if (inventory_item_count(job.inventory, item) ||
+            worn_beside_held_colour(model_of_inventory(job.inventory), job.inventory, item))
             continue;
         again = true;
         // The place was freed of another item: a worn one leaves only after its unequip request, so it is freed

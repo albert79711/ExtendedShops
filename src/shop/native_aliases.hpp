@@ -69,7 +69,8 @@ uint32_t last_kit_property_read(uint64_t* at_ms);
 // A clothing rack's preview of an NPC garment held back while its kit was missing: forgotten now that the kit is
 // there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
 // round 4069). Game script thread.
-bool take_held_garment_preview(uint32_t kit);
+// `built_since`: the rack built that look again since its kit came.
+bool take_held_garment_preview(uint32_t kit, bool& built_since);
 bool garment_preview_is_held(uint32_t kit); // left where it is
 // Held again: it could not be put on in place yet (another colour is being put on). Game script thread.
 void hold_garment_preview_again(uint32_t kit);

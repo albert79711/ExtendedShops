@@ -416,7 +416,10 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // on the preview ped itself, the focus stays (Nico 2026-12-20 13:50: no hop off the tile and back, ever). Asked on
     // every tick, not only after the focus moved: a tab opened again names the same tile as before.
     if (there) {
-        const bool held = take_held_garment_preview(focused);
+        bool built_since = false;
+        const bool was_held = take_held_garment_preview(focused, built_since);
+        // The rack's own look of the tile holds the garment by now and its models are there: nothing left to put on.
+        const bool held = was_held && !(built_since && garment_models_ready(focused));
         // Still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
         const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || garment_models_ready(focused);
         const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);

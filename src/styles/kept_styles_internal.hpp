@@ -122,6 +122,19 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 // garment at a load while its kit is not in the kit store yet (round 4141): the mod puts it on again after the load.
 // g_mutex held.
 extern std::map<uint32_t, uint32_t> g_worn_garment;
+// ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
+// The inventory has one place for both: the save holds one of the two, the other one reads count 0.
+struct FacialColours {
+    uint32_t beard = 0, moustache = 0; // items, 0: none
+};
+extern std::map<uint32_t, FacialColours> g_facial_colours;    // per model, KeptStyles.txt "colours"; g_mutex held
+void note_facial_colour_bought(uint32_t model, uint32_t kit); // g_mutex held
+// The colours of `kits` (the last of each kind) are worn together from now on. g_mutex held.
+void note_facial_colours_kept(uint32_t model, const std::vector<uint32_t>& kits);
+// Whether this save holds the other colour worn together with `kit`: then `kit` is worn as well. Takes g_mutex.
+bool worn_beside_held_colour(uint32_t model, uint32_t inventory, uint32_t kit);
+// A shop took `removed` off. Returns the colour that was worn beside a removed one and has no place yet, 0: none.
+uint32_t facial_colour_left_alone(uint32_t model, const std::vector<uint32_t>& removed);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
@@ -1043,6 +1056,7 @@ void forget_styles_left_off();
 extern SafeMutex g_booked_back_mutex;
 extern std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back;
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell);
+uint32_t count_in_save(uint32_t inv, uint32_t kit); // how often the save holds `kit` (or a copy left out for it)
 void store_players_look(EntityHandle ped, uint32_t model);
 extern const char* g_dress_why;
 void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own);

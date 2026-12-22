@@ -256,6 +256,7 @@ Restart needed: yes
   - Fixed piercing sets that showed nothing, and NPC piercings showing black
   - Fixed the other character's grillz and piercings sitting off close up
 - **Hair**
+  - Fixed a moustache color or a beard color being gone after the next load when both were worn
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
   - <details><summary>Fixed some bought piercings gone after the update</summary>
@@ -298,6 +299,7 @@ Restart needed: yes
   - Fixed a saved random look getting the other character's hairstyle a moment later
   - Fixed bought tattoos and hairstyles being gone for good after a random look
   - Fixed another owned grill being on after a random look
+  - Fixed other lashes being on after a random look
   - Fixed worn lash make-up being gone after only looking at a remove tile
   - Fixed a worn grill or lash make-up being gone after a game start
   - Fixed a bought tattoo going off again when a character has bought very many styles

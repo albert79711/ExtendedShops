@@ -492,6 +492,17 @@ void book_back_what_rolls_replaced(uint32_t model, uint32_t inventory, const std
     kept_styles_parts::book_into_save(model, inventory, lost);
 }
 
+namespace {
+// Kept and part of the look before. A roll can also give a style of the kept list that was not worn (another save's, or
+// replaced since): lash make-up 4B479D8E stayed on after the put-back and Jason's own lashes stayed off (self-test
+// 2026-12-22).
+bool kept_in_look_before(const LookBackup& b, uint32_t kit)
+{
+    const auto in = [&](const std::vector<uint32_t>& v) { return std::find(v.begin(), v.end(), kit) != v.end(); };
+    return in(b.kept) && (!g_rolled.count(kit) || in(b.ped_npc) || in(b.inv_npc) || in(b.owned));
+}
+} // namespace
+
 bool restore_look(EntityHandle ped, uint32_t model)
 {
     LookBackup b;
@@ -559,7 +570,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_dressing = true;
     size_t npc_off = 0;
     for (uint32_t kit : now)
-        if (!in(b.kept, kit) && !in(b.free, kit)) {
+        if (!kept_in_look_before(b, kit) && !in(b.free, kit)) {
             take_style_off_ped(ped, kit);
             ++npc_off;
         }
@@ -585,7 +596,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         // the ped at once when its item is unequipped (the bald moment).
         g_restore_inv_off.clear();
         for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
-            if (is_virtual_item(k) && !in(b.inv_npc, k) && !in(b.kept, k)) {
+            if (is_virtual_item(k) && !in(b.inv_npc, k) && !kept_in_look_before(b, k)) {
                 g_restore_inv_off.push_back(k);
                 ++inv_off;
             }
@@ -605,7 +616,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
     const bool snapshot_hair = !worn_style_kits_of(b.ped_npc, group_bit(StyleGroup::Hair)).empty() ||
                                std::any_of(b.ped_npc.begin(), b.ped_npc.end(), is_game_hairstyle);
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
-        if (!in(b.ped_npc, k) && !in(b.kept, k) && (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
+        if (!in(b.ped_npc, k) && !kept_in_look_before(b, k) &&
+            (b.own_known || g_rolled.count(k) || is_virtual_item(k))) {
             if (snapshot_hair && !worn_style_kits_of({k}, group_bit(StyleGroup::Hair)).empty()) {
                 if (!in(g_take_off, k))
                     g_take_off.push_back(k);
@@ -742,6 +754,9 @@ size_t take_off_rolled_styles_come_late(EntityHandle ped, uint32_t inventory, co
         const std::vector<uint32_t> kept_now = list_of(g_kept, b.model); // bought since then
         keep.insert(keep.end(), kept_now.begin(), kept_now.end());
     }
+    std::erase_if(keep, [&](uint32_t k) {
+        return std::find(b.kept.begin(), b.kept.end(), k) != b.kept.end() && !kept_in_look_before(b, k);
+    });
     const auto in = [](const std::vector<uint32_t>& v, uint32_t k) {
         return std::find(v.begin(), v.end(), k) != v.end();
     };
@@ -823,10 +838,10 @@ void restore_verify_tick(EntityHandle ped)
         const std::vector<uint32_t> hair_now = worn_style_kits(ped, group_bit(StyleGroup::Hair));
         bool snapshot_hair_on = false;
         for (uint32_t k : hair_now)
-            snapshot_hair_on = snapshot_hair_on || in(b.ped_npc, k) || in(b.kept, k);
+            snapshot_hair_on = snapshot_hair_on || in(b.ped_npc, k) || kept_in_look_before(b, k);
         if (snapshot_hair_on)
             for (uint32_t k : hair_now)
-                if (!in(b.ped_npc, k) && !in(b.kept, k)) {
+                if (!in(b.ped_npc, k) && !kept_in_look_before(b, k)) {
                     g_dressing = true;
                     remove_kit_from_ped(ped, k);
                     g_dressing = false;

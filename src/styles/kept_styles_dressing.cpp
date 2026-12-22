@@ -303,6 +303,10 @@ bool is_being_booked_back(uint32_t model, uint32_t kit)
            std::find(it->second.first.begin(), it->second.first.end(), kit) != it->second.first.end();
 }
 
+} // namespace
+
+namespace kept_styles_parts {
+
 // How often the save holds `kit`. A save of an older version can hold a style that is now left out as a copy of it
 // (the kept list reads it as the original, kept_in_place_of_copy): that copy counts for the original, else the bought
 // style would leave the look at the first load after the update.
@@ -314,9 +318,6 @@ uint32_t count_in_save(uint32_t inv, uint32_t kit)
             n += inventory_item_count(inv, copy);
     return n;
 }
-} // namespace
-
-namespace kept_styles_parts {
 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
@@ -361,21 +362,24 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         // Brows have no inventory place, the game's own ones neither: the save holds them only through the look,
         // so the mod's list keeps them (inventory test 2026-12-16: bought NPC brows at count 0 were left out)
         const bool no_place = !n && !is_free && !booked_back && has_no_inventory_place(inv, kit);
+        // Beard and moustache colour share one place: the save holds one, both are worn
+        const bool beside = !n && !is_free && !booked_back && worn_beside_held_colour(model, inv, kit);
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s%s%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
-                          is_free ? "f" : "", booked_back ? "b" : "", no_place ? "n" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s%s%s%s", kit, n,
+                          n && inventory_item_worn(inv, kit) ? "w" : "", is_free ? "f" : "", booked_back ? "b" : "",
+                          no_place ? "n" : "", beside ? "c" : "");
             line += part;
         }
-        if (n || is_free || booked_back || no_place)
+        if (n || is_free || booked_back || no_place || beside)
             held.push_back(kit);
     }
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
             inv, line.c_str(),
-            " -- styles with count 0 are not put on (b = being booked back, n = no place, o = slot of another mod's "
-            "look)");
+            " -- styles with count 0 are not put on (b = being booked back, n = no place, c = worn beside "
+            "the held beard or moustache colour, o = slot of another mod's look)");
     }
 
     {
@@ -889,7 +893,6 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             put_extra.push_back(k);
     // While the hair is tied back in the studio, the hair and beard it hides stay off (kept_styles_tied_hair.cpp)
     leave_out_what_tied_hair_hides(model, kits, put_extra);
-    size_t taken_off = 0;
     g_dressing = true;
     struct OtherChar {
         bool on;
@@ -975,7 +978,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         copied = true;
         step("ped copied");
         for (uint32_t kit : take_off)
-            taken_off += remove_collection_item(coll, kit) ? 1 : 0;
+            remove_collection_item(coll, kit);
         for (uint32_t kit : put_extra)
             if (!insert_kit(coll, kit)) {
                 // The studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes

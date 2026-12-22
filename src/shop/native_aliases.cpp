@@ -288,7 +288,11 @@ uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 // held back until the kit came (its holder outfit is asked for at once); then the mod puts it on the preview ped in
 // place (kept_styles_purchase.cpp, rack_colours.cpp: the call made again by the mod itself showed nothing, round 4069).
 SafeMutex g_held_previews_mutex;
-std::vector<uint32_t> g_held_previews; // kits
+struct HeldPreview {
+    uint32_t kit;
+    bool built_since; // the rack built the tile's look again once the kit had come: the garment is in it
+};
+std::vector<HeldPreview> g_held_previews;
 constexpr size_t kHeldPreviewsKept = 64;
 
 std::atomic<uint64_t> g_rack_ped_lo{0}, g_rack_ped_hi{0};
@@ -481,6 +485,22 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     if (c->result)
         c->result[0] = 1;
     return true;
+}
+
+// A rack builds a tile's look again when the player comes near it. Once that worked with the garment's kit in the store,
+// the garment is in the look: put on in place as well, it flickered (Jason's trousers 0E03654F, 2026-12-22).
+void note_garment_look_built(const NativeCallContext* c)
+{
+    if (c->arg_count < 2 || !c->args || !c->result || !(c->result[0] & 0xFF))
+        return;
+    // The high half names the way of wearing (44E21C90, 5C36E720, CB405BB8 ...): any of them holds the garment
+    const uint32_t kit = low(c->args[1]);
+    if (!garment_preview_is_held(kit) || !kit_in_store_now(kit))
+        return;
+    std::lock_guard<SafeMutex> g(g_held_previews_mutex);
+    for (HeldPreview& h : g_held_previews)
+        if (h.kit == kit)
+            h.built_since = true;
 }
 
 // The rack puts the focused tile's look on its own ped, the one the player sees. Which tile it is for is told a moment
@@ -1647,8 +1667,10 @@ bool is_own_code(const void* address)
     }
     if (I == g_add_to_ped)
         log_rack_look_call("put on", c);
-    if (I == g_apply_with_overrides)
+    if (I == g_apply_with_overrides) {
+        note_garment_look_built(c);
         log_rack_look_call("built", c);
+    }
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
@@ -1826,14 +1848,16 @@ void set_npc_style_prices(bool on, bool range)
 bool garment_preview_is_held(uint32_t kit)
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
-    return std::find(g_held_previews.begin(), g_held_previews.end(), kit) != g_held_previews.end();
+    return std::any_of(g_held_previews.begin(), g_held_previews.end(),
+                       [&](const HeldPreview& h) { return h.kit == kit; });
 }
 
-bool take_held_garment_preview(uint32_t kit)
+bool take_held_garment_preview(uint32_t kit, bool& built_since)
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     auto& held = g_held_previews;
-    const auto it = std::find(held.begin(), held.end(), kit);
+    const auto it = std::find_if(held.begin(), held.end(), [&](const HeldPreview& h) { return h.kit == kit; });
+    built_since = it != held.end() && it->built_since;
     if (it == held.end())
         return false;
     held.erase(it);
@@ -1844,11 +1868,14 @@ void hold_garment_preview_again(uint32_t kit)
 {
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     auto& held = g_held_previews;
-    if (std::find(held.begin(), held.end(), kit) != held.end())
+    const auto it = std::find_if(held.begin(), held.end(), [&](const HeldPreview& h) { return h.kit == kit; });
+    if (it != held.end()) {
+        it->built_since = false;
         return;
+    }
     if (held.size() >= kHeldPreviewsKept)
         held.erase(held.begin());
-    held.push_back(kit);
+    held.push_back({kit, false});
 }
 
 bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain, uint64_t* answer)

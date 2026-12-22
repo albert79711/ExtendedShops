@@ -856,6 +856,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             }
         }
     }
+    if (const uint32_t alone = facial_colour_left_alone(model, g_take_off); alone && inventory) {
+        log("the mod's styles removed in a shop: facial hair colour %08X was worn beside one of them, it takes the "
+            "inventory's place now",
+            alone);
+        kept_styles_parts::book_into_save(model, inventory, {alone});
+    }
     if (!g_removal_check.empty() && !g_removal_check_at)
         g_removal_check_at = GetTickCount64() + 2000;
     if (g_options.developer)

@@ -176,6 +176,13 @@ void book_kept_styles_not_held(uint32_t model)
                 if (is_virtual_item(k))
                     items.push_back(k);
     }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        note_facial_colours_kept(model, items);
+        // One place for both colours: booked as well, the moustache's would only take the beard's out again
+        if (const auto it = g_facial_colours.find(model); it != g_facial_colours.end() && it->second.beard)
+            std::erase(items, it->second.moustache);
+    }
     std::erase_if(items, [&](uint32_t k) { return inventory_item_count(inventory, k) != 0; });
     log("random look: %zu kept styles the inventory does not hold are booked into it", items.size());
     book_into_save(model, inventory, items);

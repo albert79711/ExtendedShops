@@ -337,6 +337,12 @@ void save_locked()
             std::snprintf(line, sizeof line, "other %08X %08X\n", model, k);
             text += line;
         }
+    if (!g_facial_colours.empty())
+        text += "; \"colours\": the beard and the moustache colour worn together (a save holds only one of them).\n";
+    for (const auto& [model, pair] : g_facial_colours) {
+        std::snprintf(line, sizeof line, "colours %08X %08X %08X\n", model, pair.beard, pair.moustache);
+        text += line;
+    }
     if (!g_worn_garment.empty())
         text += "; \"garment\": the NPC garment the lead wears since buying it (put on again after a load; the game "
                 "drops its "
@@ -385,6 +391,7 @@ void load_locked()
     g_own_face.clear();
     g_other_mod_slots.clear();
     g_worn_garment.clear();
+    g_facial_colours.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
@@ -414,6 +421,11 @@ void load_locked()
             auto& kits = g_own_face[model];
             if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
+            continue;
+        }
+        if (unsigned beard = 0, moustache = 0;
+            std::sscanf(line, "colours %x %x %x", &model, &beard, &moustache) == 3 && model) {
+            g_facial_colours[model] = {beard, moustache};
             continue;
         }
         if (std::sscanf(line, "garment %x %x", &model, &kit) == 2 && model && kit) {
@@ -510,8 +522,10 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             g_dirty = true;
         }
     }
-    if (!rolled)
+    if (!rolled) {
         take_slot_back_from_other_mod(model, kit, slot);
+        note_facial_colour_bought(model, kit);
+    }
     auto& kits = g_kept[model];
     const size_t before = kits.size();
     // The game does not take an NPC make-up out of the inventory when another is bought (trace of 2026-12-11

@@ -258,6 +258,10 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 // NPC brows and lashes count as the brow / lash make-up they replace (shop/look_layers.hpp)
                 if (v.group != StyleGroup::Nails && look_layer_of(v).group != StyleGroup::Makeup)
                     continue;
+                // The own brows and lashes are the character's face, worn or not: used up, they were gone from the
+                // stored outfit and off after the next clothing store (Jason's 5D08BCE5, 2026-12-22)
+                if (is_base_face_kit(v.hash))
+                    continue;
                 const uint32_t count = inventory_item_count(inv, v.hash);
                 uint64_t guid[2];
                 const bool has_guid = inventory_guid_of_item(inv, v.hash, guid);
