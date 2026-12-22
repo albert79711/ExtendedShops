@@ -1294,6 +1294,8 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    if (I == g_add_to_ped || I == g_apply_with_overrides)
+        play_as_note_look_put_on();
     if (I == g_insert_outfit_item || I == g_apply_with_overrides)
         name_garments_that_draw(c, !is_own_code(caller));
     if (I == g_fillout_item_info && c->arg_count >= 1 && c->args)

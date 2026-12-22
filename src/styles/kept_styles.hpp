@@ -283,6 +283,7 @@ void note_other_look_item(uint32_t collection, uint32_t item);
 bool mark_own_collection_calls(bool on);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
+void play_as_note_look_put_on(); // a look goes on a ped: it sets some of a played character's body controls back
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
 // A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471

@@ -361,6 +361,11 @@ before that build.
 - The wardrobe names a garment with its way at every build of a tile's look. The mod's dressing in place put it in the
   plain way (`44E21C90`), so the wear style changed about 100 ms after the tile opened and `0AC04512` (`8E14AAC1`) could
   lose the body under it. It takes the way the rack named last (`rack_way_of`, 1.2.2-dev.4267).
+- The same in every dressing of the mod's and in the stored look: they name a garment the plain way. One whose list has no
+  plain way (`02D5C4D4`: `8E14AAC1`) is drawn in the first way it lists that has a model (`first_listed_way`,
+  1.2.2-dev.4271).
+- Every look that goes on a ped sets 35 of its 165 body controls back (23 to the lead's own value, 12 to 1.0), some ticks
+  after the call. While a character is played they are written again right then (`keep_body_after_look`).
 - A bare template (`640582EB`) is dropped before the ped is dressed: the look names it, the ped has no top. So the call
   that builds the look names the garment made from it (`garment_to_name`); swapping the kit object is too late.
 - 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones

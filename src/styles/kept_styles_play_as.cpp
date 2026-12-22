@@ -37,6 +37,8 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -861,6 +863,7 @@ void play_as_note_dressed(EntityHandle ped)
     if (!g_settle_model || !(ped == current_player_ped()))
         return;
     g_settle_at = GetTickCount64() + kSettleMs;
+    play_as_note_look_put_on();
 }
 
 bool play_as_takes_head_change(uint32_t model, uint32_t head)
@@ -1050,11 +1053,28 @@ int write_body_quietly(EntityHandle ped, const Played& p)
     return written;
 }
 
+// The controls the character was not learnt with, as the player has them: its ped lists 6 more (two of them not at
+// nothing), and the shop's ped is to look like the player.
+void copy_other_controls_of_player(EntityHandle shop, const Played& p)
+{
+    std::vector<BodyControl> others;
+    if (!ped_body_controls(current_player_ped(), others))
+        return;
+    std::erase_if(others, [&](const BodyControl& c) {
+        return std::any_of(p.controls.begin(), p.controls.end(),
+                           [&](const BodyControl& theirs) { return theirs.hash == c.hash; });
+    });
+    if (!others.empty())
+        set_ped_body_controls(shop, others);
+}
+
 // Written once per shop ped; again only at a later dressing of that ped while some of the character's controls were
 // not in its table yet (the studio's ped had 146 of 164 at the first write, dev.4026: its table grows with the look).
+EntityHandle g_shop_ped_with_body{};
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
-    static EntityHandle checked{}, given{};
+    static EntityHandle checked{};
+    EntityHandle& given = g_shop_ped_with_body;
     static bool is_lead_copy = false, complete = false;
     static uint64_t given_at_dressing = 0;
     const EntityHandle shop = shop_ped();
@@ -1084,6 +1104,7 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
+    copy_other_controls_of_player(shop, *p);
     const bool now_complete = size_t(written) >= p->controls.size();
     if (!(shop == given) || now_complete)
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
@@ -1094,13 +1115,70 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     given_at_dressing = dressed;
 }
 
+// A look that goes on sets 35 of the 165 controls back, 23 to the lead's own value (measured 2026-12-22, on the player
+// after a purchase in the chair; nobody wrote them again, and Nico walked about as a broader Sparky). It comes some
+// ticks after the call, so for a moment after each look the controls are compared and written where they went.
+constexpr uint64_t kLookSettlesMs = 3000;
+constexpr int kMostRestores = 8; // for one look: never against something that writes them all the time
+std::atomic<uint64_t> g_look_put_on_ms{0};
+
+int controls_set_back(EntityHandle ped, const Played& p)
+{
+    std::vector<BodyControl> now;
+    if (!ped.valid() || !ped_body_controls(ped, now))
+        return 0;
+    int back = 0;
+    for (const BodyControl& c : now) {
+        const auto it = std::find_if(p.controls.begin(), p.controls.end(),
+                                     [&](const BodyControl& theirs) { return theirs.hash == c.hash; });
+        back += it != p.controls.end() && std::fabs(it->value - c.value) > 0.01f;
+    }
+    return back;
+}
+
+void keep_body_after_look(uint32_t model)
+{
+    static uint64_t look = 0;
+    static int restores = 0;
+    const uint64_t put_on = g_look_put_on_ms.load(std::memory_order_relaxed);
+    if (!put_on || GetTickCount64() - put_on > kLookSettlesMs)
+        return;
+    if (std::exchange(look, put_on) != put_on)
+        restores = 0;
+    const Played* p = played(model);
+    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() ||
+        restores >= kMostRestores)
+        return;
+    const GameCallMark mark("styles", "play as: body after a look");
+    const EntityHandle shop = shop_ped();
+    for (const EntityHandle ped : {current_player_ped(), shop}) {
+        // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
+        if (ped == shop && !(ped == current_player_ped()) && !(ped == g_shop_ped_with_body))
+            continue;
+        const int back = controls_set_back(ped, *p);
+        if (!back)
+            continue;
+        ++restores;
+        write_body_quietly(ped, *p);
+        if (ped == shop)
+            copy_other_controls_of_player(shop, *p);
+        log("play as: a look set %d body controls of %s back on the %s, written again %llu ms after it", back,
+            p->name.c_str(), ped == shop ? "shop's ped" : "lead",
+            static_cast<unsigned long long>(GetTickCount64() - put_on));
+    }
+}
+
 } // namespace
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
 {
     if (!loading && is_lead_model(model))
         give_shop_ped_the_body(host, model);
+    if (!loading && is_lead_model(model))
+        keep_body_after_look(model);
 }
+
+void play_as_note_look_put_on() { g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed); }
 
 namespace {
 
