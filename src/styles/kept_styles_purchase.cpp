@@ -1089,8 +1089,16 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
             if (!was_on)
                 remove_slot_rivals(coll, kept, &filled.taken);
-            if (!insert_kit(coll, kept))
+            if (!insert_kit(coll, kept)) {
+                // a piercing gone at some grillz (Nico 2026-12-22): whether the game refuses it in their looks
+                static std::unordered_set<uint64_t> told;
+                if (told.size() < 60 && told.insert(uint64_t(filled.first_kit) << 32 | kept).second)
+                    log("shop look %08X of tile %08X: the game did not take the kept style %08X (category %08X, in the "
+                        "kit store: %s, in the look before: %s)",
+                        coll, filled.first_kit, kept, kit_category(kept), kit_in_store_now(kept) ? "yes" : "no",
+                        was_on ? "yes" : "no");
                 continue;
+            }
             filled.kept_in.push_back(kept);
             if (!was_on && !ours)
                 filled.put_in.push_back(kept);

@@ -8,6 +8,8 @@
 #include "fit/copies.hpp"
 #include "fit/copies_internal.hpp"
 
+#include "dev/hook_times.hpp"
+
 #include "fit/body_fit.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "fit/face_sets.hpp"
@@ -146,8 +148,13 @@ bool registered_now(const CopyEntry& c, uint32_t type)
     if (body_fit_str_index(c.copy, type) != 0xFFFFFFFF)
         return true; // a hot reload: the game kept the slot
     // the game opens the file through the runner first (body_fit_guard: a file it cannot open must not get a slot)
-    if (!body_fit_guard_game_opens(g_dir_utf8 + c.path))
-        return false;
+    const std::string file = g_dir_utf8 + c.path;
+    {
+        const HookTimer open_timer(Timed::CopyFileOpen);
+        if (!body_fit_guard_game_opens(file))
+            return false;
+    }
+    const HookTimer register_timer(Timed::CopyFileRegister);
     if (body_fit_register_copy_file(c.path, c.copy, type) == 0xFFFFFFFF)
         return false;
     if (!g_any_registered.exchange(true))
@@ -663,37 +670,12 @@ void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn)
     }
 }
 
-namespace {
-// A tab opened for the first time fills a look per tile, each with everything the player wears: ~4700 kits a second,
-// 60 to 80 of them over and over, and looking up the models of each took half of that second (log 2026-12-22 19:30:52).
-// g_register_mutex held.
-bool prepared_lately(const CopyList& l, uint32_t kit, int rig)
-{
-    constexpr uint64_t kAgainMs = 1000;
-    static std::unordered_map<uint64_t, uint64_t> prepared; // kit << 8 | rig -> when
-    static const CopyList* of = nullptr;
-    if (of != &l || prepared.size() > 8192) {
-        prepared.clear();
-        of = &l;
-    }
-    const uint64_t now = GetTickCount64();
-    uint64_t& at = prepared[uint64_t(kit) << 8 | uint64_t(rig)];
-    if (at && now - at < kAgainMs)
-        return true;
-    std::vector<uint64_t> models;
-    at = kit && kit_models(kit, models) ? now : 0; // not in the game yet: asked again with the next look
-    return false;
-}
-} // namespace
-
 void copies_prepare_preview(uint32_t kit, int rig)
 {
     const CopyList* l = list_now();
     if (!l || l->models.empty() || rig < 1 || rig >= kRigs)
         return;
     std::lock_guard<SafeMutex> g(g_register_mutex);
-    if (prepared_lately(*l, kit, rig))
-        return;
     // before the shop builds the preview: a hairstyle is one model and a dozen strand parts, a few ms the first time
     for (uint32_t m : waiting_models_of(*l, kit, rig))
         register_model(*l, m, 0);
@@ -740,6 +722,7 @@ void copies_tick()
     const CopyList* l = list_now();
     if (!l || l->models.empty())
         return;
+    open_files_ahead(*l, g_dir_utf8);
     tell_counts();
     // kits of NPC looks whose copies were not registered yet (their next look gets the copies)
     std::vector<std::pair<uint32_t, int>> waiting = take_kits_waiting();
@@ -795,6 +778,7 @@ void copies_shutdown()
     if (!text.empty())
         log_write(LogLevel::Debug, LogArea::Fit, nullptr, "dev: copies: " + text);
     g_on.store(false, std::memory_order_release);
+    stop_opening_files_ahead();
 }
 
 } // namespace extshops
