@@ -2200,8 +2200,8 @@ enum HotId {
     HOT_FIT_STOP,       // fit page: Stop
     HOT_FIT_ON,         // fit page: Fit NPC styles On
     HOT_FIT_OFF,        // fit page: Fit NPC styles Off
-    HOT_FIT_DEMAND,     // fit page: styles other than clothes On demand
-    HOT_FIT_ALL,        // fit page: styles other than clothes All in advance
+    HOT_FIT_DEMAND,     // fit page: when to fit, On demand
+    HOT_FIT_ALL,        // fit page: when to fit, All in advance
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
@@ -4284,7 +4284,7 @@ float draw_fit_settings(Graphics& gc, const Content& c, float y) {
         y += bh + g.s(10);
     };
     line(L"Fit NPC styles", L"On", HOT_FIT_ON, g_fit.fitting_on, L"Off", HOT_FIT_OFF, true);
-    line(L"Styles other than clothes", L"On demand (recommended)", HOT_FIT_DEMAND, !g_fit.fit_all, L"All in advance",
+    line(L"When to fit", L"On demand (recommended)", HOT_FIT_DEMAND, !g_fit.fit_all, L"All in advance",
          HOT_FIT_ALL, g_fit.fitting_on);
     return y + g.s(4);
 }

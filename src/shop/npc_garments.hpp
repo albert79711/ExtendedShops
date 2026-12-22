@@ -10,12 +10,16 @@
 // store's stock list (an item source list) says which of the node's items this store sells. The garments NPCs wear
 // that no store sells (generated/npc_garments.hpp) go on every rack that holds game garments of their kind, for the
 // lead of their body (mr1 Jason, fr1 Lucia); the stock list check decides which stores sell them: the stores of
-// their style (thrift, chain, brand ...), or every store (all_styles_everywhere). Each garment's item records are
+// their style (thrift, chain, brand ...), or every store (all_styles_everywhere,
+// but for the racks in own_range_tabs). Each garment's item records are
 // copies of a game garment of its kind (item_tables.cpp), so the game itself buys, saves, wears and lists them in the
 // wardrobe. Its kit is only in the game's kit store while the outfit of an NPC model that wears it is loaded: that
 // outfit is asked for when its tile is looked at, one or two at a time (npc_outfits.cpp).
 #pragma once
 
+#include "shop/style_rules.hpp"
+
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -26,6 +30,7 @@ namespace extshops {
 struct GarmentSettings {
     bool on = true;           // ini npc_clothing
     bool every_store = false; // all_styles_everywhere: every clothing store sells every garment of its kinds
+    std::bitset<kOwnRangeBits> own_range = {}; // but for the racks (shop/shop_ranges.hpp) in here
 };
 // From the plugin's settings; Wardrobe Studio loaded turns the garments off (Nico 2026-12-20).
 void set_garment_settings(const GarmentSettings& s);

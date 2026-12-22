@@ -54,6 +54,7 @@ void start_tool(void (*start)())
 }
 void start_sort_styles() { extshops::kept_styles_start_check(true); }
 void start_find_copies() { extshops::kept_styles_start_check(false); }
+void start_random_look() { extshops::kept_styles_random_mode(true); }
 
 // Both files in one, with a header, into plugins\ExtendedShops\reports\exports; the folder opens with it marked.
 // tools/gen_default_category_fixes.py reads it to make the sorting the mod's default.
@@ -71,7 +72,7 @@ void export_sorting()
     std::snprintf(stamp, sizeof stamp, "%04u-%02u-%02u %02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour,
                   now.wMinute);
     std::string text = "# ExtendedShops sorting export, " + std::string(stamp) + ", version " + kVersion + "\n";
-    text += "# Made with the mod window's Sort & check page. Nothing in it says who made it.\n";
+    text += "# Made with the mod window's Styles page. Nothing in it says who made it.\n";
     text += "# For the mod's author: tools/gen_default_category_fixes.py <repo> <this file>\n\n";
     text += "== category_fixes.txt (" + std::to_string(extshops::category_fix_count()) + " styles moved) ==\n" + fixes;
     if (!fixes.empty() && fixes.back() != '\n')
@@ -104,34 +105,24 @@ extshops::GuiPage style_tools_page()
 {
     extshops::GuiPage page{
         "Sort & check", "Put NPC styles into the right tabs and find styles that look the same.", {}};
-    extshops::GuiRow t;
-    t.kind = extshops::GuiKind::Text;
-    t.label =
-        "The mod sorts thousands of NPC styles from the game's data, and some land in the wrong tab. Your character "
-        "wears each style in turn; you say where it belongs. Your look comes back when you are done.";
-    page.rows.push_back(t);
-
-    page.rows.push_back(section_row("Sort styles"));
+    page.rows.push_back(section_row("Sort"));
     page.rows.push_back(
-        action_row("sort_styles", "Sort styles into the right tabs",
-                   "Hairstyles, hair colours, beards, piercings, moustache and beard colours, one tab at a time. "
-                   "Pick the right tab with up / down and press select; the next style goes on by itself. Saved at "
-                   "once; the shops show it after a game restart."));
+        open_row("sort_styles", "Sort styles into the right tabs",
+                 "Some of the thousands of NPC styles land in the wrong tab. Your character wears each one in turn, "
+                 "you pick the right tab. Saved at once, shown after a game restart. Your look comes back."));
     {
-        extshops::GuiRow r = info_row("Styles you moved", std::to_string(extshops::category_fix_count()) + " (" +
-                                                              std::to_string(extshops::default_category_fix_count()) +
-                                                              " sorted by the mod already)");
+        extshops::GuiRow r = info_row("Styles you moved", std::to_string(extshops::category_fix_count()));
         r.focus = true;
-        r.help =
-            "Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships the sorting players sent in; "
-            "a style you move yourself follows your choice.";
+        r.help = "Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships " +
+                 std::to_string(extshops::default_category_fix_count()) +
+                 " styles sorted by players; a style you move yourself follows your choice.";
         page.rows.push_back(std::move(r));
     }
 
     // dev.152: copies and the export in the right column
     page.right_from = static_cast<int>(page.rows.size());
     page.rows.push_back(section_row("Find copies"));
-    page.rows.push_back(action_row(
+    page.rows.push_back(open_row(
         "find_copies", "Find styles that look the same",
         "Styles whose game data is the same, one group at a time. Switch through them with left / right, then answer: "
         "the same, or different. Picks up where you stopped last time."));
@@ -159,6 +150,8 @@ bool style_tools_page_do(const extshops::GuiInput& in)
         start_tool(&start_sort_styles);
     else if (in.id == "find_copies")
         start_tool(&start_find_copies);
+    else if (in.id == "random_start")
+        start_tool(&start_random_look);
     else if (in.id == "sort_export")
         export_sorting();
     else

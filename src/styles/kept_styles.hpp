@@ -149,8 +149,9 @@ struct RandomLookOptions {
     int menu_key_mod = 3; // Ctrl + M
     int menu_key_vk = 'M';
     uint16_t pad_menu = 0x0008; // D-pad right
-    int report_key = 0;         // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
-    uint32_t keys_off = 0;      // KeyBinding bits switched off on the Controls tab
+    int report_key_mod = 0;     // Ctrl + Shift + C in a shop: report a wrong style (as key_mod, 5 off)
+    int report_key_vk = 'C';
+    uint32_t keys_off = 0; // KeyBinding bits switched off on the Controls tab
     bool pad_messages = true;
     bool panel = true;           // a panel with the settings and buttons while random mode is on
     int sound = 50;              // Volume (percent) of the mod's sound on each change; 0 = none
@@ -169,7 +170,7 @@ void kept_styles_set_random(const RandomLookOptions& o);
 // An NPC garment is being bought (purchase hook, any thread): once the purchase is through and the lead wears it
 // (buy and wear), its worn mark in the inventory is asked for, which the game leaves off for NPC garments.
 void kept_styles_note_garment_bought(uint32_t kit);
-void kept_styles_set_report_keys(uint16_t pad, int key); // 0.32.210
+void kept_styles_set_report_keys(uint16_t pad, int key_mod, int key_vk); // 0.32.210
 bool kept_styles_take_menu_combo(); // the combo that opens the mod menu was pressed since the last call (dev.2001)
 void kept_styles_random_look();     // asks for one; done on the next tick outside a loading screen
 void kept_styles_random_loop(

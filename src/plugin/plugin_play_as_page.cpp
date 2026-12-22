@@ -119,14 +119,6 @@ std::vector<extshops::PlayAsPerson> people_for(extshops::Lead lead)
     return people;
 }
 
-extshops::GuiRow focus_info(const std::string& label, const std::string& value, const std::string& help)
-{
-    extshops::GuiRow r = info_row(label, value);
-    r.focus = true;
-    r.help = help;
-    return r;
-}
-
 void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::string& own, const std::string& playing)
 {
     const std::vector<extshops::PlayAsPerson> people = people_for(lead);
@@ -139,6 +131,7 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
         playing.empty() ? "You play as " + own + " now."
                         : "Back to " + own + "'s own face and body. The look changes in a moment, right here.");
     self.value = playing.empty() ? "" : "back to yourself";
+    self.kind = extshops::GuiKind::Pick;
     self.active = playing.empty();
     page.rows.push_back(std::move(self));
     page.rows.push_back(
@@ -166,32 +159,33 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
             continue;
         ++shown;
         if (!p.met) {
-            page.rows.push_back(focus_info("? ? ?", "not met yet",
-                                           "Meet this person in the game first: the list grows as you meet people."));
+            page.rows.push_back(focus_row("? ? ?", "not met yet",
+                                          "Meet this person in the game first: the list grows as you meet people."));
             continue;
         }
-        extshops::GuiRow r = action_row((kPersonPrefix + std::to_string(i)).c_str(), p.name,
+        extshops::GuiRow r = action_row(kPersonPrefix + std::to_string(i), p.name,
                                         "Face, skin, brows and lashes become " + p.name +
                                             "'s, with Body shape on the body and height too. " +
                                             "Clothes, hair, bought styles, weapons, money and save stay " + own +
                                             "'s. The look changes in a moment, right here.");
+        r.kind = extshops::GuiKind::Pick;
         r.value = picking == p.model ? "getting ready ..." : "";
         r.active = picking != p.model && p.name == playing;
         page.rows.push_back(std::move(r));
     }
     if (!shown && !g_search.empty())
-        page.rows.push_back(focus_info("No one you met is called \"" + g_search + "\"", "",
-                                       "Change the search, or clear it with Backspace or left / right."));
+        page.rows.push_back(focus_row("No one you met is called \"" + g_search + "\"", "",
+                                      "Change the search, or clear it with Backspace or left / right."));
 }
 
 void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
 {
     const extshops::RuleSettings& s = g_rules.settings();
     page.rows.push_back(section_row("What changes"));
-    page.rows.push_back(focus_info("Face and skin", "Always", "The character's head, eyes and skin."));
-    page.rows.push_back(focus_info("Brows and lashes", "Always",
-                                   "The character's own brows and lashes. A bought style with brows or lashes of its "
-                                   "own keeps them."));
+    page.rows.push_back(focus_row("Face and skin", "Always", "The character's head, eyes and skin."));
+    page.rows.push_back(focus_row("Brows and lashes", "Always",
+                                  "The character's own brows and lashes. A bought style with brows or lashes of its "
+                                  "own keeps them."));
     extshops::GuiRow body;
     body.kind = extshops::GuiKind::Toggle;
     body.id = "play_as_body";
@@ -212,9 +206,10 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     met.recommended = "Off";
     met.changed = s.play_as_met_only;
     page.rows.push_back(std::move(met));
-    page.rows.push_back(focus_info("Clothes, hair and styles", own + "'s",
-                                   "Your inventory stays yours: clothes, hairstyle, every bought style."));
-    page.rows.push_back(focus_info("Voice", own + "'s", "The voice stays your character's."));
+    page.rows.push_back(section_row("What stays"));
+    page.rows.push_back(focus_row("Clothes, hair and styles", own + "'s",
+                                  "Your inventory stays yours: clothes, hairstyle, every bought style."));
+    page.rows.push_back(focus_row("Voice", own + "'s", "The voice stays your character's."));
 }
 
 } // namespace
@@ -250,6 +245,7 @@ extshops::GuiPage play_as_page()
     add_people_rows(page, lead, own, playing);
     page.right_from = static_cast<int>(page.rows.size());
     add_what_changes_rows(page, own);
+    page.foot = "Select plays as this person.";
     return page;
 }
 

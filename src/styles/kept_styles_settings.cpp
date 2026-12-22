@@ -24,10 +24,11 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 
-void kept_styles_set_report_keys(uint16_t pad, int key)
+void kept_styles_set_report_keys(uint16_t pad, int key_mod, int key_vk)
 {
     g_random.pad_report = pad;
-    g_random.report_key = key;
+    g_random.report_key_mod = key_mod;
+    g_random.report_key_vk = key_vk;
 }
 
 namespace {

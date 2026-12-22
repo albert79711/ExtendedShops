@@ -121,6 +121,7 @@ uint32_t hair_kind_tab_of(uint32_t kit); // the hair kind tab (kNpcHairKindTabs)
 bool is_npc_hair_kind_tab(uint32_t node);
 extern std::atomic<bool> g_hair_groups;
 bool hair_group_node(uint32_t node);
+uint32_t tab_of_list(uint32_t node); // the tab a variant group is in; any other node is its own
 extern std::atomic<bool> g_npc_nails_tab;
 
 // Tabs of the mod's own for one kind of NPC style each, in a row of tabs of the game's: the barbers' NPC hair

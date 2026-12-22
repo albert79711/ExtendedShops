@@ -35,7 +35,7 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    Red crosses keep the mod from working, yellow "!" lines are notes. "Install log" goes back to step 4,
    "Save backups" opens the backup folder. **Fit NPC styles** goes on to step 6.
 6. **Fit NPC styles**: the mod's two fitting settings, the same as on its page Fit NPC styles, written into every
-   listed runner's ini: **Fit NPC styles** On/Off (`[Convert] fitting=on|off`) and **Styles other than clothes** On
+   listed runner's ini: **Fit NPC styles** On/Off (`[Convert] fitting=on|off`) and **When to fit** On
    demand (recommended) / All in advance (`[Convert] fit_mode=as_needed|all`). An ini of an earlier version is moved
    over to the switch once (on when any of its kinds `convert_hair`, ... was on). With All in advance, **Fit all now**
    fits every style here, without the game (on a slow PC this takes a long while, and done in the game it costs

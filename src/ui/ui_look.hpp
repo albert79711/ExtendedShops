@@ -110,8 +110,10 @@ public:
     int chip(int x, int y, const std::wstring& t, COLORREF fill, COLORREF ink, int tenths = 12, bool draw = true);
     // The row under the cursor: a white bar fading to grey towards its right end
     void selected_bar(int x, int y, int w, int h);
-    // A slanted switch, pink when on; `selected`: an ink ring around it (on the white bar)
-    void switch_at(int x, int y, bool on, bool selected);
+    // A slanted switch, pink when on; `selected`: an ink ring around it (on the white bar); `mixed`: half on
+    void switch_at(int x, int y, bool on, bool selected, bool mixed = false);
+    // A button: a plate with the top right and the bottom left corner cut and its name in the middle
+    void button(int x, int y, int w, int h, const std::wstring& t, bool selected);
     int switch_width() const { return u_ * 58 / 10; }
     int switch_height() const { return u_ * 26 / 10; }
     // A white key cap with dark text; returns its width (draw = false measures). `on_light`: on a light ground (the

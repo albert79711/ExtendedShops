@@ -22,6 +22,7 @@
 
 #include <windows.h>
 
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -31,6 +32,9 @@
 #include <vector>
 
 namespace extshops {
+
+// Room for the tabs of shop/shop_ranges.hpp
+constexpr size_t kOwnRangeBits = 128;
 
 struct RuleSettings {
     bool enabled = true;
@@ -81,6 +85,8 @@ struct RuleSettings {
     bool random_beard = false;         // the menu's random look also gives a beard with a random colour
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
+    // With all_styles_everywhere: the tabs that keep a range per shop all the same (shop/shop_ranges.hpp)
+    std::bitset<kOwnRangeBits> own_range;
 };
 
 // One entry of a source list as the game stores it: the item key in the low 32 bits.

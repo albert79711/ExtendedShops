@@ -19,6 +19,7 @@
 #include "shop/look_layers.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/shop_ranges.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -919,7 +920,7 @@ void answer_set_entries(NativeCallContext* c)
 
 // ---- the mod's styles spread over the shops ----------------------------------------------------------------------
 //
-// With all_styles_everywhere off, a shop offers a fixed part of the styles the mod adds (NPC styles, the other
+// Where a tab keeps an own range per shop (shop/shop_ranges.hpp), a shop offers a fixed part of the styles the mod adds (NPC styles, the other
 // character's): which part depends on where the shop is, so every shop has its own range and it is the same range
 // in every game session. The game's own items of a list are never touched.
 constexpr uint32_t kShopSharePercent = 40;
@@ -1068,9 +1069,12 @@ void detour_set_entries(NativeCallContext* c)
     if (c->arg_count < 2 || !c->result)
         return;
     const uint32_t type = arg_u32(c, 0);
-    if (g_rules->settings().enabled && !g_rules->settings().all_styles_everywhere &&
-        std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
-        spread_over_shops(c, type, arg_u32(c, 1));
+    const uint32_t node = arg_u32(c, 1);
+    const RuleSettings& s = g_rules->settings();
+    if (s.enabled &&
+        std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes) &&
+        !is_sold_everywhere(s, range_tab_of_node(type, tab_of_list(node))))
+        spread_over_shops(c, type, node);
     note_list_places(c);
 }
 

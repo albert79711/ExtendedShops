@@ -61,6 +61,22 @@ void apply_random_options(const extshops::RuleSettings& s)
     extshops::kept_styles_set_random(g_random);
 }
 
+namespace {
+// [Convert] report_key_mod / report_key_vk, as the other combos since the menu takes any key (Nico 2026-12-22). An ini
+// from before holds report_key: Ctrl + Shift + C, X or V, or off (3).
+void load_report_key()
+{
+    const int before = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    static constexpr int kKeysBefore[] = {'C', 'X', 'V', 'C'};
+    g_random.report_key_mod =
+        std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key_mod", before == 3 ? 5 : 0, g_ini.c_str())), 0, 5);
+    g_random.report_key_vk =
+        int(GetPrivateProfileIntW(L"Convert", L"report_key_vk", kKeysBefore[before], g_ini.c_str()));
+    if (!is_combo_key(g_random.report_key_vk))
+        g_random.report_key_vk = 'C';
+}
+} // namespace
+
 void load_random_options(const extshops::RuleSettings& s)
 {
     const auto num = [](const wchar_t* key, int def, int lo, int hi) {
@@ -129,9 +145,9 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
-    // Report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
+    // Report a wrong style in a shop: R3 + this / a keyboard combo
     g_random.pad_report = buttons(L"pad_report", L"down");
-    g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    load_report_key();
     g_random.keys_off = read_keys_off();
     // The random look's keyboard combo is a setting (Controls tab)
     // The default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
@@ -144,15 +160,13 @@ void load_random_options(const extshops::RuleSettings& s)
     }
     g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
-    if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') ||
-          (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
+    if (!is_combo_key(g_random.key_vk))
         g_random.key_vk = 'R';
     // dev.2001: the combos that open the mod menu ([ExtendedShops] menu_key_mod / menu_key_vk / menu_pad)
     g_random.menu_key_mod =
         std::clamp(int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.menu_key_vk = int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_vk", 'M', g_ini.c_str()));
-    if (!((g_random.menu_key_vk >= 'A' && g_random.menu_key_vk <= 'Z') ||
-          (g_random.menu_key_vk >= VK_F1 && g_random.menu_key_vk <= VK_F12)))
+    if (!is_combo_key(g_random.menu_key_vk))
         g_random.menu_key_vk = 'M';
     {
         wchar_t text[16] = {};

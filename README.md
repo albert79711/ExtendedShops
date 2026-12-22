@@ -88,7 +88,7 @@ or newer. On other game builds the mod does nothing.
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
 On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**: the
-mod's menu also has pages for the controls, the conversion, removing styles, sorting styles into the right tabs,
+mod's menu also has pages for the shops, the controls, the conversion, removing styles, sorting styles into the right tabs,
 status, logs and updates.
 
 | Preset | In short |

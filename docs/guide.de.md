@@ -234,7 +234,8 @@ Kacheln sehen aus wie die des Spiels.
 
 - **Volle Shop-Listen:** jede Filiale bietet alles, was irgendein Shop dieser Art verkauft. Oder, wenn du willst,
   Shops mit eigenem Sortiment wie im Originalspiel (`all_styles_everywhere=0`): jeder verkauft seinen eigenen, festen
-  Teil der neuen Styles, und eine andere Filiale desselben Shops hat andere
+  Teil der neuen Styles, und eine andere Filiale desselben Shops hat andere. Die Menüseite **Shops** stellt das für alle
+  Shops, für eine Art Shop, für eine Kategorie oder für einen einzelnen Tab ein
 - **Gesperrte Styles offen:** Styles, die ein Magazin, ein Story-Kapitel, eine Edition oder ein Pack brauchen, sind
   sofort kaufbar
 - **Styles beider Figuren:** Jasons Styles in Lucias Shops und umgekehrt, mit den Tabs, die nur der Shop der anderen
@@ -319,14 +320,14 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 
 - **Jeder Körper seine eigene Kopie:** ein Style, der an den anderen Körper angepasst wurde, wird ein eigenes Modell.
   Jason, Lucia und NPCs können dieselbe Frisur, denselben Bart, dieselben Brauen oder Wimpern zugleich tragen, und
-  jeder zeigt die Fassung für seinen Körper. Mit "Styles other than clothes: All in advance" passt ein Update mit neuen
+  jeder zeigt die Fassung für seinen Körper. Mit "When to fit: All in advance" passt ein Update mit neuen
   Kopien sie einmal im Hintergrund nach
 - **NPC-Styles anpassen (Fit NPC styles):** viele NPC-Frisuren, -Bärte, -Piercings und -Grillz sind nur für einen Kopf
   gemacht und würden an der anderen Figur schweben oder falsch sitzen. Der Mod formt sie aus deinen eigenen
   Spieldateien auf Jasons und Lucias Kopf um. Kleidung gehört nicht dazu: spielst du als andere Figur, wird deine
   Kleidung von selbst an deren Körper angepasst
 - **Zwei Einstellungen:** Mod-Menü > Fit NPC styles hat einen Schalter **Fit NPC styles** (an oder aus) und eine
-  Auswahl, **Styles other than clothes**: On demand oder All in advance. Um alles andere (welche Arten, Gesichter
+  Auswahl, **When to fit**: On demand oder All in advance. Um alles andere (welche Arten, Gesichter
   anderer Mods, das eigene Modell des Spiels für deinen Körper, den Spielordner) kümmert sich der Mod selbst. **Fit all
   again** (bei All in advance) und **Delete fitted files** sind die einzigen Knöpfe
 - **On demand (empfohlen, Standard):** der Style, den deine Figur trägt, und der Style, den du dir im Shop ansiehst,
@@ -693,19 +694,24 @@ das Feld unten rechts erklärt die Zeile unter dem Cursor mit ihrem empfohlenen 
 | Seite | Was dort steht |
 |---|---|
 | **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom. Rechts: der Zufalls-Look und seine Kombinationen, deine Spielstatistik (Spielzeit gesamt und als Jason und als Lucia, gekaufte Styles, Zufalls-Looks, die Art Shop, in der du am meisten kaufst) |
-| **Settings** | Links: was Friseure, Tattoostudios und Nagelstudios verkaufen (gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment). Rechts: wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole, Menü-Töne, Updates (suchen, laden, installieren) |
-| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombinationen, die dieses Menü und den Zufalls-Look öffnen, falschen Style im Shop melden, die Tasten in den Shops und im Panel des Zufalls-Looks |
-| **Fit NPC styles** | Links: warum und wie, der Schalter Fit NPC styles und "Styles other than clothes" (On demand oder All in advance). Rechts: der Fortschritt, alle neu anpassen (bei All in advance) und die angepassten Dateien löschen |
-| **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
-| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), die Anleitung, die Website; Version, Probleme dieser Sitzung, was gerade läuft, ob der Mod so installiert ist, dass er läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder**, alles auf die empfohlenen Werte zurücksetzen |
+| **Shops** | Was die Shops verkaufen. **Everything in every shop** ist ein Schalter für alles, darunter einer für jede Art Shop. LB / RB (oder Tab) öffnet eine einzelne Art (Friseur, Tattoostudio, Nagelstudio, Kleidung): links ihre Kategorien, rechts die Tabs der Kategorie als Kacheln, rosa = jeder Shop verkauft alles davon, grau = jeder Shop hat sein eigenes Sortiment. Auch hier: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, Raster und Nummern der Kacheln, NPC-Kleidung und das Aussehen der Ständer |
+| **Settings** | Der Hauptschalter des Mods, wie viele Meldungen er zeigt und wo, Updates (melden, laden, aus), Tastensymbole, Töne und Dunkelheit dieses Menüs, **Reset everything on every page** |
+| **Controls** | Die Kombinationen, die dieses Menü und den Zufalls-Look öffnen oder einen falschen Style im Shop melden: Zeile auswählen und die neuen Tasten drücken. Schalter für die Tasten in den Shops und, hinter einer Zeile, für die im Panel des Zufalls-Looks |
+| **Fit NPC styles** | Links: der Schalter Fit NPC styles und "When to fit" (On demand oder All in advance). Rechts: der Fortschritt, alle neu anpassen (bei All in advance) und die angepassten Dateien löschen |
+| **Styles** | Links: alle Styles des Mods oder eine Art abnehmen, ohne Shop. Rechts: NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)), den Zufalls-Look starten |
+| **Help** | **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), die Anleitung, die Website; Version, Probleme dieser Sitzung, die Installationsprüfung, was gerade läuft; die neuesten Log-Zeilen, die Log-Dateien, Logs leeren; Mod-Info, Panel mit getragenen Styles, **Open the mod folder** |
 
-Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
+Eine Platte mit geschnittenen Ecken tut sofort etwas, ein Pfeil › öffnet etwas, ein Schalter ist an oder aus (halb = ein
+Teil dessen, was er umfasst, ist an). Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
 | | Controller | Tastatur |
 |---|---|---|
 | Durch Zeilen und Spalten bewegen | Steuerkreuz | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> |
 | Schalter umlegen, Knopf drücken, Auswahl ändern | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Während eine Auswahl geändert wird | Steuerkreuz links / rechts, dann <kbd>A</kbd> oder <kbd>B</kbd> | <kbd>←</kbd> <kbd>→</kbd>, dann <kbd>Enter</kbd> oder <kbd>Esc</kbd> |
+| Anderer Shop auf der Seite Shops | <kbd>LB</kbd> / <kbd>RB</kbd> | <kbd>Umschalt</kbd> + <kbd>Tab</kbd> / <kbd>Tab</kbd> |
+| Offenen Shop auf der Seite Shops zurücksetzen | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>R</kbd> |
+| Tastenkombination ändern | <kbd>A</kbd> auf ihrer Zeile, dann der neue Knopf | <kbd>Enter</kbd> auf ihrer Zeile, dann die neuen Tasten; <kbd>Esc</kbd> behält, <kbd>Entf</kbd> schaltet aus |
 | Seite wechseln | Steuerkreuz links aus der linken Spalte in die Seitenleiste, dann hoch / runter | <kbd>←</kbd>, dann <kbd>↑</kbd> <kbd>↓</kbd> |
 | Zurück | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
@@ -735,11 +741,12 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
 | `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
 | `all_styles_everywhere` | 1 | 1: jeder Laden verkauft alle Styles, die der Mod hinzufügt. 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment, einen festen Teil (rund 40 %), bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. Die Styles des Spiels bleiben unverändert |
+| `own_range_tabs` | leer | Mit `all_styles_everywhere` `1`: die Tabs, die trotzdem ein eigenes Sortiment je Laden behalten, mit Komma getrennt, zum Beispiel `barber.dreads,studio.torso`. Wird auf der Menüseite Shops eingestellt |
 | `cross_character` | 1 | Jasons Styles in Lucias Shops und umgekehrt. Manche Styles sind für einen Körper gemacht und können falsch aussehen |
 | `missing_tabs` | 1 | Mit `cross_character`: ein Shop bekommt auch die Tabs, die nur der Shop der anderen Figur hat |
 | `partner_tab` | 1 | Mit `missing_tabs`: die Styles der anderen Figur kommen in einen eigenen Tab pro Reihe (**Jason** / **Lucia**) statt dazwischen |
 | `npc_styles` | 1 | NPC-Styles als zusätzliche Shop-Artikel |
-| `npc_clothing` | 1 | Kleidung, die nur NPCs tragen, an den Kleiderständern ihrer Art in den Kleidungsläden, für die Hauptfigur, deren Körper sie passt (Uniformen und Arbeitskleidung in den Secondhand-Läden). Mit `all_styles_everywhere` `0` verkauft ein Laden die Teile, die zu seinem Stil passen. Schaltet sich selbst ab, solange Wardrobe Studio geladen ist |
+| `npc_clothing` | 1 | Kleidung, die nur NPCs tragen, an den Kleiderständern ihrer Art in den Kleidungsläden, für die Hauptfigur, deren Körper sie passt (Uniformen und Arbeitskleidung in den Secondhand-Läden). Wo ein Ständer ein eigenes Sortiment hat (`all_styles_everywhere` `0` oder `own_range_tabs`), verkauft ein Laden die Teile, die zu seinem Stil passen. Schaltet sich selbst ab, solange Wardrobe Studio geladen ist |
 | `clothing_sort_by_cut` | 1 | An einem Ständer stehen die Farben und Muster eines Schnitts der NPC-Kleidung nebeneinander |
 | `clothing_colours_in_tile` | 1 | Ein Schnitt der NPC-Kleidung ist eine Kachel am Ständer; V (Controller: View) schaltet seine Farben und Muster durch (Bild auf / Bild ab vor und zurück) |
 | `clothing_look_tabs` | 0 | Die Ständer mit der meisten NPC-Kleidung bekommen Tabs: All (die Teile des Ladens, dann jeder Schnitt), dann Casual, Sport, Swim, Going Out, Work, Street und Story, nach den NPCs, die die Teile tragen. Wirkt nach einem Neustart des Spiels |
@@ -773,7 +780,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die rechte untere Ecke des Logos |
 | `tile_numbers` | 1 | Kacheln der Mod-Styles zeigen oben links ihre Stelle im Tab (auf `logo.png` gezeichnet) |
-| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; wirkt ab dem nächsten Spielstart (Einstellungen > Shop tiles) |
+| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; wirkt ab dem nächsten Spielstart (Shops > Shop tiles) |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
 | `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
@@ -810,7 +817,9 @@ Arten `convert_hair`, ... an war). `[Convert] fit_mode=` ist `as_needed` (On dem
 werden dann angepasst) oder `all` (All in advance: jeder Style im Hintergrund, nach einem Update, das das Anpassen
 verbessert, noch einmal).
 `[Random] keys_off=` listet die Tasten, die im Tab Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
-Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus.
+Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus. `[Convert] report_key_mod=` und `report_key_vk=`
+sind die Kombination, die im Shop einen falschen Style meldet, gezählt wie `menu_key_mod` und `menu_key_vk` (0 und 67 =
+Strg + Umschalt + C).
 
 </details>
 

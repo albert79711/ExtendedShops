@@ -25,8 +25,10 @@ namespace extshops::mod_gui_parts {
 extern std::atomic<int> g_info_visible; // lines the info window shows at once
 extern std::atomic<int> g_notes_most;   // the changelog: how far it can scroll (pixels), from the last drawing
 extern std::atomic<int> g_notes_step;   // the changelog: one step of up / down (pixels)
-extern std::atomic<int> g_visible;      // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
+// The height of a column in slots (the rest scrolls); a slot is one layout unit, a plain row kRowSlots of them
+extern std::atomic<int> g_visible;
 extern std::atomic<int> g_visible_right; // the same for the right column (dev.2001: the help box stands under it)
+constexpr int kRowSlots = 5;
 
 struct State {
     bool open = false, setup = false;
@@ -45,6 +47,8 @@ struct State {
     std::string info_title;
     std::vector<std::string> info_lines;
     int info_scroll = 0;
+    GuiInfoButtons info_buttons;
+    int info_button = 0;
     // The changelog full screen (Nico 2026-12-15: like GitHub's release page)
     bool notes_open = false;
     std::string notes_title;
@@ -53,6 +57,8 @@ struct State {
     std::string hint_key, hint_pad; // The random look's combos, shown on the Start page's card
     GuiSide side;                   // the player's line and the stats
     bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
+    bool capturing = false;         // a Keys row waits for the new combo
+    std::string want_row;           // gui_go_to_row: the row the cursor goes to once a content has it
     bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
     int bar_cursor = 0;             // the page the cursor is on in the bar; Select opens it (dev.3092, hover != active)
     bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
@@ -75,10 +81,17 @@ ColumnSpan column_span(const GuiPage& page, int column);
 int column_of(const GuiPage& page, int row);
 // The first row shown in a column, kept inside the column
 int scroll_of(const State& s, int page, int column);
-// 1.1.3-dev.461: a long text row takes more than one row's height, so the list counts rows by what they take. The
-// drawing measures each row of the page it draws (set_row_slots); a page not drawn yet counts every row as one.
+// 1.1.3-dev.461: rows differ in height, so the list counts them by the slots they take. The drawing measures each row
+// of the page it draws (set_row_slots); on a page not drawn yet every row counts as a plain one. The second of two
+// rows side by side takes none.
 void set_row_slots(int page, std::vector<int> slots);
 int row_slots(int page, int row);
+// Two rows side by side (tiles, half buttons): 1 the left one, 2 the right one, 0 a row of the whole width
+int half_place(const GuiPage& page, int row);
+// The pages in the bar on the left: all but those opened by a row, which come last
+int pages_in_bar(const State& s);
+// The page the bar shows as open: the page shown, or the one it was opened from
+int bar_page_of(const State& s, int page);
 // How many rows from `first` (before `end`) fit into the list at once (at least one)
 int rows_in_view(int page, int first, int end, int column);
 bool game_in_front();

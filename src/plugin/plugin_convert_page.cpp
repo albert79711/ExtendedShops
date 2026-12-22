@@ -7,6 +7,8 @@
 // The VISE menu page "Fit NPC styles" (only with [Developer] vise_menu_pages=1): the switch, the fit mode, delete.
 #include "plugin/plugin_internal.hpp"
 
+#include "shop/shop_ranges.hpp"
+
 namespace es_plugin {
 
 namespace {
@@ -30,6 +32,17 @@ std::string convert_size_text(uint64_t b)
     return t;
 }
 
+} // namespace
+
+namespace {
+// Everything in every shop or nothing: a mixed choice made on the menu's Shops page ends with it
+void VISE_CALL on_every_shop(void* user, int32_t on)
+{
+    auto s = g_rules.settings();
+    extshops::set_range(s, {}, on != 0);
+    apply_settings(s);
+    menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"), static_cast<const char*>(user));
+}
 } // namespace
 
 void register_convert_items()
@@ -201,8 +214,8 @@ void try_register_menu(double dt)
     ext->register_toggle(page, "Every shop has every style",
                          "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own "
                          "fixed part of them",
-                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>,
-                         const_cast<char*>("Every shop has every style"), next_handle());
+                         s.all_styles_everywhere, &on_every_shop, const_cast<char*>("Every shop has every style"),
+                         next_handle());
 
     // -- random look
     ext->register_toggle(page, "Random look",

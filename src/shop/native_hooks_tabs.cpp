@@ -49,21 +49,32 @@ bool hair_group_node(uint32_t node)
            node - kHairGroupNodeBase < hair_variant_group_count();
 }
 
+// The hair tab a variant group's tile is in: a group's hairstyles share one 3D model, so its first one names it.
+uint32_t tab_of_hair_group(const std::vector<uint32_t>& group)
+{
+    return g_variant_tab.load() && is_hair_variant(group[0]) ? kNpcHairVariantTabNode : hair_kind_tab_of(group[0]);
+}
+
+uint32_t tab_of_list(uint32_t node)
+{
+    if (!hair_group_node(node))
+        return node;
+    const std::vector<uint32_t>* group = hair_variant_group(node - kHairGroupNodeBase);
+    return group && !group->empty() ? tab_of_hair_group(*group) : node;
+}
+
 namespace {
 
 void add_hair_group_nodes()
 {
     if (!hair_variants_native() || !g_npc_tab.load())
         return;
-    const bool split = g_variant_tab.load();
-    // A group's hairstyles share one 3D model, so its first one names the group's tab.
     std::map<uint32_t, std::vector<uint32_t>> keys; // tab -> its group nodes
     for (size_t i = 0; i < hair_variant_group_count(); ++i) {
         const std::vector<uint32_t>* g = hair_variant_group(i);
         if (!g || g->empty())
             continue;
-        const uint32_t tab = split && is_hair_variant((*g)[0]) ? kNpcHairVariantTabNode : hair_kind_tab_of((*g)[0]);
-        keys[tab].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
+        keys[tab_of_hair_group(*g)].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
     }
     bool any = false;
     for (uint32_t type : {kBarberJason, kBarberLucia})

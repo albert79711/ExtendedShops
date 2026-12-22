@@ -146,8 +146,7 @@ void keyboard_keys(WORD pad_now)
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
-        const int rk = g_random.report_key;
-        const bool r = rk >= 0 && rk < 3 && ctrl_shift && down(rk == 0 ? 'C' : rk == 1 ? 'X' : 'V');
+        const bool r = combo_down(g_random.report_key_mod, g_random.report_key_vk);
         if (r && !rwas && !g_random_on.load(std::memory_order_relaxed) && shop_menu_open())
             g_report_style = true;
         rwas = r;

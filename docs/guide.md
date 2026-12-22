@@ -226,7 +226,8 @@ like the game's own.
 
 - **Whole shop lists:** every branch offers everything any shop of its kind sells. Or, if you prefer, shops with their
   own range like in the original game (`all_styles_everywhere=0`): each sells its own fixed part of the new styles, and
-  another branch of the same shop has others
+  another branch of the same shop has others. The menu page **Shops** sets this for all shops, for one kind of shop,
+  for a category or for a single tab
 - **Locked styles open:** styles that need a magazine, a story chapter, an edition or a pack can be bought right away
 - **Both characters' styles:** Jason's styles in Lucia's shops and the other way round, with the menu tabs only the
   other character's shop has (Lucia gets Facial Hair and Shaves, Jason gets Makeup) and an extra **Jason** / **Lucia**
@@ -307,13 +308,13 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 
 - **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can
   wear the same hairstyle, beard, brows or lashes at the same time, and each shows the version made for their body.
-  With "Styles other than clothes: All in advance", an update that brings new copies fits them once more in the background
+  With "When to fit: All in advance", an update that brings new copies fits them once more in the background
 - **Fit NPC styles:** many NPC hairstyles, beards, piercings and grillz are made for one head only and would float or
   sit in the wrong place on the other character. The mod reshapes them from your own game files to Jason's and
   Lucia's heads. Clothes are not part of this: when you play as another character, your clothes are fitted to that
   body by themselves
-- **Two settings:** mod menu > Fit NPC styles has a switch **Fit NPC styles** (on or off) and one choice, **Styles
-  other than clothes**: On demand or All in advance. Everything else (which kinds, faces from other mods, the game's
+- **Two settings:** mod menu > Fit NPC styles has a switch **Fit NPC styles** (on or off) and one choice, **When
+  to fit**: On demand or All in advance. Everything else (which kinds, faces from other mods, the game's
   own model for your body, the game folder) the mod takes care of by itself. **Fit all again** (with All in advance)
   and **Delete fitted files** are the only buttons
 - **On demand (recommended, default):** a style your character wears and the style you look at in a shop are fitted
@@ -678,19 +679,24 @@ cursor with its recommended value.
 | Page | What it holds |
 |---|---|
 | **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
-| **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols, menu sounds, updates (look for them, download, install) |
-| **Controls** | The keys and controller buttons of the mod: the combos that open this menu and Random look, reporting a wrong style in a shop, the keys in the shops and inside the Random look panel |
-| **Fit NPC styles** | Left: why and how, the switch Fit NPC styles and "Styles other than clothes" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
-| **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
-| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), the guide, the website; version, problems of this session, what runs right now, whether the mod is installed so that it runs; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder**, reset to the recommended settings |
+| **Shops** | What the shops sell. **Everything in every shop** is one switch for all; below it one for each kind of shop. LB / RB (or Tab) opens a single kind (barber, tattoo studio, nail salon, clothing): its categories on the left, the tabs of the category as tiles on the right, pink = every shop sells all of it, grey = each shop has its own range. Also here: locked styles, NPC styles, the other character's styles, prices, tile grid and numbers, NPC clothing and the look of the racks |
+| **Settings** | The mod's main switch, how many messages it shows and where, updates (tell me, download, off), this menu's button symbols, sounds and shade, **Reset everything on every page** |
+| **Controls** | The combos that open this menu and Random look or report a wrong style in a shop: select a line and press the new keys. Switches for the keys in the shops and, behind a line, for those inside the Random look panel |
+| **Fit NPC styles** | Left: the switch Fit NPC styles and "When to fit" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
+| **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)), start Random look |
+| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), the guide, the website; version, problems of this session, the install check, what runs right now; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder** |
 
-The bottom row shows the keys for the device you use:
+A plate with cut corners does something at once, an arrow › opens something, a switch is on or off (half = some of what
+it covers is on). The bottom row shows the keys for the device you use:
 
 | | Controller | Keyboard |
 |---|---|---|
 | Move through rows and columns | D-pad | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> |
 | Flip a switch, press a button, change a choice | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | While changing a choice | D-pad left / right, then <kbd>A</kbd> or <kbd>B</kbd> | <kbd>←</kbd> <kbd>→</kbd>, then <kbd>Enter</kbd> or <kbd>Esc</kbd> |
+| Other shop on the page Shops | <kbd>LB</kbd> / <kbd>RB</kbd> | <kbd>Shift</kbd> + <kbd>Tab</kbd> / <kbd>Tab</kbd> |
+| Reset the open shop on the page Shops | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>R</kbd> |
+| Change a key combo | <kbd>A</kbd> on its line, then the new button | <kbd>Enter</kbd> on its line, then the new keys; <kbd>Esc</kbd> keeps, <kbd>Del</kbd> switches off |
 | Switch page | D-pad left from the left column into the page bar, then up / down | <kbd>←</kbd>, then <kbd>↑</kbd> <kbd>↓</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
@@ -719,11 +725,12 @@ Changes in the ini are read at the next game start.
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
+| `own_range_tabs` | empty | With `all_styles_everywhere` `1`: the tabs that keep their own range per shop all the same, by comma, for example `barber.dreads,studio.torso`. Set on the menu's page Shops |
 | `cross_character` | 1 | Jason's styles in Lucia's shops and the other way round. Some styles are made for one body and can look wrong |
 | `missing_tabs` | 1 | With `cross_character`: a shop also gets the tabs only the other character's shop has |
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
-| `npc_clothing` | 1 | Clothing only NPCs wear on the clothing stores' racks of its kind, for the lead whose body it fits (uniforms and work clothes at the thrift stores). With `all_styles_everywhere` `0` a store sells the pieces that fit its style. Off by itself while Wardrobe Studio is loaded |
+| `npc_clothing` | 1 | Clothing only NPCs wear on the clothing stores' racks of its kind, for the lead whose body it fits (uniforms and work clothes at the thrift stores). Where a rack has its own range (`all_styles_everywhere` `0` or `own_range_tabs`) a store sells the pieces that fit its style. Off by itself while Wardrobe Studio is loaded |
 | `clothing_sort_by_cut` | 1 | On a rack the colors and prints of one cut of the NPC clothing stand side by side |
 | `clothing_colours_in_tile` | 1 | A cut of the NPC clothing is one tile on a rack; V (controller: View) steps through its colors and prints (Page Up / Page Down step back and forth) |
 | `clothing_look_tabs` | 0 | The racks with the most NPC clothing get tabs: All (the store's own pieces, then every cut), then Casual, Sport, Swim, Going Out, Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart |
@@ -757,7 +764,7 @@ Changes in the ini are read at the next game start.
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
 | `tile_numbers` | 1 | Tiles of the mod's styles show their place in the tab at the top left (drawn on `logo.png`) |
-| `shop_grid` | 3 | The tiles of barbers, tattoo studios and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; takes a game restart (Settings > Shop tiles) |
+| `shop_grid` | 3 | The tiles of barbers, tattoo studios and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; takes a game restart (Shops > Shop tiles) |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
@@ -793,7 +800,8 @@ Fit NPC styles; an ini of an earlier version is moved over once: on when any of 
 `[Convert] fit_mode=` is `as_needed` (On demand: styles worn or looked at are fitted then) or `all` (All in advance:
 every style in the background, again after an update that improves the fitting).
 `[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
-look's controller combo is off with `pad_toggle=none`.
+look's controller combo is off with `pad_toggle=none`. `[Convert] report_key_mod=` and `report_key_vk=` are the combo that
+reports a wrong style in a shop, counted like `menu_key_mod` and `menu_key_vk` (0 and 67 = Ctrl + Shift + C).
 
 </details>
 
@@ -1139,7 +1147,7 @@ scripts in `tools/`).
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
 | `folder_migration.cpp`, `mod_files.cpp` | Where the mod's files live (`data\`, `converter\`, `cache\`, `reports\`, `dev\`) and moving the files of versions before 1.1.0 there at the start |
 | `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `logs\reload.log` |
-| `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
+| `plugin_menu.cpp`, `plugin_shops_page.cpp`, `plugin_controls_page.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
 | `mod_gui.cpp`, `mod_gui_draw.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp`, `ui_look.cpp`, `markdown.cpp`, `notes_view.cpp` | The mod's own menu window (window and input; its drawing in `mod_gui_draw`), the small message window and side panels, input, their fonts (Roboto, Anton, Permanent Marker, built in) and their shared look (colours, plates, panels, chips, keys: `ui_look`, pictures from `tools/gen_gui_art.py`); the changelog full screen, read and laid out like GitHub's release page |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |

@@ -26,6 +26,8 @@
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 #include "generated/item_names.hpp"
+#include "shop/shop_ranges.hpp"
+#include "shop/shop_tabs.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
@@ -190,6 +192,100 @@ void play_as_met_only_follows_immersive_in_an_old_ini()
     save_switches(ini, s);
     CHECK(!load_settings(ini, none).play_as_met_only);
     DeleteFileW(ini.c_str());
+}
+
+int range_tab_named(const std::string& key)
+{
+    for (size_t i = 0; i < range_tab_count(); ++i)
+        if (key == range_tab(i).key)
+            return static_cast<int>(i);
+    return -1;
+}
+
+// A shop or a category sets the tabs below it and is counted from them; all and none keep the old switch's meaning.
+void shop_ranges_are_set_for_shops_categories_and_tabs()
+{
+    RuleSettings s;
+    CHECK(count_range(s, {}).is_all() && count_range(s, {}).all == range_tab_count());
+    const int barber = static_cast<int>(RangeShop::Barber), clothing = static_cast<int>(RangeShop::Clothing);
+    const int dreads = range_tab_named("barber.dreads");
+    set_range(s, {.tab = dreads}, false);
+    CHECK(s.all_styles_everywhere && !is_sold_everywhere(s, dreads));
+    CHECK(is_sold_everywhere(s, range_tab_named("barber.short")));
+    const RangeCount hair = count_range(s, {.category = 0});
+    CHECK(hair.everywhere == 9 && hair.all == 10 && !hair.is_all() && !hair.is_none());
+    CHECK(count_range(s, {.shop = clothing}).is_all());
+    set_range(s, {.shop = barber}, true);
+    CHECK(count_range(s, {}).is_all() && s.own_range.none());
+    set_range(s, {}, false);
+    CHECK(!s.all_styles_everywhere && s.own_range.none() && count_range(s, {}).is_none());
+    set_range(s, {.shop = clothing}, true); // one shop on again out of none
+    CHECK(s.all_styles_everywhere && count_range(s, {.shop = clothing}).is_all());
+    CHECK(count_range(s, {.shop = barber}).is_none());
+    size_t in_categories = 0;
+    for (size_t c = 0; c < range_category_count(); ++c)
+        in_categories += range_tabs_in(c);
+    CHECK(in_categories == range_tab_count());
+}
+
+void shop_ranges_know_every_list_and_garment_kind()
+{
+    constexpr uint32_t kBarber = 0x50D3744Eu, kStudio = 0x3C360116u, kSalon = 0x817A7937u;
+    CHECK(range_tab_of_node(kBarber, kNpcHairDreadsTabNode) == range_tab_named("barber.dreads"));
+    CHECK(range_tab_of_node(kStudio, kNpcTattooTabNode + 3) == range_tab_named("studio.left_arm"));
+    CHECK(range_tab_of_node(kStudio, kNpcHairDreadsTabNode) == range_tab_named("studio.other_character"));
+    CHECK(range_tab_of_node(kBarber, 0x12345678u) == range_tab_named("barber.other_character"));
+    CHECK(range_tab_of_node(kSalon, 0x12345678u) == range_tab_named("nails.finger"));
+    CHECK(range_tab_of_node(0x9D28EA9Cu, 0x12345678u) == -1); // clothing goes by the garment's kind
+    std::unordered_set<std::string> keys;
+    std::unordered_set<int> racks;
+    for (size_t i = 0; i < range_tab_count(); ++i)
+        CHECK(keys.insert(range_tab(i).key).second);
+    for (size_t kind = 0; kind < std::size(kGarmentKindNames); ++kind) {
+        const int rack = range_tab_of_garment_kind(kind);
+        CHECK(rack >= 0 && range_category(range_tab(rack).category).shop == RangeShop::Clothing);
+        racks.insert(rack);
+    }
+    CHECK(racks.size() == count_range(RuleSettings{}, {.shop = static_cast<int>(RangeShop::Clothing)}).all);
+}
+
+void own_range_survives_the_ini()
+{
+    const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
+    DeleteFileW(ini.c_str());
+    RuleSettings s = load_settings(ini, none);
+    CHECK(count_range(s, {}).is_all());
+    set_range(s, {.tab = range_tab_named("barber.dreads")}, false);
+    set_range(s, {.tab = range_tab_named("clothing.boots")}, false);
+    save_switches(ini, s);
+    CHECK(load_settings(ini, none).own_range == s.own_range);
+    CHECK(own_range_text(s) == "barber.dreads,clothing.boots");
+    read_own_range(s, " nails.toe , no.such_tab,barber.dreads,");
+    CHECK(own_range_text(s) == "barber.dreads,nails.toe");
+    set_range(s, {}, false);
+    save_switches(ini, s);
+    CHECK(count_range(load_settings(ini, none), {}).is_none());
+    DeleteFileW(ini.c_str());
+}
+
+void npc_garments_follow_the_range_of_their_rack()
+{
+    RuleSettings s;
+    set_range(s, {.tab = range_tab_named("clothing.boots")}, false);
+    size_t boots = 0, boots_sold = 0, others_missing = 0;
+    set_garment_settings({true, s.all_styles_everywhere, s.own_range});
+    for (const NpcGarment& g : kNpcGarments) {
+        const bool sold = garment_sold_here(g.kit, g.female ? 0x9D28EA9Cu : 0x39C5D33Fu, 77) == 1;
+        if (range_tab_of_garment_kind(g.kind) == range_tab_named("clothing.boots")) {
+            ++boots;
+            boots_sold += sold ? 1 : 0;
+        } else {
+            others_missing += sold ? 0 : 1;
+        }
+    }
+    CHECK(boots && boots_sold && boots_sold < boots);
+    CHECK(others_missing == 0);
+    set_garment_settings({});
 }
 
 // The generated characters' model hashes are the game's hashes of their names (cs_vicki = 63073D1EE4A0783A, seen in
@@ -1455,6 +1551,10 @@ int main()
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
     play_as_met_only_follows_immersive_in_an_old_ini();
+    shop_ranges_are_set_for_shops_categories_and_tabs();
+    shop_ranges_know_every_list_and_garment_kind();
+    own_range_survives_the_ini();
+    npc_garments_follow_the_range_of_their_rack();
     play_as_candidates_carry_their_model_hash();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();

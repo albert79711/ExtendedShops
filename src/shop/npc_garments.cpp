@@ -11,6 +11,7 @@
 #include "generated/garment_copies.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
+#include "shop/shop_ranges.hpp"
 
 #include <windows.h>
 
@@ -22,6 +23,7 @@
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 
 namespace extshops {
 namespace {
@@ -33,7 +35,7 @@ constexpr uint32_t kSpreadShare = 50;
 constexpr ULONGLONG kStudioCheckMs = 5000;
 
 std::atomic<bool> g_on{true};
-std::atomic<bool> g_every_store{false};
+std::array<std::atomic<bool>, std::size(kGarmentKindNames)> g_every_store{}; // per garment kind
 std::atomic<bool> g_studio{false};
 
 const NpcGarment* find_garment(uint32_t key)
@@ -152,6 +154,11 @@ const std::vector<uint32_t>& garments_of_kind(uint16_t kind, bool female)
     return kind < std::size(kGarmentKindNames) ? index[kind * 2 + (female ? 1 : 0)] : none;
 }
 
+bool every_store_sells(const NpcGarment& g)
+{
+    return g.kind < g_every_store.size() && g_every_store[g.kind].load(std::memory_order_relaxed);
+}
+
 // The same garment is sold at the same stores every time (no random roll): a mix of the two keys.
 uint32_t mix(uint32_t a, uint32_t b)
 {
@@ -164,7 +171,15 @@ uint32_t mix(uint32_t a, uint32_t b)
 void set_garment_settings(const GarmentSettings& s)
 {
     g_on.store(s.on, std::memory_order_relaxed);
-    g_every_store.store(s.every_store, std::memory_order_relaxed);
+    static std::pair<bool, std::bitset<kOwnRangeBits>> last; // asked every tick
+    if (last == std::pair(s.every_store, s.own_range))
+        return;
+    last = {s.every_store, s.own_range};
+    for (size_t kind = 0; kind < g_every_store.size(); ++kind) {
+        const int rack = range_tab_of_garment_kind(kind);
+        g_every_store[kind].store(s.every_store && (rack < 0 || !s.own_range.test(static_cast<size_t>(rack))),
+                                  std::memory_order_relaxed);
+    }
 }
 
 bool npc_clothing_on() { return g_on.load(std::memory_order_relaxed) && !g_studio.load(std::memory_order_relaxed); }
@@ -232,7 +247,7 @@ int garment_sold_at(uint32_t kit, uint32_t list)
     const NpcGarment* g = find_garment(kit);
     if (!g || !npc_clothing_on() || g->female != store->female)
         return 0;
-    if (g_every_store.load(std::memory_order_relaxed))
+    if (every_store_sells(*g))
         return 1;
     // Spread: the store's style must be one of the garment's (no apron at Slinger, uniforms at the thrift store),
     // and of those, a share. A garment of a group goes by its group, so a rack tile has all its colours or none.
@@ -254,7 +269,7 @@ int garment_sold_here(uint32_t kit, uint32_t list, uint32_t place)
     const NpcGarment* g = find_garment(kit);
     if (!g || !npc_clothing_on() || g->female != (list == kClothingFemale))
         return 0;
-    if (g_every_store.load(std::memory_order_relaxed))
+    if (every_store_sells(*g))
         return 1;
     return mix(kit, place) % 100 < kSpreadShare ? 1 : 0;
 }

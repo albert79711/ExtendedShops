@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "plugin/config.hpp"
 #include "game/text.hpp"
+#include "shop/shop_ranges.hpp"
 
 #include <windows.h>
 
@@ -59,7 +60,8 @@ constexpr Switch kSwitches[] = {
      ";    Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart."},
     {L"all_styles_everywhere", nullptr, &RuleSettings::all_styles_everywhere,
      "0: like in the game itself, every shop has its own range: a fixed part of the styles the mod adds, the\n"
-     ";    same in every game session. 1: every shop offers all of them. The game's own styles are not changed."},
+     ";    same in every game session. 1: every shop offers all of them, but for the tabs in own_range_tabs. The\n"
+     ";    game's own styles are not changed."},
     {L"prices", nullptr, &RuleSettings::prices,
      "1: an NPC style costs what the shop item it stands on costs. 0: NPC styles are free. The game's own styles\n"
      ";    keep their prices either way."},
@@ -223,6 +225,10 @@ void write_ini(const std::wstring& path, const RuleSettings& s)
         text += "; " + std::string(sw.comment) + "\n" + narrow(sw.key) + "=" + (s.*sw.field ? "1" : "0") + "\n";
     text += "; Which kinds of styles to open: Hair, FacialHair, Brows, Makeup, Nails, Tattoos, Grills, Piercings\n";
     text += "groups=" + narrow(group_list(s.group_mask)) + "\n";
+    text +=
+        "; With all_styles_everywhere=1: the tabs and racks that keep an own range per shop all the same, as the menu\n"
+        ";    page Shops writes them (barber.dreads,studio.left_arm,clothing.boots ...). Empty: none.\n";
+    text += "own_range_tabs=" + own_range_text(s) + "\n";
     HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
         return;
@@ -277,6 +283,12 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
     GetPrivateProfileStringW(kSection, L"groups", kAllGroups, groups, static_cast<DWORD>(std::size(groups)),
                              ini_path.c_str());
     s.group_mask = parse_groups(groups);
+    if (s.all_styles_everywhere) {
+        wchar_t own[4096] = {};
+        GetPrivateProfileStringW(kSection, L"own_range_tabs", L"", own, static_cast<DWORD>(std::size(own)),
+                                 ini_path.c_str());
+        read_own_range(s, narrow(own));
+    }
     return s;
 }
 
@@ -288,6 +300,7 @@ std::string describe_switches(const RuleSettings& s)
             out.push_back(static_cast<char>(*k));
         out += s.*sw.field ? " = 1\n" : " = 0\n";
     }
+    out += "own_range_tabs = " + own_range_text(s) + "\n";
     return out;
 }
 
@@ -295,6 +308,7 @@ void save_switches(const std::wstring& ini_path, const RuleSettings& s)
 {
     for (const Switch& sw : kSwitches)
         WritePrivateProfileStringW(kSection, sw.key, s.*sw.field ? L"1" : L"0", ini_path.c_str());
+    WritePrivateProfileStringW(kSection, L"own_range_tabs", wide(own_range_text(s)).c_str(), ini_path.c_str());
 }
 
 // A text of the [Texts] section; written with its default when missing, so it can be found and changed.

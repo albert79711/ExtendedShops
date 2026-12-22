@@ -12,7 +12,8 @@
 //
 // Controller and keyboard, keys shown for the device in use: up / down move in a column, left / right change the
 // column, A / cross or Enter flips a switch, presses a button or starts changing a choice (then left / right change
-// it, A or B ends that; a search row also takes typed letters), LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window
+// it, A or B ends that; a search row also takes typed letters), B / circle, Esc or Backspace close. LB / RB (L1 / R1)
+// or Tab step through a page's own strip of tabs (the Shops page). While the window
 // is open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
 // are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
 //
@@ -31,7 +32,29 @@ namespace extshops {
 // Text (0.32.152): up to two lines of explanation across the list. Cards (0.32.152; dev.2001, Nico 2026-12-18: the
 // presets as big rows, each with its person): the row fills its column with `cards`, one under the other; up / down
 // picks one, A reports {id, card index}.
-enum class GuiKind : unsigned char { Section, Toggle, Choice, Action, Info, Progress, Text, Cards };
+//
+// What a row looks like says what it does (Nico 2026-12-22): Open has an arrow and opens something in this menu, never
+// with a switch; Action acts at once and is a button without an arrow; Toggle is on or off; Pick is one of a list (the
+// people to play as). Tile: a small on / off plate, two in a row (pink = on). Keys: a key combo as key caps, changed by
+// pressing the new one. Legend: what the tiles' colours mean.
+enum class GuiKind : unsigned char {
+    Section,
+    Toggle,
+    Choice,
+    Action,
+    Info,
+    Progress,
+    Text,
+    Cards,
+    Open,
+    Pick,
+    Tile,
+    Keys,
+    Legend
+};
+
+// What a Keys row takes while the player presses the new keys
+enum class GuiCapture : unsigned char { None, Keyboard, PadPress, PadHold };
 
 struct GuiCard {
     std::string title;
@@ -61,9 +84,23 @@ struct GuiRow {
     // Choice (dev.2592, Nico 2026-12-19: a search field): while it is changed, typed letters and digits come as
     // {id, kGuiTyped, "K"} and Backspace as {id, kGuiTyped, "\b"}; left / right still change it, A / B / Enter end it
     bool typing = false;
-    // Action (Nico 2026-12-19, PLAY AS: the character played now must stand out): drawn like the preset in use, a
+    // Pick (Nico 2026-12-19, PLAY AS: the character played now must stand out): drawn like the preset in use, a
     // grey plate with a pink edge and an ACTIVE chip in place of the value
     bool active = false;
+    bool mixed = false; // Toggle: some of what it switches is on, some off (a half switch)
+    bool half = false;  // Action: half the column wide, the next half one stands beside it
+    std::string note{}; // Toggle: a second line under the label; the row is higher then
+    int picture = -1;   // Toggle with a note: the shop's picture before the label (generated/gui_shops.hpp)
+    std::vector<std::string> keys{}; // Keys: the combo's caps, empty = off
+    GuiCapture capture = GuiCapture::None;
+    bool operator==(const GuiRow&) const = default;
+};
+
+// One tab of a page's own strip; `share` of it (0..1000) is filled with pink along its lower edge.
+struct GuiStripTab {
+    std::string label;
+    int share = 0;
+    bool operator==(const GuiStripTab&) const = default;
 };
 
 struct GuiPage {
@@ -87,6 +124,15 @@ struct GuiPage {
     // (Nico 2026-12-19, the PLAY AS page while Play as rests): a card over the page says why it cannot be used; the
     // rows stay to be seen behind it but take no input (only the page bar and Back)
     std::string blocked_title{}, blocked_text{};
+    // The Shops page: tabs above the rows. LB / RB or (Shift +) Tab report {kGuiStrip, -1 / +1}, X / square or R
+    // {kGuiReset}, named `reset_label` in the controls line.
+    std::vector<GuiStripTab> strip{};
+    int strip_open = 0;
+    std::string reset_label{};
+    // Opened by a row of another page (its name): not in the bar on the left, Back goes there again
+    std::string opened_from{};
+    std::string foot{}; // the line bottom left, empty = the usual one
+    bool operator==(const GuiPage&) const = default;
 };
 
 // dev.2001 (Nico 2026-12-18, the menu with the character in the middle): what stands around the pages. The player's
@@ -99,11 +145,18 @@ struct GuiSide {
 };
 
 constexpr int kGuiTyped = 2; // GuiInput::dir of a key typed into a typing row
+constexpr int kGuiKeys = 3;  // ... of a combo pressed on a Keys row (`key`, `mods`)
+constexpr const char* kGuiStrip = "__strip";
+constexpr const char* kGuiReset = "__reset";
 
 struct GuiInput {
     std::string id;
     int dir = 0;        // 0 select (A / Enter), -1 left, +1 right, kGuiTyped a typed key (in `text`)
     std::string text{}; // kGuiTyped: the letter or digit (capital), "\b" for Backspace
+    // kGuiKeys: the virtual key or the pad button pressed (0 = switch the combo off) and, on the keyboard, the keys held
+    // with it as [Random] key_mod (-1 = none or a set the mod has no combo for)
+    int key = 0;
+    int mods = -1;
 };
 
 void gui_start(void (*log)(const std::string&));
@@ -129,10 +182,18 @@ void gui_set_content(const std::string& title, const std::string& version, std::
 // The page shown (index), e.g. to jump to the last page.
 void gui_set_page(int page);
 int gui_page(); // the page shown now (the cursor of each page is kept while the window is closed)
+void gui_open_page(const std::string& name); // the page of this name
+// The id of the row under the cursor ("" while it is in the page bar), and putting the cursor on a row of the page
+// shown (now, or with the next content that has it)
+std::string gui_cursor_id();
+void gui_go_to_row(const std::string& id);
 // A window over the menu with text only ("name: value" lines in two columns, a line that starts with a tab as plain
 // text, other lines as headings);
-// it scrolls and can only be closed (back / select), the menu stays open under it
-void gui_show_info(const std::string& title, const std::string& text);
+// it scrolls and is closed with back / select, the menu stays open under it. `buttons` ({id, label}) stand at its lower
+// edge; select then reports the one picked with left / right and leaves the window open
+using GuiInfoButtons = std::vector<std::pair<std::string, std::string>>;
+void gui_show_info(const std::string& title, const std::string& text, GuiInfoButtons buttons = {});
+bool gui_shows_info(const std::string& title);
 // Any thread. A release's notes (Markdown) full screen, laid out like GitHub's release page (ui/notes_view.hpp).
 // Up / down scroll, LB / RB a page, X / square or Tab reports {"upd_github"} (open the release page), B closes.
 void gui_show_notes(const std::string& title, const std::string& markdown);

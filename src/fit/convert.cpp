@@ -1097,7 +1097,7 @@ static void refresh_old_conversion()
     if (std::exchange(g_tell_fit_mode, false))
         notify(Notice::Action, "fit_mode",
                "NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit "
-               "NPC styles, Styles other than clothes: All in advance");
+               "NPC styles, When to fit: All in advance");
     if (g_folder_lost) {
         g_folder_lost = false;
         redone = checked = true;

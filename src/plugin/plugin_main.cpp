@@ -759,7 +759,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
     run_npc_outfits(s, npc_styles, dt);
     extshops::tick_step("NPC garments");
-    extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere});
+    extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere, s.own_range});
     extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
     extshops::item_marks_research(s.developer, &log_shop);
     extshops::garments_tick(&log_styles);

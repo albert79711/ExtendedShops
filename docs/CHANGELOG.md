@@ -12,6 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
+- Everything in every shop: for all shops, one kind of shop, a category or a single tab
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber
@@ -26,8 +27,8 @@ Restart needed: yes
 
 - <details><summary>NPC styles are fitted as you need them</summary>
   <sub><i>Fitting reshapes NPC hair, beards, piercings and grillz to Jason's or Lucia's head (clothes are not part of
-  it). The menu page Conversion is now Fit NPC styles with two settings: Fit NPC styles on or off, and Styles other
-  than clothes: On demand (default, a style is fitted when you wear it or look at it in a shop, in a few seconds) or
+  it). The menu page Conversion is now Fit NPC styles with two settings: Fit NPC styles on or off, and When
+  to fit: On demand (default, a style is fitted when you wear it or look at it in a shop, in a few seconds) or
   All in advance (every style once). The update sets On demand once for everyone. The kinds to fit, the face
   questions, the game folder and "Use the game's own model for this body first" are gone: the mod takes care of
   them. Buttons left: Fit all again and Delete fitted files. Your earlier choice carries over: fitting stays on if
@@ -69,8 +70,8 @@ Restart needed: yes
   body they fit. Bags, gloves, socks, ties, helmets, costumes and other pieces no store sells a rack for hang on the
   closest rack; the guide's page "Where to find NPC clothing" lists every rack and the stores that have it. Bought
   pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
-  sells what fits its style (uniforms and work clothes at the thrift stores); "Every shop has every style" puts all
-  of them in every store. Setting "Stores sell NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
+  sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
+  all of them in every store. Setting "NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
   rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
   one replaces it.</i></sub>
@@ -147,17 +148,31 @@ Restart needed: yes
 - <details><summary>Added Menu shade setting</summary>
   <sub><i>Settings > Menu shade: light, normal or dark sides.</i></sub>
   </details>
-- <details><summary>Pages regrouped into Start, Settings, Controls, Fit NPC styles, Styles, Help</summary>
-  <sub><i>Start, Settings, Controls, Fit NPC styles, Styles and Help: Remove styles and
-  Sort & check to Styles, Status, Logs and About to Help. Settings holds all update rows.</i></sub>
+- <details><summary>Pages regrouped into Start, Shops, Settings, Controls, Fit NPC styles, Styles, Help</summary>
+  <sub><i>What the shops sell to Shops, Remove styles and Sort & check to Styles, Status, Logs and About to Help.
+  Settings holds the update rows and the reset, which now covers the clothing, tile, shade and key settings too.</i></sub>
+  </details>
+- <details><summary>New page Shops: what is sold everywhere, per shop, category or tab</summary>
+  <sub><i>One switch for all shops, one for each kind. LB / RB or Tab opens a single kind of shop with its categories
+  and tabs: pink tabs are sold whole in every shop, grey ones as each shop's own range. X / square or R resets the
+  open shop. Only what the mod adds; the game's own styles stay as they are.</i></sub>
+  </details>
+- <details><summary>Key combos are changed by pressing them</summary>
+  <sub><i>On the Controls page: select a line, press the new keys. Esc keeps the old ones, Delete switches the combo
+  off, a combo already in use is refused. The keys inside the Random look panel moved to a page of their own.</i></sub>
+  </details>
+- <details><summary>Buttons, arrows and switches tell what a row does</summary>
+  <sub><i>A plate acts at once, an arrow opens something, a switch is on or off. Two update switches became one choice
+  (Off, Tell me, Download), two clothing color switches one (In one tile, Side by side). Random look can be started
+  from the page Styles.</i></sub>
   </details>
 - <details><summary>Ctrl+M or R3 + D-pad right opens the menu</summary>
   <sub><i>Ctrl+M or R3 + D-pad right; each combo can be switched off on the Controls page. Opening the menu from the
   pause menu closes the pause menu.</i></sub>
   </details>
 - <details><summary>Menu is moved with the D-pad only</summary>
-  <sub><i>The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer
-  used.</i></sub>
+  <sub><i>The D-pad moves through rows, columns and the page bar; LB / RB only switch the shop on the page
+  Shops.</i></sub>
   </details>
 - <details><summary>Start page shows play stats</summary>
   <sub><i>Play time in total and per character, styles bought, random looks, favourite shop.</i></sub>
@@ -201,7 +216,7 @@ Restart needed: yes
     </details>
   - Fixed stutter while a tab builds its previews
   - <details><summary>Fixed every barber having every NPC hairstyle</summary>
-    <sub><i>With "Every shop has every style" off; each barber now has its own part.</i></sub>
+    <sub><i>With "Everything in every shop" off; each barber now has its own part.</i></sub>
     </details>
   - <details><summary>Fixed paid styles not being applied</summary>
     <sub><i>A hairstyle bought while still loading, and some beards of the game's list (e.g. Pencil Mustache, Half

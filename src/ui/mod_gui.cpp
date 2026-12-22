@@ -33,13 +33,53 @@ namespace extshops::mod_gui_parts {
 std::atomic<int> g_info_visible{20};
 std::atomic<int> g_notes_most{0};
 std::atomic<int> g_notes_step{40};
-std::atomic<int> g_visible{9};
-std::atomic<int> g_visible_right{9};
+std::atomic<int> g_visible{9 * kRowSlots};
+std::atomic<int> g_visible_right{9 * kRowSlots};
 
 bool selectable(const GuiRow& r)
 {
-    return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action ||
-           r.kind == GuiKind::Cards || (r.kind == GuiKind::Info && r.focus);
+    switch (r.kind) {
+    case GuiKind::Toggle:
+    case GuiKind::Choice:
+    case GuiKind::Action:
+    case GuiKind::Cards:
+    case GuiKind::Open:
+    case GuiKind::Pick:
+    case GuiKind::Tile:
+    case GuiKind::Keys:
+        return true;
+    default:
+        return r.kind == GuiKind::Info && r.focus;
+    }
+}
+
+int half_place(const GuiPage& page, int row)
+{
+    const auto is_half = [&](int i) {
+        const GuiRow& r = page.rows[i];
+        return r.kind == GuiKind::Tile || (r.kind == GuiKind::Action && r.half);
+    };
+    if (row < 0 || row >= static_cast<int>(page.rows.size()) || !is_half(row))
+        return 0;
+    int before = 0;
+    for (int i = row - 1; i >= 0 && is_half(i) && column_of(page, i) == column_of(page, row); --i)
+        ++before;
+    return before % 2 ? 2 : 1;
+}
+
+int pages_in_bar(const State& s)
+{
+    return static_cast<int>(
+        std::count_if(s.pages.begin(), s.pages.end(), [](const GuiPage& p) { return p.opened_from.empty(); }));
+}
+
+int bar_page_of(const State& s, int page)
+{
+    if (page >= 0 && page < static_cast<int>(s.pages.size()) && !s.pages[page].opened_from.empty())
+        for (int i = 0; i < static_cast<int>(s.pages.size()); ++i)
+            if (s.pages[i].name == s.pages[page].opened_from)
+                return i;
+    return page;
 }
 
 int picked_card(const State& s, int page, const GuiRow& r)
@@ -92,8 +132,8 @@ int row_slots(int page, int row)
     std::lock_guard<SafeMutex> lock(g_slots_mutex);
     if (page < 0 || page >= static_cast<int>(g_row_slots.size()) || row < 0 ||
         row >= static_cast<int>(g_row_slots[page].size()))
-        return 1;
-    return std::max(1, g_row_slots[page][row]);
+        return kRowSlots;
+    return std::max(0, g_row_slots[page][row]);
 }
 
 int rows_in_view(int page, int first, int end, int column)
@@ -123,7 +163,7 @@ int last_first_row(int page, const ColumnSpan& span, int column)
         used += k;
         --i;
     }
-    return std::max(span.lo, i);
+    return std::max(span.lo, i < span.hi && row_slots(page, i) == 0 ? i + 1 : i); // never the right one of a pair
 }
 } // namespace
 
@@ -155,11 +195,24 @@ int row_in_other_column(const State& s, int to)
         return -1;
     const int from = 1 - to;
     const ColumnSpan span = column_span(pg, to);
-    const int want = scroll_of(s, s.page, to) + (c - scroll_of(s, s.page, from));
-    int best = -1;
-    for (int i = span.lo; i < span.hi; ++i)
-        if (selectable(pg.rows[i]) && (best < 0 || std::abs(i - want) < std::abs(best - want)))
+    // by height: how far below the column's top a row starts
+    const auto height_of = [&](int row, int column) {
+        const int first = scroll_of(s, s.page, column);
+        int h = 0;
+        for (int i = std::min(first, row); i < std::max(first, row); ++i)
+            h += row_slots(s.page, i);
+        return row < first ? -h : h;
+    };
+    const int want = height_of(c, from);
+    int best = -1, best_off = 0;
+    for (int i = span.lo; i < span.hi; ++i) {
+        if (!selectable(pg.rows[i]) || half_place(pg, i) == 2)
+            continue;
+        if (const int off = std::abs(height_of(i, to) - want); best < 0 || off < best_off) {
             best = i;
+            best_off = off;
+        }
+    }
     return best;
 }
 
@@ -228,6 +281,8 @@ void fix_cursor(State& s, int page, int dir)
                 sc = top;
             while (sc < c && c >= sc + rows_in_view(page, sc, span.hi, column))
                 ++sc;
+            if (sc < c && half_place(pg, sc) == 2)
+                ++sc;
         }
         sc = std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span, column)));
     }
@@ -257,17 +312,24 @@ void move_cursor(State& s, int dir)
     s.cursor.resize(s.pages.size(), -1);
     int i = s.cursor[s.page] < 0 ? 0 : s.cursor[s.page];
     const ColumnSpan span = column_span(pg, column_of(pg, i));
-    const int n = span.hi - span.lo;
-    if (n <= 0)
-        return;
-    for (int k = 0; k < n; ++k) {
-        i = span.lo + (i - span.lo + dir + n) % n;
-        if (selectable(rows[i]))
-            break;
+    // the lines of the column: a row, or two side by side
+    std::vector<std::vector<int>> lines;
+    int now = -1;
+    for (int k = span.lo; k < span.hi; ++k) {
+        if (selectable(rows[k])) {
+            if (half_place(pg, k) == 2 && !lines.empty() && lines.back().back() == k - 1)
+                lines.back().push_back(k);
+            else
+                lines.push_back({k});
+        }
+        if (k == i)
+            now = static_cast<int>(lines.size()) - 1;
     }
-    if (!selectable(rows[i]))
+    const int n = static_cast<int>(lines.size());
+    if (!n)
         return;
-    s.cursor[s.page] = i;
+    const std::vector<int>& line = lines[((now < 0 ? 0 : now) + dir + n) % n];
+    s.cursor[s.page] = half_place(pg, i) == 2 ? line.back() : line.front();
     fix_cursor(s, s.page, dir);
     ++s.serial;
 }
@@ -513,33 +575,53 @@ void set_mask(uint16_t want)
     g_my_mask = want;
 }
 
-// kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
+// kColumn: X / square or Tab, the release page from the changelog
 // kHide (dev.2781, Narcissus' hide key): Y / triangle or H hides the menu for a screenshot and shows it again
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kColumn = 256, kHide = 512 };
+// kPrevious / kNext: a page's strip of tabs (LB / RB, Shift + Tab / Tab); kReset: its reset (X / square, R)
+enum : unsigned {
+    kUp = 1,
+    kDown = 2,
+    kLeft = 4,
+    kRight = 8,
+    kA = 16,
+    kB = 32,
+    kColumn = 256,
+    kHide = 512,
+    kPrevious = 1024,
+    kNext = 2048,
+    kReset = 4096
+};
 
 std::atomic<bool> g_typing{false}; // a typing row is being changed: Backspace erases, letters type
 
-// Letters, digits and Backspace pressed since the last call ("\b" for Backspace); every key is read each call so
+// The letters, digits, F1 to F12, Backspace and Delete pressed since the last call; every key is read each call so
 // that a key held from before typing began is no press
-std::string typed_keys()
+std::vector<int> pressed_keys()
 {
     static bool was[256] = {};
-    std::string out;
+    std::vector<int> out;
     const auto pressed = [&](int vk) {
         const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
         const bool now = down && !was[vk];
         was[vk] = down;
         return now;
     };
-    for (int vk = 'A'; vk <= 'Z'; ++vk)
-        if (pressed(vk))
-            out += static_cast<char>(vk);
-    for (int vk = '0'; vk <= '9'; ++vk)
-        if (pressed(vk))
-            out += static_cast<char>(vk);
-    if (pressed(VK_BACK))
-        out += '\b';
+    for (const auto& [from, to] : {std::pair{int('A'), int('Z')},
+                                   {int('0'), int('9')},
+                                   {VK_F1, VK_F12},
+                                   {VK_BACK, VK_BACK},
+                                   {VK_DELETE, VK_DELETE}})
+        for (int vk = from; vk <= to; ++vk)
+            if (pressed(vk))
+                out.push_back(vk);
     return out;
+}
+
+// The pad's buttons as the raw state gives them, 0 without a pad
+WORD raw_pad_buttons()
+{
+    PadState st{};
+    return g_raw && g_raw(0, &st) == 0 ? st.buttons : WORD(0);
 }
 
 unsigned read_buttons(bool* any_pad)
@@ -561,7 +643,11 @@ unsigned read_buttons(bool* any_pad)
         if (w & 0x2000)
             b |= kB;
         if (w & 0x4000)
-            b |= kColumn;
+            b |= kColumn | kReset;
+        if (w & 0x0100)
+            b |= kPrevious;
+        if (w & 0x0200)
+            b |= kNext;
         if (w & 0x8000)
             b |= kHide;
         constexpr int kStick = 20000;
@@ -594,9 +680,11 @@ unsigned read_buttons(bool* any_pad)
         if (down(VK_ESCAPE) || (down(VK_BACK) && !g_typing.load()))
             b |= kB;
         if (down(VK_TAB))
-            b |= kColumn;
+            b |= kColumn | ((GetAsyncKeyState(VK_SHIFT) & 0x8000) ? kPrevious : kNext);
         if (down('H') && !g_typing.load())
             b |= kHide;
+        if (down('R') && !g_typing.load())
+            b |= kReset;
     }
     return b;
 }
@@ -817,19 +905,20 @@ void send_insert(bool down)
 // other, so the D-pad must reach them, not only LB / RB); popups have no bar.
 bool can_enter_bar(const State& s)
 {
-    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.pages[s.page].popup)
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.pages[s.page].popup ||
+        !s.pages[s.page].opened_from.empty())
         return false;
     const int c = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
     return c < 0 || column_of(s.pages[s.page], c) == 0;
 }
 
 // Mutex held. The cursor in the page bar: up / down open the page above or below at once, right or A go back into
-// the page. LB / RB do nothing in the menu (Nico 2026-12-18: kept free).
+// the page. LB / RB do nothing here (Nico 2026-12-18: kept free; since 2026-12-22 they step a page's own tabs).
 void bar_buttons(State& s, unsigned fire)
 {
     // (Nico 2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
     // down open the page above or below; right or Select go into it
-    const int pages = static_cast<int>(s.pages.size());
+    const int pages = pages_in_bar(s);
     if (pages && (fire & (kUp | kDown))) {
         s.bar_cursor = (std::clamp(s.bar_cursor, 0, pages - 1) + ((fire & kDown) ? 1 : -1) + pages) % pages;
         s.page = s.bar_cursor;
@@ -844,6 +933,17 @@ void bar_buttons(State& s, unsigned fire)
     ++s.serial;
 }
 
+// The other one of two rows side by side, -1 when there is none on that side. Under g_mutex.
+int row_beside(const State& s, bool right)
+{
+    const GuiPage& page = s.pages[s.page];
+    const int c = s.cursor[s.page], want = right ? c + 1 : c - 1;
+    return half_place(page, c) == (right ? 1 : 2) && half_place(page, want) == (right ? 2 : 1) &&
+                   column_of(page, want) == column_of(page, c) && selectable(page.rows[want])
+               ? want
+               : -1;
+}
+
 // The row under the cursor of the page shown, nullptr when none. Under g_mutex.
 const GuiRow* cursor_row(const State& s)
 {
@@ -854,23 +954,97 @@ const GuiRow* cursor_row(const State& s)
 }
 
 // Keys typed into a typing row being changed (a search field) go to `out`, one input per key.
-void take_typed_keys(std::vector<GuiInput>& out)
+void take_typed_keys(const std::vector<int>& keys, std::vector<GuiInput>& out)
 {
     std::string row_id;
+    bool waits_for_keys = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         const GuiRow* row = cursor_row(g_state);
+        waits_for_keys = g_state.capturing;
         if (g_state.editing && !g_state.notes_open && !g_state.info_open && row && row->typing)
             row_id = row->id;
     }
-    g_typing = !row_id.empty();
-    const std::string keys = typed_keys(); // also read while not typing: a held key is no press later
+    g_typing = !row_id.empty() || waits_for_keys; // the letters are no commands then
     if (row_id.empty())
         return;
-    for (char k : keys)
-        out.push_back({row_id, kGuiTyped, std::string(1, k)});
-    if (!keys.empty())
+    for (int k : keys)
+        if (k == VK_BACK || (k >= '0' && k <= 'Z')) {
+            out.push_back({row_id, kGuiTyped, std::string(1, k == VK_BACK ? '\b' : static_cast<char>(k))});
+            menu_sound(MenuSound::kMove);
+        }
+}
+
+// The modifiers held now as [Random] key_mod counts them, -1 for none and for sets without a combo
+int held_modifiers()
+{
+    for (int mod = 0; mod < 5; ++mod)
+        if (modifiers_held(mod))
+            return mod;
+    return -1;
+}
+
+// A Keys row waits for its new combo (Nico 2026-12-22: press the keys instead of stepping through 38 of them): Esc or
+// B keeps the old one, Delete or the pad's Menu button switches it off, a key or button of the row's kind is the new
+// one. True while it waits: the keys do nothing else then.
+bool take_new_combo(const std::vector<int>& keys, unsigned pressed, std::vector<GuiInput>& out)
+{
+    static WORD pad_was = 0xFFFF;
+    const WORD pad = raw_pad_buttons(), pad_pressed = static_cast<WORD>(pad & ~pad_was);
+    pad_was = pad;
+    constexpr WORD kHoldable = 0x00E0, kPressable = 0xC00F, kMenuButton = 0x0010; // sticks and View; D-pad, X and Y
+    std::lock_guard<std::mutex> lock(g_mutex);
+    State& s = g_state;
+    if (!s.capturing)
+        return false;
+    const GuiRow* row = cursor_row(s);
+    GuiInput in;
+    bool done = !row || row->kind != GuiKind::Keys || (pressed & kB);
+    if (!done) {
+        in = {row->id, kGuiKeys};
+        const bool hold = row->capture == GuiCapture::PadHold;
+        const auto key = std::find_if(keys.begin(), keys.end(), [](int k) { return k != VK_BACK && k != VK_DELETE; });
+        if (!hold && ((pad_pressed & kMenuButton) || std::find(keys.begin(), keys.end(), VK_DELETE) != keys.end())) {
+            done = true;
+        } else if (row->capture == GuiCapture::Keyboard && key != keys.end()) {
+            in.key = *key;
+            in.mods = held_modifiers();
+            done = true;
+        } else if (const WORD taken = static_cast<WORD>(pad_pressed & (hold ? kHoldable : kPressable));
+                   row->capture != GuiCapture::Keyboard && taken) {
+            in.key = taken & -taken; // one button
+            done = true;
+        }
+        if (done)
+            out.push_back(in);
+    }
+    if (done) {
+        s.capturing = false;
+        menu_sound(in.id.empty() ? MenuSound::kBack : MenuSound::kSelect);
+        ++s.serial;
+        poke();
+    }
+    return true;
+}
+
+// Mutex held. The info window: scroll, press one of its buttons, or close it (back to the menu, which stays open)
+void info_buttons(State& s, unsigned fire, std::vector<GuiInput>& out)
+{
+    const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
+    const int buttons = static_cast<int>(s.info_buttons.size());
+    if ((fire & kA) && buttons) {
+        out.push_back({s.info_buttons[std::clamp(s.info_button, 0, buttons - 1)].first, 0});
+        menu_sound(MenuSound::kSelect);
+    } else if (fire & (kB | kA)) {
+        s.info_open = false;
+        menu_sound(MenuSound::kBack);
+    } else if (fire & (kUp | kDown)) {
+        s.info_scroll = std::clamp(s.info_scroll + ((fire & kUp) ? -1 : 1), 0, most);
         menu_sound(MenuSound::kMove);
+    } else if (buttons && (fire & (kLeft | kRight))) {
+        s.info_button = std::clamp(s.info_button + ((fire & kLeft) ? -1 : 1), 0, buttons - 1);
+        menu_sound(MenuSound::kMove);
+    }
 }
 
 // The pad and keys turned into moves in the window; what the plugin must do (rows chosen, values changed) goes to `out`.
@@ -880,8 +1054,13 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         g_was = b;
         return;
     }
-    take_typed_keys(out);
+    const std::vector<int> keys = pressed_keys();
+    take_typed_keys(keys, out);
     const unsigned pressed = b & ~g_was;
+    if (take_new_combo(keys, pressed, out)) {
+        g_was = b;
+        return;
+    }
     unsigned fire = pressed;
     if (pressed & (kUp | kDown | kLeft | kRight)) {
         g_held_since = g_last_repeat = now_ms;
@@ -911,15 +1090,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         return;
     }
     if (s.info_open) {
-        // the info window: scroll, or close it (back to the menu, which stays open)
-        const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
-        menu_sound((fire & (kB | kA)) ? MenuSound::kBack : MenuSound::kMove);
-        if (fire & (kB | kA))
-            s.info_open = false;
-        else if (fire & kUp)
-            s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
-        else if (fire & kDown)
-            s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
+        info_buttons(s, fire, out);
         ++s.serial;
         poke();
         return;
@@ -955,12 +1126,33 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         poke();
         return;
     }
+    if ((fire & kB) && bar_page_of(s, s.page) != s.page) {
+        // a page opened by a row: back to that row's page
+        s.page = bar_page_of(s, s.page);
+        fix_cursor(s, s.page, 1);
+        menu_sound(MenuSound::kBack);
+        ++s.serial;
+        poke();
+        return;
+    }
     if (fire & kB) {
         menu_sound(MenuSound::kClose);
         g_closed_setup = s.setup;
         s.open = false;
         s.setup = false;
         g_closed_pending = true;
+        ++s.serial;
+        poke();
+        return;
+    }
+    if (s.page >= 0 && s.page < static_cast<int>(s.pages.size()) && !s.pages[s.page].strip.empty() &&
+        (fire & (kPrevious | kNext | kReset))) {
+        s.in_bar = false;
+        if (fire & kReset)
+            out.push_back({kGuiReset, 0});
+        else
+            out.push_back({kGuiStrip, (fire & kNext) ? 1 : -1});
+        menu_sound((fire & kReset) ? MenuSound::kSelect : MenuSound::kTab);
         ++s.serial;
         poke();
         return;
@@ -1011,11 +1203,17 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     } else if ((fire & kA) && row && row->kind == GuiKind::Choice) {
         s.editing = true;
         menu_sound(MenuSound::kSelect);
+    } else if ((fire & kA) && row && row->kind == GuiKind::Keys) {
+        s.capturing = true;
+        menu_sound(MenuSound::kSelect);
     } else if ((fire & kA) && row && row->kind != GuiKind::Info) {
         out.push_back({row->id, 0});
         menu_sound(MenuSound::kSelect);
     }
-    if ((fire & (kLeft | kRight)) && row_in_other_column(s, (fire & kRight) ? 1 : 0) >= 0) {
+    if (const int beside = row && (fire & (kLeft | kRight)) ? row_beside(s, (fire & kRight) != 0) : -1; beside >= 0) {
+        s.cursor[s.page] = beside;
+        menu_sound(MenuSound::kMove);
+    } else if ((fire & (kLeft | kRight)) && row_in_other_column(s, (fire & kRight) ? 1 : 0) >= 0) {
         change_column(s, (fire & kRight) ? 1 : 0);
         menu_sound(MenuSound::kMove);
     } else if ((fire & kLeft) && can_enter_bar(s)) {
@@ -1042,6 +1240,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.info_open = false;
             g_state.notes_open = false;
             g_state.editing = false;
+            g_state.capturing = false;
             // Nico 2026-12-19: the menu always opens with the cursor on START in the page bar (not in the setup)
             g_state.in_bar = !g_state.setup;
             g_state.bar_cursor = 0;
@@ -1300,6 +1499,51 @@ bool gui_in_setup()
     return g_state.open && g_state.setup;
 }
 
+namespace {
+// Mutex held. The cursor on the row gui_go_to_row asked for, if the page shown has it by now
+void go_to_wanted_row(State& s)
+{
+    if (s.want_row.empty() || s.page < 0 || s.page >= static_cast<int>(s.pages.size()))
+        return;
+    const std::vector<GuiRow>& rows = s.pages[s.page].rows;
+    const auto at =
+        std::find_if(rows.begin(), rows.end(), [&](const GuiRow& r) { return r.id == s.want_row && selectable(r); });
+    if (at == rows.end())
+        return;
+    s.want_row.clear();
+    s.cursor[s.page] = static_cast<int>(at - rows.begin());
+    fix_cursor(s, s.page, 1);
+    ++s.serial;
+    poke();
+}
+} // namespace
+
+std::string gui_cursor_id()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const GuiRow* row = g_state.in_bar ? nullptr : cursor_row(g_state);
+    return row ? row->id : std::string();
+}
+
+void gui_go_to_row(const std::string& id)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.want_row = id;
+    go_to_wanted_row(g_state);
+}
+
+void gui_open_page(const std::string& name)
+{
+    int page = -1;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        for (int i = 0; i < static_cast<int>(g_state.pages.size()); ++i)
+            if (g_state.pages[i].name == name)
+                page = i;
+    }
+    gui_set_page(page);
+}
+
 int gui_page()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1317,11 +1561,14 @@ void gui_set_page(int page)
     poke();
 }
 
-void gui_show_info(const std::string& title, const std::string& text)
+void gui_show_info(const std::string& title, const std::string& text, GuiInfoButtons buttons)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_state.info_open || g_state.info_title != title) // shown anew after one of its buttons: that one stays picked
+        g_state.info_button = 0;
     g_state.info_open = true;
     g_state.info_title = title;
+    g_state.info_buttons = std::move(buttons);
     g_state.info_lines.clear();
     size_t at = 0;
     while (at < text.size()) {
@@ -1334,6 +1581,12 @@ void gui_show_info(const std::string& title, const std::string& text)
     }
     g_state.info_scroll = 0;
     ++g_state.serial;
+}
+
+bool gui_shows_info(const std::string& title)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.open && g_state.info_open && g_state.info_title == title;
 }
 
 void gui_show_notes(const std::string& title, const std::string& markdown)
@@ -1370,20 +1623,7 @@ void gui_set_side(GuiSide side)
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
-    bool same = title == g_state.title && version == g_state.version && pages.size() == g_state.pages.size();
-    for (size_t i = 0; same && i < pages.size(); ++i) {
-        const GuiPage& a = pages[i];
-        const GuiPage& b = g_state.pages[i];
-        same = a.name == b.name && a.intro == b.intro && a.right_from == b.right_from && a.rows.size() == b.rows.size();
-        for (size_t j = 0; same && j < a.rows.size(); ++j) {
-            const GuiRow& x = a.rows[j];
-            const GuiRow& y = b.rows[j];
-            same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
-                   x.on == y.on && x.progress == y.progress && x.recommended == y.recommended &&
-                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus &&
-                   x.headline == y.headline;
-        }
-    }
+    const bool same = title == g_state.title && version == g_state.version && pages == g_state.pages;
     if (same)
         return;
     g_state.title = title;
@@ -1393,6 +1633,7 @@ void gui_set_content(const std::string& title, const std::string& version, std::
         g_state.page = 0;
     for (int p = 0; p < static_cast<int>(g_state.pages.size()); ++p)
         fix_cursor(g_state, p, 1);
+    go_to_wanted_row(g_state);
     ++g_state.serial;
     poke();
 }

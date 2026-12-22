@@ -88,15 +88,40 @@ extern int g_body_fit;
 extern bool g_body_fit_material;
 void log_line(const std::string& text); // area core (ExtendedShops.log)
 // Rows of the mod window (plugin_menu.cpp)
-extshops::GuiRow action_row(const char* id, const std::string& label, const std::string& help);
+// What a row does shows in its look (ui/mod_gui.hpp): a button acts at once, an open_row opens something in the menu.
+extshops::GuiRow toggle_row(const std::string& id, const std::string& label, const std::string& help, bool on, bool rec,
+                            const std::string& note = {});
+extshops::GuiRow choice_row(const std::string& id, const std::string& label, const std::string& help,
+                            const std::string& value, const std::string& rec);
+extshops::GuiRow action_row(const std::string& id, const std::string& label, const std::string& help);
+extshops::GuiRow half_button(const std::string& id, const std::string& label, const std::string& help);
+extshops::GuiRow open_row(const std::string& id, const std::string& label, const std::string& help,
+                          const std::string& value = {});
 extshops::GuiRow section_row(const std::string& label);
 extshops::GuiRow info_row(const std::string& label, const std::string& value);
+extshops::GuiRow focus_row(const std::string& label, const std::string& value,
+                           const std::string& help); // info with help
+void ini_write(const wchar_t* section, const wchar_t* key, const std::wstring& v);
+// The Shops page (plugin_shops_page.cpp): what is sold in every shop, for all shops down to a single tab
+extshops::GuiPage shops_page();
+bool shops_page_do(const extshops::GuiInput& in);
+void shops_page_tick(); // the right column follows the cursor on the left
+void reset_shop_settings();
+// The Controls page and the page of the Random look panel's keys it opens (plugin_controls_page.cpp)
+extshops::GuiPage controls_page();
+extshops::GuiPage random_panel_keys_page();
+bool controls_page_do(const extshops::GuiInput& in);
+void reset_controls();
+std::string random_key_text(); // "Ctrl + R", "" when off
+std::string random_pad_text();
+std::string menu_combo_text(); // "Ctrl + M", the controller's combo when the keyboard's is off
 // The state and the logs on the Help page (plugin_log_pages.cpp): its rows, and what they do (true = handled)
-void add_status_rows(extshops::GuiPage& page);
+void add_problem_row(extshops::GuiPage& page);
+void add_services_row(extshops::GuiPage& page);
 void add_log_rows(extshops::GuiPage& page);
 bool log_pages_do(const extshops::GuiInput& in);
-// The install check's rows, on the Help page (plugin_install_page.cpp)
-void add_install_rows(extshops::GuiPage& page);
+// The install check's row, on the Help page (plugin_install_page.cpp)
+void add_install_row(extshops::GuiPage& page);
 bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
 extshops::GuiPage style_tools_page();
@@ -125,6 +150,8 @@ inline void log_shots(const std::string& t) { extshops::log_text_line(extshops::
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
 void load_random_options(const extshops::RuleSettings& s);
+// The keys a combo of the mod can have: a letter or F1 to F12
+inline bool is_combo_key(int vk) { return (vk >= 'A' && vk <= 'Z') || (vk >= VK_F1 && vk <= VK_F12); }
 void write_keys_off(); // [Random] keys_off from g_random.keys_off
 void menu_message(const std::string& line, const std::string& key = {});
 // The end of a file, at most max_bytes, cut at a line start (plugin_menu.cpp)
@@ -194,14 +221,6 @@ extern bool g_check_updates;
 extern int g_update_check_minutes;
 extern int g_pad_symbols;
 extern double g_gui_build_wait;
-struct GuiSwitch {
-    const char* id;
-    bool extshops::RuleSettings::*field;
-    const char* label;
-    const char* help;
-    bool rec; // the recommended value (preset Complete)
-};
-
 // 0.32.144 (Nico 2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
 struct GuiPreset {
     const char* name;
@@ -215,6 +234,7 @@ constexpr int kRecommendedPreset =
 extern bool g_fresh_ini;
 struct GuiHelpKind {
     const char* id;
+    const char* button; // the kind alone, on its button
     const char* label;
     const char* help;
     uint32_t ask; // kept_styles_help_remove: StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only

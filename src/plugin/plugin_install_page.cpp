@@ -13,6 +13,8 @@ namespace es_plugin {
 
 namespace {
 
+constexpr const char* kWindow = "Install check";
+
 void add_findings(std::string& text, const char* head, const std::vector<extshops::InstallFinding>& list)
 {
     text += std::string(head) + "\n";
@@ -34,39 +36,43 @@ std::string install_text()
     return text;
 }
 
+// The window with the checks; its buttons check again and open the text file
+void show_install_check()
+{
+    extshops::gui_show_info(kWindow, install_text(),
+                            {{"install_check_again", "Check again"}, {"install_check_open", "Open as text file"}});
+}
+
 } // namespace
 
-void add_install_rows(extshops::GuiPage& page)
+void add_install_row(extshops::GuiPage& page)
 {
     const extshops::InstallReport r = extshops::install_check_report();
-    extshops::GuiRow result = info_row("Install check", !r.done  ? "checking ..."
-                                                        : r.runs ? "Runs"
-                                                                 : "Problem: " + r.reason);
-    result.focus = true;
-    result.help = "Whether the mod is installed so that it runs. The same is written to logs\\install_check.txt, for "
-                  "bug reports.";
-    page.rows.push_back(result);
-    if (!r.done)
-        return;
-    page.rows.push_back(action_row("install_check_show", "Show the install check",
-                                   "Opens a window over this menu with each check, the mods known to clash with this "
-                                   "one and the other mods in the game."));
-    page.rows.push_back(action_row("install_check_again", "Check the install again",
-                                   "Looks at the folder again, for example after you removed a mod."));
-    page.rows.push_back(action_row("install_check_open", "Open install_check.txt",
-                                   "Opens the result as a text file, to attach it to a bug report."));
+    page.rows.push_back(open_row("install_check_show", kWindow,
+                                 "Whether the mod is installed so that it runs. Opens a window with each check, the "
+                                 "mods known to clash with this one and the other mods in the game.",
+                                 !r.done  ? "checking ..."
+                                 : r.runs ? "Runs"
+                                          : "Problem: " + r.reason));
+    // the open window shows the new result once a check asked for in it is through
+    static bool was_done = true;
+    if (r.done && !was_done && extshops::gui_shows_info(kWindow))
+        show_install_check();
+    was_done = r.done;
 }
 
 bool install_page_do(const extshops::GuiInput& in)
 {
-    if (in.id == "install_check_show")
-        extshops::gui_show_info("Install check", install_text());
-    else if (in.id == "install_check_again")
+    if (in.id == "install_check_show") {
+        show_install_check();
+    } else if (in.id == "install_check_again") {
         extshops::install_check_start();
-    else if (in.id == "install_check_open")
+        show_install_check();
+    } else if (in.id == "install_check_open") {
         ShellExecuteW(nullptr, L"open", extshops::install_check_file().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    else
+    } else {
         return false;
+    }
     return true;
 }
 
