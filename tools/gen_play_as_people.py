@@ -24,6 +24,9 @@ import sys
 
 repo = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 LEADS = {"cs_jason", "cs_lucia"}
+# Women whose styles and clothes say nothing about their body: seen in the game (self-test 2026-12-22, both on Jason:
+# his hands and watch off the body, the shirt too flat).
+SEEN_FEMALE = {"cs_jess", "cs_viper"}
 
 
 def model_hash(name):
@@ -129,6 +132,8 @@ for name in sorted(set(own_votes) | set(outfit_votes)):
     votes = own_votes.get(name) or own_votes.get(first) or outfit_votes.get(name, [0, 0])
     if not any(votes):
         votes = garment_votes.get(name, votes)
+    if name in SEEN_FEMALE:
+        votes = [1, 0]
     if not any(votes):
         print("body of %s not known, taken as male" % name)
     female, male = votes

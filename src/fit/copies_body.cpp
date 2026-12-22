@@ -222,7 +222,12 @@ std::vector<std::string> body_copy_lines()
     for (const std::string& line : lines)
         if (is_zones_line(line))
             set_body_zone_map(line);
-    std::erase_if(lines, [](const std::string& line) { return line.compare(0, 6, "copyb "); });
+    // High heels ("_hh_" in the game's file name) keep the lead's model: fitted to the big body's flat foot the feet
+    // stood bare and flat with a scrap of the shoe behind the heel, unfitted they sit right (Lucia's courts on Raina,
+    // self-test 2026-12-22)
+    std::erase_if(lines, [](const std::string& line) {
+        return line.compare(0, 6, "copyb ") || line.find("_hh_") != std::string::npos;
+    });
     return lines;
 }
 

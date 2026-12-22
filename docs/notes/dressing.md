@@ -245,6 +245,15 @@ before that build.
 - The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
   its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
   garment made after the torso was drawn unconverted (holes at the straps and the back).
+- The same swap leaves the own hash of the body worn BEFORE in the next look: Raina after a character of the lead's
+  body type named the torso under that type's bits, was built for body 1 and her clothes stayed unfitted; the other
+  way round a big body's shoes stayed on the next feet (2026-12-22, 1.2.2-dev.4233). A lead's kits are looked for under
+  every hash of the lead's bodies, and each own kit is asked as its game kit first.
+- A kit's finished parts are kept from one look of the ped to the next as long as the look names it the same
+  (2026-12-22: no kit object asked after a switch between two characters): clothes made for the body before, or while
+  their copy was not registered, stay as they are. When the body drawn changes or copies come, the worn clothes with
+  a body copy get their other name in the look (`copies_ask_clothes_anew`: the game's kit instead of the big body's
+  own one, or the other way round), with the tag of the way they are worn.
 - After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
@@ -287,6 +296,14 @@ before that build.
   lock of the mod: every look build took about a second and the game ran at 0 to 6 frames a second on Vodka and CNF
   (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
   `readable_remembered()` and holds no lock while it reads the game's memory.
+
+### High heels on a big body: bare flat feet (2026-12-22, 1.2.2-dev.4233 to dev.4238)
+
+- Lucia's courts E89C5F5F (parts from 61A3B7F3, `shoescourts_fw5_003_low_hh_full`, base 6FD1581B = flat slippers in the
+  same three slots) on Raina: right while drawn from the game's model, bare flat feet and a scrap of the shoe behind
+  the heel from the fitted copy. Not the cause: the hidden zones (the shoe hides none of the body layer), the emptied
+  model data list, the slippers' own record. The converter hangs the shoe on the flat foot of the big body; the copies
+  of `_hh_` models are left out of the list.
 
 ### A watch of the lead on a big body lies at the ped's root (2026-12-21, 1.2.2-dev.4206 to dev.4211)
 

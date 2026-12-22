@@ -695,6 +695,47 @@ std::optional<RolledLook> g_forced; // the next roll puts this on instead of rol
 
 std::atomic<int> g_random_style{2}; // RandomStyle (Balanced)
 
+namespace {
+
+// A roll whose look the game was still putting on when random mode ended shows on the ped only after the put-back
+// (rolled styles that came late are dressed once more; self-test 2026-12-22: off 0.5 s after that, 2 make-ups and 5
+// tattoos stayed on, and with their outfits given back the next character was not put on at all). They go out of the
+// look the check loads and lose their mark in the inventory. Hair has its own step. Returns how many.
+size_t take_off_rolled_styles_come_late(EntityHandle ped, uint32_t inventory, const LookBackup& b, std::string& line)
+{
+    if (shop_menu_open())
+        return 0;
+    std::vector<uint32_t> keep = b.ped_npc;
+    for (const auto* list : {&b.kept, &b.free, &b.inv_npc})
+        keep.insert(keep.end(), list->begin(), list->end());
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const std::vector<uint32_t> kept_now = list_of(g_kept, b.model); // bought since then
+        keep.insert(keep.end(), kept_now.begin(), kept_now.end());
+    }
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) {
+        return std::find(v.begin(), v.end(), k) != v.end();
+    };
+    const std::vector<uint32_t> hair = worn_style_kits(ped, group_bit(StyleGroup::Hair));
+    size_t off = 0;
+    for (uint32_t k : worn_style_kits(ped, kRandomGroups)) {
+        if (!g_rolled.count(k) || in(keep, k) || in(hair, k) || in(g_take_off, k))
+            continue;
+        g_take_off.push_back(k);
+        ++off;
+        char w[12];
+        std::snprintf(w, sizeof w, " -%08X", k);
+        line += w;
+    }
+    if (inventory && inventory_calls_ready())
+        for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
+            if (g_rolled.count(k) && !in(keep, k))
+                take_off_inventory_item(inventory, k);
+    return off;
+}
+
+} // namespace
+
 void restore_verify_tick(EntityHandle ped)
 {
     if (!g_restore_inv_off.empty() && g_state != Dress::Loading) {
@@ -765,10 +806,12 @@ void restore_verify_tick(EntityHandle ped)
                     line += w;
                 }
     }
-    if (inv_on || extra)
+    const size_t late = take_off_rolled_styles_come_late(ped, inventory, b, line);
+    if (inv_on || extra || late)
         start_dressing(ped, b.model, true);
-    log_random("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again:%s", inv_on,
-               extra, line.substr(0, 120).c_str());
+    log_random("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again, %zu "
+               "rolled ones came late, taken off:%s",
+               inv_on, extra, late, line.substr(0, 120).c_str());
 }
 
 } // namespace extshops

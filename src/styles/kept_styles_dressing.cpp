@@ -950,6 +950,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 take_off.push_back(kit);
         }
     }
+    size_t clothes_anew = 0;
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
@@ -963,6 +964,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 log("dressing: kit %08X did not go into the look, %s", kit,
                     in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
             }
+        if (players)
+            clothes_anew = play_as_ask_clothes_anew(model, coll);
         // A kit renewed in this load goes into the look anew (it is taken off the ped right before it is applied)
         std::erase_if(renew, [&](uint32_t kit) {
             if (std::find(kits.begin(), kits.end(), kit) != kits.end())
@@ -1025,8 +1028,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::erase_if(renew, [](uint32_t kit) {
         return std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end();
     });
-    const bool taken = (put_on || face_out || played || tank_top_out || !renew.empty() || (refresh && copied)) &&
-                       load_outfit_collection(coll);
+    const bool taken =
+        (put_on || face_out || played || clothes_anew || tank_top_out || !renew.empty() || (refresh && copied)) &&
+        load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.

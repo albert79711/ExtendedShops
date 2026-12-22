@@ -287,7 +287,8 @@ Restart needed: yes
   - Fixed wrong numbers on clothing rack tiles, also in the look tabs
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
-  - Fixed five women, such as Zaria, being offered to Jason instead of Lucia under Play as
+  - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as
+  - Fixed clothes not fitting some characters under Play as when switching from another character
   - Fixed Ctrl+M also opening the game's map
   - <details><summary>Fixed a character's face staying on after playing as them</summary>
     <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
