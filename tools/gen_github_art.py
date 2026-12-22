@@ -193,15 +193,15 @@ def card(spec, number, language, height):
 </div>"""
 
 
-def hero_card(spec, language, height):
-    """The wide first card: the big number and the words on the left, the picture fading in from the right."""
+def hero_card(spec, number, language, height):
+    """A wide card: the big number and the words on the left, the picture fading in from the right."""
     return f"""
 <div class="panel" style="flex:1;height:{height}px">
   <div class="fill" style="left:38%;overflow:hidden">{shot(spec)}</div>
   <div class="fill" style="background:linear-gradient(90deg,#24252f 36%,rgba(36,37,47,.85) 44%,rgba(36,37,47,0) 62%)"></div>
   <div class="words" style="right:auto;width:46%;top:52px;bottom:auto">
     <div class="big-number" style="margin:0 0 18px -4px">{html.escape(spec["big_" + language])}</div>
-    {card_words(spec, 1, language)}</div>
+    {card_words(spec, number, language)}</div>
 </div>"""
 
 
@@ -213,7 +213,8 @@ def features(spec, language, icon):
         row = []
         for _ in range(count):
             item = next(cards)
-            row.append(hero_card(item, language, height) if "big_" + language in item else card(item, number, language, height))
+            make = hero_card if "big_" + language in item else card
+            row.append(make(item, number, language, height))
             number += 1
         rows.append(f'<div style="display:flex;gap:28px;margin-top:28px">{"".join(row)}</div>')
     return f"""

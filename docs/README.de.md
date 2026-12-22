@@ -37,7 +37,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=7" alt="Über 5.000 NPC-Styles · NPC-Kleidung · Als andere spielen · Jeder Style in jedem Shop · Jason und Lucia · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=8" alt="Über 5.000 NPC-Styles · Über 27.900 Teile NPC-Kleidung · Als andere spielen · Jeder Style in jedem Shop · Jason und Lucia · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 
 **Neu in dieser Version**
 
-- **NPC-Kleidung** in den Kleidungsgeschäften: für beide Figuren je über 1.100 Schnitte, in allen ihren Farben
+- **NPC-Kleidung** in den Kleidungsgeschäften: über 27.900 verschiedene Teile, je rund 14.000 für beide Figuren
   ([wo du was findest](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender))
 - **Play as:** spiel als eine von über 100 Story-Figuren, mit ihrem Gesicht und Körper, deiner Kleidung, deinen Styles,
   deinem Geld und Spielstand
