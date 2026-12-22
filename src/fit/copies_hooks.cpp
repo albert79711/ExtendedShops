@@ -2048,6 +2048,8 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits])
     return n;
 }
 
+bool copies_kit_draws_character(uint32_t kit) { return copies_parts::game_kit_for_save(kit) != 0; }
+
 uint32_t copies_game_kit_of(uint32_t kit)
 {
     {

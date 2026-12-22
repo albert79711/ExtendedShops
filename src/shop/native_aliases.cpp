@@ -600,12 +600,13 @@ uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull)
 
 // The shop fills its looks with what the ped wears, and a kit the mod draws from a fitted copy can stand there under the
 // copy's own name. The look then held Piercing Set 7 twice, as the copy and as the kept style, and it came and went
-// from grill to grill (Nico 2026-12-22). The game's name goes in: it is drawn from the copy all the same.
+// from grill to grill (Nico 2026-12-22). The game's name goes in: it is drawn from the copy all the same. Not for
+// the kits of a played character, which are only drawn under the own name.
 void name_kit_as_the_game_does(NativeCallContext* c)
 {
     const uint32_t kit = low(c->args[1]);
     const uint32_t game = copies_game_kit_of(kit);
-    if (!kit || !game || game == kit || !in_style_shop())
+    if (!kit || !game || game == kit || !in_style_shop() || copies_kit_draws_character(kit))
         return;
     c->args[1] = with_low(c->args[1], game);
     static std::atomic<int> lines{0};

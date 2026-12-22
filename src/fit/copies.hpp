@@ -51,6 +51,9 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
+// Whether an own kit draws a character a lead plays as (its face, its body, a garment on a big body). In a worn look it
+// must keep its name: under the game's name the lead's own body showed at each tile (Nico 2026-12-19 and 12-22).
+bool copies_kit_draws_character(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which
