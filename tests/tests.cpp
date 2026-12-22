@@ -1668,13 +1668,13 @@ void game_folder_is_found_from_a_picked_folder()
     CHECK(game_folder_of_pick(L"").empty());
 }
 
-// A random look on Jason: long hair one time in ten; a length without hairstyles leaves its part to the others.
-void jason_seldom_gets_long_hair()
+// A random look on a man: long hair one time in ten; a length without hairstyles leaves its part to the others.
+void men_seldom_get_long_hair()
 {
     std::array<int, 3> seen{}, no_medium{};
     for (unsigned r = 0; r < 100; ++r)
         ++seen[static_cast<size_t>(extshops::pick_hair_length({true, true, true}, r))];
-    CHECK(seen == extshops::kJasonHairLengthOdds);
+    CHECK(seen == extshops::kMaleHairLengthOdds);
     for (unsigned r = 0; r < 60; ++r)
         ++no_medium[static_cast<size_t>(extshops::pick_hair_length({true, false, true}, r))];
     CHECK((no_medium == std::array<int, 3>{50, 0, 10}));
@@ -2332,7 +2332,7 @@ int main()
     played_body_comes_from_the_lead_or_the_ped();
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
-    jason_seldom_gets_long_hair();
+    men_seldom_get_long_hair();
     npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();

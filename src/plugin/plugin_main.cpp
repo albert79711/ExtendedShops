@@ -295,8 +295,16 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
-        WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
-        WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
+        // The plugin's own copy too: it is handed to the random look again with every changed setting
+        g_random.hair_length = hp & 15;
+        g_random.dreads = (hp >> 4) & 15;
+        g_random.hair_length_men = hp >> 8;
+        const auto write = [](const wchar_t* key, int value) {
+            WritePrivateProfileStringW(L"Random", key, std::to_wstring(value).c_str(), g_ini.c_str());
+        };
+        write(L"hair_length", g_random.hair_length);
+        write(L"hair_length_men", g_random.hair_length_men);
+        write(L"dreads", g_random.dreads);
     }
     if (const int hc = extshops::kept_styles_take_hair_colour_change(); hc >= 0)
         WritePrivateProfileStringW(L"Random", L"hair_colour", std::to_wstring(hc).c_str(), g_ini.c_str());

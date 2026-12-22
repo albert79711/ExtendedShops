@@ -694,7 +694,7 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::Theme:
         return tr("Styles of this theme are picked first (hair, makeup, tattoos ...)");
     case MenuRow::HairLength:
-        return tr("Which hair lengths new looks pick");
+        return tr("Which hair lengths new looks pick, set for men and women separately");
     case MenuRow::Dreads:
         return tr("Dreadlocks allowed, left out, or only them");
     case MenuRow::HairColour:
@@ -858,8 +858,8 @@ void random_panel_tick()
         case MenuRow::HairLength: {
             static const char* const kLen[] = {tr_later("Any"), tr_later("Short"), tr_later("Medium"),
                                                tr_later("Long")};
-            menu +=
-                "[" + sel + "v|" + tr("Hair length") + "|" + tr(kLen[std::clamp(g_random.hair_length, 0, 3)]) + "\n";
+            menu += "[" + sel + "v|" + tr("Hair length") + "|" +
+                    tr(kLen[std::clamp(hair_length_of_played_body(), 0, 3)]) + "\n";
             break;
         }
         case MenuRow::HairColour:
@@ -1034,8 +1034,8 @@ bool menu_value_change(int dir)
         ev_next_kind(dir);
         return true;
     case MenuRow::HairLength:
-        g_random.hair_length = (g_random.hair_length + (dir > 0 ? 1 : 3)) % 4;
-        g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+        hair_length_of_played_body() = (hair_length_of_played_body() + (dir > 0 ? 1 : 3)) % 4;
+        note_hair_pref_change();
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
         return true;
@@ -1047,7 +1047,7 @@ bool menu_value_change(int dir)
         return true;
     case MenuRow::Dreads:
         g_random.dreads = (g_random.dreads + (dir > 0 ? 1 : 2)) % 3;
-        g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+        note_hair_pref_change();
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
         return true;
