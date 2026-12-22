@@ -1695,10 +1695,6 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // stayed on the next character's feet (self-test 2026-12-22).
     if (t_look && t_look_rig > 0 && (t_look_rig > 2 || g_has_aliases.load(std::memory_order_relaxed)))
         kit = game_kit_of_own(store & 0xFF, kit);
-    // A bare template bought before the racks left them out draws nothing: drawn as the garment made from it (the
-    // hospital gown 640582EB in the wardrobe, Nico 2026-12-22). The look goes on naming the template.
-    if (const uint32_t shown = t_look ? garment_drawn_for(kit) : 0; shown && game_record(store & 0xFF, shown))
-        kit = shown;
     if (t_look && part == kKitRefTag && is_npc_garment(kit))
         if (const uint32_t way = own_way_of_npc_garment(store & 0xFF, kit))
             kit_part = way;
@@ -1741,7 +1737,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
         }
     }
     if (!own) {
-        if (kit != asked && !is_npc_garment(asked))
+        if (kit != asked)
             swap_look_list_entry(t_look, asked, part, kit);
         return g_orig_fill_kit_object(store, kit, kit_part, kit_object);
     }

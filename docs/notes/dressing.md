@@ -358,6 +358,11 @@ before that build.
   (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
   the lead after the purchase. The look build asks for no kit object then, so the way is changed to the plain one where a
   script names it and in the look's list before the build (`way_with_a_part`, 1.2.2-dev.4264).
+- The wardrobe names a garment with its way at every build of a tile's look. The mod's dressing in place put it in the
+  plain way (`44E21C90`), so the wear style changed about 100 ms after the tile opened and `0AC04512` (`8E14AAC1`) could
+  lose the body under it. It takes the way the rack named last (`rack_way_of`, 1.2.2-dev.4267).
+- A bare template (`640582EB`) is dropped before the ped is dressed: the look names it, the ped has no top. So the call
+  that builds the look names the garment made from it (`garment_to_name`); swapping the kit object is too late.
 - 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
   (0 to 6 and more): an open collar shows the inside. Of the game's own garments with such a plain way (141) none lists it
   first. Since 1.2.2-dev.4263 they are drawn in the way with the same model that leaves the neck (`way_with_a_neck`).

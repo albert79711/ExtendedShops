@@ -237,7 +237,9 @@ uint32_t look_with(EntityHandle ped, uint32_t was, uint32_t kit, bool load, uint
                 if (k != kit && (is_main_top(k) || is_tank_top(k)))
                     remove_collection_item(coll, k);
         put_missing_pieces_in(coll, ped, {tile, was, also_out}, kit);
-        ok = insert_kit(coll, kit) && (!load || load_outfit_collection(coll));
+        // In the way the rack shows it: put in the plain way, the wear style changed a moment after the tile opened and
+        // a shirt lost the body under it (Raul's Shirt 1, 0AC04512, in the wardrobe, 2026-12-22).
+        ok = insert_kit_with_tag(coll, kit, rack_way_of(kit, was)) && (!load || load_outfit_collection(coll));
     }
     mark_own_collection_calls(marked);
     if (!ok) {

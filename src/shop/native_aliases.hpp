@@ -83,6 +83,9 @@ uint32_t last_rack_preview_kit();
 // False before any rack preview. Game script thread.
 bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain = false, uint64_t* answer = nullptr);
 void note_rack_preview_kit(uint32_t kit);
+// The way of wearing the open rack or wardrobe named `kit` with last, else the one of `was` (the garment it replaces, a
+// colour of the same cut) if `kit` has a part for it, else the plain way.
+uint32_t rack_way_of(uint32_t kit, uint32_t was);
 // The ped the last rack preview went on (the two cells after the look and item), 0, 0 before any.
 void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).

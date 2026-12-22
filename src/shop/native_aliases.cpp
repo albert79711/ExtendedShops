@@ -490,14 +490,43 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     return true;
 }
 
+// The way of wearing the open rack or wardrobe named a garment with last (its first one, or what "Wear style" picked).
+SafeMutex g_rack_ways_mutex;
+std::unordered_map<uint32_t, uint32_t> g_rack_ways;
+
+void note_rack_way(uint32_t kit, uint32_t way)
+{
+    std::lock_guard<SafeMutex> g(g_rack_ways_mutex);
+    g_rack_ways[kit] = way;
+}
+
+// A bare template bought before the racks left it out never gets onto a ped (hospital gown 640582EB in the wardrobe,
+// 2026-12-22: loaded, built, no top on the ped): the garment made from it is named instead. Its kit is asked for until
+// it is there.
+uint32_t garment_to_name(uint32_t kit)
+{
+    const uint32_t shown = garment_drawn_for(kit);
+    if (!shown)
+        return kit;
+    if (kit_in_store_now(shown))
+        return shown;
+    npc_garment_holder_wanted(garment_holder_model(shown), shown, false);
+    return kit;
+}
+
 // The scripts name a garment with the first way of wearing its record lists; 255 NPC garments have no part for that
 // one, and the game then draws nothing (468E7EA4 as F656C40F, bare in the store and the wardrobe, 2026-12-22).
-void ask_for_ways_with_a_part(const NativeCallContext* c)
+void name_garments_that_draw(const NativeCallContext* c, bool from_game)
 {
     for (uint32_t i = 1; c->args && i < static_cast<uint32_t>(c->arg_count); ++i) {
         const uint32_t kit = low(c->args[i]), way = static_cast<uint32_t>(c->args[i] >> 32);
-        if (way && way != kKitRefTag && is_npc_garment(kit))
-            c->args[i] = (uint64_t(garment_way_with_a_part(kit, way)) << 32) | kit;
+        if (!way || !is_npc_garment(kit))
+            continue;
+        const uint32_t drawn = way == kKitRefTag ? way : garment_way_with_a_part(kit, way);
+        const bool rack_open = rack_kit_asked_for() != 0;
+        if (from_game && rack_open)
+            note_rack_way(kit, drawn);
+        c->args[i] = (uint64_t(drawn) << 32) | (rack_open ? garment_to_name(kit) : kit);
     }
 }
 
@@ -1243,7 +1272,7 @@ bool is_own_code(const void* address)
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
     if (I == g_insert_outfit_item || I == g_apply_with_overrides)
-        ask_for_ways_with_a_part(c);
+        name_garments_that_draw(c, !is_own_code(caller));
     if (I == g_fillout_item_info && c->arg_count >= 1 && c->args)
         remove_prompt_note_item_info(low(c->args[0]));
     if (g_trace_until.load(std::memory_order_relaxed) &&
@@ -1952,6 +1981,15 @@ bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain, uint64_t* answer)
     if (answer)
         *answer = res[0];
     return true;
+}
+
+uint32_t rack_way_of(uint32_t kit, uint32_t was)
+{
+    std::lock_guard<SafeMutex> g(g_rack_ways_mutex);
+    for (const uint32_t named : {kit, was})
+        if (const auto it = g_rack_ways.find(named); it != g_rack_ways.end())
+            return named == kit ? it->second : garment_way_with_a_part(kit, it->second);
+    return kKitRefTag;
 }
 
 uint32_t last_rack_preview_kit() { return g_rack_shown_kit.load(std::memory_order_relaxed); }
