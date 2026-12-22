@@ -39,7 +39,6 @@ constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;     // STREAMING::_STR
 constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;             // the preset the tattoo chair's script asks for
 
 constexpr double kCheckEvery = 0.5; // how often the worn kits are read
-bool g_was_in_shop = false;         // a shop menu was open at the last check
 constexpr double kStableFor = 2.0;  // a changed look must stay this long before it is drawn
 constexpr double kReadyWait = 8.0;  // longest wait for the preset's assets
 // dev.157: the game can refuse a portrait for good (-> 0, the other character standing by far away); after this many
@@ -220,33 +219,12 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
             w = {}; // after a load everything is drawn once more
         return;
     }
-    // In a style shop's menu the game draws the portraits itself (menu and chair exit), so a look changed there
-    // needs no redraw from us: once the menu is closed, the look worn then counts as drawn.
+    // In a style shop's menu nothing is drawn: the look on the ped is a preview. The game draws the portraits itself
+    // on leaving the chair, but the mod still puts styles on after that (a bought variant, what a preview had taken
+    // off), and Lucia's portrait stayed on the variant before (Nico 2026-12-22): a changed look is drawn once more.
     if (shop_menu_open() || ms_since_last_preview() < 3000) {
-        g_was_in_shop = true;
         for (Watched& w : g_watch)
             w.stable = 0.0;
-        return;
-    }
-    if (g_was_in_shop) {
-        g_was_in_shop = false;
-        for (int i = 0; i < 2; ++i) {
-            uint32_t character = 0;
-            const EntityHandle ped = ped_of(host, i, character);
-            const uint64_t look = character ? look_hash(ped) : 0;
-            if (!look)
-                continue;
-            if (character != g_watch[i].character) {
-                g_watch[i] = {};
-                g_watch[i].character = character;
-            }
-            g_watch[i].seen = look;
-            if (g_watch[i].drawn != look) {
-                g_watch[i].drawn = look;
-                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character,
-                         0, 0);
-            }
-        }
         return;
     }
     Pending next;
