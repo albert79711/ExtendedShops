@@ -35,6 +35,11 @@ collections, flags), `PED::_SET_PRESET_OUTFIT_FOR_PED` and `PED::_REMOVE_PED_RES
 0-1). A player report (1.1.x): bought styles were gone for a while after sleeping. The sleep's own script is not in
 shared.cs, so which route it takes is unknown; the "left the look" line in `logs\styles.log` names it.
 
+The lead who is not played is dressed from their stored outfit too (`_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` fills
+it). What it holds is booked into the inventory again: an old hair colour in it takes the only place there, and the
+bought or kept one drops to count 0 (2026-12-22, a random look kept 3.4 s before a switch). So a look must be stored
+before the switch, not after it.
+
 ## Loading an NPC's outfit without the NPC
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.

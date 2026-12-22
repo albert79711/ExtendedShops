@@ -317,6 +317,9 @@ void kept_styles_keep_random_look()
     // come back after "Save this look" with underwear on)
     put_clothes_back_on_leaving_random();
     g_no_store = g_underwear_on;
+    // Into the stored outfit at once: the game dresses this lead from it once the other one is played, and the hair
+    // colour in it takes the kept one's only place in the inventory (switched 3.4 s after keeping, 2026-12-22)
+    store_look_now(model);
     g_random_on = false;
     g_random_loop = false;
     g_random_asked = false;
