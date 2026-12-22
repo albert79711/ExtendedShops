@@ -383,11 +383,19 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     const uint32_t tile = in_game && player.valid() ? focused_tile(host, player) : 0;
     if (g_focused_tile_now.exchange(tile, std::memory_order_relaxed) != tile)
         g_focus_moved_ms.store(GetTickCount64(), std::memory_order_relaxed);
-    const bool want = is_npc_toenail(tile) && ms_since_last_preview() < 15 * 60 * 1000;
+    // The salon's ped leaves a good three seconds before the menu's focus is cleared. The place of a ped that is gone is
+    // the middle of the world, which is water: the camera looked at the sea there (2026-12-22, twice).
+    static uint32_t left_tile = 0;
+    if (tile != left_tile)
+        left_tile = 0;
+    if (g_toenail_cam && !(g_cam_ped == player) && !entity_model(host, g_cam_ped))
+        left_tile = tile;
+    const bool want = is_npc_toenail(tile) && tile != left_tile && ms_since_last_preview() < 15 * 60 * 1000;
     if (!want) {
         if (g_toenail_cam) {
             toenail_cam_off(host);
-            log("toenail camera: off (tile %08X), the salon's own view is back", tile);
+            log("toenail camera: off (tile %08X%s), the salon's own view is back", tile,
+                left_tile ? ", the salon's ped is gone" : "");
         }
         return;
     }
