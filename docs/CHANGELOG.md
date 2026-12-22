@@ -322,6 +322,7 @@ Restart needed: yes
   - Fixed the body showing for a moment at the first look at some NPC clothes
   - Fixed a store's own clothes missing on racks with tabs
   - Fixed Down skipping tiles in long shop lists
+  - Fixed racks showing the worn clothes instead of the selected NPC clothes after loading a save
   - Fixed wrong tile numbers after changing a color or buying clothes, and in the wardrobe
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"

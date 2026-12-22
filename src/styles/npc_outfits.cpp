@@ -619,6 +619,7 @@ struct GarmentHold {
     uint64_t wanted_ms = 0;
     bool models_told = false;   // the line below was written for this outfit
     bool found = false;         // the outfit held brought the garment (or every one was tried)
+    bool came = false;          // found because the garment's kit was in the store
     uint32_t tried = 0;         // outfits tried after the first
     uint32_t jump_to = kNoJump; // another garment of the model is wanted: its outfit, asked for next
 };
@@ -669,6 +670,32 @@ void remember_outfit_of(const GarmentHold& h)
         g_outfit_of_garment.emplace_back(h.kit, h.outfit);
 }
 
+// A loaded save empties the kit store while the mod still holds its requests: a garment that had come is gone then, and
+// its outfit has to be asked for anew (2026-12-22: after a load every third NPC garment on a rack had no preview). One
+// holder per tick: many outfits given back at once stopped the game (dev.4252).
+void ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t now_ms,
+                                       void (*log)(const std::string&))
+{
+    constexpr uint64_t kLookedAtWithinMs = 2000;
+    for (GarmentHold& h : holds) {
+        const bool needed = h.for_session || now_ms - h.wanted_ms < kLookedAtWithinMs;
+        if (!h.held || !h.came || !needed || garment_came(h.kit))
+            continue;
+        release_request(h.request);
+        h.held = h.found = h.came = h.models_told = false;
+        h.tried = 0;
+        h.asks = 0;
+        if (log) {
+            char line[140];
+            std::snprintf(line, sizeof line,
+                          "NPC garments: the kit of %08X left the store, model %016llX is asked anew", h.kit,
+                          static_cast<unsigned long long>(h.model));
+            log(line);
+        }
+        return;
+    }
+}
+
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
 // asks for the others until the game takes them.
 void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const std::string&),
@@ -689,6 +716,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
             release_request(it->request);
         it = holds.erase(it);
     }
+    ask_again_for_a_garment_that_left(holds, now_ms, log);
     for (GarmentHold& h : holds) {
         // The garment is not in every outfit of a model: one held for 1.5 s without it is given back and the model's
         // next outfit asked for, until the garment came or every outfit was tried; then the first one again.
@@ -706,7 +734,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
             if (!h.models_told)
                 tell_whether_garment_came(h, came, dev_log);
             if (came) {
-                h.found = true;
+                h.found = h.came = true;
                 remember_outfit_of(h);
             } else if (h.outfit + 1 < h.outfits && h.tried < h.outfits) {
                 release_request(h.request);
@@ -779,7 +807,7 @@ void npc_garment_holder_wanted(uint64_t model, uint32_t kit, bool for_session)
             if (kit && kit != h.kit) {
                 // another garment of the same model: looked for anew, from the outfit that brought it before
                 h.kit = kit;
-                h.found = false;
+                h.found = h.came = false;
                 h.tried = 0;
                 h.models_told = false;
                 h.jump_to = outfit_of(kit);
