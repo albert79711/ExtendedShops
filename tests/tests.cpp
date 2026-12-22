@@ -45,6 +45,7 @@
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
+#include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -2060,6 +2061,24 @@ void npc_hair_knows_the_body_it_is_made_for()
             CHECK(of_group.emplace(h.group, body).first->second == body);
 }
 
+// A look sets a control back to the lead's value: a kept body gets the character's, every other body the game's.
+void a_played_body_keeps_its_controls()
+{
+    KeptBodyControls kept;
+    const int body = 0, other = 0;
+    kept.keep(1, &body, {{0x083E8443u, 0.0f}, {0x09AFD383u, -1.0f}});
+    CHECK(kept.place_of(&body) == 1);
+    CHECK(kept.place_of(&other) == -1);
+    CHECK(kept.place_of(nullptr) == -1);
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.0f);
+    CHECK(kept.value_for(&body, 0x09AFD383u, 1.0f) == -1.0f);
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.005f) == 0.005f); // breathing stays the game's
+    CHECK(kept.value_for(&body, 0x12345678u, 0.75f) == 0.75f);
+    CHECK(kept.value_for(&other, 0x083E8443u, 0.75f) == 0.75f);
+    kept.keep(1, nullptr, {});
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2120,6 +2139,7 @@ int main()
     store_looks_name_the_pieces_of_a_tile();
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
     npc_hair_knows_the_body_it_is_made_for();
+    a_played_body_keeps_its_controls();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

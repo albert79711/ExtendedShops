@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <string>
@@ -32,7 +33,8 @@ namespace {
 
 constexpr uint32_t kBlockBytes = 0x400;
 constexpr int kDepth = 3;
-constexpr size_t kMostPlaces = 24; // more: something else holds the value too, nothing is written
+constexpr size_t kMostPlaces = 24;   // more: something else holds the value too, nothing is written
+constexpr size_t kMostCounted = 200; // the log says how many there are
 constexpr float kSame = 5e-5f;
 
 struct Item {
@@ -49,6 +51,7 @@ struct Stance {
     std::vector<Item> stack;
     std::vector<const uint8_t*> seen; // sorted
     std::vector<float*> places;
+    std::vector<Item> found_in;                    // of each place of the walk: the block it was read in
     std::vector<std::pair<float*, float>> written; // places written since the ped was made, and what they got
     size_t blocks = 0;
 };
@@ -108,14 +111,24 @@ bool first_time(Stance& stance, const uint8_t* block)
     return true;
 }
 
+// Blocks overlap (one pointer into the middle of what another one names): a place read twice counts once.
+void note_place(Stance& stance, float* at, const Item& item)
+{
+    if (stance.places.size() >= kMostCounted ||
+        std::find(stance.places.begin(), stance.places.end(), at) != stance.places.end())
+        return;
+    stance.places.push_back(at);
+    stance.found_in.push_back(item);
+}
+
 void look_at(Stance& stance, const Item& item)
 {
     for (uint32_t o = 0; o + 4 <= item.bytes; o += 4) {
         const float* at = reinterpret_cast<const float*>(item.block + o);
         float v = 0.0f;
         std::memcpy(&v, at, 4);
-        if (is_known(stance, v) && stance.places.size() <= kMostPlaces)
-            stance.places.push_back(const_cast<float*>(at));
+        if (is_known(stance, v))
+            note_place(stance, const_cast<float*>(at), item);
         if (item.depth >= kDepth || (o & 7) != 0 || o + 8 > item.bytes)
             continue;
         const uint8_t* to = nullptr;
@@ -138,6 +151,33 @@ void note_written(Stance& stance, float* at)
     stance.written.push_back({at, stance.wanted});
 }
 
+const char* whose(const Stance& stance)
+{
+    return stance.ped == current_player_ped() ? "the player" : "the lead standing by";
+}
+
+// Too many places: which values they hold, how deep they lie and how many share a block (one block with many is a
+// table of something else).
+void log_too_many_places(const Stance& stance)
+{
+    std::string text;
+    for (size_t i = 0; i < stance.found_in.size(); ++i) {
+        const Item& in = stance.found_in[i];
+        if (i && stance.found_in[i - 1].block == in.block)
+            continue;
+        const auto here = std::count_if(stance.found_in.begin(), stance.found_in.end(),
+                                        [&](const Item& other) { return other.block == in.block; });
+        float v = 0.0f;
+        if (readable_remembered(stance.places[i], 4))
+            std::memcpy(&v, stance.places[i], 4);
+        char part[48];
+        std::snprintf(part, sizeof part, " %.3f:%d:%zu", double(v), in.depth, size_t(here));
+        text += part;
+    }
+    if (!text.empty())
+        log("play as: stance places (value:depth:places in the block):%s", text.c_str());
+}
+
 void write_places(Stance& stance)
 {
     size_t written = 0;
@@ -146,7 +186,8 @@ void write_places(Stance& stance)
             note_written(stance, at);
             ++written;
         }
-    log("play as: stance %.3f written to %zu of %zu places", stance.wanted, written, stance.places.size());
+    log("play as: stance %.3f of %s written to %zu of %zu places", stance.wanted, whose(stance), written,
+        stance.places.size());
 }
 
 // The places the mod wrote before get the new factor while they still hold what it wrote (1.0 is not looked for)
@@ -164,13 +205,14 @@ void write_written_places(Stance& stance)
         }
     }
     if (written)
-        log("play as: stance %.3f written to %zu places written before", stance.wanted, written);
+        log("play as: stance %.3f of %s written to %zu places written before", stance.wanted, whose(stance), written);
 }
 
 void start_walk(Stance& stance, EntityHandle ped)
 {
     const uint8_t* object = game_ped_object(ped);
     stance.places.clear();
+    stance.found_in.clear();
     stance.stack.clear();
     stance.seen.clear();
     stance.blocks = 0;
@@ -215,8 +257,9 @@ void walk_a_little(Stance& stance)
         return;
     stance.walking = false;
     if (stance.places.empty() || stance.places.size() > kMostPlaces) {
-        log("play as: stance not written: %zu places hold a factor of the lead within %zu blocks", stance.places.size(),
-            stance.blocks);
+        log("play as: stance %.3f of %s not written: %zu places hold a factor of the lead within %zu blocks",
+            stance.wanted, whose(stance), stance.places.size(), stance.blocks);
+        log_too_many_places(stance);
         stance.places.clear();
         return;
     }

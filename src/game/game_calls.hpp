@@ -158,6 +158,8 @@ struct BodyControl {
     float value = 0.0f;
 };
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
+// The game's object that holds them (what its setter is called with, body_control_hook.cpp). nullptr: not found.
+const void* ped_body_of_controls(EntityHandle ped);
 // Developer research (skin probe): writes the given values into the ped's controls of those hashes. Returns how many
 // it wrote, -1 when the table was not found or not writable.
 int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& wanted);

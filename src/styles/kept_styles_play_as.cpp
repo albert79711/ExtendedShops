@@ -22,6 +22,7 @@
 
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
+#include "game/body_control_hook.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
@@ -1254,6 +1255,24 @@ void settle_companion()
     write_size(g_companion, p->size, *p);
 }
 
+// Whose body keeps which character's controls while a look goes on it: the setter's hook writes them in place of the
+// lead's (game/body_control_hook.cpp). keep_body_after_look stays for what does not go through the setter.
+void name_kept_bodies(uint32_t model, bool loading)
+{
+    const EntityHandle player = current_player_ped(), shop = shop_ped();
+    const auto keep = [&](size_t place, EntityHandle ped, const Played* p) {
+        const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
+        static const std::vector<BodyControl> kNone;
+        keep_body_controls_of(place, drawn ? ped_body_of_controls(ped) : nullptr, drawn ? p->controls : kNone);
+    };
+    const Played* mine = g_look_drawn ? played(model) : nullptr;
+    keep(0, player, mine);
+    // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
+    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? mine : nullptr);
+    const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
+    keep(2, g_companion, theirs && !theirs->pairs.empty() && !(g_companion == player) ? theirs : nullptr);
+}
+
 } // namespace
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
@@ -1266,6 +1285,8 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         keep_companion_body_after_look();
     if (!loading && is_lead_model(model))
         settle_companion();
+    name_kept_bodies(model, loading);
+    body_control_hook_tick();
 }
 
 void play_as_note_companion_dressed(EntityHandle ped)
@@ -1276,7 +1297,11 @@ void play_as_note_companion_dressed(EntityHandle ped)
     g_companion_settle_at = GetTickCount64() + kSettleMs;
 }
 
-void play_as_note_look_put_on() { g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed); }
+void play_as_note_look_put_on()
+{
+    g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    body_controls_expect_look(uint32_t(kLookSettlesMs));
+}
 
 namespace {
 
