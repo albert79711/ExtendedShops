@@ -149,7 +149,12 @@ files by hash. Only one Setup window runs at a time; a second start brings it to
 - Writes every payload file next to the runner .exe (the `.asi` last, so a plugin watch never loads it before
   its files are in place): `plugins\ExtendedShops.asi`,
   `plugins\ExtendedShops\logo.png`, `symbol.png`, ... (whatever the release folder holds).
+- Leaves a `logo.png` or `symbol.png` the player replaced: one that is none of the pictures shipped so far (the hashes
+  up to 1.2.1 are in `is_players_own_picture`, later ones in the `picture` lines of `installed.txt`).
+- When a file can't be written, puts every file it had replaced back and stops.
 - Writes `plugins\ExtendedShops\installed.txt` (`ExtendedShops <version>`) so the next installer knows the version.
+- After the game has closed (`--update-after <pid> <folder> <log>`, the mod's auto-update): waits again when the game
+  was started anew, also right before the files change, and shows a small sign while it works.
 - Never touches files the mod writes itself (`ExtendedShops.ini`, logs, lists): they are not in the payload.
 - Moves an old `plugins\AllStyles.asi` (the mod's old name) to `plugins\.disabled\`.
 - A plugin the running game holds is renamed to `.old` and replaced, so with VISE's plugin watch the game picks
