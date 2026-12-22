@@ -388,7 +388,7 @@ und die Meldung sagt, wo er passiert ist.
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
 - **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen,
-  je nachdem, welche NPCs sie tragen: Was reiche NPCs tragen, kostet so viel wie in den Designerläden, Arbeitskleidung und
+  je nachdem, welche NPCs sie tragen: Was reiche NPCs tragen, kostet fast so viel wie das teuerste Teil, Arbeitskleidung und
   was arme NPCs tragen, ist billig. Farben eines Schnitts können verschieden viel kosten, wenn verschiedene NPCs sie tragen. Ohne Preise (Lite) ist sie kostenlos
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter

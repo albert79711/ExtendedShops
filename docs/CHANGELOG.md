@@ -79,7 +79,7 @@ Restart needed: yes
   pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
   all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind,
-  after the NPCs that wear them: clothes of well-off NPCs cost what the designer stores ask, work clothes are cheap; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
+  after the NPCs that wear them: clothes of well-off NPCs cost close to the most the stores ask for that kind, work clothes are cheap; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
   off by itself while Wardrobe Studio is loaded. On a
   rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
