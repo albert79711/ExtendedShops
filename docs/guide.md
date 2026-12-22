@@ -196,6 +196,7 @@ install:
 | **Locked styles** (magazines, chapters, editions, packs) | unlocked | unlocked | unlocked |
 | **NPC styles** | in the shops | in the shops | in the shops |
 | **The other character's styles** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
+| **NPC hairstyles** | only those made for the body you play | for both bodies | for both bodies |
 | **Prices** | an NPC style costs what the game's own style it is based on costs | like Immersive | NPC styles are free |
 | **Shop spread** | like in the original game, each shop sells its own fixed part, so it pays to visit other shops | every shop sells everything | every shop sells everything |
 | **Fitted to your body** | yes, from your game files, when you wear or look at a style | like Immersive | not fitted: no extra disk space, but more hairstyles, piercings and grillz float or sit in the wrong place |
@@ -929,7 +930,7 @@ Changes in the ini are read at the next game start.
 | `clothing_colours_in_tile` | 1 | A cut of the NPC clothing is one tile on a rack; V (controller: View) steps through its colors and prints (Page Up / Page Down step back and forth) |
 | `clothing_look_tabs` | 0 | The racks with the most NPC clothing get tabs: All (the store's own pieces, then every cut), then Casual, Sport, Swim, Going Out, Work, Street and Story, after the NPCs that wear the pieces. Takes a game restart |
 | `npc_tab` | 1 | NPC hairstyles (barber: Short, Medium, Long, Dreads) and NPC nails (nail salon) get tabs of their own; `0` puts them into *Special* and the salon's own tabs |
-| `hair_own_body` | 0 | `1`: the barbers list only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Counts from the next visit to a barber (Shops > Only hair for this body) |
+| `hair_own_body` | 0 (1 with Immersive) | `1`: the barbers list only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Counts from the next visit to a barber (Shops > Only hair for this body) |
 | `hair_variant_tiles` | 1 | NPC hairstyles with the same 3D model are one tile; V (controller: View) steps through its variants (in the one-row view D-pad up / down). `0`: every hairstyle a tile of its own. Needs a game restart |
 | `hair_variant_native` | 1 | With `hair_variant_tiles`: the variant tiles use the game's own variant groups, as in the tattoo studio |
 | `hair_variants_tab` | 1 | NPC hairstyles that use the 3D model of a game hairstyle go into a **Variants** tab behind the NPC tab. Needs `npc_tab` and a game restart |

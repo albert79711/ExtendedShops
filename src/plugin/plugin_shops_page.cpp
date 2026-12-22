@@ -69,7 +69,8 @@ const ShopSwitch kAddSwitches[] = {
      true},
     {"hair_body", &RuleSettings::hair_own_body, tr_later("Only hair for this body"),
      tr_later("On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for "
-              "Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber."),
+              "Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber. On in "
+              "the preset Immersive."),
      false},
     {"prices", &RuleSettings::prices, tr_later("NPC styles have prices"),
      tr_later("On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles "

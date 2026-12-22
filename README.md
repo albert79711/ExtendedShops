@@ -116,7 +116,7 @@ The first time you start the game, the mod asks how you want to play. You can sw
 | Preset | In short |
 |---|---|
 | **Complete** (recommended) | Everything in every shop, both characters' styles. Styles cost money |
-| **Immersive** | Closer to the original game: each shop has its own range, only your character's styles, and you can only play as characters you have met. Styles cost money |
+| **Immersive** | Closer to the original game: each shop has its own range, only your character's styles and NPC hairstyles for their body, and you can only play as characters you have met. Styles cost money |
 | **Lite** | Everything in every shop and free. Styles aren't fitted to your body, so more of them sit wrong, but they need no extra disk space |
 | **Custom** | Takes you through every setting |
 
