@@ -32,6 +32,7 @@
 #include "styles/hair_variants.hpp"
 #include "styles/npc_outfits.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/portrait_refresh.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <tlhelp32.h>
@@ -429,6 +430,8 @@ void settle_look(EntityHandle ped, uint32_t model)
     if (it == g_played.end())
         return;
     Played& p = it->second;
+    if (ped == current_player_ped())
+        portrait_refresh_redraw(0); // drawn before the look and the body were on, the picture showed the one before
     if (p.leaving) {
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, own_controls_back(p));

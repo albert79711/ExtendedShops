@@ -85,7 +85,9 @@ Ret call(const vise::Host& host, uint64_t native, std::initializer_list<uint64_t
     return r;
 }
 
-uint64_t look_hash(EntityHandle ped)
+// The kits read as the lead's own also while a character is played, so who is played counts as well: Lucia's portrait
+// stayed the character before, with another skin colour (Nico 2026-12-22).
+uint64_t look_hash(EntityHandle ped, uint32_t character)
 {
     std::vector<uint32_t> kits, parts;
     if (!ped.valid() || !ped_worn_kits(ped, kits, parts) || kits.empty())
@@ -94,6 +96,8 @@ uint64_t look_hash(EntityHandle ped)
     uint64_t h = 0xCBF29CE484222325ull;
     for (uint32_t k : kits)
         h = (h ^ k) * 0x100000001B3ull;
+    for (const char letter : play_as_name(model_of(lead_of_character(character))))
+        h = (h ^ static_cast<uint8_t>(letter)) * 0x100000001B3ull;
     return h | 1; // never 0
 }
 
@@ -232,7 +236,7 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
         Watched& w = g_watch[i];
         uint32_t character = 0;
         const EntityHandle ped = ped_of(host, i, character);
-        const uint64_t look = character ? look_hash(ped) : 0;
+        const uint64_t look = character ? look_hash(ped, character) : 0;
         if (!look) {
             w.seen = 0;
             w.stable = 0.0;
