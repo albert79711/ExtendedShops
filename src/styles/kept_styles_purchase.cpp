@@ -1410,8 +1410,49 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 
 } // namespace
 
+namespace {
+
+// The shop builds a hairstyle tile's look once, with the variant the tile stood for then, and puts it on again at every
+// return to the tile and on the player at the purchase. A variant stepped to since is only on the preview ped, so the
+// look gets it right before the game uses it (Nico 2026-12-22: the variant was bought, the first one was worn).
+void put_chosen_variant_in(uint32_t coll)
+{
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || hair_variants_native() || !in_style_shop() ||
+        !outfit_calls_ready())
+        return;
+    uint32_t tile = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        if (const auto it = g_filled.find(coll); it != g_filled.end())
+            tile = it->second.first_kit;
+    }
+    uint32_t bought = 0;
+    if (GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 5000)
+        bought = g_record_booked.load(std::memory_order_relaxed);
+    if (bought && hair_variant_count(bought) > 1 && !is_hair_kit(tile))
+        tile = bought; // a look for another kind of tile, or one the mod did not see being made
+    tile = tile ? hair_variant_tile(tile) : 0;
+    const uint32_t count = tile ? hair_variant_count(tile) : 1;
+    const uint32_t chosen = tile ? hair_variant_chosen(tile) : 0;
+    if (count < 2 || !kit_in_store_now(chosen))
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k = 0; k < count; ++k)
+        if (const uint32_t other = hair_variant_at(tile, k); other != chosen)
+            remove_collection_item(coll, other);
+    const bool in = insert_kit(coll, chosen);
+    g_dressing = was;
+    static int lines = 0;
+    if (chosen != tile && lines < 60 && ++lines)
+        log("shop look %08X of hairstyle tile %08X: holds its variant %08X%s%s", coll, tile, chosen,
+            tile == bought ? ", just bought" : "", in ? "" : " (the game refused it)");
+}
+
+} // namespace
+
 void before_look_kits_fetched(uint32_t coll)
 {
+    put_chosen_variant_in(coll);
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
@@ -1469,6 +1510,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed);
     if (!player && !(ped == shop_ped()))
         return;
+    put_chosen_variant_in(coll);
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     std::vector<uint32_t> all;
     {
