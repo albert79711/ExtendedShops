@@ -298,10 +298,7 @@ bool finish_renewal()
         return false;
     if (!outfit_request_loaded(r.request) && GetTickCount64() - r.tile.since_ms < kGiveUpMs)
         return true;
-    const bool was = g_dressing.exchange(true);
-    hide_worn_game_beard_kits_for_own_dressing();
-    const bool ok = apply_outfit_request(r.ped, r.request);
-    g_dressing = was;
+    const bool ok = put_look_on_preview_ped(r.ped, r.request);
     log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,
         r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, ok ? "" : " (the game refused it)");
     forget_tile_look(r.tile.coll);
@@ -329,6 +326,21 @@ uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi)
     *ped_lo = g_shown_ped.lo;
     *ped_hi = g_shown_ped.hi;
     return g_shown_coll;
+}
+
+EntityHandle style_preview_ped()
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    return g_shown_ped.valid() ? g_shown_ped : shop_ped();
+}
+
+bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request)
+{
+    const bool was = g_dressing.exchange(true);
+    hide_worn_game_beard_kits_for_own_dressing();
+    const bool ok = apply_outfit_request(ped, request);
+    g_dressing = was;
+    return ok;
 }
 
 // The game puts a look on a ped: the look of the tile the menu shows now

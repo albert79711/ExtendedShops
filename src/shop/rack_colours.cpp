@@ -187,23 +187,8 @@ size_t g_label_fields_next = 0;
 // The fields holding `from`'s name and colour line labels get `to`'s and are read again. Returns how many.
 int relabel_fields(uint32_t from, uint32_t to)
 {
-    const uint32_t pairs[2][2] = {{colour_line_label(from), colour_line_label(to)},
-                                  {name_label_of(from), name_label_of(to)}};
-    std::vector<uintptr_t> told;
-    {
-        std::lock_guard<SafeMutex> g(g_label_fields_mutex);
-        for (LabelField& f : g_label_fields)
-            for (const auto& pair : pairs)
-                if (f.field && f.label == pair[0] && readable(reinterpret_cast<const void*>(f.field), 4, true) &&
-                    u32_at(f.field) == pair[0]) {
-                    *reinterpret_cast<uint32_t*>(f.field) = pair[1];
-                    f.label = pair[1];
-                    told.push_back(f.field);
-                }
-    }
-    for (uintptr_t field : told)
-        notify_ui_field_changed(field);
-    return static_cast<int>(told.size());
+    return relabel_text_fields(colour_line_label(from), colour_line_label(to)) +
+           relabel_text_fields(name_label_of(from), name_label_of(to));
 }
 
 // What the ped lacks of the store's own look of the tile goes into the look `coll` copied from it: the tile before may
@@ -792,6 +777,24 @@ void rack_colours_field_notified(uint64_t field)
             return;
         }
     g_label_fields[g_label_fields_next++ % kLabelFieldsKept] = {static_cast<uintptr_t>(field), label};
+}
+
+int relabel_text_fields(uint32_t from, uint32_t to)
+{
+    std::vector<uintptr_t> told;
+    {
+        std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+        for (LabelField& f : g_label_fields)
+            if (f.field && f.label == from && readable(reinterpret_cast<const void*>(f.field), 4, true) &&
+                u32_at(f.field) == from) {
+                *reinterpret_cast<uint32_t*>(f.field) = to;
+                f.label = to;
+                told.push_back(f.field);
+            }
+    }
+    for (uintptr_t field : told)
+        notify_ui_field_changed(field);
+    return static_cast<int>(told.size());
 }
 
 // The fields belong to the menu: once it closed they can be anything else, and a colour step that found an old one with

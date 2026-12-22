@@ -388,8 +388,9 @@ std::vector<uint32_t> tied_kits_configured(uint32_t model)
     return kits;
 }
 
-// The look of `who` with exactly the hair kits `want`: every other hair kit off, `want` in, handed to the game to
-// load. 0 when the game took none.
+} // namespace
+
+// Every kit of `off` out, `want` in, handed to the game to load. 0 when the game took none.
 uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
 {
     const uint32_t coll = request_outfit_collection();
@@ -416,6 +417,8 @@ uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const
     }
     return coll;
 }
+
+namespace {
 
 // The second ped's hair look right after the switch, loading beside the first one. Until the player wore the new
 // hair, the studio copied the player's old hair to its ped at the first tile and the hair flickered: the player's

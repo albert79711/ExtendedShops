@@ -106,7 +106,7 @@ struct VariantName {
     std::string base;
 };
 std::vector<VariantName> g_variant_names;
-constexpr size_t kVariantNameBytes = 136; // the name, "· Variant n/m" and the key symbol markup
+constexpr size_t kVariantNameBytes = 160; // the name, "· Variant n/m" and the key symbol markup
 std::atomic<bool> g_ready{false};
 
 using IdenticalGroups = std::unordered_map<uint32_t, const IdenticalStyle*>; // kit -> its entry
@@ -158,6 +158,18 @@ std::string g_colour_keys = "~INPUT_FRONTEND_SOCIAL_CLUB~";
 
 const std::string kColourWord = "Color ";
 const std::string kBeforeKeys = "  \xC2\xB7  ";
+// Behind the key symbol in a hairstyle's name: the menu leaves a symbol out when it measures the line and drew it over
+// the tile counter ("16 / 91", Nico 2026-12-22). No-break spaces, about as wide as the symbol.
+const std::string kSymbolRoom = "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
+
+// The text of variant `k` of a hairstyle tile after a step showed it (hair_variants.cpp puts its label in).
+std::string variant_text(const std::string& base, const std::string& word, uint32_t k, uint32_t count)
+{
+    std::string text = base + " \xC2\xB7 " + word + " " + std::to_string(k + 1) + "/" + std::to_string(count);
+    if (hair_variant_page_keys())
+        text += kBeforeKeys + g_colour_keys + kSymbolRoom;
+    return text;
+}
 
 OwnText* late_text(uint32_t label)
 {
@@ -260,6 +272,10 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         else
             std::snprintf(name, sizeof name, "%s%s", base.c_str(), identical_suffix(identical, kit).c_str());
         const uint32_t count = hair_variant_count(kit);
+        if (kit == tile && count > 1)
+            for (uint32_t k = 0; k < count; ++k)
+                texts.push_back(
+                    {colour_line_label(hair_variant_at(tile, k)), variant_text(name, variant_word, k, count), {}});
         if (count > 1 && tile != kit) {
             uint32_t k = 0;
             while (k < count && hair_variant_at(tile, k) != kit)
@@ -327,7 +343,8 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             continue;
         it->words.assign(kVariantNameBytes, ' '); // capacity for every variant's name, never reallocated
         it->words[0] = 0;
-        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word, g_colour_keys);
+        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word,
+                                      kBeforeKeys + g_colour_keys + kSymbolRoom);
     }
     g_ready = true;
 }

@@ -18,6 +18,8 @@
 
 #include <vector>
 
+#include "game/game_calls.hpp"
+
 #include <vise.hpp>
 
 #include <cstdint>
@@ -284,6 +286,13 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.
 uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi);
+// The ped a style shop shows its previews on (not valid: none seen yet). Script thread.
+EntityHandle style_preview_ped();
+// A look of the mod's own for `who` (copied from it, the kits `off` out, `want` in), handed to the game to load; 0 when
+// the game took none. Released by the caller (release_outfit_collection). Script thread.
+uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off);
+// Puts a loaded look on a style shop's preview ped as the mod's own dressing. Script thread.
+bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request);
 void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
 // The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
 // the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).

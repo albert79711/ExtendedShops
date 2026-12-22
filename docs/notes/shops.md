@@ -232,6 +232,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
   wrap panel +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row.
 
+## Hairstyle variants in the grid (2026-12-22, 1.2.2-dev.4265)
+- A step (V / View) puts the variant on the shop's preview ped in place: a copy of what the ped wears, the group's other
+  kits out, the variant in, loaded, applied; the text field gets a label of the variant's own (the menu looks a text up
+  only when the label changes). Before, the mod moved the focus one tile off and back. Untested in the game when written.
+- The key symbol in the name covered the number of the tile counter: the menu seems to measure the line without the
+  symbol (read from one picture, not from code). No-break spaces behind it make the room.
+
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 
 - The wardrobe (script Story000, 5B5EEFFE) does not list what the player owns. Each shelf (Tops > Shirts > Casual ...)
