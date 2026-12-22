@@ -38,8 +38,8 @@ void rack_colours_read_dress_way(int (*read)());
 // The hook of UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED: a field that holds one of the mod's text labels (a garment's
 // name or colour line) is noted, so a colour shown in place can put the new colour's label there. Any thread.
 void rack_colours_field_notified(uint64_t field);
-// The newest noted fields that hold the mod's label `from` get `to` and are read again; returns how many. Also the barber's
-// hairstyle variants (styles/hair_variants.cpp). Script thread.
+// The newest noted fields that hold the mod's label `from` get `to` and are read again; returns how many. Also the
+// barber's hairstyle variants (styles/hair_variants.cpp). Script thread.
 int relabel_text_fields(uint32_t from, uint32_t to);
 
 } // namespace extshops
