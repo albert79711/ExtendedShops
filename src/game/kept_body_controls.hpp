@@ -21,6 +21,17 @@
 
 namespace extshops {
 
+// Two controls the game itself moves between 0 and 1 while a ped lives (setter calls from +0x4F95157, the values of its
+// animations). They are no part of a character's shape: a character read at a moment they were 0 lost the middle of the
+// body for as long as it was played, because the 0 was kept against the game (2026-12-23: read twice within 75 s, the
+// same 210 controls but for these two; without a torso with 0, whole with 1).
+inline bool is_moved_by_the_game(uint32_t control) { return control == 0xC9E5717Cu || control == 0x1BD90917u; }
+
+inline void leave_out_controls_the_game_moves(std::vector<BodyControl>& controls)
+{
+    std::erase_if(controls, [](const BodyControl& c) { return is_moved_by_the_game(c.hash); });
+}
+
 class KeptBodyControls {
 public:
     static constexpr size_t kPlaces = 3; // the player, the shop's ped, the other lead standing by

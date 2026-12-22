@@ -2211,6 +2211,19 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
+// The two values the game's animations move are no part of a character: read as 0 they took its torso away.
+void a_character_leaves_the_games_own_controls_alone()
+{
+    std::vector<BodyControl> controls{{0xC9E5717Cu, 0.0f}, {0x083E8443u, 0.6f}, {0x1BD90917u, 0.0f}};
+    leave_out_controls_the_game_moves(controls);
+    CHECK(controls.size() == 1 && controls[0].hash == 0x083E8443u);
+    KeptBodyControls kept;
+    const int body = 0;
+    kept.keep(0, &body, controls);
+    CHECK(kept.value_for(&body, 0xC9E5717Cu, 1.0f) == 1.0f);
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.6f);
+}
+
 // A converted strand part file with ten points `x` (a half float) sideways
 std::vector<uint8_t> strand_file(uint16_t x)
 {
@@ -2325,6 +2338,7 @@ int main()
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
+    a_character_leaves_the_games_own_controls_alone();
     a_face_read_too_early_is_not_used();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();

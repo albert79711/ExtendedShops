@@ -272,9 +272,10 @@ void read()
             int used = 0;
             for (const char* text = rest; std::sscanf(text, " %x=%x%n", &own, &theirs, &used) == 2; text += used)
                 entry->pairs.emplace_back(right_own_kit(model, own), theirs);
-        } else if (!std::strcmp(word, "controls"))
+        } else if (!std::strcmp(word, "controls")) {
             entry->controls = controls_in(rest);
-        else if (!std::strcmp(word, "own_controls"))
+            leave_out_controls_the_game_moves(entry->controls); // files up to 1.2.2-dev.4284 hold them
+        } else if (!std::strcmp(word, "own_controls"))
             entry->own_controls = controls_in(rest);
     }
     std::fclose(f);
@@ -1000,6 +1001,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
         if (const int big = copies_big_body_of_kit(k))
             p.big_body = big;
     ped_body_controls(character, p.controls);
+    leave_out_controls_the_game_moves(p.controls);
     p.has_size = read_size(character, p.size);
     for (uint32_t k : p.face)
         if (place_of(k) == kHeadCategory)

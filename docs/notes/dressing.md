@@ -395,6 +395,11 @@ before that build.
   floating beside Jason, 1.2.2-dev.4272). Since 1.2.2-dev.4275 such a reading is not written and is read again every
   5 s, such files count as missing, and face sets with strands far off are deleted once at a game start
   (`fit/face_files.cpp`). The boxes in a strand file do not show it, only the points do.
+- Two controls are moved between 0 and 1 by the game while a ped lives (setter calls from `+0x4F95157`, the values of its
+  animations): `C9E5717C` and `1BD90917`. Both leads always read 1, 30 of 50 learnt characters read 0. With `C9E5717C`
+  held at 0 the ped has no torso, the shoulders sit on the hips (2026-12-23: a character read twice within 75 s, 210
+  controls the same but for these two, broken with 0, whole with 1). The mod no longer learns or keeps them
+  (`is_moved_by_the_game`).
 - The control table is built anew by `0x54F9A40` (only caller `0x2BA9DA0`): it saves the values into the body's map
   (`+0xA8`) first and takes them from there, so it does not reset anything.
 - The lead standing by gets its character's controls, height and stance too, each ped with its own places (`g_stances`,
