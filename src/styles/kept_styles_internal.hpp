@@ -214,6 +214,7 @@ bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<ui
 extern std::unordered_set<uint32_t> g_rolled;
 extern std::map<uint32_t, std::vector<uint32_t>> g_dropped_free;
 extern std::vector<uint32_t> g_used_up;
+extern uint32_t g_used_up_model;
 extern uint32_t g_mark_kit, g_mark_model;
 void note_bought(uint32_t model, uint32_t kit, bool rolled = false);
 
@@ -1069,6 +1070,7 @@ uint32_t lead_model_of_ped(EntityHandle ped); // the player's, the shop's or the
 EntityHandle ped_of_lead(uint32_t model);     // the player or the lead standing by
 // What follows a purchase is done on the lead it was for: changes `ped` and `model` to the one standing by.
 void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, uint32_t& model);
+uint32_t stored_outfit_of_lead(uint32_t model); // the collection the character's look is stored in, 0: not known
 bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model);
 void note_shops_new_ped(const vise::Host& host); // every tick: whose copy a ped is that a shop has just dressed
 // Forgets the copy once it is gone; valid when it was no copy but the lead standing by.

@@ -188,7 +188,7 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
 
 namespace {
 
-void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed);
+void put_own_brows_and_lashes_back(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& removed);
 
 // The own brow and lash kits a shop's remove gave back, to be put on anew once the make-up's removal is worked off
 struct OwnFaceRenew {
@@ -209,16 +209,18 @@ namespace kept_styles_parts {
 // mod's own remove tiles: off the player, off the shop's ped, out of the character's stored outfit.
 void clear_styles_the_shop_used_up(EntityHandle ped)
 {
+    uint32_t model = g_player_model.load(std::memory_order_relaxed);
     std::vector<uint32_t> used;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         used.swap(g_used_up);
+        if (!used.empty())
+            purchase_was_for_lead_standing_by(g_used_up_model, ped, model);
     }
     if (!used.empty()) {
         g_dressing = true;
-        const EntityHandle other = shop_ped();
-        uint32_t who = 0, outfit = 0;
-        const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+        const EntityHandle other = shown_shop_ped();
+        const uint32_t stored = stored_outfit_of_lead(model);
         for (uint32_t kit : used) {
             take_style_off_ped(ped, kit);
             if (other.valid() && !(other == ped))
@@ -234,8 +236,8 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
                 stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
         }
         g_dressing = false;
-        note_just_taken_off(g_player_model.load(std::memory_order_relaxed), used);
-        put_own_brows_and_lashes_back(ped, used);
+        note_just_taken_off(model, used);
+        put_own_brows_and_lashes_back(ped, model, used);
     }
 }
 } // namespace kept_styles_parts
@@ -244,9 +246,8 @@ namespace {
 
 // 2026-12-15: removing a brow make-up or lashes gives back the character's own brows and lashes, as the
 // game does with its own make-up, instead of leaving none.
-void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed)
+void put_own_brows_and_lashes_back(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& removed)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     const std::vector<uint32_t> face = base_face_kits_for(model, removed);
     if (face.empty())
         return;
@@ -276,9 +277,11 @@ void renew_own_face_after_remove(EntityHandle ped)
         return;
     OwnFaceRenew job = std::move(g_own_face_renew);
     g_own_face_renew = {};
-    if (!ped.valid() || job.model != g_player_model.load(std::memory_order_relaxed))
+    if (job.model != g_player_model.load(std::memory_order_relaxed))
+        ped = ped_of_lead(job.model); // the shop served the lead standing by
+    if (!ped.valid())
         return;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = shown_shop_ped();
     const bool on_shop_ped = !job.shop_ped_done && other.valid() && !(other == ped);
     g_renew_on_apply[job.model] = job.kits;
     g_put_on_extra.insert(g_put_on_extra.end(), job.kits.begin(), job.kits.end());
@@ -961,7 +964,8 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
     }
     log("NPC garment %08X was picked to wear, the game left it off the lead: it is put on", job.kit);
     g_put_on_extra.push_back(job.kit);
-    start_dressing(current_player_ped(), job.model, true);
+    const EntityHandle ped = ped_of_lead(job.model);
+    start_dressing(ped.valid() ? ped : current_player_ped(), job.model, true);
     return true;
 }
 
@@ -978,6 +982,8 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
         recheck_garment_after_shop(model);
         recheck_newest_garment(model);
     }
+    EntityHandle ped = current_player_ped();
+    purchase_was_for_lead_standing_by(g_wear_mark.model, ped, model);
     if (!work_out_replaced_garments(model))
         return; // looked at again in the next round
     WearMark job;
@@ -1013,14 +1019,13 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
     const uint32_t count = inventory_item_count(inv, job.kit);
     const bool worn = count && inventory_item_worn(inv, job.kit);
     // A garment bought without wearing it (the rack's plain buy) gets no mark: the lead does not wear it.
-    const bool on_ped = !job.only_if_on_ped || style_on_ped(current_player_ped(), job.kit);
+    const bool on_ped = !job.only_if_on_ped || style_on_ped(ped, job.kit);
     if (count && !on_ped && put_on_garment_the_rack_lost(job, inv))
         return;
     int64_t answer = -1;
     if (count && !worn && on_ped && job.only_if_on_ped)
         take_off_replaced_garments(
-            inv, job.kit,
-            job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, current_player_ped()));
+            inv, job.kit, job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, ped));
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8 || (job.only_if_on_ped && g_options.developer))
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
@@ -1313,9 +1318,10 @@ bool reload_shop_peds_look_after_removal(EntityHandle ped, uint32_t model)
 {
     if (g_shop_ped_refresh && (g_state == Dress::Idle || g_state == Dress::Settling)) {
         g_shop_ped_refresh = false;
-        if (const EntityHandle other = shop_ped(); other.valid() && !(other == ped)) {
+        if (const EntityHandle other = shown_shop_ped(); other.valid() && !(other == ped)) {
             log("the shop's own ped: its look is loaded again without the removed styles");
-            start_dressing(other, model, true);
+            const uint32_t theirs = lead_model_of_ped(other);
+            start_dressing(other, theirs ? theirs : model, true);
             return true;
         }
     }

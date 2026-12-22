@@ -919,7 +919,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         for (uint32_t kit : g_take_off)
             g_previewed_ms.erase(kit);
     }
-    if (const EntityHandle other = shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
+    if (const EntityHandle other = shown_shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
         // Taking kits off changes what the ped wears, not what it shows: tattoos stayed on the studio's ped until
@@ -931,8 +931,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     // The shop's script puts the character's stored outfit back on after its next purchase and reads from it what
     // is applied: the removed styles leave it too.
     if (g_options.menu_look_fix) {
-        uint32_t who = 0, outfit = 0;
-        if (const uint32_t stored = stored_outfit_of_player(&who, &outfit)) {
+        const uint32_t who = character_of_model(model);
+        if (const uint32_t stored = stored_outfit_of_lead(model)) {
             size_t asked = 0;
             for (uint32_t kit : g_take_off) {
                 remove_collection_item(stored, kit);
@@ -942,12 +942,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                         remove_collection_item(stored, real);
             }
             log("the mod's styles removed in a shop: %zu styles taken out of the character's stored outfit (character "
-                "%08X, outfit %08X, collection %08X)",
-                asked, who, outfit, stored);
+                "%08X, collection %08X)",
+                asked, who, stored);
         } else {
-            log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X, "
-                "outfit %08X): the shop may put the styles back on",
-                who, outfit);
+            log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X): "
+                "the shop may put the styles back on",
+                who);
         }
     }
     g_dressing = false;
@@ -977,7 +977,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     const std::vector<uint32_t> character =
         character_look_kits(ped, model, action->groups | (put_hair ? group_bit(StyleGroup::Hair) : 0u));
     if (!character.empty()) {
-        if (const uint32_t stored = stored_outfit_of_player())
+        if (const uint32_t stored = stored_outfit_of_lead(model))
             for (uint32_t k : character)
                 insert_kit(stored, k);
         g_put_on_extra.insert(g_put_on_extra.end(), character.begin(), character.end());
@@ -1031,6 +1031,8 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     const ResetAction* action = reset_action_of_item(tile);
     if (!action)
         return;
+    // a shop's tile, while the shop serves the lead standing by
+    kept_styles_parts::purchase_was_for_lead_standing_by(kept_styles_parts::shop_lead_model(), ped, model);
     RemoveFilter f;
     f.groups = action->groups;
     f.all = reset_item_takes_all(tile);
@@ -1175,7 +1177,7 @@ std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& act
 
 bool player_owns_mod_style_for_tile(uint32_t tile)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = kept_styles_parts::shop_lead_model();
     const ResetAction* action = reset_action_of_item(tile);
     if (!model || !action || !inventory_of_model(model) || !inventory_calls_ready())
         return true; // not known yet: shown

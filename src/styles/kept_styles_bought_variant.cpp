@@ -57,6 +57,8 @@ bool check_after_the_shop(EntityHandle ped, uint32_t model)
 bool put_bought_variant_on(EntityHandle ped, uint32_t model)
 {
     BoughtVariant& b = g_bought;
+    if (b.kit)
+        purchase_was_for_lead_standing_by(b.model, ped, model);
     const uint64_t now = GetTickCount64();
     if (!b.kit || now < b.due || model != b.model || g_state != Dress::Idle || g_dressing.load() ||
         !outfit_calls_ready())

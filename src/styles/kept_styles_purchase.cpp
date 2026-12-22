@@ -1990,6 +1990,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         if (g_mark_kit == item)
             g_mark_kit = 0;
         g_used_up.push_back(item);
+        g_used_up_model = model;
     }
     note_not_held_now(model, item); // count 0 in this save from now on
     {
@@ -2256,6 +2257,8 @@ bool show_remove_tile_look(const vise::Host& host, EntityHandle ped, uint32_t mo
     PendingTileLook look;
     if (!ped.valid() || !model || !take_tile_look_of_burst(host, ped, look))
         return false;
+    if (shop_lead_model() != model)
+        return false; // the other lead is served: the look itself leaves the styles out, the player keeps theirs
     if (!look.take.empty())
         drop_removed(look.take, removed_styles_and_kits(model));
     {
@@ -2545,9 +2548,9 @@ void shop_ped_off_check()
     if (!g_options.menu_look_fix || now + 60000 >= g_watch_removed_until || (!after_removal && now - checked < 300))
         return;
     checked = now;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = shown_shop_ped();
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = lead_model_of_ped(other);
     if (!other.valid() || other == player || !model)
         return;
     SlowPart t("off check, shop ped");

@@ -478,6 +478,7 @@ void load_locked()
 // The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
 // worn (the shop's tick on a tile is the inventory's worn mark; the game's own purchase takes the first owned
 // style of the kind out, which for NPC styles is not the one worn; log of 2026-12-11 22:03). Guarded by g_mutex.
+uint32_t g_used_up_model = 0;    // whose
 std::vector<uint32_t> g_used_up; // NPC styles the game used up (the shop's remove): the tick clears the shop's looks
 
 uint32_t g_mark_kit = 0, g_mark_model = 0;

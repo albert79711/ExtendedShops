@@ -1074,11 +1074,11 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     span->count = static_cast<uint32_t>(m.list.size());
 }
 
-// The body the barber's NPC hairstyles are for: the one played, else that of the shop's lead.
+// The body the barber's NPC hairstyles are for: the lead it serves, else that of the shop's type.
 Body body_at_barber(uint32_t type)
 {
-    const Body played = played_body();
-    return played != kNoBody ? played : body_of(type == kBarberLucia ? Lead::Lucia : Lead::Jason);
+    const Body served = body_served_by_shop();
+    return served != kNoBody ? served : body_of(type == kBarberLucia ? Lead::Lucia : Lead::Jason);
 }
 
 // hair_own_body (issue 614): takes the NPC hairstyles made for the other body out of a barber's list. Runs before

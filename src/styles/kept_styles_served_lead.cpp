@@ -102,7 +102,9 @@ EntityHandle ped_of_lead(uint32_t model)
 {
     if (model == g_player_model.load(std::memory_order_relaxed))
         return current_player_ped();
-    return model && model == g_companion_model ? g_companion : EntityHandle{};
+    if (model && model == g_companion_model && g_companion.valid())
+        return g_companion;
+    return model && model == served_leads_model() ? served_leads_ped() : EntityHandle{};
 }
 
 void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, uint32_t& model)
@@ -111,6 +113,12 @@ void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, u
         return;
     ped = ped_of_lead(bought_for);
     model = bought_for;
+}
+
+uint32_t stored_outfit_of_lead(uint32_t model)
+{
+    return model == g_player_model.load(std::memory_order_relaxed) ? stored_outfit_of_player()
+                                                                   : stored_outfit_of(character_of_model(model));
 }
 
 bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model)
@@ -178,3 +186,13 @@ void fill_look_for_its_lead(uint32_t coll, uint32_t model)
 }
 
 } // namespace extshops::kept_styles_parts
+
+namespace extshops {
+
+Body body_served_by_shop()
+{
+    const uint32_t served = kept_styles_parts::served_leads_model();
+    return served && in_style_shop() ? body_of_model(served) : played_body();
+}
+
+} // namespace extshops
