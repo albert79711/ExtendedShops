@@ -134,12 +134,11 @@ struct NpcKindTab {
     uint32_t node;  // the tab's own node
     uint32_t row;   // the node whose tabs it joins
     bool studio;    // a tattoo studio's row, else a barber's
-    bool at_end;    // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
     int group;      // every NPC style of this StyleGroup goes into the tab ...
     uint64_t pages; // ... of these style pages (bit per page); group -1: what fits the row's own items
     const char* name;
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
-    uint32_t after = 0;   // the tab goes behind this one (a tab of the same row listed before it), not by at_end
+    uint32_t after = 0; // the tab goes behind this one (a tab of the same row listed before it), else behind the game's
     KindFilter filter = KindFilter::All;
     // ColourFamily: the family (hair_colour_families.hpp), the last takes unknown ones too; PiercingKind: the kind
     // (generated/style_kinds.hpp), 0 the piercings of no known kind.
@@ -148,72 +147,71 @@ struct NpcKindTab {
 constexpr uint64_t kAllPages = ~0ull;
 constexpr NpcKindTab kNpcKindTabs[] = {
     // Hair colours by the game's colour families (Nico 2026-12-15), blonde first.
-    {kNpcHairColorTabNode, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
-     "hair colours, blonde", 0, 0, KindFilter::ColourFamily, 1},
-    {kNpcHairColourFamilyTabNode + 3, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColorTabNode, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1, "hair colours, blonde", 0,
+     0, KindFilter::ColourFamily, 1},
+    {kNpcHairColourFamilyTabNode + 3, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, bleach blonde", 0, kNpcHairColorTabNode, KindFilter::ColourFamily, 5},
-    {kNpcHairColourFamilyTabNode + 2, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColourFamilyTabNode + 2, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, platinum", 0, kNpcHairColourFamilyTabNode + 3, KindFilter::ColourFamily, 4},
-    {kNpcHairColourFamilyTabNode + 0, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColourFamilyTabNode + 0, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, brown", 0, kNpcHairColourFamilyTabNode + 2, KindFilter::ColourFamily, 2},
-    {kNpcHairColourFamilyTabNode + 1, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColourFamilyTabNode + 1, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, black", 0, kNpcHairColourFamilyTabNode + 0, KindFilter::ColourFamily, 3},
-    {kNpcHairColourFamilyTabNode + 4, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColourFamilyTabNode + 4, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, red and fantasy", 0, kNpcHairColourFamilyTabNode + 1, KindFilter::ColourFamily, 6},
-    {kNpcHairColourFamilyTabNode + 5, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
+    {kNpcHairColourFamilyTabNode + 5, 0x692ECC91u, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, other", 0, kNpcHairColourFamilyTabNode + 4, KindFilter::ColourFamily, 7},
     // Make-up by kind (1.1.0-dev.97): one tab per page of the appearance table, lipstick first.
-    {kNpcMakeupTabNode, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 11,
-     "make-up, lipstick"},
-    {kNpcMakeupPageTabNode + 0, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 12,
+    {kNpcMakeupTabNode, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 11, "make-up, lipstick"},
+    {kNpcMakeupPageTabNode + 0, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 12,
      "make-up, eyeshadow", 0, kNpcMakeupTabNode},
-    {kNpcMakeupPageTabNode + 1, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 13,
+    {kNpcMakeupPageTabNode + 1, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 13,
      "make-up, eyeliner", 0, kNpcMakeupPageTabNode + 0},
-    {kNpcMakeupPageTabNode + 2, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 14,
-     "make-up, blush", 0, kNpcMakeupPageTabNode + 1},
-    {kNpcMakeupPageTabNode + 3, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 15,
-     "make-up, brows", 0, kNpcMakeupPageTabNode + 2}, // with the NPC brows (shop/look_layers.hpp)
-    {kNpcMakeupPageTabNode + 4, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 16,
-     "make-up, lashes", 0, kNpcMakeupPageTabNode + 3}, // with the NPC lashes
-    {kNpcMakeupPageTabNode + 5, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup),
+    {kNpcMakeupPageTabNode + 2, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 14, "make-up, blush",
+     0, kNpcMakeupPageTabNode + 1},
+    {kNpcMakeupPageTabNode + 3, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 15, "make-up, brows",
+     0, kNpcMakeupPageTabNode + 2}, // with the NPC brows (shop/look_layers.hpp)
+    {kNpcMakeupPageTabNode + 4, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup), 1ull << 16, "make-up, lashes",
+     0, kNpcMakeupPageTabNode + 3}, // with the NPC lashes
+    {kNpcMakeupPageTabNode + 5, 0x114C7BD5u, false, static_cast<int>(StyleGroup::Makeup),
      ~((1ull << 11) | (1ull << 12) | (1ull << 13) | (1ull << 14) | (1ull << 15) | (1ull << 16)), "make-up, other", 0,
      kNpcMakeupPageTabNode + 4},
     // Beards and moustaches apart (Nico 2026-12-15), by 3D model (generated/beard_kinds.hpp) and page.
-    {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
-     "beards", 0, 0, KindFilter::Beards},
-    {kNpcMoustacheTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
+    {kNpcBeardTabNode, 0x509DE9C8u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards", 0,
+     0, KindFilter::Beards},
+    {kNpcMoustacheTabNode, 0x509DE9C8u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
      "moustaches", 0, kNpcBeardTabNode, KindFilter::Moustaches},
-    {kNpcBeardColorTabNode, 0x3F76EDD7u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 4,
-     "beard colours", kBeardColorOwnTabNode},
-    {kNpcMoustacheColorTabNode, 0x3F76EDD7u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 6,
+    {kNpcBeardColorTabNode, 0x3F76EDD7u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 4, "beard colours",
+     kBeardColorOwnTabNode},
+    {kNpcMoustacheColorTabNode, 0x3F76EDD7u, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 6,
      "moustache colours", 0, kNpcBeardColorTabNode},
     // Grillz: no tabs (Nico 2026-12-12: with them the studio menu did not open Grillz); NPC grillz are in its list.
-    {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, false, -1, kAllPages, "tattoos, head and neck"},
-    {kNpcTattooTabNode + 1, 0x70A61001u, true, false, -1, kAllPages, "tattoos, torso"},
-    {kNpcTattooTabNode + 2, 0x12D4399Au, true, false, -1, kAllPages, "tattoos, back"},
-    {kNpcTattooTabNode + 3, 0x0B11EA18u, true, false, -1, kAllPages, "tattoos, left arm"},
-    {kNpcTattooTabNode + 4, 0xD3205979u, true, false, -1, kAllPages, "tattoos, right arm"},
-    {kNpcTattooTabNode + 5, 0x1EDAB085u, true, false, -1, kAllPages, "tattoos, legs front"},
-    {kNpcTattooTabNode + 6, 0x46FFBF1Eu, true, false, -1, kAllPages, "tattoos, legs back"},
-    {kNpcTattooTabNode + 7, 0xEFDD9DB8u, true, false, -1, kAllPages, "tattoos, left leg"},
-    {kNpcTattooTabNode + 8, 0x362DF68Bu, true, false, -1, kAllPages, "tattoos, right leg"},
-    {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, false, -1, kAllPages, "tattoos, left leg back"},
-    {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
+    {kNpcTattooTabNode + 0, 0x3F83FAF0u, true, -1, kAllPages, "tattoos, head and neck"},
+    {kNpcTattooTabNode + 1, 0x70A61001u, true, -1, kAllPages, "tattoos, torso"},
+    {kNpcTattooTabNode + 2, 0x12D4399Au, true, -1, kAllPages, "tattoos, back"},
+    {kNpcTattooTabNode + 3, 0x0B11EA18u, true, -1, kAllPages, "tattoos, left arm"},
+    {kNpcTattooTabNode + 4, 0xD3205979u, true, -1, kAllPages, "tattoos, right arm"},
+    {kNpcTattooTabNode + 5, 0x1EDAB085u, true, -1, kAllPages, "tattoos, legs front"},
+    {kNpcTattooTabNode + 6, 0x46FFBF1Eu, true, -1, kAllPages, "tattoos, legs back"},
+    {kNpcTattooTabNode + 7, 0xEFDD9DB8u, true, -1, kAllPages, "tattoos, left leg"},
+    {kNpcTattooTabNode + 8, 0x362DF68Bu, true, -1, kAllPages, "tattoos, right leg"},
+    {kNpcTattooTabNode + 9, 0xB4A6AD3Eu, true, -1, kAllPages, "tattoos, left leg back"},
+    {kNpcTattooTabNode + 10, 0x04E63643u, true, -1, kAllPages, "tattoos, right leg back"},
     // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
     // studio rows have, so by category the tab held 52).
     // By where they sit (generated/style_kinds.hpp; 1.1.0-dev.99, Nico 2026-12-15: earrings apart from the face's
     // piercings): sets first.
-    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
-     "piercings, sets", 0, 0, KindFilter::PiercingKind, 1},
-    {kNpcPiercingKindTabNode + 0, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages, "piercings, sets", 0,
+     0, KindFilter::PiercingKind, 1},
+    {kNpcPiercingKindTabNode + 0, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, earrings", 0, kNpcPiercingTabNode, KindFilter::PiercingKind, 2},
-    {kNpcPiercingKindTabNode + 1, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+    {kNpcPiercingKindTabNode + 1, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, nose", 0, kNpcPiercingKindTabNode + 0, KindFilter::PiercingKind, 3},
-    {kNpcPiercingKindTabNode + 2, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+    {kNpcPiercingKindTabNode + 2, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, lips", 0, kNpcPiercingKindTabNode + 1, KindFilter::PiercingKind, 4},
-    {kNpcPiercingKindTabNode + 3, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+    {kNpcPiercingKindTabNode + 3, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, brows", 0, kNpcPiercingKindTabNode + 2, KindFilter::PiercingKind, 5},
-    {kNpcPiercingKindTabNode + 4, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+    {kNpcPiercingKindTabNode + 4, 0x9AB9D8BEu, true, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, other", 0, kNpcPiercingKindTabNode + 3, KindFilter::PiercingKind, 0},
 };
 bool node_has_npc_kind_tab(uint32_t type, uint32_t node);
