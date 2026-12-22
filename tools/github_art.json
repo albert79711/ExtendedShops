@@ -93,6 +93,15 @@
       ]
     },
     {
+      "file": "troubleshooting",
+      "title_en": "Troubleshooting",
+      "title_de": "Hilfe bei Problemen",
+      "scene": [
+        "help",
+        1.3
+      ]
+    },
+    {
       "file": "upcoming",
       "title_en": "Upcoming features",
       "title_de": "Geplante Funktionen",
