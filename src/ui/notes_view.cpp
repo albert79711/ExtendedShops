@@ -199,7 +199,7 @@ int text_size_of_heading(int level)
     }
 }
 
-constexpr int kBody = 19; // tenths of the unit: 19 px at 1080p (Nico 2026-12-15: larger than GitHub's 16)
+constexpr int kBody = 19; // tenths of the unit: 19 px at 1080p (2026-12-15: larger than GitHub's 16)
 
 void draw_heading(Ctx& c, const MarkdownBlock& b, int x0, int x1)
 {

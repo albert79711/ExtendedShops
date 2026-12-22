@@ -29,7 +29,7 @@ enum class UiFace : unsigned char {
 HFONT ui_display_font(UiFace face, int px, int tilt = 0);
 
 // The height in pixels of a text size given in tenths of the layout unit `u` (10 at 1080p). One place for all of
-// the mod's windows: 0.32.395 drew text a fifth larger here, Nico took that back once the font itself was right.
+// the mod's windows: 0.32.395 drew text a fifth larger here, the maintainer took that back once the font itself was right.
 inline int ui_text_px(int u, int tenths) { return u * tenths / 10; }
 
 } // namespace extshops

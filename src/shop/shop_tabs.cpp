@@ -237,7 +237,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: the row's last tab, behind the game's own and the mod's (Nico 2026-12-22: the game's tabs first).
+    // Its place: the row's last tab, behind the game's own and the mod's (2026-12-22: the game's tabs first).
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -304,7 +304,7 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
     if (count)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
-    // 1.1.0-dev.114 (Nico 2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
+    // 1.1.0-dev.114 (2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
     // goes behind the node that stands before it in the other character's list, else behind the game's last one.
     for (const auto& [index, theirs] : missing) {
         uint8_t* copy = empty_copy(theirs, depth);
@@ -701,7 +701,7 @@ bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
     return true;
 }
 
-// Moves a node to the end of its list (the barber's remove entry stands last, Nico 2026-12-15). Script thread.
+// Moves a node to the end of its list (the barber's remove entry stands last, 2026-12-15). Script thread.
 bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key)
 {
     NodeList roots{};

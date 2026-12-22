@@ -132,7 +132,7 @@ bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const ch
     return offset_from_ped(host, ped, {0.0f, 0.0f, -0.9f}, out);
 }
 
-// Research (Nico 12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
+// Research (12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
 // the ground under the ped (the ped's origin less its height above the ground), for the salon's ped and the player.
 float feet_above_ground(const vise::Host& host, EntityHandle ped)
 {
@@ -150,7 +150,7 @@ float feet_above_ground(const vise::Host& host, EntityHandle ped)
 
 // Another mod's look can make the lead bigger and lift the played body to stand on the ground (Modmee's Vicki: about
 // 6 % bigger, lifted 5 cm); the salon's copy of the lead gets the size but not the lift, so its toes stand in the floor
-// (Nico 12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
+// (12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
 // raised by the difference while the feet are shown (it is the shop's own ped and goes with the shop).
 void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, EntityHandle player)
 {

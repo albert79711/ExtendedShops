@@ -22,7 +22,7 @@
 #include <cstdio>
 #include <string>
 
-// inventory_test.request beside the ini (Nico 2026-12-16 10:53 local: "a full self-test whether our systems can put
+// inventory_test.request beside the ini (2026-12-16 10:53 local: "a full self-test whether our systems can put
 // on, take off and keep in the inventory everything"). It buys the way a kept random look is bought (the mod's list,
 // the inventory booking, the mod's dressing), removes by the shops' remove tiles (the same steps as a purchase of
 // such a tile) and writes per style what the inventory and the player show. The character's mod styles the remove

@@ -54,7 +54,7 @@ im = Image.open(sys.argv[1]).convert("RGBA")
 im.save(sys.argv[2], sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 PY
 
-# The licence and the terms of use travel inside the Setup and the uninstaller too (2026-12-16, Nico), also where
+# The licence and the terms of use travel inside the Setup and the uninstaller too (2026-12-16), also where
 # LICENSE and docs/TERMS*.md were left out of a copy.
 {
     printf 'ExtendedShops licence copy esl-f621c6b3072b. Copyright (c) 2026 iMex6K. All rights reserved.\n\n'

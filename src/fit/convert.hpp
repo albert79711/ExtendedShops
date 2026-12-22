@@ -26,7 +26,7 @@ int convert_count(int kind);
 int convert_body_needing_copy(uint64_t model);
 uint64_t convert_bytes(int kind);
 bool convert_sizes_real(); // counts/sizes from the last complete run (else the list and an estimate)
-// 1.2.2 (Nico 12-19): fitting NPC styles on or off, for every kind together ([Convert] fitting). Off: nothing is
+// 1.2.2 (12-19): fitting NPC styles on or off, for every kind together ([Convert] fitting). Off: nothing is
 // fitted and the game's own models are used again (the fitted files stay); on with fit mode all: the run starts.
 bool convert_fitting_on();
 void convert_set_fitting(bool on);
@@ -38,17 +38,17 @@ void* convert_start_into(const std::wstring& out_dir, const std::wstring& extra)
 // this feeds), or "reading the game files" before the run converts. Shared by the full runs and the face runs.
 std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft& time);
 bool esconvert_running_elsewhere(); // an esconvert of this or an earlier copy of the mod is at work
-// 1.2.2-dev.2091 (Nico: fit styles on demand): the kit's models that are not fitted to the played body yet are fitted
+// 1.2.2-dev.2091 (fit styles on demand): the kit's models that are not fitted to the played body yet are fitted
 // next (worn styles, the tile looked at in a shop), before the rest of a full run. Any thread. False when nothing will
 // fit them: fitting is off for their kind, the setting "Fitted to your body" is off or the game folder is unknown.
 bool convert_want_kit(uint32_t kit);
-// 1.2.2 (Nico 12-19): fit mode. False = as needed (default; worn and looked-at styles only), true = every style in the
+// 1.2.2 (12-19): fit mode. False = as needed (default; worn and looked-at styles only), true = every style in the
 // background and again after a converter update. Setting it to all starts a run when not everything is fitted.
 bool convert_fit_all();
 void convert_set_fit_all(bool all);
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
-// Nico 12-17: a run was asked for while the game folder is unknown: the mod window asks the player to pick it.
+// 12-17: a run was asked for while the game folder is unknown: the mod window asks the player to pick it.
 // True once per ask (plugin thread).
 bool convert_take_game_folder_question();
 std::wstring convert_game_folder(); // with the backslash; empty = not found

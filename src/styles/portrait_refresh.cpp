@@ -119,7 +119,7 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
         return {ped.r0, ped.r1};
     }
     if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0) {
-        // 0.32.224 (Nico 2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
+        // 0.32.224 (2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
         // partner, but the other character stands by as a ped the scripts dressed and the mod put their kept
         // styles on. That ped is drawn for their portrait (the game drew it at load, before the styles were on).
         uint32_t model = 0;

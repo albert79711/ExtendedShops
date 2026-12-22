@@ -164,7 +164,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     if (!rec) {
         // Asked for every style of a roll or a list, most of them unloaded on purpose (NPC styles come on demand):
         // research only, once per kit and as a Debug line. dev.53: the hair warm-up after a start asks for ~1000
-        // hairstyles again every few minutes, ~25 lines a second that filled the Status tab (Nico 2026-12-15).
+        // hairstyles again every few minutes, ~25 lines a second that filled the Status tab (2026-12-15).
         static std::mutex told_mx;
         static std::unordered_set<uint32_t> told;
         bool first = false;
@@ -272,7 +272,7 @@ std::vector<uint32_t> body_fit_last_previewed()
     }
     if (bursts.empty())
         return out;
-    // The shop also previews the plain worn look (Nico 23:16: report found only worn kits). Kits in most
+    // The shop also previews the plain worn look (23:16: report found only worn kits). Kits in most
     // bursts are the worn look; the newest burst that starts with something else starts with the tile looked at.
     std::unordered_map<uint32_t, int> seen;
     for (const auto& b : bursts) {

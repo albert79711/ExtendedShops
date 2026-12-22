@@ -27,10 +27,10 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   with a higher number (compare by that order, not as text). On a `kVersion` merge conflict keep one line with the
   higher build number and change nothing else in that file.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, written like game patch notes
-  (Nico 2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
+  (2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
   `### Updates and Setup` (a new area only when none fits), then `### Bug Fixes` with bold area bullets and the fixes
   indented under them ("Fixed ..."). Each entry is a few factual words, no catchy names or slogans; where it needs
-  more, the explanation is folded under it, smaller and in italics (Nico 2026-12-19):
+  more, the explanation is folded under it, smaller and in italics (2026-12-19):
   `- <details><summary>Short</summary>`, then `  <sub><i>Explanation.</i></sub>` and `  </details>` on their own
   indented lines (plain text inside, no Markdown links). GitHub folds it, the game's changelog window shows the
   explanation small under the entry (`ui/markdown.cpp`), the page folds it (`tools/build_site.py`), the update

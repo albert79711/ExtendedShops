@@ -27,7 +27,7 @@ namespace {
 // texture stores), then its normal and third map; the game's grills have no parts of their own and draw their base's.
 constexpr size_t kRecordSize = 0x58, kKitAt = 0, kBaseAt = 4, kPartCountAt = 8, kPartsAt = 0x10, kTintsAt = 0x20;
 // Record +0x1C: the tints colour the grill only with this value there. Jason's grills all have it, of Lucia's only
-// Gold & Pink Bejeweled 2D949F89; her other grills draw their texture's own gold with any tints (Nico 2026-12-18: her
+// Gold & Pink Bejeweled 2D949F89; her other grills draw their texture's own gold with any tints (2026-12-18: her
 // own colours of Panels, Bejeweled, Window Frame and Canine Panels all looked alike, those of 2D949F89 did not).
 constexpr size_t kColourFieldAt = 0x1C;
 constexpr uint32_t kTintedColourField = 0x2071BB12u;

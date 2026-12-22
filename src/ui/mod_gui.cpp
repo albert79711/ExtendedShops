@@ -288,7 +288,7 @@ void fix_cursor(State& s, int page, int dir)
     }
 }
 
-// Mutex held. dev.2001 (Nico 2026-12-18: the D-pad alone moves through rows and columns): left / right go to the row
+// Mutex held. dev.2001 (2026-12-18: the D-pad alone moves through rows and columns): left / right go to the row
 // of the other column at the same height, or the nearest one that can be picked.
 void change_column(State& s, int to)
 {
@@ -300,7 +300,7 @@ void change_column(State& s, int to)
     ++s.serial;
 }
 
-// dev.156 (Nico): up / down stay inside the column the cursor is in
+// dev.156: up / down stay inside the column the cursor is in
 void move_cursor(State& s, int dir)
 {
     if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()))
@@ -383,7 +383,7 @@ int tip_shown(const State& s)
 bool g_shown = false;
 void poke();
 
-// dev.831 (Nico 2026-12-17 in CNF/LarpCity: the window chosen in the pause menu was open by the log but seen only
+// dev.831 (2026-12-17 in CNF/LarpCity: the window chosen in the pause menu was open by the log but seen only
 // after the pause menu was closed): another always-on-top window, not the mod's, came over it after its first
 // showing. While the window is up it is put back right above such a window (not above the mod's own messages), and the
 // first such window of each opening is named in the log.
@@ -404,7 +404,7 @@ void keep_above_other_windows()
         RECT r{}, both{};
         DWORD owner = 0;
         GetWindowThreadProcessId(w, &owner);
-        // another program's window (a phone app's alert, Nico 2026-12-17) is left over the window
+        // another program's window (a phone app's alert, 2026-12-17) is left over the window
         if (owner != GetCurrentProcessId() || !IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) ||
             !IntersectRect(&both, &mine, &r))
             continue;
@@ -691,7 +691,7 @@ unsigned read_buttons(bool* any_pad)
 
 // Gameplay actions switched off on pad 0 each frame while the window is open (VISE 0.4.0 scripts/lib/ui_kit_game.luau,
 // traced there for 1.0.2.1); the pad buttons are hidden by the mask anyway, this covers the sticks and the keyboard.
-// The last 17 (Nico 2026-12-19: the car could be driven with the menu open): driving, flying and riding.
+// The last 17 (2026-12-19: the car could be driven with the menu open): driving, flying and riding.
 constexpr uint32_t kBlock[] = {
     0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0, 0x8FFC75D6,
     0xCEFD9220, 0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0x7DCA9C75,
@@ -736,7 +736,7 @@ void pause_look(const vise::Host& host, bool on)
     SetEnvironmentVariableW(L"EXTSHOPS_GUI_LOOK", on && ok ? L"1" : nullptr);
 }
 
-// 0.32.158 (Nico: arrow down showed the HUD, the character drew a weapon behind the window): the runners (Vodka,
+// 0.32.158 (arrow down showed the HUD, the character drew a weapon behind the window): the runners (Vodka,
 // LarpCity) turn the keyboard into a pad themselves through GetAsyncKeyState in their own exe, past VISE's pad mask.
 // Like vise-menu, the exe's import of GetAsyncKeyState / GetKeyState is pointed at a filter that answers "not held"
 // while the window is open (this DLL's own calls go to user32 directly). The filter stays in place, inert, when the
@@ -747,7 +747,7 @@ std::atomic<KeyStateFn> g_orig_async{nullptr}, g_orig_state{nullptr};
 void** g_slot_async = nullptr;
 void** g_slot_state = nullptr;
 
-// dev.3091 (Nico 2026-12-19: the pause menu stayed under the mod menu; Vodka ui.log 10:37: the mod's tick stood still in
+// dev.3091 (2026-12-19: the pause menu stayed under the mod menu; Vodka ui.log 10:37: the mod's tick stood still in
 // the pause menu, so its close call never went out): the window's own thread closes the pause menu by holding Esc for
 // the game for a moment, through the same filter (the runners read the keyboard here; injected keys don't reach it).
 std::atomic<uint64_t> g_game_esc_from{0}, g_game_esc_until{0};
@@ -901,7 +901,7 @@ void send_insert(bool down)
     SendInput(1, &in, sizeof in);
 }
 
-// Mutex held. Left from the left column goes into the page bar (Nico 2026-12-18: the pages stand one under the
+// Mutex held. Left from the left column goes into the page bar (2026-12-18: the pages stand one under the
 // other, so the D-pad must reach them, not only LB / RB); popups have no bar.
 bool can_enter_bar(const State& s)
 {
@@ -913,10 +913,10 @@ bool can_enter_bar(const State& s)
 }
 
 // Mutex held. The cursor in the page bar: up / down open the page above or below at once, right or A go back into
-// the page. LB / RB do nothing here (Nico 2026-12-18: kept free; since 2026-12-22 they step a page's own tabs).
+// the page. LB / RB do nothing here (2026-12-18: kept free; since 2026-12-22 they step a page's own tabs).
 void bar_buttons(State& s, unsigned fire)
 {
-    // (Nico 2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
+    // (2026-12-19: going through the pages in the bar must show each page at once, no confirm): up /
     // down open the page above or below; right or Select go into it
     const int pages = pages_in_bar(s);
     if (pages && (fire & (kUp | kDown))) {
@@ -984,7 +984,7 @@ int held_modifiers()
     return -1;
 }
 
-// A Keys row waits for its new combo (Nico 2026-12-22: press the keys instead of stepping through 38 of them): Esc or
+// A Keys row waits for its new combo (2026-12-22: press the keys instead of stepping through 38 of them): Esc or
 // B keeps the old one, Delete or the pad's Menu button switches it off, a key or button of the row's kind is the new
 // one. True while it waits: the keys do nothing else then.
 bool take_new_combo(const std::vector<int>& keys, unsigned pressed, std::vector<GuiInput>& out)
@@ -1241,14 +1241,14 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.notes_open = false;
             g_state.editing = false;
             g_state.capturing = false;
-            // Nico 2026-12-19: the menu always opens with the cursor on START in the page bar (not in the setup)
+            // 2026-12-19: the menu always opens with the cursor on START in the page bar (not in the setup)
             g_state.in_bar = !g_state.setup;
             g_state.bar_cursor = 0;
             g_state.hidden = false;
             // over the game's pause menu the middle stays covered (its list and hints would show through)
             g_state.see_through = !g_open_without_look.load();
             g_over_pause = !g_state.see_through;
-            // dev.3091 (Nico 2026-12-19: the pause menu must be gone before the mod menu opens)
+            // dev.3091 (2026-12-19: the pause menu must be gone before the mod menu opens)
             g_state.hidden = g_over_pause.load();
             g_state.opening = g_state.hidden;
             g_opened_over_pause_ms = g_over_pause.load() ? now_ms : 0;
@@ -1284,7 +1284,7 @@ std::vector<GuiInput> take_pending_inputs()
     return out;
 }
 
-// dev.1111 (Nico 2026-12-17, CNF/LarpCity, log 14:42:02 UI-W04: the window chosen in the pause menu opened 1250 ms
+// dev.1111 (2026-12-17, CNF/LarpCity, log 14:42:02 UI-W04: the window chosen in the pause menu opened 1250 ms
 // later, once the pause menu was closed): under LarpCity the game's scripts, and with them VISE's tick of the mod, stand
 // still while the pause menu is open. A window opened from the pause row is then opened and run from this thread
 // (the window's own, every 33 ms) until the tick comes back: moves, pages and closing work at once; rows chosen and
@@ -1308,7 +1308,7 @@ void show_if_pause_menu_stays(uint64_t now_ms)
 }
 
 // Opened over the pause menu while the tick stands still: the pause menu gets its commands back (they are swallowed
-// for 400 ms more), then Esc is held for the game for 120 ms, which closes it. dev.3095 (Nico 2026-12-19, CNF ui.log
+// for 400 ms more), then Esc is held for the game for 120 ms, which closes it. dev.3095 (2026-12-19, CNF ui.log
 // 11:12: one Esc went by while the game hitched): as long as the tick still stands 650 ms after a press, Esc is held
 // again, at most kPauseEscPresses times. A tick that runs means the pause menu is gone, so no press can open it anew.
 // The window stays hidden until the pause menu is gone (gui_left_pause_menu), at most kPauseShowAfterMs.
@@ -1357,7 +1357,7 @@ void drive_while_tick_stands()
     if (!g_open_flag.load())
         return;
     if (!open) {
-        // closed here (dev.1151, Nico: after closing with Circle the pause menu stayed deaf): the pause menu gets its
+        // closed here (dev.1151: after closing with Circle the pause menu stayed deaf): the pause menu gets its
         // commands back at once, the game its pad and keys once they are let go (at most 1 s), so the closing press
         // does not also go to the pause menu
         if (!g_closed_while_still) {
@@ -1639,7 +1639,7 @@ void gui_set_content(const std::string& title, const std::string& version, std::
 }
 
 namespace {
-// 1.0.29 (Nico: the game's alert went away on any key): a notice in the middle of the screen (notify_alert) holds
+// 1.0.29 (the game's alert went away on any key): a notice in the middle of the screen (notify_alert) holds
 // every key, button and gameplay control until Enter / Space / pad A is pressed. A key already held when it came up
 // counts only after it was let go, so the notice cannot close the moment it appears.
 std::atomic<bool> g_notice_up{false};
@@ -1694,7 +1694,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     std::vector<GuiInput> out = take_pending_inputs();
     const int req = g_open_request.exchange(0);
     if (req == 1 || req == 2) {
-        // dev.2004 (Nico 2026-12-19: the middle was blurred): the game's pause look is not played any more, the
+        // dev.2004 (2026-12-19: the middle was blurred): the game's pause look is not played any more, the
         // middle shows the game as it is; the window's own shade darkens the sides
         open_window(req, vise_menu_open, now_ms);
     } else if (req == 3 && g_open_flag.load()) {

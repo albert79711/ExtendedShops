@@ -25,7 +25,7 @@ uint32_t g_real_hair_model = 0;
 
 std::atomic<uint64_t> g_tied_ms{0};    // when the tied hair last went into a preview
 std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
-// Research (1.1.3-dev.471, Nico 2026-12-16 15:43: the studio's ped shows the own hair while tiles are scrolled, the
+// Research (1.1.3-dev.471, 2026-12-16 15:43: the studio's ped shows the own hair while tiles are scrolled, the
 // tied hair only after stopping; every preview the mod filled held the tied hair): the last look the game dressed a
 // ped with through the hooked call and what tie_hair_in_look did with it, named when hair_ensure finds the own hair.
 std::atomic<uint32_t> g_last_dressed_look{0};
@@ -105,7 +105,7 @@ bool is_known_hair_kit(uint32_t kit)
     return describe(kit, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
 }
 
-// 0.32.154 (Nico 17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
+// 0.32.154 (17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
 std::atomic<int> g_tie_hair_switch{-1};
 
 std::atomic<bool> g_tie_hair_keys{false};
@@ -120,9 +120,9 @@ std::atomic<bool> g_tie_just_latched{false};
 void refill_recent_previews();
 
 // Head & Neck / Back / Piercings: the hair is tied back from the first tile on, not while the zone rows are browsed
-// (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
+// (2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
 // lists are open, the tabs and menus between the tiles included, and a moment where another list was asked does not
-// untie it: the zone counts as left after 1.5 s without it (Nico 18:07, dev.136: hair and beard flashed in between
+// untie it: the zone counts as left after 1.5 s without it (18:07, dev.136: hair and beard flashed in between
 // tiles and menus; log 17:51:30 / 38.9 / 47.7: untied and tied again within 0.6 s while a tile kept the focus).
 // The 1.5 s count from when the zone was first seen closed, not from the last call: a tick that came late (the game
 // busy loading) must not untie it.
@@ -157,10 +157,10 @@ bool tie_zone_open()
 }
 
 // The studio's menu is open: a preview came lately, or one of its tiles has the focus. Resting on one tile brings no
-// preview, and after shop_menu_open's quiet time (8 s) the hair was untied and tied again, every 8.8 s while Nico
+// preview, and after shop_menu_open's quiet time (8 s) the hair was untied and tied again, every 8.8 s while the maintainer
 // looked at one tattoo (dev.144 log 18:31:15-18:31:50). On leaving, the focus key goes to 0 at once.
 // The shop's own ped gone after the last preview ends it at once: the focus key kept naming a tile for ~4 s after
-// standing up, and the tied hair stayed that long (Nico 2026-12-19 15:36, log 15:35:42 ped gone, 15:35:47 untied).
+// standing up, and the tied hair stayed that long (2026-12-19 15:36, log 15:35:42 ped gone, 15:35:47 untied).
 bool studio_menu_open() { return !shop_closed_since_preview() && (shop_menu_open() || studio_tile_focused()); }
 
 std::atomic<uint64_t> g_switched_ms{0}; // when the player last pressed the switch
@@ -226,7 +226,7 @@ std::vector<uint32_t> beard_kits_of(uint32_t model)
 
 } // namespace
 
-// 1.1.0-dev.131 (Nico 2026-12-15 17:02, tied on: the beard flashed in at every tile). Every "look loaded again"
+// 1.1.0-dev.131 (2026-12-15 17:02, tied on: the beard flashed in at every tile). Every "look loaded again"
 // put the kept NPC beard 00B91C72 back on the player (log 17:01:52 "dressing: put on: 00B91C72"), the studio copied
 // it to its ped and hair_ensure took it off again. While the hair is tied back, dressing leaves out what the tied
 // look hides: every other hairstyle and the beard. Called without a lock held.
@@ -243,7 +243,7 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit)
     return std::binary_search(beard.begin(), beard.end(), kit);
 }
 
-// Hot reload in the middle of a Head & Neck visit (Nico 2026-12-16 16:49: a new copy came while he sat in the chair
+// Hot reload in the middle of a Head & Neck visit (2026-12-16 16:49: a new copy came while he sat in the chair
 // with the tied-back hair): the new copy knew neither the own hair nor that the hair was tied, took the tied-back
 // hairstyle for the own one ("no other hair is known: it is the own hair, left on") and even remembered it as such.
 // List "tied_hair": own hair model, count, kits; beard model, count, kits; tied model, age of the last tie (ms, ~0 =
@@ -267,7 +267,7 @@ void tied_hair_hand_over(std::vector<uint64_t>& out)
 }
 
 // The hairstyle the studio's tie-back puts on (`kits` sorted or not): never taken for the character's own hair while
-// another own hair is known (Nico 2026-12-16 16:50: after a reload mid-visit it was remembered as the own hair).
+// another own hair is known (2026-12-16 16:50: after a reload mid-visit it was remembered as the own hair).
 bool is_tied_back_hairstyle(uint32_t model, const std::vector<uint32_t>& kits)
 {
     if (!tied_hair_item(model) || kits.empty())
@@ -380,7 +380,7 @@ bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
 
 namespace {
 
-// 0.32.213 (Nico 22:42: "hair tied back" still not switchable, unpredictable). Log 22:40-22:42 (Lucia): the
+// 0.32.213 (22:42: "hair tied back" still not switchable, unpredictable). Log 22:40-22:42 (Lucia): the
 // studio's preview collections never take hair OFF its ped (applying a look only puts kits on), so after "off" the
 // tied bun stayed ~7 s, after "on" it came ~6 s later, and a purchase put the bun on the player while the studio's
 // ped showed the own hair. So the hair is no longer left to the previews: while Head & Neck / Back / Piercings are
@@ -410,7 +410,7 @@ uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const
         return 0;
     // Marked as the mod's own from the copy on: every kit the copy put in counted as a shop preview, and the ready
     // looks made anew every 8 s kept the studio "open" after leaving it, so the tied hair and the beard stayed off
-    // (Nico 2026-12-19 15:27, log 15:26:54 on: "shop preview" of the player's whole look every 8 s).
+    // (2026-12-19 15:27, log 15:26:54 on: "shop preview" of the player's whole look every 8 s).
     const bool was = g_dressing.exchange(true);
     if (!copy_ped_to_collection(who, coll)) {
         g_dressing = was;
@@ -462,7 +462,7 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
     if (!coll)
         return false;
     // The old hair leaves the ped right before this look is applied, not now: a ped without hair until the look loads
-    // showed as a flash of a bald head (Nico 2026-12-15 18:07).
+    // showed as a flash of a bald head (2026-12-15 18:07).
     drop_look_still_loading("a hair swap");
     g_coll = coll;
     g_dress_ped = who;
@@ -501,14 +501,14 @@ void tell_where_own_hair_came_from(const char* who, uint64_t now)
         studio_tile_focused() ? "a tile" : "a menu row");
 }
 
-// Nico 2026-12-17 19:09 (dev.1431 log 19:07:40-55): with a bought NPC hairstyle as the own hair, the studio's ped
+// 2026-12-17 19:09 (dev.1431 log 19:07:40-55): with a bought NPC hairstyle as the own hair, the studio's ped
 // wore it again after every tile and lacked the tied hair, although every preview and every look the hooked call
 // put on got the tied hair (the studio dresses its ped from looks whose kits it read elsewhere). A swap loads a new
 // look each time (~0.6 s of own hair per tile). Instead a copy of the player's look is kept loaded for each state,
 // its hair already set (tied hair, or the own hair and beard); it goes on the studio's ped at once whenever the
 // wanted hair is missing there. A look only adds kits, so the tile's preview stays; the other hair is taken off
 // first. Both are made from the visit's start: one made only once the player wore the wanted hair came too late for
-// the first tile and for the first tile after the switch (Nico 2026-12-17 23:27, log 23:26:49-50: ~1 s own hair).
+// the first tile and for the first tile after the switch (2026-12-17 23:27, log 23:26:49-50: ~1 s own hair).
 struct ReadyLook {
     uint32_t coll = 0;
     OutfitRequest request{};
@@ -540,7 +540,7 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         std::vector<uint32_t> want = hair[state];
         std::sort(want.begin(), want.end());
         // Kept for the whole visit: made anew every 8 s, the look was gone while its successor loaded, and switching
-        // to the own hair right then swapped it the slow way (Nico 2026-12-19 15:56, log 15:56:18.6). The copy holds
+        // to the own hair right then swapped it the slow way (2026-12-19 15:56, log 15:56:18.6). The copy holds
         // none of the styles a studio sells (worn_style_kits(kStripGroups) left out), so a purchase there leaves it
         // right.
         if (r.coll && (r.model != model || r.want != want)) {
@@ -555,9 +555,9 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         tried = now;
         // The player's whole look, as a swap mod (Protagonist Swap) puts its own whole look in place of a look that
         // holds none of its body pieces: a look of the hair alone came back as that look, without the tied hair, every
-        // 0.5 s (Nico 2026-12-18 00:13, protagonist-swap.log "holds no body ... put on in its place"). The styles a
+        // 0.5 s (2026-12-18 00:13, protagonist-swap.log "holds no body ... put on in its place"). The styles a
         // studio shows (piercings, tattoos, make-up, nails, grillz) stay out of it: the player's own piercings put
-        // over the previewed one made the Piercings tab flicker (Nico 00:08, log 00:06:30-48).
+        // over the previewed one made the Piercings tab flicker (00:08, log 00:06:30-48).
         std::vector<uint32_t> out = off[state];
         for (uint32_t k : worn_style_kits(player, kStripGroups))
             if (std::find(hair[state].begin(), hair[state].end(), k) == hair[state].end())
@@ -604,7 +604,7 @@ bool put_ready_look_on(EntityHandle who, const std::vector<uint32_t>& off, uint3
     return ok;
 }
 
-// Nico 2026-12-17 14:47 (dev.1071 log 14:47:12.088, 18.476): after the switch the first tile showed the other state
+// 2026-12-17 14:47 (dev.1071 log 14:47:12.088, 18.476): after the switch the first tile showed the other state
 // until a swap had loaded a whole new look of the ped. A look put on a ped only adds kits, so the other hairstyle can
 // stay beside the wanted one. With the wanted hair already on it only has to come off: at once, no look to load and no
 // bald gap (nothing is missing). This also works while a swap of the mod still loads.
@@ -629,7 +629,7 @@ void take_other_hair_off(EntityHandle who, const std::vector<uint32_t>& off, con
 
 // In the studio before the first Head & Neck tile: both ready looks made from the hair and beard the player wears now,
 // so the first tile that ties the hair finds the tied look loaded. Made only from the first tile on, the studio's ped
-// showed the other hair for ~2 s there (Nico 2026-12-19 15:36, log 15:35:28 first tile, ready looks 15:35:30.5).
+// showed the other hair for ~2 s there (2026-12-19 15:36, log 15:35:28 first tile, ready looks 15:35:30.5).
 void prepare_ready_looks(EntityHandle ped, uint32_t model)
 {
     const EntityHandle other = shop_ped();
@@ -687,7 +687,7 @@ void hair_ensure(EntityHandle ped, uint32_t model)
     }
     // Per character: after a switch in the studio the other character's hair is not this one's. Hair read from
     // the player is what goes back on when the visit ends: the visit's own note is only taken when a visit begins,
-    // so a character switched to during a visit had none and kept the tied-back hairstyle (Nico 2026-12-14 12:20:
+    // so a character switched to during a visit had none and kept the tied-back hairstyle (2026-12-14 12:20:
     // Jason left with the buzzcut, log 12:19:18 "player gets 1DB87671, off: 5C0BCD43").
     static std::vector<uint32_t> last_own;
     static uint32_t last_own_model = 0;
@@ -742,14 +742,14 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         const std::vector<uint32_t>* want;
         const char* name;
     };
-    // 0.32.303 (Nico 17:47: own hair flashes for a moment at each piercing): the studio copies the player's look to
+    // 0.32.303 (17:47: own hair flashes for a moment at each piercing): the studio copies the player's look to
     // its ped before each preview, so the player wears the wanted hair too; the own hair comes back when the visit
     // ends (tick below). 1.1.0-dev.131: the player first. Fixed after the studio's ped, every new preview copied the
-    // player's old hair over the fix again and the player's turn came seconds later (Nico 2026-12-15 17:02, tied
+    // player's old hair over the fix again and the player's turn came seconds later (2026-12-15 17:02, tied
     // off: the hair flashed away at every tile; log 17:01:55-17:01:58 "studio's ped gets A0803A27" four times).
     Target targets[2] = {{ped, tied ? &tied_kits : &own, "player"}, {other, tied ? &tied_kits : &own, "studio's ped"}};
     // Right after the switch the studio's ped, the one on screen, changes first: the player's turn came first and the
-    // ped waited for that look to load (Nico 2026-12-15 18:37: the own hair took long to come and go). With a ready
+    // ped waited for that look to load (2026-12-15 18:37: the own hair took long to come and go). With a ready
     // look the ped is fixed at once and the player's turn follows in the same tick: then the ped always goes first
     // (log 23:26:49-50: the ped waited ~1 s behind the player's swap).
     const int state = tied ? 1 : 0;
@@ -850,7 +850,7 @@ namespace {
 
 // Tries to take the tied hair off the player once the studio's zones are left. Leaving and entering Head & Neck
 // during one visit used them all up, and at the end of the visit the tied hair and the missing beard stayed up to two
-// minutes (Nico 2026-12-15 17:03, log 17:02:08 "still on the player after 4 tries"): they count from the last time
+// minutes (2026-12-15 17:03, log 17:02:08 "still on the player after 4 tries"): they count from the last time
 // the hair was tied on purpose.
 int g_untie_tries = 0;
 uint64_t g_untie_first_try = 0;
@@ -859,7 +859,7 @@ uint64_t g_untie_first_try = 0;
 
 // While the studio shows its ped, and until the visit's tied hair is undone, the tied-hair step runs every tick: the
 // tick's look round runs only every 0.5 s, so the studio's ped showed the other hair up to half a second after each
-// switch and at the first tile (Nico 2026-12-19 16:02, log 16:01:36.573 switched, the ped first looked at 36.972).
+// switch and at the first tile (2026-12-19 16:02, log 16:01:36.573 switched, the ped first looked at 36.972).
 bool tied_hair_every_tick() { return studio_menu_open() || g_hair_off_player || g_ready[0].coll || g_ready[1].coll; }
 
 // Every tick, also while the mod's own dressing loads: the second ped's hair look goes on once loaded.
@@ -952,7 +952,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     }
     // Only for the character whose Head & Neck previews got the tied-back hair. "Studio open" outlives the visit
     // for some seconds (any look the game builds counts as a preview): after a switch right behind a visit the
-    // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
+    // other character was given their tied-back style out in the street (2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
     if (tie_zone_open() && studio_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
         if (g_tie_just_latched.exchange(false))
@@ -1014,7 +1014,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             real = g_real_hair;
     }
     // No other hair known = the tied-back hairstyle IS what the character wears (Lucia's own bun BF6FF707 after
-    // the mod's hair was removed): taken off with nothing to put back, she stood there bald (Nico 2026-12-14 12:16,
+    // the mod's hair was removed): taken off with nothing to put back, she stood there bald (2026-12-14 12:16,
     // log 12:15:58 "taken off, 0 kits of the own hair put back on"). It stays on.
     const bool kept_hair = dressing_brings_kept_hair(model);
     // No hair noted for this visit (a copy of the mod that came by a reload without the hand-over): the own hairstyle
@@ -1044,7 +1044,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         return;
     }
     // The tied kits leave in the same look that brings the own hair back: taken off the ped first, the head was bare
-    // until that look was applied (Nico 2026-12-15 18:07: bald for a moment when standing up).
+    // until that look was applied (2026-12-15 18:07: bald for a moment when standing up).
     g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
     const std::vector<uint32_t> beard = take_beard_note(model);
     real.insert(real.end(), beard.begin(), beard.end());
@@ -1057,7 +1057,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         return;
     }
     // The dressing did not start: it skips a look while the player wears a kit the kit store no longer holds, and
-    // the tied hair stayed after standing up (Nico 2026-12-17 23:53, log 23:52:30-32: four tries, each stopped after
+    // the tied hair stayed after standing up (2026-12-17 23:53, log 23:52:30-32: four tries, each stopped after
     // "ped read"). The hair alone is swapped then, as during the visit: the rest of the look stays as it is.
     g_take_off.clear();
     g_put_on_extra.clear();
@@ -1068,11 +1068,11 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
 
 // The characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC
 // make-ups in categories 637BC818 / 0242A48F carry lashes*/brows* models) is the face look on NPCs; worn over the
-// base kit both were drawn: two rows of lashes, two pairs of brows (Nico 2026-12-13 18:14 / 18:55, shop and random
+// base kit both were drawn: two rows of lashes, two pairs of brows (2026-12-13 18:14 / 18:55, shop and random
 // look alike). Like the game's own lash make-ups, which take the place of the base lash kit, the base kit goes out
 // while such a style is worn and comes back when it is gone.
 // Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
-// "off" list: female lash strands hung 9 cm low across his cheeks (Nico 2026-12-12 18:17). The base face kits of
+// "off" list: female lash strands hung 9 cm low across his cheeks (2026-12-12 18:17). The base face kits of
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
 void base_face_tick(EntityHandle ped, uint32_t model)
 {
@@ -1084,13 +1084,13 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
         return;
     // Never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed
-    // for good (Nico 2026-12-12 19:11)
+    // for good (2026-12-12 19:11)
     if (in_style_shop() || ms_since_last_preview() < 30000)
         return;
     static uint64_t checked = 0;
     static int tries = 0;
     const uint64_t now = GetTickCount64();
-    // Only for a while after a look event (Nico 2026-12-15: nothing checks the body on a timer; a look another mod
+    // Only for a while after a look event (2026-12-15: nothing checks the body on a timer; a look another mod
     // gives the player is left as it is)
     if (!g_look_event_ms || now - g_look_event_ms > 12000)
         return;
@@ -1145,7 +1145,7 @@ void base_face_tick(EntityHandle ped, uint32_t model)
                 return;
             }
         }
-        // 0.32.215 (Nico 23:14: Lucia without eyebrows with many make-ups): after a make-up purchase the game dressed
+        // 0.32.215 (23:14: Lucia without eyebrows with many make-ups): after a make-up purchase the game dressed
         // her again from the inventory and her base brows + lashes kits (2E50B2E8, 5305781B) were gone (worn list
         // 23:12:56). The game sells no brows: no own base brows kit and no NPC brows on = the own base brows back.
         static int brow_tries = 0;
@@ -1162,7 +1162,7 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         // A brows style counts only when it draws brows of its own. Some NPC brows styles have no part models (a
         // colour or texture on the face, 776B20B8 / 72C83830): with them on, the base brows kit stayed off for good
         // after a random roll's brow make-up had taken it out, and make-ups that cover the face texture showed
-        // Lucia without any brows (Nico 2026-12-14 10:47, NPC Makeup 14-45). Not in the kit store = counts.
+        // Lucia without any brows (2026-12-14 10:47, NPC Makeup 14-45). Not in the kit store = counts.
         for (uint32_t k : on)
             brows_on = brows_on || brows_style_draws_brows(k);
         // Lashes too (a lash make-up taken off left the character without lashes)
@@ -1261,7 +1261,7 @@ bool player_or_shop_ped_wears_all(const std::vector<uint32_t>& kits)
 
 // The beard leaves the preview with the hair (1.1.0-dev.131): the studio copies the player's look and the kept NPC
 // beard went in with the kept styles, so it showed in each preview until hair_ensure took it off the studio's ped
-// (Nico 2026-12-15 17:02, log "studio's ped gets 1DB87671 (already on), off: 00B91C72" after every tile). It goes
+// (2026-12-15 17:02, log "studio's ped gets 1DB87671 (already on), off: 00B91C72" after every tile). It goes
 // back in with the hair when Head & Neck is left (untie_hair).
 void take_beard_out_of_preview(uint32_t coll, uint32_t model, FilledCollection& filled)
 {
@@ -1272,8 +1272,8 @@ void take_beard_out_of_preview(uint32_t coll, uint32_t model, FilledCollection& 
 }
 
 // Switched off during the visit: the studio's preview is a copy of the player's look, which may still hold the tied
-// hair for a moment. The preview gets the own hair and beard at once instead of waiting for hair_ensure (Nico
-// 2026-12-15 17:02, tied off: the hair flashed away at every tile).
+// hair for a moment. The preview gets the own hair and beard at once instead of waiting for hair_ensure
+// (2026-12-15 17:02, tied off: the hair flashed away at every tile).
 void own_hair_into_preview(uint32_t coll, uint32_t model)
 {
     std::vector<uint32_t> own;
@@ -1383,7 +1383,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
             in += insert_kit(coll, k) ? 1 : 0;
         // The studio copies the player's look into its preview, and the player wears the tied hair too (hair_ensure):
         // then the look holds it already and the insert answers false. That is no "not loaded": putting the own hair
-        // back here flashed it at every camera change (Nico 2026-12-14, log 07:06:33 "could not go into preview").
+        // back here flashed it at every camera change (2026-12-14, log 07:06:33 "could not go into preview").
         if (!in && player_or_shop_ped_wears_all(tied))
             in = tied.size();
         if (!in && !taken.empty()) {
@@ -1431,7 +1431,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
     g_dressing = was;
 }
 
-// 1.1.0-dev.135 (Nico 2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
+// 1.1.0-dev.135 (2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
 // not always one of the previews the mod filled: at 17:16:34.544 / 38.889 the game dressed with look 001D0052, which
 // no _INSERT_OUTFIT_COLLECTION_ITEM had touched, so it held the own hair and beard and hair_ensure had to take them
 // off again a moment later ("studio's ped gets 1DB87671, off: A0803A27 00B91C72" at 32.568, 35.790, 36.877). Every
@@ -1464,7 +1464,7 @@ void note_look_use(uint32_t coll, bool dressing, int tie)
 
 } // namespace
 
-// 1.1.0-dev.135 (Nico 2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
+// 1.1.0-dev.135 (2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
 // not always one of the previews the mod filled: at 17:16:34.544 / 38.889 the game dressed with look 001D0052, which
 // no _INSERT_OUTFIT_COLLECTION_ITEM had touched, so it held the own hair and beard and hair_ensure had to take them
 // off again a moment later ("studio's ped gets 1DB87671, off: A0803A27 00B91C72" at 32.568, 35.790, 36.877). Every
@@ -1509,10 +1509,10 @@ void tie_hair_in_look(uint32_t coll, bool dressing)
 namespace {
 
 // The studio fills the looks of the neighbouring tiles before the player gets there; those filled before the switch
-// still held the old hair, so the first tile after a switch showed the other state (Nico 2026-12-15 18:37). They get
+// still held the old hair, so the first tile after a switch showed the other state (2026-12-15 18:37). They get
 // the new state at once. Only looks of the last seconds: older ones are gone.
 // A look keeps the kits it loaded with: changed afterwards, the studio still put the old hair on its ped when it
-// showed that tile again, for a moment, until hair_ensure took it off (Nico 2026-12-17 23:48: "kurz zum Gegenteil",
+// showed that tile again, for a moment, until hair_ensure took it off (2026-12-17 23:48: "kurz zum Gegenteil",
 // log 23:48:07.696 look 00060061 filled at 05.053, switched at 05.997, the ped lacked the hair at 07.744). So each
 // refilled look is loaded again, and the studio's next use of it reads the new hair.
 void refill_recent_previews()
@@ -1540,7 +1540,7 @@ void refill_recent_previews()
 
 // The player pressed the switch (T / L3). The tick only cares for the character whose previews got the tied hair,
 // and a preview only notes that while the switch is on: switched on during a visit that began with it off, nothing
-// happened until the next tile (Nico 2026-12-14 13:29). The switch itself names the character now.
+// happened until the next tile (2026-12-14 13:29). The switch itself names the character now.
 void tie_hair_switched_by_player()
 {
     g_switched_ms.store(GetTickCount64(), std::memory_order_relaxed);

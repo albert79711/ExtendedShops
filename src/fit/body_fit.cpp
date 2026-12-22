@@ -154,8 +154,8 @@ uintptr_t kit_record(uint32_t kit)
 
 // One kit's record found the way the game finds it. Store 0 is a table of groups (16 control bytes, then 16 slots
 // {hash, record index, third}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
-// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251 (Nico
-// 2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
+// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251
+// (2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
 // and once per kit of a list, 8-30 ms frames and 60-75 ms after a load.
 uintptr_t probe_kit_record(uint32_t kit)
 {
@@ -357,7 +357,7 @@ bool patch_words(uintptr_t at, const uint64_t (&mine)[4], uint32_t kit)
 
 // A grill part about to be worn as `n` (model, material set): a set the model cannot draw becomes its real set; a
 // palette part names the palette of its model and gets the colour a game kit gives it when the worn kit leaves it
-// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, Nico 2026-12-15). Returns the patches it wrote.
+// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, 2026-12-15). Returns the patches it wrote.
 int fit_grill_look(uint32_t kit, uintptr_t at, uint64_t (&n)[4])
 {
     const GrillLook* look = grill_look(n[0]); // null for a copy: it keeps its original's sets and palette
@@ -699,8 +699,8 @@ bool body_fit_model_seen(uint32_t model)
 }
 
 // Whether the kit draws a model made for the other body that has no fitted copy or stand-in for the played body yet
-// (Nico 2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
-// Nico 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
+// (2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
+// 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
 // has its own set: a part with a copy needs that face's copy too (the run fits them one by one).
 namespace {
 // The played body (1 Lucia, 2 Jason), 0 while unknown or the list is busy
@@ -753,7 +753,7 @@ std::vector<uint64_t> body_fit_unfitted_face_models(uint32_t kit)
     const int rig = played_rig_now();
     if (!rig || face_sets_worn_state(rig) != 2)
         return out;
-    // Nico 12-19 (Cal at the barber): a style not fitted to the body yet goes straight to the face's set too; a run of
+    // 12-19 (Cal at the barber): a style not fitted to the body yet goes straight to the face's set too; a run of
     // the normal set first kept the face's run waiting while short runs followed one another in the shop
     for (uint64_t m : body_fit_kit_models(kit))
         if (needs_fitted_copy(m, rig) || (copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig)))

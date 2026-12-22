@@ -9,7 +9,7 @@
 
 The ~29,000 NPC garments of the clothing store racks (generated/npc_garments.hpp) draw only ~1,700 models: the rest
 are other colours and prints of the same cut. A rack shows one tile per model and steps through its colours with
-the game's own variant up / down (one variant group per model, Nico 2026-12-20), and can sort them into tabs by look
+the game's own variant up / down (one variant group per model, 2026-12-20), and can sort them into tabs by look
 (casual, sport, swim, going out, work, street, story), taken from the NPCs that wear them.
 
 Inputs:

@@ -95,7 +95,7 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 > **Dein Virenscanner meckert?** Einzelne Scanner schlagen beim Setup an, weil es andere Programme in sich mitbringt, in
 > deinen Runner-Ordner schreibt und nicht signiert ist. Das sind heuristische Treffer, keine bekannte Schadsoftware.
 > Quellcode und Build sind öffentlich, zu jedem Release stehen SHA-256 und VirusTotal-Ergebnisse dabei, und in der Zip
-> sind dieselben Dateien ohne Setup. [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
+> sind dieselben Dateien für die Installation von Hand (das Setup liegt auch darin). [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
 
 <details>
 <summary><b>Von Hand installieren, aktualisieren, deinstallieren</b></summary>

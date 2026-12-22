@@ -133,7 +133,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
-    // The mod's own small window first (Nico: every message in that style), the logo card only without it.
+    // The mod's own small window first (every message in that style), the logo card only without it.
     if (overlay_show(title, body, seconds))
         return true;
     if (mod_picture_held() && image_base) {
@@ -155,7 +155,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
         if (invoke_marked(host, "plugin", objective, c) == VISE_OK && c.return_i32() != 0)
             return true;
     }
-    // Never the hint box here (Nico: no big messages); the mod's own small window instead.
+    // Never the hint box here (no big messages); the mod's own small window instead.
     return overlay_show(title, body, seconds);
 }
 
@@ -228,7 +228,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             return;
         }
     }
-    // Without the logo card the mod's own small window (never the hint box: Nico wants small messages).
+    // Without the logo card the mod's own small window (never the hint box: the maintainer wants small messages).
     const bool shown = overlay_show_first(title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds
