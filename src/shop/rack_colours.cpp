@@ -134,7 +134,7 @@ void remember_region(uintptr_t region)
 // nothing on (round 4069: the look it names is a temporary one the store releases right after, shared.cs func_7E46DC).
 // So the mod dresses the preview ped itself, the way it dresses the leads (a look copied from the ped, the old colour
 // out, the new one in, asked for and put on once loaded), and the tile's name and colour line get the new colour's
-// labels in the store's own UI fields, which are then read again. The focus stays (Nico 2026-12-20: no hop).
+// labels in the store's own UI fields, which are then read again. The focus stays (2026-12-20: no hop).
 struct InPlace {
     uint32_t bound = 0; // the item the store's focus key names (what the tile was focused with)
     uint32_t shown = 0; // the colour on the ped and in the copies now
@@ -429,7 +429,7 @@ void dress_tick()
         note_rack_preview_kit(done.kit);
         return;
     }
-    // Never a hop instead (Nico 2026-12-20 13:50: the tile must not switch back and forth at all): once more, then
+    // Never a hop instead (2026-12-20 13:50: the tile must not switch back and forth at all): once more, then
     // the step is taken back.
     if (++done.tries < kDressTries && start_dress(done))
         return;
@@ -751,7 +751,7 @@ void waiting_tick()
     w.active = false;
     clear_busy(kBusyKey);
     if (!in) {
-        // Shown without its kit the garment would be missing from the preview (Nico 2026-12-20: the character must
+        // Shown without its kit the garment would be missing from the preview (2026-12-20: the character must
         // never stand there undressed): the tile keeps its colour, a press tries again.
         log_text_line(LogArea::Shop, "rack colours: the colour's kit did not come in time, the tile keeps its colour");
         notify(Notice::Problem, "rack colour loading", tr("This color is still loading: press again in a moment."));

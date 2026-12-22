@@ -98,7 +98,7 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     IWICFormatConverter* converter = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     // The scaler hands its pixels out as blue, green, red: a scaled logo needed red and blue swapped, one in its own
-    // size came out swapped by that (the wardrobe's tiles, Nico 2026-12-22 18:12).
+    // size came out swapped by that (the wardrobe's tiles, 2026-12-22 18:12).
     IWICFormatConverter* back = nullptr;
     bool ok = false;
     uint32_t own_width = 0, own_height = 0;

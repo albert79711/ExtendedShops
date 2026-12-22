@@ -9,8 +9,8 @@
 // The wardrobe does not list what the player owns: each shelf (Tops > Shirts > Casual ...) walks a fixed list of
 // item keys from the shop catalog the game loaded (catalog_shop_sp) and asks the inventory for each one (rounds
 // 4186-4190, 2026-12-21). A bought NPC garment was in no list, so it never got a tile. Every group of the wardrobe with
-// a shelf that holds a garment's template gets one more shelf, of the mod's, with the garments of all its shelves (Nico
-// 2026-12-22: among the game's clothes every casual NPC shirt lay under Hawaiian). The racks' lists get them too.
+// a shelf that holds a garment's template gets one more shelf, of the mod's, with the garments of all its shelves
+// (2026-12-22: among the game's clothes every casual NPC shirt lay under Hawaiian). The racks' lists get them too.
 #pragma once
 
 #include <cstdint>

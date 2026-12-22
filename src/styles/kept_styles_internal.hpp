@@ -100,8 +100,8 @@ extern std::atomic<uint64_t>
     g_focus_ms; // when the player came onto that tile // the tile the player is on in a style shop (kept_styles_purchase.cpp)
 // One style replaces another of its kind when bought: one hairstyle, one beard ... NPC make-ups only replace one of
 // their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the appearance pages 11-17),
-// so one of each can be worn at once (Nico 2026-12-15); NPC nails only fingernails (page 18) or toenails (page 19),
-// so both can be worn at once (Nico 2026-12-16).
+// so one of each can be worn at once (2026-12-15); NPC nails only fingernails (page 18) or toenails (page 19),
+// so both can be worn at once (2026-12-16).
 bool replaces_style(const AppearanceItem& bought, const AppearanceItem& other);
 // g_bought_makeup / g_bought_nails with the one bought last of each make-up category and of fingernails and toenails.
 // FFFFFFFF: a game make-up (a whole look, every category) or game nails (fingernails) were bought last.
@@ -460,7 +460,7 @@ extern SafeMutex g_removed_mutex;
 extern std::unordered_set<uint32_t> g_removed_in_shop;
 
 // ---- the hair tied back in the tattoo studios' Head & Neck (ini tattoo_hair) ----------------------------------
-// Head and neck tattoos were hidden under long hair (Nico 2026-12-12): while a list of Head & Neck (or Back, for the
+// Head and neck tattoos were hidden under long hair (2026-12-12): while a list of Head & Neck (or Back, for the
 // nape) is open, every
 // preview the studio fills gets a short hairstyle (Lucia a sleek bun, Jason a buzz cut; ini tattoo_hair_lucia /
 // tattoo_hair_jason) in place of the hair the look holds, and the hair comes back with the first preview outside
@@ -582,7 +582,7 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
 // false when some of it stays on because no clothing of the game is owned for its place.
 bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory);
 void check_garments_off(EntityHandle ped, uint32_t model); // a tick step
-// 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
+// 0.32.374 (2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
 // hairstyle a character wore last; when a remove tile takes the mod's hair off, that hair goes back into the look (or,
 // never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
@@ -672,7 +672,7 @@ extern size_t g_history_pos;
 extern std::optional<RolledLook> g_forced;
 extern std::atomic<int> g_random_style;
 
-// 0.32.102 (Nico: the same categories as the shops, switched in an own menu in the panel): the tags of
+// 0.32.102 (the same categories as the shops, switched in an own menu in the panel): the tags of
 // "Everything". Tattoos by the studio's zones (kit category, the zone tabs' categories).
 struct RandomTag {
     const char* title;
@@ -702,7 +702,7 @@ constexpr RandomTag kRandomTags[kRandomTagCount] = {
 constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagMakeup = 4, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i);
 
-// 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character, the female
+// 0.32.253 (beard off by default for Lucia, on for Jason): the beard tags are kept per character, the female
 // body's apart (1.2.2: by the played body, so a swapped-in woman counts like Lucia).
 bool female_body_played();
 bool tag_on(int i);
@@ -720,8 +720,8 @@ extern std::atomic<int> g_lucia_beard_change;
 extern std::atomic<int> g_male_makeup_change;
 extern std::unordered_map<uint32_t, int> g_sit_out;
 
-// The styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
-// 0.32.205 (Nico: more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
+// The styles (more of them); low = two rolls, the lower one counts (fewer more often).
+// 0.32.205 (more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
 // kStyleThemes, tools/gen_style_themes.py: hair type from the model name, the NPCs wearing a style, piercing type)
 // makes its styles come first (theme_share percent of the picks while the pool has any), head = tattoos of the Head &
 // neck zone before the others, grill = chance of grillz in "Everything".
@@ -803,7 +803,7 @@ constexpr const char* kMakeupLayerNames[kMakeupLayerCount] = {
     tr_later("Brow makeup"), tr_later("Lashes"),    tr_later("Other makeup")};
 struct StyleSettings {
     int tattoos = 2, face = 0, piercings = 2, makeup = -1, grill = 20, theme = 0; // makeup / grill percent, -1 = ini
-    // dev.498 (Nico: brows and make-up like in the shops): how often a look gets brows of another style instead of
+    // dev.498 (brows and make-up like in the shops): how often a look gets brows of another style instead of
     // the character's own, and per make-up category how often it is part of a look that gets make-up (percent).
     int brows = 30;
     std::array<int, kMakeupLayerCount> layers = {50, 40, 35, 35, 15, 25, 10};
@@ -927,7 +927,7 @@ struct MenuItem {
 };
 extern std::atomic<int> g_menu_cursor;
 
-// ---- 0.32.58: a camera on the face while only make-up or piercings are randomized (Nico) ----
+// ---- 0.32.58: a camera on the face while only make-up or piercings are randomized ----
 // Script camera (CAMERA natives, same calls as the game's scripts in shared.cs): put in front of the player's face
 // each tick, rendered with a short blend. A hot reload leaves no camera behind: the next instance finds the marker
 // (process environment) and switches script cameras off once.
@@ -946,7 +946,7 @@ bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3&
 // (kept_styles_menu_stage.cpp)
 void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game);
 
-// ---- 1.1.3-dev.481: the nail salon's Toenails tab shows the feet (Nico 2026-12-16) ----
+// ---- 1.1.3-dev.481: the nail salon's Toenails tab shows the feet (2026-12-16) ----
 // The game sells only fingernails, so the salon's own camera always shows the hands. While an NPC toenail is the
 // salon's preview, a script camera looks at the feet of the ped that wears it.
 constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
@@ -955,7 +955,7 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
 uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 bool underwear_busy();
 
-// The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
+// The underwear look as the tattoo studio shows it (underwear like at the tattoo artist). The studio
 // dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
 // which clothing categories come off and which kits (the underwear) go on. Kept in UnderwearLook.txt.
 struct UnderwearLook {
@@ -981,7 +981,7 @@ struct NpcDressJob {
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
     const char* why = nullptr;        // who asked (its log line)
-    // dev.189 (Nico 2026-12-15: a topless NPC in the barber): the kits the NPC wore before, the rivals of the
+    // dev.189 (2026-12-15: a topless NPC in the barber): the kits the NPC wore before, the rivals of the
     // kit put on taken out of the copy on purpose, and for a job that puts lost kits back, those kits
     std::vector<uint32_t> before, taken_on_purpose, put_back;
 };

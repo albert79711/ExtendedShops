@@ -70,8 +70,8 @@ SentKey g_sent_key; // the arrow keys of the tile hop (menu_rehop)
 
 // ---- a variant shown in place ------------------------------------------------------------------------------------
 // The shop previews a tile only when the focus comes to it. The mod puts the variant on the shop's preview ped itself,
-// as a clothing rack's colours (shop/rack_colours.cpp): the focus stays, no hop to the next tile and back (Nico
-// 2026-12-22).
+// as a clothing rack's colours (shop/rack_colours.cpp): the focus stays, no hop to the next tile and back
+// (2026-12-22).
 constexpr uint64_t kKitWaitMs = 4000;
 constexpr uint64_t kLookWaitMs = 3000;
 constexpr const char* kBusyKey = "hair variant";
@@ -115,7 +115,7 @@ void hair_variants_configure(bool on, bool native, bool page_keys, void (*log)(c
     }
     // A group is the hairstyles of one 3D model AND one kind: the group's node sits in the tab of its kind, so a
     // hairstyle filed under another kind by hand (Fix categories) was only in its first hairstyle's tab and could
-    // not be found where it was filed (Nico 2026-12-15 18:3x, 10 groups of his category_fixes.txt).
+    // not be found where it was filed (2026-12-15 18:3x, 10 groups of his category_fixes.txt).
     std::unordered_map<uint32_t, Group*> by_key;
     std::vector<uint32_t> order;
     for (const HairDuplicate& h : kHairDuplicates) {
@@ -383,7 +383,7 @@ void step_tick()
 } // namespace
 
 // A plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
-// converter's new file for a previewed style only loads when the shop puts the style on anew (Nico 23:27)
+// converter's new file for a previewed style only loads when the shop puts the style on anew (23:27)
 namespace {
 int g_rehop = 0;
 uint64_t g_rehop_at = 0;

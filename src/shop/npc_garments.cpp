@@ -99,7 +99,7 @@ const std::vector<GroupSale>& group_sales()
 }
 
 // Garments that stay undrawn on the lead (round 4142: Tourist Shirt 8 bought with WEAR left the lead naked, every
-// holder outfit tried). Nico 2026-12-20 and 12-22: take them out of the racks.
+// holder outfit tried). 2026-12-20 and 12-22: take them out of the racks.
 constexpr uint32_t kGarmentsWithoutModels[] = {
     0x074D7686u,                           // Tourist Shirt 8
     0x36A40AF1u, 0x992CD979u, 0xD801AEA1u, // one tank top in three colours, its model is in no NPC outfit

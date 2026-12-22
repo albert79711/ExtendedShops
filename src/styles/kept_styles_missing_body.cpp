@@ -77,7 +77,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
         g_other_lead_waits = model;
     } else if (g_other_lead_waits && model != g_other_lead_waits && is_lead_model(model) && !play_as_rests() &&
                play_as_name(model).empty()) {
-        // One press is for both leads (Nico 2026-12-22); the other one's look can only be read once it is played
+        // One press is for both leads (2026-12-22); the other one's look can only be read once it is played
         g_repair = {now + kAfterLoadMs, true, true, 0, false};
         g_other_lead_waits = 0;
     }

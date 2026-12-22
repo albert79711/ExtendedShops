@@ -23,7 +23,7 @@ namespace extshops {
 
 // The node of the tab that holds the NPC hairstyles (both barbers, behind the game's Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
-// 1.1.0-dev.92 (Nico 2026-12-15: a tab per kind of hair, named after it): the NPC hairstyles by kind behind
+// 1.1.0-dev.92 (2026-12-15: a tab per kind of hair, named after it): the NPC hairstyles by kind behind
 // the game's tabs. kNpcTabNode holds the short ones, these the others; the kind is the hair length and dreads of
 // generated/hair_types.hpp (dreads have a tab of their own whatever their length).
 constexpr uint32_t kNpcHairMediumTabNode = 0xE57D5A60u;
@@ -94,8 +94,8 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // -1 when it is not found. Script thread.
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
                     uint32_t kind);
-// Where the mod's tabs start in every row: behind the game's first tab (Nico 2026-12-11), or behind all of the game's
-// with the setting game_tabs_first (issue 616; an option since Nico 2026-12-22). Set before the first tab is placed.
+// Where the mod's tabs start in every row: behind the game's first tab (2026-12-11), or behind all of the game's
+// with the setting game_tabs_first (issue 616; an option since the maintainer 2026-12-22). Set before the first tab is placed.
 void set_games_tabs_first(bool on);
 bool games_tabs_first();
 // Adds the first of the mod's tabs to the row of `games_tab` (the row's first tab) at that place. The new tab is made
@@ -154,7 +154,7 @@ std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type);
 // For the developer log: the whole tree, one line per node with kind, flags, switch, counts and its first items.
 std::string describe_shop_tree_deep(uintptr_t image_base, uint32_t shop_type);
 
-// 1.2.2 (Nico 2026-12-20): the clothing store racks. Every node of a shop type that holds items, with the key of the
+// 1.2.2 (2026-12-20): the clothing store racks. Every node of a shop type that holds items, with the key of the
 // node above it and its number of child nodes. A clothing tree can have more nodes in one list than a barber's, so
 // this walk allows longer lists than the others. False while the catalog is not loaded or the type is not there.
 struct ItemNode {

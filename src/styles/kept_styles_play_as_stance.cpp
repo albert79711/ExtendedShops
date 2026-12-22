@@ -58,7 +58,7 @@ struct Stance {
     std::vector<std::pair<float*, float>> written; // places written since the ped was made, and what they got
     size_t blocks = 0;
 };
-// One for each lead: the played one and the one standing by have a height of their own each (Nico 2026-12-22). They
+// One for each lead: the played one and the one standing by have a height of their own each (2026-12-22). They
 // stay with their ped when the player switches.
 Stance g_stances[2];
 

@@ -1,8 +1,8 @@
 #pragma once
 // The files of the played faces (converter\faces, fit/face_sets.hpp) looked at without the game. A skeleton read
 // before it was posed (standing at the origin, half its bones) was written as a face once, and every style fitted to
-// that face afterwards had its strands 1.3 to 1.8 m beside the head: a loose lock of hair floated beside Jason (Nico
-// 2026-12-22). Such a face counts as not read, and the sets that hold such strands are fitted anew.
+// that face afterwards had its strands 1.3 to 1.8 m beside the head: a loose lock of hair floated beside Jason
+// (2026-12-22). Such a face counts as not read, and the sets that hold such strands are fitted anew.
 #include <cstddef>
 #include <cstdint>
 #include <functional>

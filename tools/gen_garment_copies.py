@@ -7,13 +7,13 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """Generates src/generated/garment_copies.hpp: NPC garments the racks leave out, copies and bare templates.
 
-Nico 2026-12-20: the racks must not offer the same piece twice. Two garments with the same data (every part with its
+the maintainer 2026-12-20: the racks must not offer the same piece twice. Two garments with the same data (every part with its
 model and textures, properties, tint, flags and the base kit, compared like tools/gen_identical_styles.py does for
 styles, kit_records.fingerprint) draw the same look: a garment's look is all in its parts, not picked by its name. In
 each group of identical garments the one kept is the game's own item when the group has one (it stays on its rack),
 else the NPC garment with the lowest key; the others are left out of the racks (a copy bought before stays an item).
 
-Bare templates (Nico 2026-12-20: "der Char soll niemals komplett nackt da stehen"): a kit with no base kit whose own
+Bare templates (2026-12-20: "der Char soll niemals komplett nackt da stehen"): a kit with no base kit whose own
 parts all carry the default material (DEFAULT_MATERIAL, the 24 bytes at part +0x10) draws nothing on the lead, the
 rack preview stands there with a bare torso (round 69: 12 of 16 such tiles). The game sells none of them (0 of its
 4830 garments with data); they are the base its colour kits name, and those are offered. A template is left out with

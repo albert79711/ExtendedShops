@@ -82,8 +82,8 @@ constexpr double kNextAsksSeconds = 0.25;
 // The kit store line (log_styles_in_the_kit_store) asks the game about every NPC style (~4000 calls): only when the
 // mod's outfits changed, else this often.
 constexpr double kStoreLineSeconds = 30.0;
-// Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s (Nico
-// Everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
+// Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s
+// (Everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
 constexpr size_t kMostAsksPerPreloadCheck = 200;
 constexpr double kPreloadCheckSeconds = 1.0;
 
@@ -980,7 +980,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
     // A bought style could not be dressed before its kit was there. Only when one was missing: a set of face tattoos
     // that only grew or shrank with every kit there dressed the player for nothing, twice in 7 s in town (as Cal the
-    // body showed the lead's own for a moment at each; Nico 2026-12-19).
+    // body showed the lead's own for a moment at each; 2026-12-19).
     if (face == face_all && last_face != SIZE_MAX && last_face < last_face_all) {
         if (log)
             log("NPC outfits: every face tattoo kit is in the kit store now: the player is dressed again");

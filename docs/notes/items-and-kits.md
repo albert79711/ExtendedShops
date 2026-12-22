@@ -127,7 +127,7 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   00:32 while NPC outfits were given back in the Piercing Sets tab (freed pointer page-aligned, its parts in the
   piercing template material `D01C36CA...`). Never point a store record at memory the game did not allocate.
 - NPC piercing sets have templates too (2026-12-18): 25 NPC piercings draw with the palette set `D2288F45` and a
-  palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio (Nico). The kits made from them name
+  palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio. The kits made from them name
   `D01C36CA...` or `2E679672...` materials (per model), either on every part slot or only on the slots of their
   `1C65C1AA` list (most list one, `44E21C90`). `tools/gen_identical_styles.py` gives each template the material of
   a kit made from it whose look no listed style shows on every slot (`generated/piercing_templates.hpp`, worn

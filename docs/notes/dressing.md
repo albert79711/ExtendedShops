@@ -103,7 +103,7 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 
 ## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
 
-Taken out again in 1.2.2-dev.1621 (Nico: the logo as hair and the shaved logo did not look right). What the tests
+Taken out again in 1.2.2-dev.1621 (the logo as hair and the shaved logo did not look right). What the tests
 showed stays below; the code (special.rs, shaved.rs, fit/special_styles, the Special tab entry) is in the history
 before that build.
 
@@ -123,7 +123,7 @@ before that build.
   letter). Since dev.1362 written from the letter's own segments.
 - Placement: the male bun sits at the back of the crown, under the head's top, so letters laid there were hidden
   behind the head seen from the front (dev.1231-1362: "horns"). The letters now stand in the middle over the head
-  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (Nico: huge, out of proportion, clearly readable).
+  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (huge, out of proportion, clearly readable).
 - Length: the game draws a strand only about as long as it was; lengthened strands (dev.1281, dev.1391) showed only
   their first part. dev.1431: strands keep their length (words 12/14 untouched) and their roots move along the
   letter (in the air), each stroke getting strands by its length, starts spread evenly; word 15 from the letter.
@@ -280,7 +280,7 @@ before that build.
 - Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
   the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
   them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
-  the body is written once at `settle_look`, never held every tick (Nico 2026-12-19: nothing works against the game
+  the body is written once at `settle_look`, never held every tick (2026-12-19: nothing works against the game
   on a timer).
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.

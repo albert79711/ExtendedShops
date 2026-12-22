@@ -149,7 +149,7 @@ void kept_styles_open_panel()
 }
 namespace {
 
-// 0.32.134 (Nico 15:52): leaving random mode in underwear kept it on: the clothes always come back first, whether
+// 0.32.134 (15:52): leaving random mode in underwear kept it on: the clothes always come back first, whether
 // the old look is put back or the look on now is kept.
 void put_clothes_back_on_leaving_random()
 {
@@ -161,7 +161,7 @@ void put_clothes_back_on_leaving_random()
 }
 
 // Keeping the random look is the choice a purchase is: what the inventory does not hold yet is booked into it, so
-// the save keeps it like a bought style (Nico 2026-12-14: tattoos of a kept look were gone after loading; the game
+// the save keeps it like a bought style (2026-12-14: tattoos of a kept look were gone after loading; the game
 // books hair, colour and make-up when they are dressed, tattoos, piercings and grillz never).
 void book_kept_styles_not_held(uint32_t model)
 {
@@ -195,7 +195,7 @@ void kept_styles_random_mode(bool on)
         return;
     g_random_on = on;
     if (on) {
-        g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
+        g_panel_hidden = false; // the maintainer: the panel is back each time random mode goes on
         g_menu_cursor = 0;      // Opening always starts on the first button
         g_no_store = true;
         g_history.clear();
@@ -282,7 +282,7 @@ void kept_styles_keep_random_look()
         }
         g_dropped_free.erase(model);
         g_dirty = true;
-        // 0.32.302 (Nico: a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
+        // 0.32.302 (a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
         // NPC make-up / nails follows the one BOUGHT last (npc_style_applied); after a kept random look that was
         // still the make-up from before. The kept one counts as the last one now (none kept: the shop's look decides).
         // Make-ups stack by category, nails by fingers and toes: each kept one counts as bought last of its page.
@@ -311,7 +311,7 @@ void kept_styles_keep_random_look()
         note_bought(model, k);
     book_kept_styles_not_held(model);
     g_rolled.clear();
-    // Keeping the look keeps the styles, not the underwear of the random mode (Nico 2026-12-14: the clothes did not
+    // Keeping the look keeps the styles, not the underwear of the random mode (2026-12-14: the clothes did not
     // come back after "Save this look" with underwear on)
     put_clothes_back_on_leaving_random();
     g_no_store = g_underwear_on;

@@ -261,7 +261,7 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   appended (the template's entry, key changed). It walks the catalog from the game's own pointer (`0xABB8E50`, all
   records and their nodes, as VISE's `_ITEM_SET_ADD_LIKE` does); up to 1.2.2-dev.4258 it searched the memory for the
   image. A record holds a list of its own at +0x18 besides its nodes.
-- 1.2.2-dev.4261 (Nico 2026-12-22): in the two wardrobes (`584369CB` Jason, `D1F7F979` Lucia) the garments no longer go
+- 1.2.2-dev.4261 (2026-12-22): in the two wardrobes (`584369CB` Jason, `D1F7F979` Lucia) the garments no longer go
   on the game's shelves (all 466 casual shirts share one template, so they all lay under Hawaiian). Each group with a
   shelf that holds a template gets one more shelf at its end, key `0xE59.....`, title "ExtendedShops", copied from the
   sibling (kind, flags). The racks' lists are filled as before.

@@ -6,9 +6,9 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #pragma once
 // ExtendedShops - the game's grill and piercing templates as wearable kits: NPC Grillz 3B367C8F and 9CB0EAB2 are template kits the
-// game's own grills are made from; worn as they are, the look build leaves them off every ped (Nico 2026-12-16:
+// game's own grills are made from; worn as they are, the look build leaves them off every ped (2026-12-16:
 // bought, booked, marked worn, left off). The same for NPC piercing sets that are templates (generated/
-// piercing_templates.hpp, Nico 2026-12-18: nothing to see in the Piercing Sets tab).
+// piercing_templates.hpp, 2026-12-18: nothing to see in the Piercing Sets tab).
 
 namespace extshops {
 

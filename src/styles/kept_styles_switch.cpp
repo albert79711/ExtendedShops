@@ -8,7 +8,7 @@
 //
 // The game dresses the lead it switches to through an outfit collection, as a shop fills a preview. Taken for one, the
 // mod believed in an open shop menu for 8 s, waited with its own dressing, and Jason stood without the NPC shirt he
-// wears for 13 s instead of 4 (Nico 2026-12-22).
+// wears for 13 s instead of 4 (2026-12-22).
 //
 // The game builds that collection from the inventory at the very switch, and at a load as early: a garment whose kit is
 // not in the kit store then is left out. So the outfits of the garments both leads wear stay loaded all the time.

@@ -94,7 +94,7 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4);
 extern std::string g_dir_utf8;
 
 // What a kit's parts were pointed at when the patches were last taken back (undo_all), and when: a worn kit that
-// comes out of a refit exactly as it was needs no dressing again (Nico 2026-12-14 13:32: beard B526052D went off and
+// comes out of a refit exactly as it was needs no dressing again (2026-12-14 13:32: beard B526052D went off and
 // on every few seconds).
 struct FitBefore {
     uint64_t at_ms = 0;

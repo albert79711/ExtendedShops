@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - the place of a tile in the view the menu shows, for the number on the mod's tiles.
 // Which of the mod's things every shop sells, and which ones each shop has its own part of ("own range"): for all
-// shops, a kind of shop, a category or a single tab (Nico 2026-12-22). A tab here is what the player can switch: a tab
+// shops, a kind of shop, a category or a single tab (2026-12-22). A tab here is what the player can switch: a tab
 // of the mod in the shop menus, a list without tabs, or the garment kinds of one clothing rack.
 //
 // Only single tabs are stored (RuleSettings::own_range); a shop or a category is a way to set and to read many at

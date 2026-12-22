@@ -66,7 +66,7 @@ void set_chosen_pose(uint32_t studio, uint32_t item, uint32_t pose_item)
 
 uint32_t current_studio() { return g_current_studio.load(std::memory_order_relaxed); }
 
-// 0.32.133 (Nico 15:47): the camera picked last stays for every NPC tattoo of the zone (sticky), and the
+// 0.32.133 (15:47): the camera picked last stays for every NPC tattoo of the zone (sticky), and the
 // player can switch the whole override off (game camera = the stand-in table only).
 std::atomic<bool> g_pose_override{true};
 std::atomic<uint32_t> g_sticky_pose{0};
@@ -124,7 +124,7 @@ uint32_t virtual_template(uint32_t key)
     return i == SIZE_MAX ? 0 : g_style_templates[i].load(std::memory_order_relaxed);
 }
 
-// 0.32.303 (Nico 2026-12-13): the studio's "remove tattoos" tiles stood on a grill item (the entry is copied from
+// 0.32.303 (2026-12-13): the studio's "remove tattoos" tiles stood on a grill item (the entry is copied from
 // the Grillz list), so the studio showed the mouth camera and opened Lucia's mouth. They borrow a body tattoo of
 // this studio instead: the template of an NPC body tattoo (not a face tattoo, page 20), which is a game tattoo the
 // shop lists for this character.

@@ -8,7 +8,7 @@
 //
 // A garment the mod puts on the store's ped itself (a colour step, a tile whose models came late) goes into a copy of
 // what the ped wears. That copy lacks what the tile before had taken off: after a hospital gown (one piece, the
-// trousers go) every shirt put on in place stood there without trousers (Nico 2026-12-22 18:02). The store's own look
+// trousers go) every shirt put on in place stood there without trousers (2026-12-22 18:02). The store's own look
 // of the tile names all its pieces, so the missing ones are taken from there.
 #pragma once
 

@@ -197,7 +197,7 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
-// 1.1.0 (Nico 2026-12-15: dozens of loose .txt files in the mod's folder): the files of earlier versions move into
+// 1.1.0 (2026-12-15: dozens of loose .txt files in the mod's folder): the files of earlier versions move into
 // data\, converter\, cache\, reports\ and dev\ (plugin/folder_migration.hpp) before anything reads them. The
 // converter's files stay where they are on a hot reload (the old copy's converted files are held by the game) and
 // while an esconvert runs. Before open_log: the log's own files are not touched. Returns the line for the log.
@@ -256,7 +256,7 @@ int g_outfits_max = 60;
 
 } // namespace
 
-// Every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
+// Every use of the mod's vise-menu entries gets a word in the small window. Any thread.
 void menu_message(const std::string& line, const std::string& key)
 {
     extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
@@ -264,7 +264,7 @@ void menu_message(const std::string& line, const std::string& key)
 
 namespace {
 
-bool g_hot_reloaded = false; // Loaded again into a running game (Nico: say when it is ready again)
+bool g_hot_reloaded = false; // Loaded again into a running game (say when it is ready again)
 
 namespace {
 
@@ -347,7 +347,7 @@ void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt
 // NPC piercings get a metal once their kits are in the store. The game builds a kit's record anew from its file each
 // time an outfit loads (metal 0 again), so this is redone, but only when a piercing may be seen: the mod's outfits
 // changed the store (a shop tab's tiles), a piercing is previewed, or a kept style came back into the store.
-// 1.0.36 (Nico 2026-12-15: why repeat it at all): no rounds on a timer any more (was every 2 s, then 30 s).
+// 1.0.36 (2026-12-15: why repeat it at all): no rounds on a timer any more (was every 2 s, then 30 s).
 void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
     if (!npc_styles || !s.piercing_metal)
@@ -404,7 +404,7 @@ void refresh_convert_page_sizes()
         register_convert_items(); // the measured sizes arrived
 }
 
-// Hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
+// Hairstyles of NPCs near the player that the mod does not list yet (long grey dreads seen on
 // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
 void note_unlisted_hair_nearby(bool npc_styles, double dt)
 {
@@ -451,7 +451,7 @@ void note_unlisted_hair_nearby(bool npc_styles, double dt)
     }
 }
 
-// 0.32.206 (Nico 21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
+// 0.32.206 (21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
 // self-check. A style no model file of the mod brings that is missing from the kit store has no load path:
 // listed in no_load_path.txt (one line per style, rewritten when the list grows) and counted in the log.
 void check_load_paths(bool npc_styles, double dt)
@@ -597,7 +597,7 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
 }
 
 // A shop menu that was open during a hot reload keeps what it drew while neither copy's hooks were in: tiles
-// without ticks and badges until the player moved through the list or left the shop (Nico 2026-12-14). Once the
+// without ticks and badges until the player moved through the list or left the shop (2026-12-14). Once the
 // new copy runs, one hop right and back makes the menu bind the tile and its neighbours again (the same hop the
 // converter uses after a new file). Only when the handed-over visit says the shop's own ped is still there.
 bool g_redraw_shop_menu = false;
@@ -644,7 +644,7 @@ void make_room_for_vise_clothing(const extshops::RuleSettings& s)
         extshops::vise_clothing_tick(g_host);
 }
 
-// "Version X loaded" once per game start. Not on the first start with the mod (1.0.2, Nico): the setup window
+// "Version X loaded" once per game start. Not on the first start with the mod (1.0.2): the setup window
 // opens at the same moment and says it all.
 void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
 {
@@ -905,7 +905,7 @@ std::string barber_hair_tile_text()
 
 // [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 columns that scrolls down, or 0 for the game's one
 // row. Five columns lost Up/Down across pages and after a category switch (the game's wrap panel makes only about 17
-// tiles), so any other number is the 3-column grid (Nico 12-20); [Developer] tile_grid_width can still try 1200.
+// tiles), so any other number is the 3-column grid (12-20); [Developer] tile_grid_width can still try 1200.
 // Read at the start: the menu's layout is changed for the whole session.
 int shop_grid_columns()
 {
@@ -973,7 +973,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
     extshops::set_games_tabs_first(GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0);
-    // Nico 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
+    // 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
     extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
                                       &log_shop);
     if (s.developer) {
@@ -1108,12 +1108,12 @@ void configure_layout_research(const extshops::RuleSettings& s)
     const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
     extshops::ui_research_configure(research ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_layout_research(research);
-    // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+    // 0.32.240 (own icon on the pause row): the pause menu's list, read only
     const bool pause =
         !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
     extshops::pause_research_configure(pause ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_pause_research(pause);
-    // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
+    // dev.2141 (12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
     g_grid_developer_sizes = s.developer;
@@ -1139,9 +1139,9 @@ void configure_layout_research(const extshops::RuleSettings& s)
 // game has one (grills, some piercings and hairstyles)
 // 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) left body fit
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
-// 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
+// 1.1.3 (2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
 // session is told in the small window with what happened, and a pause says how to switch them on again.
-// 1.2.2-dev.1911 (Nico): a crash in the copies' way no longer pauses them; the pause file of an older version goes.
+// 1.2.2-dev.1911: a crash in the copies' way no longer pauses them; the pause file of an older version goes.
 void forget_copies_pause(const std::wstring& dir) { DeleteFileW((dir + L"copies_paused.txt").c_str()); }
 
 void pause_body_fit_after_a_crash()
@@ -1157,7 +1157,7 @@ void pause_body_fit_after_a_crash()
     if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
     const std::string line = extshops::body_fit_end_log_line(last);
-    if (last.end == extshops::BodyFitEnd::InCopies) { // only logged (Nico 2026-12-18)
+    if (last.end == extshops::BodyFitEnd::InCopies) { // only logged (2026-12-18)
         extshops::log_warn(extshops::LogArea::Fit, "FIT-W06", "body fit: " + line);
         return;
     }
@@ -1175,7 +1175,7 @@ void pause_body_fit_after_a_crash()
 
 void configure_body_fit_and_converter()
 {
-    // 1.2.2 (Nico 12-19): no switch any more, the game's own model for the body is always used first; an earlier
+    // 1.2.2 (12-19): no switch any more, the game's own model for the body is always used first; an earlier
     // version's [ExtendedShops] body_fit goes (a crash pause still turns it off for one session)
     g_body_fit = 1;
     WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", nullptr, g_ini.c_str());
@@ -1482,8 +1482,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     // The template is an item hash of the game, the same in every game and for both characters: the barber's first
-    // hairstyle (Voluminous Curly Lob 89A8D826, in Nico's ini for days, both characters booked with it). Known from the
-    // start, a fresh install books kept NPC hairstyles without a barber visit first (Nico 2026-12-14 12:48); a barber
+    // hairstyle (Voluminous Curly Lob 89A8D826, in the maintainer's ini for days, both characters booked with it). Known from the
+    // start, a fresh install books kept NPC hairstyles without a barber visit first (2026-12-14 12:48); a barber
     // still sets the one it lists.
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
     extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);

@@ -23,7 +23,7 @@ using namespace kept_styles_parts;
 
 namespace kept_styles_parts {
 
-// 0.32.298 (Nico: a make-up kept from the random look shows no tick in the shop): research request
+// 0.32.298 (a make-up kept from the random look shows no tick in the shop): research request
 // plugins\ExtendedShops\inv_probe.request with item keys (hex, empty = the player's kept styles): logs what the
 // inventory holds of each - count, equipped bit, instance and parent for any slot and the shop slots, item bytes.
 void inv_probe_tick()
@@ -771,7 +771,7 @@ void log_marked_styles_later(BookJob& job)
 
 // A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
 // player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
-// 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
+// 2 s later (2026-12-14 08:44: hair gone for a moment after loading).
 // All in one tick: the 700 ms steps of dev.82 showed that a slot holds one equipped item (the tattoo slot 1E13E02C
 // too, also for the game's own tattoos), so spacing the requests changes nothing. The game keeps tattoos on through
 // the character's stored look, not through this mark (vanilla test 2026-12-15 13:08: two game tattoos, one marked,

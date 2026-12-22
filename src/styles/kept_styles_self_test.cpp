@@ -610,7 +610,7 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
 
 uint64_t g_verify_at = 0; // a moment after the mod dressed the player: note which kept styles did go on
 
-// 1.1.3 per-character copies (developer=1, Nico 2026-12-16 07:02 local: "give all NPCs and both characters the same
+// 1.1.3 per-character copies (developer=1, 2026-12-16 07:02 local: "give all NPCs and both characters the same
 // hairstyle"): same_style.request "<kit for male bodies> <kit for female bodies>" dresses every human NPC of the
 // ped pool with the kit of its body, one at a time through the guard's job, at most 60.
 void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model)

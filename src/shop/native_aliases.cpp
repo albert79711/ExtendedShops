@@ -217,7 +217,7 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
             return it->second;
     }
     // Without the range the style costs what the item it stands on costs. Most NPC hairstyles stand on a template
-    // the game gives away (free with the Ultimate Edition): with prices on they were free (Nico 2026-12-14, preset
+    // the game gives away (free with the Ultimate Edition): with prices on they were free (2026-12-14, preset
     // Complete). Such a style gets the price of one of the game's priced styles of its kind, as with the range.
     if (!range && (!tmpl || cash_price_of(tmpl))) {
         std::lock_guard<SafeMutex> g(mutex);
@@ -602,7 +602,7 @@ uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull)
 
 // The shop fills its looks with what the ped wears, and a kit the mod draws from a fitted copy can stand there under the
 // copy's own name. The look then held Piercing Set 7 twice, as the copy and as the kept style, and it came and went
-// from grill to grill (Nico 2026-12-22). The game's name goes in: it is drawn from the copy all the same. Not for
+// from grill to grill (2026-12-22). The game's name goes in: it is drawn from the copy all the same. Not for
 // the kits of a played character, which are only drawn under the own name.
 void name_kit_as_the_game_does(NativeCallContext* c)
 {
@@ -638,7 +638,7 @@ bool is_purchase_check(const NativeCallContext* c)
     return (c->args[0] >> 32) == 0 && lead_of_inventory(low(c->args[0])) != Lead::None;
 }
 
-// 1.1.0-dev.127 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
+// 1.1.0-dev.127 (2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
 // started purchases with its menu's confirm but no press of the player, each time shortly after the mod's own
 // arrow-key hop or the click that only brought the window back (input_device_unasked_confirm). Such a purchase is
 // refused with the game's own "not unlocked for purchase" answer: nothing is paid or booked, the player presses again.
@@ -797,7 +797,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
             }
         }
         // NPC grillz have no position value of their own: asked as themselves the studio showed them with the
-        // wrong camera and the mouth closed (Nico 2026-12-17). They take a game grill's (mouth camera, open mouth).
+        // wrong camera and the mouth closed (2026-12-17). They take a game grill's (mouth camera, open mouth).
         if (is_npc_grill_without_pose(key)) {
             call_as(site, c, kMouthPoseGrill);
             log_kit_property(c, key, kMouthPoseGrill);
@@ -846,7 +846,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // named the template's costs (free for NPC hair) while every cost native named a cash price: the menu's
     // purchase check found no cost of the kind it asked for and showed "Sold Out". A style whose own entry holds
     // its costs is asked as itself; the cells that named the template before still do.
-    // 0.32.266 (Nico 10:41: Clean Shaven read "Sold Out" once its costs were its own, 0.32.265): the remove tiles too
+    // 0.32.266 (10:41: Clean Shaven read "Sold Out" once its costs were its own, 0.32.265): the remove tiles too
     // (dev.4197: "FREE" but "Currently sold out" while this record still named the stand-in's cash costs).
     if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result && is_virtual_item(key) &&
         npc_style_has_own_costs(key)) {
@@ -1366,7 +1366,7 @@ bool is_own_code(const void* address)
             // Clean Shaven tile, it never read "Applied").
             t_kit_asked = low(c->args[1]);
             c->result[0] = 1;
-            // 1.1.0-dev.117 (Nico 2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
+            // 1.1.0-dev.117 (2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
             // the menu makes the entry's list the tile is there; asked later (the tile is looked at or bought) it
             // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
             const ResetAction* action = reset_action_of_item(low(c->args[1]));
@@ -1391,7 +1391,7 @@ bool is_own_code(const void* address)
         // its outfit is not loaded. The menu makes a tab's list once per session and leaves out every item whose
         // kit does not exist then; loading all ~500 outfits ahead for that cost ~3.4 GB and ended in a failed
         // allocation of the game. The tile's outfit is asked for when the menu binds the tile (item_marks.cpp).
-        // 0.32.186 (Nico 19:16, "Currently sold out" on NPC Hairstyle 268 = 43B1E058): a style no model file of the
+        // 0.32.186 (19:16, "Currently sold out" on NPC Hairstyle 268 = 43B1E058): a style no model file of the
         // mod brings (only NPCs nearby do) was listed while an NPC wore it; once that NPC left, the menu's purchase
         // check asked again, the kit did not exist any more and the tile read "Sold Out". A style seen in the kit
         // store this session stays "there".
@@ -1418,10 +1418,10 @@ bool is_own_code(const void* address)
                 std::lock_guard<SafeMutex> g(seen_mutex);
                 was_seen = seen.count(kit) != 0;
             }
-            // 0.32.196 (Nico 20:27: Lucia 437 NPC hairstyles, Jason fewer): most NPC hairstyles have no model file
+            // 0.32.196 (20:27: Lucia 437 NPC hairstyles, Jason fewer): most NPC hairstyles have no model file
             // the mod can load (282 of 283 single ones), so a tab listed only those an NPC nearby had brought when
             // the menu made the list, a different number each time. With npc_tiles_always every NPC style is "there"
-            // (Nico: never leave styles out); its preview shows once an NPC brings the kit.
+            // (never leave styles out); its preview shows once an NPC brings the kit.
             if (!was_seen && npc_tiles_always() && is_virtual_item(kit) && !is_reset_item(kit))
                 was_seen = true;
             if (was_seen) {
@@ -1597,7 +1597,7 @@ bool is_own_code(const void* address)
             on_purchase_add_record(static_cast<uint32_t>(record[2] >> 32));
         else if (record[1] == 0x05A6C39Dull)
             on_purchase_out_record(static_cast<uint32_t>(record[2] >> 32));
-        // Which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
+        // Which press made the game run this purchase (previewed make-up / beard kept unbought).
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
             static std::atomic<uint64_t> last{0};
             const uint64_t now = GetTickCount64();

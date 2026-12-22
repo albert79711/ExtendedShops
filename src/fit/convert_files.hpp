@@ -84,7 +84,7 @@ FitStatus read_fit_status(const std::wstring& dir);
 // piercings of the other body would sit off close up (an update from 1.2.1 with fitting on demand)
 bool older_list_lacks_close_up_copies(const std::wstring& dir);
 
-// 1.2.2 (Nico 12-19): fitting NPC styles is one switch for every kind, [Convert] fitting=on|off in the mod's ini, read
+// 1.2.2 (12-19): fitting NPC styles is one switch for every kind, [Convert] fitting=on|off in the mod's ini, read
 // the same by the game and the Setup. An ini of an earlier version (convert_hair, convert_piercings, ... per kind) is
 // moved over once: on when any kind was on; the old keys go. A missing ini is left alone (on).
 bool read_fitting_switch(const std::wstring& ini);

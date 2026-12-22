@@ -86,7 +86,7 @@ std::wstring face_file(uint32_t head) { return faces_dir() + L"face_" + hex(head
 std::wstring own_face_file(int rig) { return faces_dir() + L"own_" + std::to_wstring(rig) + L".txt"; }
 
 // What a finished set holds; a set made before (other first line of set_done.txt) is fitted again once, the run
-// reuses every part it has and adds the new ones. 2: the lead's own piercings fitted to the face too (Nico 12-17:
+// reuses every part it has and adds the new ones. 2: the lead's own piercings fitted to the face too (12-17:
 // most piercings did nothing on Modmee's Vicki, they sat in Lucia's face shape)
 constexpr const char* kSetContent = "face set 2";
 // A set that holds only the styles fitted as they were needed: a short run ending well does not make it done
@@ -154,7 +154,7 @@ bool has_parts(uint32_t head)
 // | copyt <type> <model> <copy> <rig> <path>: the rig is the word before the path
 // A strand part copy of a face set gets a hash of its own (the converter names it like the normal set's copy of the
 // same part). The game keeps a file under a hash for the whole session: with the normal set's hash, a hairstyle whose
-// normal copy was drawn once kept that shape (Nico 12-19, Cal at the barber). Only strand parts: the mod registers
+// normal copy was drawn once kept that shape (12-19, Cal at the barber). Only strand parts: the mod registers
 // them under the hash it gives; a model file the game names by its file name, so a model copy keeps the converter's
 // hash (dev.4014 gave model copies their own hash too: "the game did not take the file", FIT-W03, broken hair).
 std::string own_copy_hash(const std::string& word, uint32_t head)
@@ -373,7 +373,7 @@ void start_run(int rig, uint32_t head, bool only = false, bool demand = false)
         g_demand_waiting = false;
     g_live_off = 0;
     if (head == g_head)
-        use_set(rig, head); // its parts are used as they come (Nico 12-17)
+        use_set(rig, head); // its parts are used as they come (12-17)
     g_shown = 0.0;
     g_stall.clear();
     log(std::string(demand ? "fitting styles worn or looked at to face "
@@ -384,7 +384,7 @@ void start_run(int rig, uint32_t head, bool only = false, bool demand = false)
 
 void tell_progress(bool have, const ConvertProgress& p)
 {
-    // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
+    // a spinner and the time left like the run of all styles; the title names whose face it is (12-17)
     if (g_run_demand)
         return; // styles worn or looked at: the shop's tile says it, no window (as for the lead's own face)
     if (g_run_only) {
@@ -491,7 +491,7 @@ void stop_run(const char* why)
     g_run_head = 0;
 }
 
-// The name of a face (Nico 12-17: "for Drequan"). Modmee writes the person the player picked per character into
+// The name of a face (12-17: "for Drequan"). Modmee writes the person the player picked per character into
 // modmee_character_<character>.txt beside the plugins ("walkstyle ... @<hash> <name>"). A name read there is kept per
 // face in converter\faces\names.txt "<head kit> <name>" (the last line counts), so it stays when that file changes.
 std::map<uint32_t, std::string> g_names;
@@ -533,7 +533,7 @@ std::string name_from_other_mod(uint32_t character)
 
 // Protagonist Swap names the character a lead plays as in protagonist-swap.log beside the game's exe: "<lead> now
 // plays as <name>, look <n>" at a pick, and at a game start only "<lead> wears: peds of ... are dressed as <name> in
-// [" (Nico 12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
+// [" (12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
 // the lead names the face.
 std::string swap_mod_name_in(const char* line, const std::string& lead)
 {
@@ -649,7 +649,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     g_settled_rig = rig;
     g_settled_head = head;
     g_face_unread = false;
-    // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
+    // 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
         overlay_show(tr("Fitting NPC styles to this face"), tr("Stopped: another face is worn now"), 4.0f);
@@ -685,7 +685,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     g_worn_unfitted = head;
     if (g_run || g_failed.count(head))
         return;
-    // 1.2.2 (Nico 12-19): faces need no choice. As needed fits no whole set: worn and looked-at styles are fitted to
+    // 1.2.2 (12-19): faces need no choice. As needed fits no whole set: worn and looked-at styles are fitted to
     // the face by short runs (face_sets_fit_on_demand). All in advance fits the face's whole set once it can start
     // (looked at again every 30 s while it waits: the own face not seen yet, another run going).
     if (convert_fit_all() && can_run(rig, head))
@@ -793,7 +793,7 @@ std::string face_sets_worn_name()
 
 uint32_t face_sets_worn_head() { return g_settled_head.load(); }
 
-// 1.2.2 (Nico: guard against a hanging converter): a face run that stood still is ended and not started again this
+// 1.2.2 (guard against a hanging converter): a face run that stood still is ended and not started again this
 // session (the next session starts it again; it goes on where it stopped)
 void stop_stuck_run(const ConvertProgress& p)
 {
@@ -832,7 +832,7 @@ void face_sets_tick(EntityHandle ped, uint32_t model, PlayedFace played)
     const Lead lead = lead_of_model(model);
     if (lead == Lead::None || !ped.valid() || g_skin_probe_holds_head.load())
         return;
-    // Nico 12-19 (barber as Cal): playing as a character, its face is checked under its own head kit; until its look
+    // 12-19 (barber as Cal): playing as a character, its face is checked under its own head kit; until its look
     // and face shape are on nothing is read, else the character's face would be written as the lead's own
     if (played.playing && !played.head)
         return;
@@ -874,7 +874,7 @@ std::vector<std::string> face_set_lines()
             continue;
         const std::wstring dir = set_dir(head);
         const std::string prefix = "faces\\" + narrow(hex(head)) + "\\";
-        // the finished list, and the parts a run fitted so far (Nico 12-17: styles come in while the run goes)
+        // the finished list, and the parts a run fitted so far (12-17: styles come in while the run goes)
         for (const wchar_t* name : {L"converted.txt", L"convert_live.txt"}) {
             FILE* f = _wfopen((dir + name).c_str(), L"r");
             if (!f)

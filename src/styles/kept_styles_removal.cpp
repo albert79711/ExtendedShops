@@ -49,7 +49,7 @@ void watch_shop_ped()
         forget_bought_nails();
         {
             // Styles the shop removed stay out of its looks for this visit only: one removed earlier and worn again
-            // later (the random look, the Help page) was left out of every preview after (Nico 2026-12-16 16:43:
+            // later (the random look, the Help page) was left out of every preview after (2026-12-16 16:43:
             // the hair colour missing in the Remove Mod Make-up tile's preview).
             std::lock_guard<SafeMutex> g(g_removed_mutex);
             g_removed_in_shop.clear();
@@ -71,7 +71,7 @@ bool shop_closed_since_preview()
 
 // For the purchase guard - the shop's ped is still there since the last preview (any time in the last
 // 15 min). shop_menu_open() wants a preview in the last 8 s: the game bought NPC beard 00CFFADC at 23:30:29 with no
-// press, 11 s after the last preview (Nico stood on the tile), and the guard did not look.
+// press, 11 s after the last preview (the maintainer stood on the tile), and the guard did not look.
 bool shop_menu_open_for_guard()
 {
     const uint64_t at = g_last_kit_ms.load(std::memory_order_relaxed);
@@ -113,7 +113,7 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
         std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
         g_other_mod.store(true, std::memory_order_release);
         // Its look stays as it is; bought styles go into the spots it leaves empty (issue 309), and the mod goes on
-        // dressing at its own events (Nico 2026-12-17: no stepping back for the rest of the session any more).
+        // dressing at its own events (2026-12-17: no stepping back for the rest of the session any more).
         log("another mod (%s) put a look on the player; bought styles go where its look leaves their spot empty",
             other_mod);
     }
@@ -387,7 +387,7 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
         return;
     if (!is_lead_model(model))
         return;
-    // A swap mod's character (another head kit) wears their own hair, not the lead's (Nico 12-17: Brian's hair was
+    // A swap mod's character (another head kit) wears their own hair, not the lead's (12-17: Brian's hair was
     // remembered as Jason's and a remove tile gave it to Raul)
     if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model)))
         return;
@@ -583,7 +583,7 @@ void remember_own_hair_item(uint32_t model, uint32_t item)
 
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
 {
-    // The game's inventory first (Nico 12-17): a hairstyle it wears is the character's own, whatever was seen before
+    // The game's inventory first (12-17): a hairstyle it wears is the character's own, whatever was seen before
     if (std::vector<uint32_t> kits = inventory_hair_kits(model); !kits.empty()) {
         if (where)
             *where = "the game hairstyle the inventory wears";
@@ -824,7 +824,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                                             : "inventory calls missing",
                 static_cast<long long>(answer));
             // A piercing or grill of the mod's is owned once bought and put on with EQUIP: the remove tile takes off
-            // the ones worn and they stay owned; one that is owned but not worn is left alone (Nico 2026-12-18).
+            // the ones worn and they stay owned; one that is owned but not worn is left alone (2026-12-18).
             AppearanceItem layer{};
             const bool is_owned_kind = i >= others && item != tile && !own_styles.count(item) &&
                                        is_virtual_item(item) && describe_layer(item, layer) &&
@@ -881,7 +881,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         if (ped_worn_kits(ped, on, parts)) {
             const std::unordered_set<uint32_t> worn(on.begin(), on.end());
             // A game beard is made of kits NPCs wear too: Remove Mod Beards took half of the Half Horseshoe Mustache
-            // off (Nico 2026-12-22). Clean Shaven takes the game's beard as well.
+            // off (2026-12-22). Clean Shaven takes the game's beard as well.
             const std::vector<uint32_t> game_beard =
                 tile == kBeardOffTile || f.all ? std::vector<uint32_t>{} : worn_game_beard_kits();
             const auto add = [&](uint32_t kit) {
@@ -923,7 +923,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
         // Taking kits off changes what the ped wears, not what it shows: tattoos stayed on the studio's ped until
-        // the player stood up (Nico 2026-12-14, log 07:05:23: 70 styles read "off", still seen). Its look is
+        // the player stood up (2026-12-14, log 07:05:23: 70 styles read "off", still seen). Its look is
         // loaded again, as when the script put a removed style back (reload_shop_peds_look_after_removal).
         g_shop_ped_refresh = true;
         log("the mod's styles removed in a shop: taken off the shop's own ped too, its look is loaded again next");
@@ -973,7 +973,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     });
     const bool slot_taken = tile == kBarberOffTile;
     bool put_hair = action->shop == ResetShop::Barber && (hair_taken || slot_taken);
-    // A swap mod's character gets their own hair, beard and make-up back (Nico 12-17), the lead's own hair is not theirs
+    // A swap mod's character gets their own hair, beard and make-up back (12-17), the lead's own hair is not theirs
     const std::vector<uint32_t> character =
         character_look_kits(ped, model, action->groups | (put_hair ? group_bit(StyleGroup::Hair) : 0u));
     if (!character.empty()) {
@@ -991,7 +991,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (put_hair)
         put_own_hair_back(ped, model, inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed),
                           action->shop, f.who, slot_taken);
-    // 1.1.0-dev.97 (Nico 2026-12-15: Remove Mod Make-up took the eyebrows off): NPC brows or a make-up that
+    // 1.1.0-dev.97 (2026-12-15: Remove Mod Make-up took the eyebrows off): NPC brows or a make-up that
     // brought brows or lashes leave the character's own base brows and lashes, as without the mod.
     const std::vector<uint32_t> face = base_face_kits_for(model, g_take_off);
     if (!face.empty() && (action->groups & (group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup)))) {
@@ -1100,7 +1100,7 @@ std::atomic<uint32_t> g_owned_styles_changed{0};
 
 void note_owned_styles_changed() { g_owned_styles_changed.fetch_add(1, std::memory_order_relaxed); }
 
-// 1.1.0-dev.121 (Nico 2026-12-15: bought a mod hairstyle, Remove Mod Hairstyles stayed "Sold Out"; the previews of
+// 1.1.0-dev.121 (2026-12-15: bought a mod hairstyle, Remove Mod Hairstyles stayed "Sold Out"; the previews of
 // the remove tiles took other kinds off or missed a style bought in the same visit): one answer to "which of the
 // mod's styles of a tile's kinds does the character own", for the tile's Sold Out, its preview and its purchase
 // alike. Owned = on the mod's list, or held in the inventory (the game books a bought NPC style like its own items,

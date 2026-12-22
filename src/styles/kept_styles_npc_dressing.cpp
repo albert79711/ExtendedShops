@@ -44,7 +44,7 @@ void job_act(bool applied)
 }
 
 // Kits the NPC wore before the job and lacks now, other than the old style and the stand-in's rivals: applying the
-// copy of its look must not take anything else off (Nico 2026-12-15 21:16 local: a topless NPC in the barber).
+// copy of its look must not take anything else off (2026-12-15 21:16 local: a topless NPC in the barber).
 std::vector<uint32_t> kits_lost_by_job(const NpcDressJob& j, const std::vector<uint32_t>& now_worn)
 {
     std::vector<uint32_t> lost;
@@ -144,7 +144,7 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 }
 namespace {
 
-// 1.1.3-dev.471 (Nico 2026-12-16 15:34, after the barber: many NPCs naked, without a head or trousers): an NPC's own
+// 1.1.3-dev.471 (2026-12-16 15:34, after the barber: many NPCs naked, without a head or trousers): an NPC's own
 // clothes and head can be kits the game's kit store does not hold (the 24 kits lost at 15:31-15:32 were none of them
 // in it). A copy of the ped's look cannot carry such a kit, so applying the copy took it off for good, and putting it
 // back failed the same way. A ped that wears one is not dressed from a copy at all.

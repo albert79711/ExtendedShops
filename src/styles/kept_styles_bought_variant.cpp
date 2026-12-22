@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - a hairstyle bought as a variant of its tile.
 //
-// The shop only knows the tile: it books the tile's own hairstyle and dresses the player in it (Nico 2026-12-22: the
+// The shop only knows the tile: it books the tile's own hairstyle and dresses the player in it (2026-12-22: the
 // variant was bought, the tile's first hairstyle worn). A moment later the variant is booked in its place, as the
 // game's purchase would (the slot holds one hairstyle, the tile's leaves the save), and goes on the player. The shop
 // dresses the player from its own memory as the chair is left: looked at once more then.

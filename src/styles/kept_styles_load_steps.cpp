@@ -164,7 +164,7 @@ LookSwapWatch g_look_swap;
 
 // A swap mod (Protagonist Swap's F5 menu) gives the lead another character's look while the game runs: the ped stays,
 // only the head and the look change, and the game does not dress from the inventory. That counts as the mod's own
-// event like a load (Nico 2026-12-17): the bought styles go on again once it is quiet.
+// event like a load (2026-12-17): the bought styles go on again once it is quiet.
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_look_swap.ped)) {
@@ -188,7 +188,7 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
     if (!before)
         return;
     // The lead keeps what they wore, as in the game: the styles their inventory wears go onto the new look too
-    // (Nico 12-17), the mod's bought styles come with the dressing as ever.
+    // (12-17), the mod's bought styles come with the dressing as ever.
     size_t game_kits = 0;
     for (uint32_t item : inventory_worn_styles(inventory_of_model(model), kRandomGroups))
         if (!is_virtual_item(item))
@@ -229,7 +229,7 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model)
 
 // Once per session, a while after the first load and outside shops: NPC make-ups and nails the character owns
 // but does not wear (and, for make-ups, does not keep) leave the inventory, as in the original only one of each is
-// kept (Nico 2026-12-12: 5 or 6
+// kept (2026-12-12: 5 or 6
 // older NPC nail pairs still showed the owned tick from before the fix). [Developer] tidy_old_styles=0 off.
 bool tidy_old_makeup_and_nails(uint32_t model)
 {
@@ -311,7 +311,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
 }
 
 // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
-// but drawn without their models (Nico, 2026-12-11: a load later in the session shows them all). Once every NPC
+// but drawn without their models (2026-12-11: a load later in the session shows them all). Once every NPC
 // outfit has come, the kept styles are taken off and put on again, once per session.
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
@@ -438,7 +438,7 @@ void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
     }
 }
 
-// Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
+// 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
 // not in the save's inventory (count 0, left out) or still waited for its fitted files, and the character stood there
 // bald. The head is never left bare after the mod dressed the player: with no hairstyle at all (outside shops and the
 // random look), the own hairstyle goes on (a kept hairstyle that comes back replaces it like any hairstyle in the

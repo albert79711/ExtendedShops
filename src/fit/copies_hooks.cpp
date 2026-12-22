@@ -1573,7 +1573,7 @@ std::vector<WornPart> all_parts(const std::vector<KitParts>& chain)
 
 // The stores and the game's dressing wear a garment in the first way its record lists (`1C65C1AA`: open, knotted ...).
 // 255 NPC garments list one that neither they nor their bases have a part for: nothing was drawn, the lead stood there
-// bare until a colour step wore it the plain way, and after the purchase too (B0413688, 468E7EA4 as F656C40F, Nico
+// bare until a colour step wore it the plain way, and after the purchase too (B0413688, 468E7EA4 as F656C40F,
 // 2026-12-22 18:03). Those are worn the plain way. Returns the way to draw `kit` in.
 // Only for the ways those lists begin with: a part made for under a jacket may be missing on purpose, on NPCs too.
 constexpr uint32_t kWaysListedWithoutPart[] = {0xD3D1DBA2u, 0xF656C40Fu, 0xCB405BB8u, 0xD859B1DCu, 0x9C783318u,
@@ -1614,7 +1614,7 @@ uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked)
 }
 
 // 270 NPC tops name no ways of wearing, so they are worn the plain way, and that one hides the neck and the chest too:
-// through an open collar one looked into the body (24D87E60, Nico 2026-12-22 18:12). The game's own shirts with such a
+// through an open collar one looked into the body (24D87E60, 2026-12-22 18:12). The game's own shirts with such a
 // plain way all name another one first. So: another way with the same model that hides less, neck zones among it, and of
 // those the one that hides the most. 0: none.
 uint32_t way_with_a_neck(const std::vector<KitParts>& records)
@@ -1643,7 +1643,7 @@ uint32_t way_with_a_neck(const std::vector<KitParts>& records)
 
 // The mod's dressing and the stored look name a garment the plain way, also one whose list of ways does not have it:
 // Raul's Shirt (02D5C4D4) is worn in 8E14AAC1 by the racks, and after a load, worn plain, the body under it was gone
-// (Nico 2026-12-22). Such a garment is worn in the first way it lists that shows a model, as the stores wear it. 0:
+// (2026-12-22). Such a garment is worn in the first way it lists that shows a model, as the stores wear it. 0:
 // the plain way is one of its ways, or it lists none.
 uint32_t first_listed_way(const std::vector<KitParts>& records)
 {
@@ -1659,7 +1659,7 @@ uint32_t first_listed_way(const std::vector<KitParts>& records)
 
 // Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
 // up) and takes the rest from its base. The stores and the mod put a garment on the lead the plain way ("base"), whose
-// hidden zones are cut for long sleeves: the lead stood there without forearms (Nico 2026-12-22, 07B7F0D7). Such a
+// hidden zones are cut for long sleeves: the lead stood there without forearms (2026-12-22, 07B7F0D7). Such a
 // garment is drawn in its own way when both ways show the same model and its own hides less of the body (there are
 // ways made for under a jacket that hide nearly all of it). 0: worn as asked.
 uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
@@ -1796,7 +1796,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
 // the lead from the inventory.
 // Only there: every other copy of the look is worn at once (a barber's or studio's tiles, the mod's dressings), and
 // with the game's kits in it the lead's own body and head showed until the look was built again (Jason's body at
-// each tile as Cal, Nico 2026-12-19), and the game crashed a moment after the barber more than once.
+// each tile as Cal, 2026-12-19), and the game crashed a moment after the barber more than once.
 constexpr NativeSite kCopyToStoredSite{"MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT", 0xFE3B247C095DE5E5ull,
                                        0x03E83650u};
 Handler g_orig_copy_to_stored = nullptr;

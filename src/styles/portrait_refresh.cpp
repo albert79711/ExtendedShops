@@ -86,7 +86,7 @@ Ret call(const vise::Host& host, uint64_t native, std::initializer_list<uint64_t
 }
 
 // The kits read as the lead's own also while a character is played, so who is played counts as well: Lucia's portrait
-// stayed the character before, with another skin colour (Nico 2026-12-22).
+// stayed the character before, with another skin colour (2026-12-22).
 uint64_t look_hash(EntityHandle ped, uint32_t character)
 {
     std::vector<uint32_t> kits, parts;
@@ -122,7 +122,7 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
         return {ped.r0, ped.r1};
     }
     if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0) {
-        // 0.32.224 (Nico 2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
+        // 0.32.224 (2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
         // partner, but the other character stands by as a ped the scripts dressed and the mod put their kept
         // styles on. That ped is drawn for their portrait (the game drew it at load, before the styles were on).
         uint32_t model = 0;
@@ -227,7 +227,7 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
     }
     // In a style shop's menu nothing is drawn: the look on the ped is a preview. The game draws the portraits itself
     // on leaving the chair, but the mod still puts styles on after that (a bought variant, what a preview had taken
-    // off), and Lucia's portrait stayed on the variant before (Nico 2026-12-22): a changed look is drawn once more.
+    // off), and Lucia's portrait stayed on the variant before (2026-12-22): a changed look is drawn once more.
     if (shop_menu_open() || ms_since_last_preview() < 3000) {
         for (Watched& w : g_watch)
             w.stable = 0.0;

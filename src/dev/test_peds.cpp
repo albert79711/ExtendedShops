@@ -47,7 +47,7 @@ constexpr uint32_t kTaskUnpinRva = 0x0205D410u; // unpin(holder[4], nullptr)
 constexpr uint64_t kPedTaskType = 0x50C400F33D4A0D55ull;
 constexpr uint32_t kTaskRecordStride = 136u; // script type records, type hash at +0x10
 
-// A random ambient or gang NPC of the NPC style table for each spawn, female and male in turn (Nico 2026-12-16: not
+// A random ambient or gang NPC of the NPC style table for each spawn, female and male in turn (2026-12-16: not
 // always the same four)
 uint64_t random_npc_model(bool female)
 {
@@ -356,7 +356,7 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
     if (g_peds.size() != size_t(count))
         g_peds.resize(size_t(count));
     const uint64_t now = GetTickCount64();
-    // dev.452 (Nico: the scene took 28 s): every NPC goes its own steps in the same ticks, not one after another
+    // dev.452 (the scene took 28 s): every NPC goes its own steps in the same ticks, not one after another
     bool all_there = true;
     for (size_t i = 0; i < g_peds.size(); ++i) {
         TestPed& p = g_peds[i];

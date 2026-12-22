@@ -70,7 +70,7 @@ bool kept_styles_take_menu_combo() { return g_menu_combo.exchange(false); }
 
 namespace {
 
-// 0.32.118 (Nico: keyboard too, keys shown for the device in use): the panel menu on the keyboard while the game
+// 0.32.118 (keyboard too, keys shown for the device in use): the panel menu on the keyboard while the game
 // window has the focus. Arrows up / down move (held: repeat), left / right change, Enter selects, Backspace hides
 // the panel; the combo from the Controls tab (default Ctrl + R) switches random mode.
 bool game_has_focus()
@@ -81,14 +81,14 @@ bool game_has_focus()
 }
 
 // The colour key of a clothing rack's tile on the pad: View (the button the colour line's symbol names there) steps
-// to the next colour, round and round (Nico 2026-12-20: one key that cycles), and to the next variant of a barber's
+// to the next colour, round and round (2026-12-20: one key that cycles), and to the next variant of a barber's
 // tile in the grid. It still reaches the game; only a tile with colours or variants takes the step.
 void rack_colour_pad(WORD pressed, uint16_t hold)
 {
     if (g_random_on.load(std::memory_order_relaxed) || !(pressed & 0x0020) || hold == 0x0020)
         return;
     if (hair_variant_page_keys() && hair_variant_keys())
-        hair_variant_pad(+1); // a barber's tile with variants in the grid: the same key (Nico 2026-12-20)
+        hair_variant_pad(+1); // a barber's tile with variants in the grid: the same key (2026-12-20)
     else
         rack_colour_key(+1);
 }
@@ -163,10 +163,10 @@ void keyboard_keys(WORD pad_now)
         hair_variant_pad(edge(up) ? +1 : -1);
     else if (!on && (edge(13) || edge(14)))
         rack_colour_key(edge(14) ? +1 : -1); // a clothing rack's tile with colours: Page Down = next, as down a list
-    // V too, one key that cycles (Nico 2026-12-20: shown with the game's own key symbol, which Page Up / Down have none
+    // V too, one key that cycles (2026-12-20: shown with the game's own key symbol, which Page Up / Down have none
     // of; V does nothing at a rack): the colour line names it as the game action that lies on it.
     if (!on && edge(15) && hair_variant_page_keys() && hair_variant_keys())
-        hair_variant_pad(+1); // the barber's variants in the grid take the same key (Nico 2026-12-20)
+        hair_variant_pad(+1); // the barber's variants in the grid take the same key (2026-12-20)
     else if (!on && edge(15))
         rack_colour_key(+1);
     if (on && key_binding_on(KeyBinding::PanelMove)) {
@@ -222,7 +222,7 @@ void pad_thread_main()
             keyboard_keys(now);
             continue;
         }
-        // 1.0.33 (Nico 2026-12-14): L3 + R3 together are the game's Focus mode. While both sticks are held the mod
+        // 1.0.33 (2026-12-14): L3 + R3 together are the game's Focus mode. While both sticks are held the mod
         // hides neither of them and no combo fires.
         constexpr uint16_t kSticks = 0x0040 | 0x0080;
         const bool both_sticks = (now & kSticks) == kSticks;
@@ -281,7 +281,7 @@ void pad_thread_main()
                 if (pressed & 0x0040)
                     l3_alone = true;
             }
-            // 0.32.120 (Nico 2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
+            // 0.32.120 (2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
             // (tattoo_camera.cpp); the game does not get them there.
             if (camera_keys) {
                 want |= 0x0003;
@@ -292,7 +292,7 @@ void pad_thread_main()
             }
 
         } else if (!g_random_on.load(std::memory_order_relaxed) && hair_variant_keys() && !hair_variant_page_keys()) {
-            // 0.32.149 (Nico 16:57): on an NPC hairstyle tile with variants D-pad up / down step through them.
+            // 0.32.149 (16:57): on an NPC hairstyle tile with variants D-pad up / down step through them.
             want = 0x0003;
             if (pressed & 0x0001)
                 hair_variant_pad(+1);
@@ -305,7 +305,7 @@ void pad_thread_main()
             const uint16_t end = bound(0x2000, KeyBinding::PanelEnd);
             const uint16_t clear = bound(0x4000, KeyBinding::PanelClear);
             want = static_cast<uint16_t>(moves | (menu ? select | end | clear : 0));
-            // 0.32.259 (Nico: closing the panel with circle next to a barber chair sat down too): while the panel
+            // 0.32.259 (closing the panel with circle next to a barber chair sat down too): while the panel
             // shows, the game gets no pad button at all
             // NOT 0xFFFF - VISE's xinput proxy zeroes the whole pad (sticks too) for exactly 0xFFFF,
             // that locked the camera. 0xF7FF = every button (0x0800 is unused), sticks and triggers pass.
@@ -572,9 +572,9 @@ bool row_disabled(const MenuItem& it)
 std::vector<MenuItem> menu_rows(bool lucia)
 {
     // Buttons on top (A), options below change with left / right.
-    // 0.32.266 (Nico: rethink the whole menu): what is used all the time on top, always shown; then sections with a
+    // 0.32.266 (rethink the whole menu): what is used all the time on top, always shown; then sections with a
     // small heading that open / close (A, right / left): Style (the style row is its head), Categories, More.
-    // 0.32.267 (Nico picked version 1): Only ES on top, no Theme row (the style carries its theme), one section open
+    // 0.32.267 (the maintainer picked version 1): Only ES on top, no Theme row (the style carries its theme), one section open
     // at a time, categories follow "Randomizes".
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Loop, -1},   {MenuRow::Previous, -1},
                                   {MenuRow::Save, -1},      {MenuRow::Kind, -1},   {MenuRow::Underwear, -1},
@@ -627,8 +627,8 @@ int menu_cursor_clamped(const std::vector<MenuItem>& rows)
     return c;
 }
 
-// A line under the menu explaining the focused row (Nico: what does the chosen style do?)
-// 0.32.274 (Nico: "the key in front of the name"): the key that opens / closes a group, as a small key cap
+// A line under the menu explaining the focused row (what does the chosen style do?)
+// 0.32.274 ("the key in front of the name"): the key that opens / closes a group, as a small key cap
 // (overlay side_build draws "\x01key\x02"), only on the row under the cursor.
 std::string open_key_cap(bool focused)
 {
@@ -751,7 +751,7 @@ void random_panel_tick()
     static uint64_t tried = 0;
     if (!on) {
         // last_q = left_q (-1), not -2: with -2 the check above never matched while off and the side
-        // panel was hidden on every tick (the tattoo camera panel flashed only, Nico 2026-12-12 14:02).
+        // panel was hidden on every tick (the tattoo camera panel flashed only, 2026-12-12 14:02).
         if (overlay_side_panel("", "")) {
             last = state;
             last_q = left_q;
@@ -1163,7 +1163,7 @@ bool menu_value_change(int dir)
     }
     case MenuRow::Underwear: {
         // The underwear set (studio, own sets); while on it is changed at once
-        // 0.32.131 (Nico: left/right alone, no A): Off, then every set; applied 0.4 s after the last press
+        // 0.32.131 (left/right alone, no A): Off, then every set; applied 0.4 s after the last press
         const int n = underwear_set_count();
         int at = g_uw_choice.load() < 0 ? -1 : std::clamp(g_uw_set.load(), 0, n - 1);
         at = (at + 1 + (dir > 0 ? 1 : n)) % (n + 1) - 1;
@@ -1191,7 +1191,7 @@ void random_pad_tick(const vise::Host& host)
     pad_thread_start();
     random_panel_tick();
     {
-        // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
+        // 0.32.272 (the camera could not be moved with the panel open): no gameplay control block any more
         // (it held the look axes too); the pad mask hides every button from the game while the panel shows.
     }
     tick_step("random look panel: copy check");
@@ -1331,7 +1331,7 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Tick);
             break;
         case MenuRow::Group: {
-            // 0.32.339 (Nico: the categories with sub-items cannot be opened with A / X): A opens / closes the group
+            // 0.32.339 (the categories with sub-items cannot be opened with A / X): A opens / closes the group
             // like Style and the sections (right / left still do too)
             const unsigned bit = 1u << it.tag;
             const bool open = !((g_group_open.load() >> it.tag) & 1u);

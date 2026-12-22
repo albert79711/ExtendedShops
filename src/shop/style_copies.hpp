@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - NPC styles that are copies of another style: the shops list only one of each look.
 //
-// Two sources (Nico 2026-12-15: "of what is marked as a copy only one may be in the shop, over all tabs, the game's
+// Two sources (2026-12-15: "of what is marked as a copy only one may be in the shop, over all tabs, the game's
 // and ours"):
 // - proven copies (generated/proven_copies.hpp, tools/gen_identical_styles.py): hair and beard colours and
 //   hairstyles whose data makes the same look; they are out of the mod for everyone.
