@@ -33,6 +33,13 @@ bool tag_on(int i)
     return (g_random.tags >> i) & 1u;
 }
 
+int& hair_length_of_played_body() { return female_body_played() ? g_random.hair_length : g_random.hair_length_men; }
+
+void note_hair_pref_change()
+{
+    g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4) | (g_random.hair_length_men << 8);
+}
+
 // The old kind switches follow the tags.
 void sync_inc_from_tags()
 {
@@ -653,7 +660,8 @@ std::vector<uint32_t> pick_makeup_by_category(const RandomPools& makeup, const S
 // meets leaves the pool as it is).
 void keep_hair_of_preferred_kind(RandomPools& hair)
 {
-    if (!g_random.hair_length && !g_random.dreads)
+    const int length = hair_length_of_played_body();
+    if (!length && !g_random.dreads)
         return;
     // 0.32.279 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
     // given up (before, the whole pool came back and any hairstyle could be picked)
@@ -662,7 +670,7 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
             const uint8_t t = hair_type_of(k);
             if (!t)
                 return false;
-            if (use_length && g_random.hair_length && (t & 3) != g_random.hair_length)
+            if (use_length && length && (t & 3) != length)
                 return false;
             if (use_dreads && g_random.dreads == 1 && (t & 4))
                 return false;
@@ -681,23 +689,23 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
     };
     RandomPools q = pick(true, true);
     const char* relaxed = "";
-    if (q.npc.empty() && q.game.empty() && g_random.hair_length && g_random.dreads) {
+    if (q.npc.empty() && q.game.empty() && length && g_random.dreads) {
         q = pick(false, true);
         relaxed = " (none with both: length given up)";
     }
-    log_random("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
+    log_random("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", length,
                g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
     if (!q.npc.empty() || !q.game.empty())
         hair = std::move(q);
 }
 
-// Jason gets short and medium hair mostly, long hair seldom (2026-12-22), in every style: the length is drawn first,
-// the hairstyle then comes from that length. A length chosen in the row "Hair length" wins, Lucia and a woman played
-// as Jason keep the whole pool. Hairstyles of unknown length count as short: nearly all of them are scarves and clips
-// without hair of their own.
-void draw_hair_length_for_jason(RandomPools& hair, uint32_t model, std::mt19937& rng)
+// Men get short and medium hair mostly, long hair seldom (2026-12-22), in every style: the length is drawn first,
+// the hairstyle then comes from that length. A length chosen in the row "Hair length" wins, women keep the whole
+// pool. Hairstyles of unknown length count as short: nearly all of them are scarves and clips without hair of their
+// own.
+void draw_hair_length_for_men(RandomPools& hair, std::mt19937& rng)
 {
-    if (g_random.hair_length || !is_jason_model(model) || female_body_played())
+    if (hair_length_of_played_body() || female_body_played())
         return;
     std::array<RandomPools, 3> by_length;
     const auto pool_of = [&](uint32_t k) -> RandomPools& {
@@ -718,7 +726,7 @@ void draw_hair_length_for_jason(RandomPools& hair, uint32_t model, std::mt19937&
     if (drawn < 0)
         return;
     static constexpr const char* kNames[] = {"short", "medium", "long"};
-    log_random("random look: %s hair drawn for Jason (hairstyles short %zu, medium %zu, long %zu)", kNames[drawn],
+    log_random("random look: %s hair drawn for a man (hairstyles short %zu, medium %zu, long %zu)", kNames[drawn],
                sizes[0], sizes[1], sizes[2]);
     hair = std::move(by_length[static_cast<size_t>(drawn)]);
 }
@@ -962,7 +970,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     if (grill_rolled)
         add(pick_themed(grillz));
     if (do_hair_style && !forced) {
-        draw_hair_length_for_jason(hair, model, rng);
+        draw_hair_length_for_men(hair, rng);
         add(pick_themed(hair));
     }
     if (do_hair_colour && !forced)
