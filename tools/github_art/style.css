@@ -59,6 +59,7 @@ body.transparent { background: transparent; }
 .panel .pic { position: absolute; left: 0; right: 0; top: 0; background-repeat: no-repeat; }
 .panel .pic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, #1d1e28 92%); }
 .panel .words { position: absolute; left: 32px; right: 32px; bottom: 30px; }
+.panel .words p { text-wrap: pretty; }   /* no single word left on the last line */
 .panel .no { font-family: "Anton"; color: var(--teal); font-size: 26px; letter-spacing: .04em; }
 .panel h2 { margin: 2px 0 10px; font-family: "Anton"; font-weight: 400; text-transform: uppercase; font-size: 44px; line-height: 1.05; letter-spacing: .01em;
   color: #fff; text-shadow: 3px 3px 0 var(--ink); }
