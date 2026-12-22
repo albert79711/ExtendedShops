@@ -9,8 +9,8 @@
 // game in its middle, a script camera holds the view: on foot it swings round to the front of the character, who turns
 // to it and idles there, placed so that they stand in the menu's free middle, and the player turns the view round them
 // and zooms; in a car the view does the same round the car; in water or falling it is held where it was (12-18:
-// open anyway with another view). On close the camera blends
-// back.
+// open anyway with another view) until they stand. The view follows a character who still runs on after the opening
+// (2026-12-22: opened while running, they ran out of the picture). On close the camera blends back.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "ui/mod_gui.hpp"
@@ -106,7 +106,10 @@ struct Orbit {
     bool on = false;
     bool car = false;
     EntityHandle subject{};
-    vise::Vec3 at{};     // the subject's middle (a car's is followed while the menu is open)
+    vise::Vec3 at{};     // the subject's middle, followed while the menu is open
+    vise::Vec3 opened{}; // where that was when the view was made
+    uint64_t moved = 0;  // GetTickCount64 of the last move on foot not yet answered with a turn, 0 = none
+    bool turned = false; // the character was turned to the front again after running on
     float base = 0.0f;   // radians: the direction from the character to the game's camera
     float dist = 3.0f;   // metres
     float turn = 0.0f;   // radians the player turned the view
@@ -134,6 +137,7 @@ bool start_orbit(const vise::Host& host, EntityHandle ped, bool car, const vise:
         dx = ahead.x - o.at.x;
         dy = ahead.y - o.at.y;
     }
+    o.opened = o.at;
     o.base = std::atan2(dy, dx);
     o.dist = std::clamp(flat, subject_of(o).start_lo, subject_of(o).start_hi);
     o.on = true;
@@ -228,39 +232,6 @@ void measure_room(const vise::Host& host, EntityHandle ped, bool tell)
             free < 0.0f ? "not measured" : "measured");
 }
 
-// The player's turn and zoom since the last tick, the camera aimed anew when they moved it
-void move_orbit(const vise::Host& host, EntityHandle ped)
-{
-    static uint64_t last = 0;
-    const uint64_t now = GetTickCount64();
-    const float dt = last ? std::min(0.1f, (now - last) / 1000.0f) : 0.0f;
-    last = now;
-    if (!g_orbit.on || g_menu_cam <= 0)
-        return;
-    const GuiStageInput in = gui_stage_input();
-    bool moved = false;
-    if (g_orbit.car) { // a car can still roll: the view follows it
-        vise::Vec3 at{};
-        if (offset_from_ped(host, g_orbit.subject, {0.0f, 0.0f, 0.0f}, at)) {
-            moved =
-                std::abs(at.x - g_orbit.at.x) + std::abs(at.y - g_orbit.at.y) + std::abs(at.z - g_orbit.at.z) > 0.02f;
-            g_orbit.at = at;
-        }
-    }
-    if (in.turn == 0.0f && in.zoom == 0.0f && !moved)
-        return;
-    const float turned = in.turn * dt * 1.6f;
-    g_orbit.turn += turned;
-    if (turned != 0.0f)
-        measure_room(host, ped, false);
-    const Subject& k = subject_of(g_orbit);
-    g_orbit.nearer = std::clamp(g_orbit.nearer + in.zoom * dt * (g_orbit.car ? 4.0f : 1.5f), g_orbit.dist - k.farthest,
-                                g_orbit.dist - k.nearest);
-    vise::Vec3 eye{}, target{};
-    orbit_view(eye, target);
-    aim_script_cam(host, g_menu_cam, eye, target);
-}
-
 void turn_to(const vise::Host& host, EntityHandle ped, const vise::Vec3& where)
 {
     static const uint64_t turn = native_of(host, "TASK::TASK_TURN_PED_TO_FACE_COORD");
@@ -271,6 +242,72 @@ void turn_to(const vise::Host& host, EntityHandle ped, const vise::Vec3& where)
     c.push_vec3(where);
     c.push_i32(1500);
     invoke_marked(host, "styles", turn, c);
+}
+
+// The character faces the game camera's side, the camera stands a quarter turn beside that
+void turn_to_front(const vise::Host& host, EntityHandle ped)
+{
+    const Orbit& o = g_orbit;
+    turn_to(host, ped, {o.at.x + std::cos(o.base) * 3.0f, o.at.y + std::sin(o.base) * 3.0f, o.at.z});
+}
+
+// The view's middle goes along with a car that still rolls or a character who still runs; true when it moved. The old
+// place stays until the way is 2 cm, so a slow drift adds up instead of being lost.
+bool follow_subject(const vise::Host& host)
+{
+    Orbit& o = g_orbit;
+    vise::Vec3 at{};
+    if (!offset_from_ped(host, o.subject, {0.0f, 0.0f, 0.0f}, at) ||
+        std::abs(at.x - o.at.x) + std::abs(at.y - o.at.y) + std::abs(at.z - o.at.z) <= 0.02f)
+        return false;
+    o.at = at;
+    return true;
+}
+
+// Someone who ran on past the point they were turned to at the opening is turned to the front once more, as soon as
+// they stand
+void turn_again_after_running(const vise::Host& host, EntityHandle ped, bool moved)
+{
+    constexpr uint64_t kStandsMs = 300;
+    Orbit& o = g_orbit;
+    if (o.car || o.turned)
+        return;
+    if (moved) {
+        o.moved = GetTickCount64();
+        return;
+    }
+    const float way = std::hypot(o.at.x - o.opened.x, o.at.y - o.opened.y);
+    if (!o.moved || way < 0.5f || GetTickCount64() - o.moved < kStandsMs)
+        return;
+    o.turned = true;
+    turn_to_front(host, ped);
+    log("mod menu stage: the character ran on %.1f m, the camera went along", way);
+}
+
+// The player's turn and zoom since the last tick, the camera aimed anew when they moved it
+void move_orbit(const vise::Host& host, EntityHandle ped)
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    const float dt = last ? std::min(0.1f, (now - last) / 1000.0f) : 0.0f;
+    last = now;
+    if (!g_orbit.on || g_menu_cam <= 0)
+        return;
+    const GuiStageInput in = gui_stage_input();
+    const bool moved = follow_subject(host);
+    turn_again_after_running(host, ped, moved);
+    if (in.turn == 0.0f && in.zoom == 0.0f && !moved)
+        return;
+    const float turned = in.turn * dt * 1.6f;
+    g_orbit.turn += turned;
+    if (turned != 0.0f || moved)
+        measure_room(host, ped, false);
+    const Subject& k = subject_of(g_orbit);
+    g_orbit.nearer = std::clamp(g_orbit.nearer + in.zoom * dt * (g_orbit.car ? 4.0f : 1.5f), g_orbit.dist - k.farthest,
+                                g_orbit.dist - k.nearest);
+    vise::Vec3 eye{}, target{};
+    orbit_view(eye, target);
+    aim_script_cam(host, g_menu_cam, eye, target);
 }
 
 void hide_hud(const vise::Host& host)
@@ -318,12 +355,8 @@ void put_camera(const vise::Host& host, EntityHandle ped)
         g_menu_cam = -1;
         return;
     }
-    if (standing) {
-        // the character faces the game camera's side, the camera stands a quarter turn beside that
-        const vise::Vec3 face{g_orbit.at.x + std::cos(g_orbit.base) * 3.0f,
-                              g_orbit.at.y + std::sin(g_orbit.base) * 3.0f, g_orbit.at.z};
-        turn_to(host, ped, face);
-    }
+    if (standing)
+        turn_to_front(host, ped);
     log("mod menu stage: camera %d %s (eye %.1f %.1f %.1f)", g_menu_cam,
         in_car     ? "round the car"
         : standing ? "in front of the character"
@@ -373,6 +406,20 @@ void finish_leaving(const vise::Host& host, bool now)
     g_leaving_cam = 0;
 }
 
+// Opened in a jump or a fall the view was only held: once the character stands, it goes round them after all
+void leave_held_view(const vise::Host& host, EntityHandle ped)
+{
+    static uint64_t next = 0;
+    const uint64_t now = GetTickCount64();
+    if (g_menu_cam <= 0 || g_orbit.on || now < next)
+        return;
+    next = now + 250;
+    if (!is_standing(host, ped))
+        return;
+    drop_script_cam(host, g_menu_cam, kMenuCamMark);
+    put_camera(host, ped);
+}
+
 } // namespace
 
 void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
@@ -398,6 +445,7 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
     }
     hide_hud(host);
     if (g_menu_cam) {
+        leave_held_view(host, player);
         move_orbit(host, player);
         return;
     }
