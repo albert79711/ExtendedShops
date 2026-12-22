@@ -1229,6 +1229,7 @@ void keep_companion_body_after_look()
 EntityHandle g_dressed_companion{};
 uint64_t g_companion_settle_at = 0;
 bool g_companion_settles_again = false;
+uint64_t g_companion_dressed_ms = 0;
 
 void settle_companion()
 {
@@ -1241,6 +1242,43 @@ void settle_companion()
         !(g_dressed_companion == g_companion) || g_companion == current_player_ped())
         return;
     log("play as: %s stands by: height and stance follow", p->name.c_str());
+    write_size(g_companion, p->size, *p);
+}
+
+// Blocks that hold the stance are made anew while the lead stands by (2 to 18 places were found from one write to the
+// next), with the lead's own height in them: Lucia, own 0.942, played as someone of 1.029, stood with bent knees beside
+// Jason (2026-12-22 21:41). The ped's middle tells: it is as high above the ground as the stance says. Looked at now
+// and then, written only when it stands at the lead's own height, a few times for one look.
+void correct_companion_stance(const vise::Host& host)
+{
+    constexpr uint64_t kLookEveryMs = 4000;
+    constexpr int kMostCorrections = 6;
+    constexpr float kSameHeight = 0.015f;
+    static uint64_t next = 0, for_look = 0;
+    static int corrections = 0;
+    const uint64_t now = GetTickCount64();
+    if (now < next || g_companion_settle_at)
+        return;
+    next = now + kLookEveryMs;
+    const Played* p = g_companion_model ? played(g_companion_model) : nullptr;
+    if (!p || p->leaving || !g_options.play_as_body || !p->has_size || !(g_dressed_companion == g_companion) ||
+        g_companion == current_player_ped() || std::fabs(p->size - p->own_size) < 2 * kSameHeight)
+        return;
+    if (std::exchange(for_look, g_companion_dressed_ms) != g_companion_dressed_ms)
+        corrections = 0;
+    if (corrections >= kMostCorrections || entity_model(host, g_companion) != g_companion_model)
+        return;
+    static const uint64_t height = native_of(host, "ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND");
+    vise::NativeCall c;
+    c.push_handle({g_companion.lo, g_companion.hi});
+    if (!height || invoke_marked(host, "styles", height, c) != VISE_OK)
+        return;
+    const float stands = c.return_f32();
+    if (std::fabs(stands - (1.0f + p->own_size)) > kSameHeight)
+        return;
+    ++corrections;
+    log("play as: the lead standing by stands %.3f m high, its own height and not the %.3f of %s: written again",
+        stands, 1.0f + p->size, p->name.c_str());
     write_size(g_companion, p->size, *p);
 }
 
@@ -1273,8 +1311,10 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         keep_body_after_look(model);
     if (!loading && is_lead_model(model))
         keep_companion_body_after_look();
-    if (!loading && is_lead_model(model))
+    if (!loading && is_lead_model(model)) {
         settle_companion();
+        correct_companion_stance(host);
+    }
     name_kept_bodies(model, loading);
     body_control_hook_tick();
 }
@@ -1285,6 +1325,7 @@ void play_as_note_companion_dressed(EntityHandle ped)
     g_dressed_companion = ped;
     g_companion_settles_again = true;
     g_companion_settle_at = GetTickCount64() + kSettleMs;
+    g_companion_dressed_ms = GetTickCount64();
 }
 
 void play_as_note_look_put_on()
