@@ -772,7 +772,7 @@ constexpr uint64_t kSlowAskMs = 30000;
 // back so that the outfit is asked for anew. The game gets time to load it first, more after a few tries.
 void ask_again_when_kits_left(HeldCharacter& c, uint64_t now_ms, void (*log)(const std::string&))
 {
-    constexpr uint64_t kCheckMs = 500, kLoadsWithinMs = 5000;
+    constexpr uint64_t kCheckMs = 500, kLoadsWithinMs = 10000;
     if (!c.held || c.kits.empty() || now_ms - c.checked_ms < kCheckMs)
         return;
     c.checked_ms = now_ms;
