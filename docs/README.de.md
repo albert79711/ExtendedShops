@@ -63,6 +63,7 @@ eine von über 100 Story-Figuren.
 - **Ein neues Menü** mit deiner Figur in der Mitte, einer Seite für das Sortiment jedes Shops und Tasten, die du ändern kannst
 - **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
 - **Brauen und Wimpern** aller NPCs und 32 zweifarbige Grillz
+- **Menü auf Englisch, Deutsch oder Französisch**, eigene Sprachen kannst du ergänzen
 - **Styles werden angepasst, wenn du sie brauchst**, in wenigen Sekunden, statt alle auf einmal
 
 Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).

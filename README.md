@@ -61,6 +61,7 @@ anything else you own. You can also play as one of over 100 story characters.
 - **A new menu** with your character in the middle, a page for what each shop sells, and keys you can change
 - **Shop tiles in a 3 x 3 grid**, and names like "Wavy Lob" instead of "NPC Hairstyle 17"
 - **Brows and lashes** of all NPCs, and 32 two-tone grillz
+- **Menu in English, German or French**, and you can add your own language
 - **Styles are fitted when you need them**, in a few seconds, instead of all at once
 
 The full list is in the [changelog](docs/CHANGELOG.md).
