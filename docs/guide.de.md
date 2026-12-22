@@ -373,12 +373,10 @@ und die Meldung sagt, wo er passiert ist.
 
 ### NPC-Kleidung
 
-<table>
-  <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
-    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg" alt="NPC-Kleidung an einem von Lucias Ständern"><br><sub>NPC-Kleidung an einem von Lucias Ständern</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim" width="100%"><br>
+  <sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub>
+</p>
 
 - **Die Kleidung, die nur NPCs tragen, zu kaufen:** über 27.800 verschiedene Teile, 14.005 für Jason und 13.859 für
   Lucia, alle Farben und Muster mitgezählt, genaue Kopien weggelassen. Sie hängen zwischen den eigenen Teilen des Ladens am Ständer ihrer Art;
@@ -832,7 +830,7 @@ meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der engl
     <td width="50%"><img src="screenshots/play-as.jpg" alt="Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
     <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
   </tr>
   <tr>
@@ -850,10 +848,6 @@ meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der engl
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
     <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="Ein zweifarbiger Grill"><br><sub>Ein zweifarbiger Grill</sub></td>
-    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
   </tr>
 </table>
 
@@ -1167,11 +1161,6 @@ und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt is
    <kbd>Bild↓</kbd> den nächsten öffnen. Nach dem letzten Tab einer Liste kommt die nächste Liste.
 5. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es im zuletzt offenen Tab weiter.
 
-<p align="center">
-  <img src="screenshots/sort-styles.jpg" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
-  <sub>Das Feld Sort styles mit einer Frisur an der Figur</sub>
-</p>
-
 Weitere Tasten: links / rechts zeigt einen anderen Style, ohne etwas zu verschieben; <kbd>Y</kbd> / <kbd>△</kbd> /
 <kbd>Leertaste</kbd> spielt den Tab von selbst durch (noch einmal: Pause). Wer einen Style zurück in den Tab mit
 `mod's own` schiebt, nimmt seine Änderung zurück.
@@ -1209,11 +1198,6 @@ entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (S
    (**No, they differ**).
 3. Hoch / runter geht zur nächsten oder vorigen Gruppe.
 4. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es dort weiter, wo du aufgehört hast.
-
-<p align="center">
-  <img src="screenshots/find-copies.jpg" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
-  <sub>Das Feld Find copies mit einer Gruppe Frisuren</sub>
-</p>
 
 In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht als der Rest, mit <kbd>X</kbd> /
 <kbd>□</kbd> / <kbd>Entf</kbd> markieren (**Outlier**, noch einmal: zurück), dann <kbd>A</kbd> / <kbd>✕</kbd> /
