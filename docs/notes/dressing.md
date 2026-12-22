@@ -84,7 +84,10 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Strand LODs 0x2BD1980 (out `{pointer, count}`, strand hash): three LOD hashes (dev.231).
 - Files: `RegisterStreamingFile` 0x258E220 for the model (raw entry via the RawStreamer 0x7BC7FC0 vtable +0x2A8);
   strands are refused there and go into store 88 with AddSlot (GetModule 0x55AEC90, vt+0xE0), SetObjectHandle
-  0x5561790 and SetResourceFlag 0x55AEC40.
+  0x5561790 and SetResourceFlag 0x55AEC40. A store is a pool of a fixed size: size +0x44, used +0x48, first free
+  place +0x58 (-2: none). AddSlot on a full one stops the game (int3 at +0x6397B6, crash of 2026-12-23 after an hour
+  of random looks). Store 88 holds 45000, the game itself uses some 40000, the mod lists 11500 copies and gives no
+  place back; `store_has_room` asks first.
 - Everything handed to the game for a copy lives in never-freed VirtualAlloc memory: after a hot reload the DLL's
   globals are gone while the copy stays loaded (dev.307: bald).
 - A look's body: the look object of the build 0x2795BD0 holds at +0xB0 female `3639210EAB791B13` or male

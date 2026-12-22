@@ -292,6 +292,20 @@ uint32_t register_model_file(const char* path, uint32_t& raw)
         reinterpret_cast<uint32_t* (*)(uint32_t*, uint32_t)>(g_base + 0x258E220)(&str, raw);
     return str;
 }
+// Whether a file store (a pool of a fixed size) has room for another file. Its first free place is at +0x58, -2 when
+// there is none, the size at +0x44, the used places at +0x48. AddSlot 0x639710 on a full store stops the game (its own
+// int3 at +0x6397B6, 2026-12-23): the strand store holds 45000 files, some 40000 of them the game's, and a place is
+// never given back. The last places stay for the game.
+constexpr uint32_t kPlacesLeftToTheGame = 64;
+bool store_has_room(const void* module)
+{
+    const uintptr_t at = reinterpret_cast<uintptr_t>(module);
+    uint32_t size = 0, used = 0, first_free = 0;
+    if (!rd(at + 0x44, size) || !rd(at + 0x48, used) || !rd(at + 0x58, first_free))
+        return false;
+    return first_free != 0xFFFFFFFEu && used < size && size - used > kPlacesLeftToTheGame;
+}
+
 // 1.1.3 copy research: a hair strand file (store 88) gets a slot of its own under a new hash, as
 // RegisterStreamingFile does for the types it knows (.strands is not one of them): the store's AddSlot (vtbl +0xE0)
 // with the file's name key from its device, then SetObjectHandle 0x5561790 and SetResourceFlag 0x55AEC40.
@@ -303,7 +317,7 @@ uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
     void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
     uintptr_t devices = 0, vt = 0, add = 0, name_fn = 0;
     if (str != 0xFFFFFFFF || raw == 0xFFFF || !module || !rd(g_base + 0x98D4B30, devices) || !devices ||
-        !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0xE0, add))
+        !store_has_room(module) || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0xE0, add))
         return str;
     void* dev = reinterpret_cast<void* (*)(uintptr_t, uint32_t)>(g_base + 0x4EFC9F0)(devices, raw);
     uintptr_t dvt = 0;
@@ -321,6 +335,12 @@ uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
     return str;
 }
 } // namespace
+
+bool body_fit_strand_store_full()
+{
+    const void* module = g_base ? reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88) : nullptr;
+    return module && !store_has_room(module);
+}
 
 uint32_t body_fit_register_copy_file(const std::string& relative_path, uint64_t hash, uint32_t type)
 {

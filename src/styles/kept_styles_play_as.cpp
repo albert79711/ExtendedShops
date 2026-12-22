@@ -415,6 +415,14 @@ void ask_for_dressing(const char* why, bool after_a_load = false)
 // The lead's own body, which copies keeps the lead's state by: 1 Lucia, 2 Jason.
 int lead_rig_of(uint32_t model) { return is_lucia_model(model) ? 1 : 2; }
 
+// Whether the moment to write the body has to wait: the game is building the lead's control table anew. Never for long.
+bool body_table_still_built(EntityHandle ped)
+{
+    constexpr uint64_t kLongestWaitMs = 5000;
+    std::vector<BodyControl> now;
+    return GetTickCount64() - g_settle_at < kLongestWaitMs && !ped_body_controls(ped, now);
+}
+
 // A moment after the mod's dressing put the character's look on (or the lead's own back): body controls and height,
 // once, and the clothes the lead wears now are fitted to a big body where they are not yet.
 void settle_look(EntityHandle ped, uint32_t model)
@@ -1565,7 +1573,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         g_clothes_anew = true;
         ask_for_dressing("play as: fitted clothes were registered");
     }
-    if (!g_settle_at || GetTickCount64() < g_settle_at)
+    if (!g_settle_at || GetTickCount64() < g_settle_at || body_table_still_built(ped))
         return;
     g_settle_at = 0;
     if (g_settle_model != model)

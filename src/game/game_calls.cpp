@@ -743,6 +743,8 @@ bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<B
 namespace {
 // A ped's control table: its entries (hash, kind, value index; 12 bytes each, copied) and its value array.
 struct ControlTable {
+    const uint8_t* body = nullptr;
+    const uint8_t* entries = nullptr;
     std::vector<uint8_t> list;
     uint8_t* values = nullptr;
     uint32_t count = 0, value_count = 0;
@@ -759,11 +761,21 @@ const uint8_t* body_of_ped(EntityHandle ped)
     return object ? body_of_object(w.base, object) : nullptr;
 }
 
+// The game clears the second flag when a look changes the body's parts and sets it once the table is built anew;
+// between the two its own setter (0x4F95310) leaves the table alone, and so does the mod: the old list's places in the
+// new value array belong to other controls.
+bool control_table_is_built(const uint8_t* body)
+{
+    uint8_t flags[2] = {};
+    return read_at(body + 0xE8, flags) && flags[0] == 1 && flags[1] == 1;
+}
+
 bool control_table_of(EntityHandle ped, ControlTable& t)
 {
-    const uint8_t* body = body_of_ped(ped);
-    const uint8_t* entries = nullptr;
-    if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) || !t.count || t.count > 50000)
+    const uint8_t* const body = t.body = body_of_ped(ped);
+    const uint8_t*& entries = t.entries;
+    if (!body || !control_table_is_built(body) || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) ||
+        !t.count || t.count > 50000)
         return false;
     // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
     // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
@@ -778,6 +790,16 @@ bool control_table_of(EntityHandle ped, ControlTable& t)
         t.value_count = std::max<uint32_t>(t.value_count, index + 1u);
     }
     return read_at(body + 0x68, t.values) && t.values && readable_remembered(t.values, size_t(t.value_count) * 4);
+}
+
+// Whether the body still has the table that was read: a rebuild meanwhile gives it another list and value array.
+bool is_still_the_table(const ControlTable& t)
+{
+    const uint8_t* entries = nullptr;
+    uint8_t* values = nullptr;
+    uint32_t count = 0;
+    return control_table_is_built(t.body) && read_at(t.body + 0x20, entries) && read_at(t.body + 0x50, count) &&
+           read_at(t.body + 0x68, values) && entries == t.entries && count == t.count && values == t.values;
 }
 
 // Entry i: its hash, whether it is a float control, and its value's place.
@@ -823,6 +845,8 @@ int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& want
     if (!VirtualQuery(t.values, &mbi, sizeof mbi) || !(mbi.Protect & kWritable) ||
         reinterpret_cast<uintptr_t>(t.values) + size_t(t.value_count) * 4 >
             reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize)
+        return -1;
+    if (!is_still_the_table(t)) // last: the checks above can take milliseconds
         return -1;
     int written = 0;
     for (uint32_t i = 0; i < t.count; ++i) {

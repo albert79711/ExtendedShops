@@ -251,6 +251,16 @@ std::vector<uint32_t> lods_by_name(const CopyList& l, const CopyEntry& c)
     return out;
 }
 
+// One line for the whole session: every further strand part ends here once the store is full.
+void warn_strand_store_full()
+{
+    static std::atomic<bool> told{false};
+    if (!told.exchange(true))
+        log_write(LogLevel::Warn, LogArea::Fit, "FIT-W07",
+                  "copies: the game's store of hair strand files is full: hair not shown yet this session keeps the "
+                  "game's shape until the next start");
+}
+
 bool register_strand(const CopyList& l, uint32_t idx, int depth)
 {
     StrandCopyState& s = l.strand_state[idx];
@@ -259,6 +269,10 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
     const CopyEntry& c = l.strands[idx];
     if (!registered_now(c, 88)) {
         s.state.store(CopyState::Failed);
+        if (body_fit_strand_store_full()) {
+            warn_strand_store_full();
+            return false;
+        }
         body_fit_note_missing_file(c.original, c.path);
         log_write(LogLevel::Warn, LogArea::Fit, "FIT-W03",
                   "copies: a strand part copy could not be registered: the part keeps the game's shape",
