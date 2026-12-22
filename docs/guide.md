@@ -3,7 +3,8 @@
 
 <p><a href="../README.md">← Back to the short README</a> · <b>English</b> · <a href="guide.de.md">Deutsch</a></p>
 
-Everything about ExtendedShops in one place: installing, features, settings, other mods, help with problems and how it
+ExtendedShops puts the styles and clothes of GTA VI's NPCs into the game's own shops and lets you
+[play as](#play-as) more than 100 story characters. Here is everything about it in one place: installing, features, settings, other mods, help with problems and how it
 works inside. The [README](../README.md) is the short version. The
 [wiki](https://github.com/iMex6K/ExtendedShops/wiki) has the same text, one page per chapter.
 
