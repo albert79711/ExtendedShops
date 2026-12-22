@@ -72,7 +72,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
   `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` points people to `CLAUDE.md` and this page (it repeats no rules).
-- Known issues are listed in the README and in the guide (both languages): change all four together.
+- Known issues are listed in the README and in the guide (both languages): change all four together. Only confirmed
+  faults of this mod that are still there; faults of other mods and single unproven reports stay out.
 - Planned features stand in the README's "Upcoming features" (`README.md` / `docs/README.de.md`, both together), marked
   as planned, without dates; the mod's page takes the English list. A feature that ships leaves the list.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit

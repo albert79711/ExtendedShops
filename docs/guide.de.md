@@ -1383,15 +1383,6 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod tauscht sie gegen Kleidung des Spiels, die
   du besitzt. Hast du dafür nichts, bleibt das NPC-Teil an. Zieh dort etwas vom Spiel an und speichere, bevor du den Mod
   deinstallierst.
-- **Play as und NPC-Kleidung schalten sich neben manchen Mods ab:** Play as, solange Protagonist Swap oder Modmee geladen
-  ist, NPC-Kleidung, solange Wardrobe Studio geladen ist. Ist der andere Mod weg, kommt beides wieder.
-- **Manche Spielstände von 1.2.1 zeigen keine Figur oder laden nicht.** Die Ursache kennen wir noch nicht. Fehlt Jason
-  oder Lucia der Kopf, setzt der Mod Kopf, Augen und Körper ein paar Sekunden nach dem Laden wieder ein. Von Hand geht es
-  auch: Menüseite **Help** → **Repair invisible character**. Danach speichern. Lädt ein Spielstand gar nicht, behalte die
-  Sicherung des Setups und schick einen [Fehlerbericht](#fehler-gefunden) mit den Logs.
-- **Protagonist Swap hat zwei eigene Probleme.** Wählst du in seinem F5-Menü schnell hintereinander Figuren, kann das
-  Spiel abstürzen; warte nach jeder Wahl etwa eine Sekunde. Und bei manchen Figuren (zum Beispiel Raul) zeigen die
-  Vorschauen im Tattoostudio nur den Grundlook, ohne gekaufte Styles und Grillz.
 
 <a name="fehler-gefunden"></a>
 
