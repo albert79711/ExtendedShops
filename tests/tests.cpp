@@ -179,8 +179,8 @@ void ini_is_written_with_defaults_and_keeps_changes()
     DeleteFileW(ini.c_str());
 }
 
-// An ini from before play_as_met_only: the switch is on exactly when the other switches are the preset Immersive's.
-void play_as_met_only_follows_immersive_in_an_old_ini()
+// An ini from before play_as_met_only or hair_own_body: they are on exactly when the other switches are the preset Immersive's.
+void new_switches_follow_immersive_in_an_old_ini()
 {
     const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
     DeleteFileW(ini.c_str());
@@ -190,14 +190,22 @@ void play_as_met_only_follows_immersive_in_an_old_ini()
     s.prices = true;
     save_switches(ini, s);
     WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str());
     CHECK(load_settings(ini, none).play_as_met_only);
+    CHECK(load_settings(ini, none).hair_own_body);
     s.all_styles_everywhere = true; // Complete
     save_switches(ini, s);
     WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str());
     CHECK(!load_settings(ini, none).play_as_met_only);
+    CHECK(!load_settings(ini, none).hair_own_body);
     s.all_styles_everywhere = false; // Immersive's switches, but the player turned it off: stays off
-    s.play_as_met_only = false;
+    s.play_as_met_only = s.hair_own_body = false;
     save_switches(ini, s);
+    CHECK(!load_settings(ini, none).play_as_met_only);
+    CHECK(!load_settings(ini, none).hair_own_body);
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str()); // only this one is new
+    CHECK(load_settings(ini, none).hair_own_body);
     CHECK(!load_settings(ini, none).play_as_met_only);
     DeleteFileW(ini.c_str());
 }
@@ -1877,7 +1885,7 @@ int main()
     game_folder_is_found_from_a_picked_folder();
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
-    play_as_met_only_follows_immersive_in_an_old_ini();
+    new_switches_follow_immersive_in_an_old_ini();
     npc_brows_come_on_once_in_an_old_ini();
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();

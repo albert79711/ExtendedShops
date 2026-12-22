@@ -100,7 +100,8 @@ Restart needed: yes
   </details>
 - <details><summary>NPC hairstyles for your character's body only, if you like</summary>
   <sub><i>New setting "Only hair for this body" on the menu page Shops: the barber lists only the NPC hairstyles made
-  for men (Jason) or women (Lucia). Off by default.</i></sub>
+  for men (Jason) or women (Lucia). On in the preset Immersive, also after an update if you play with it; off in the
+  others.</i></sub>
   </details>
 - <details><summary>Added 32 two-tone grillz</summary>
   <sub><i>Gold with coloured stones, and white with gold stones, in the studio.</i></sub>

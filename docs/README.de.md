@@ -120,7 +120,7 @@ Beim ersten Spielstart fragt der Mod, wie du spielen willst. Umstellen kannst du
 | Voreinstellung | Kurz gesagt |
 |---|---|
 | **Complete** (empfohlen) | Alles in jedem Shop, die Styles beider Figuren. Styles kosten Geld |
-| **Immersive** | Näher am Originalspiel: Jeder Shop hat sein eigenes Sortiment, es gibt nur die Styles deiner Figur, und du kannst nur Figuren spielen, die du getroffen hast. Styles kosten Geld |
+| **Immersive** | Näher am Originalspiel: Jeder Shop hat sein eigenes Sortiment, es gibt nur die Styles deiner Figur und NPC-Frisuren für ihren Körper, und du kannst nur Figuren spielen, die du getroffen hast. Styles kosten Geld |
 | **Lite** | Alles in jedem Shop und kostenlos. Styles werden nicht an deinen Körper angepasst, deshalb sitzen mehr davon falsch, dafür brauchen sie keinen zusätzlichen Speicherplatz |
 | **Custom** | Geht jede Einstellung mit dir durch |
 

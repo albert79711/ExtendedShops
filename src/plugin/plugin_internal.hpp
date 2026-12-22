@@ -238,6 +238,7 @@ struct GuiPreset {
     const char* help;
     bool locked, npc, cross, prices, every, convert;
     bool met_only; // play as only characters already met
+    bool own_body; // only the NPC hairstyles made for the body played
 };
 constexpr int kPresetCount = 3;
 constexpr int kRecommendedPreset =
