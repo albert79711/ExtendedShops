@@ -16,6 +16,8 @@
 // moustaches, piercings by where they sit); A / X file the style shown under the next / previous kind. The
 // corrections go to category_fixes.txt (shop/category_fixes.hpp), which the shop tabs read at the next game start.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
+#include "game/text.hpp"
 
 #include "game/mod_files.hpp"
 
@@ -321,7 +323,7 @@ std::string sort_mark(const CopyGroup& g, uint32_t kit)
 std::string member_name(const CopyGroup& g, size_t i)
 {
     if (g.game_item && i == 0)
-        return "Game: " + g.game_name;
+        return tr("Game: {name}", {{"name", g.game_name}});
     const uint32_t kit = member_key(g, i);
     if (const TextEntry* t = own_text_entry(name_label_of(kit)); t && t->words) {
         std::string name = t->words; // without the " · D12 = ..." the tiles carry with compare_identical
@@ -390,31 +392,32 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 const char* kind_of(const CopyGroup& g)
 {
     if (g.sort)
-        return "Fix categories";
+        return tr_later("Fix categories");
     if (is_bundle(g))
-        return g.number == kMoustacheBundle ? "Moustache colours, not sold" : "Beard colours, not sold";
+        return g.number == kMoustacheBundle ? tr_later("Moustache colours, not sold")
+                                            : tr_later("Beard colours, not sold");
     if (is_hair_number(g.number))
-        return "Hairstyle model";
+        return tr_later("Hairstyle model");
     AppearanceItem d{};
     if (g.styles.empty() || !describe_style(g.styles[0], d))
-        return "Style";
+        return tr_later("Style");
     switch (d.group) {
     case StyleGroup::Hair:
-        return d.sub_page == 1 ? "Hair colour" : "Hairstyle";
+        return d.sub_page == 1 ? tr_later("Hair colour") : tr_later("Hairstyle");
     case StyleGroup::FacialHair:
-        return d.sub_page == 3 || d.sub_page == 5 ? "Beard" : "Beard colour";
+        return d.sub_page == 3 || d.sub_page == 5 ? tr_later("Beard") : tr_later("Beard colour");
     case StyleGroup::Makeup:
-        return "Make-up";
+        return tr_later("Make-up");
     case StyleGroup::Tattoos:
-        return "Tattoo";
+        return tr_later("Tattoo");
     case StyleGroup::Piercings:
-        return "Piercing";
+        return tr_later("Piercing");
     case StyleGroup::Nails:
-        return "Nails";
+        return tr_later("Nails");
     case StyleGroup::Grills:
-        return "Grillz";
+        return tr_later("Grillz");
     default:
-        return "Style";
+        return tr_later("Style");
     }
 }
 
@@ -558,7 +561,7 @@ void put_on_shown_style()
     RandomWhat what = RandomWhat::All;
     bool beard = false;
     if (!what_of(key, what, beard)) {
-        g_note = "This style is not known to the mod";
+        g_note = tr("This style is not known to the mod");
     }
     take_off_unowned_game_style();
     if (g_note.empty() && !is_virtual_item(key)) {
@@ -594,7 +597,7 @@ void put_on_shown_style()
         g_expected = key;
         g_check_at = GetTickCount64() + kWornPollMs;
         g_check_until = GetTickCount64() + kWornWaitMs;
-        overlay_center("Loading\xE2\x80\xA6", ""); // in the middle until the style is on (Nico 2026-12-15)
+        overlay_center(tr("Loading\xE2\x80\xA6"), ""); // in the middle until the style is on (Nico 2026-12-15)
     } else {
         overlay_center_hide();
         if (g_playing)
@@ -857,7 +860,7 @@ void give_verdict(Verdict v)
             return;
         }
     }
-    g_note = "All checked: send copy_check.txt";
+    g_note = tr("All checked: send copy_check.txt");
     g_copy_gen.fetch_add(1);
 }
 
@@ -937,25 +940,18 @@ void copy_check_stop()
 int copy_check_generation() { return g_copy_gen.load(); }
 
 // The names of the Sort & check page (dev.150): what the player does, not what the tool is
-const char* copy_check_title() { return g_sorting ? "Sort styles" : "Find copies"; }
+std::string copy_check_title() { return tr(g_sorting ? tr_later("Sort styles") : tr_later("Find copies")); }
 
 namespace {
 
 // A button's name on the pad or keyboard in use.
 std::string key_name(bool keyboard, const char* key, const char* pad, const char* ps_pad)
 {
-    return keyboard ? key : playstation_pad() ? ps_pad : pad;
-}
-
-std::string upper(std::string text)
-{
-    for (char& c : text)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return text;
+    return tr(keyboard ? key : playstation_pad() ? ps_pad : pad);
 }
 
 // What B does: back to the random look, or (started from the mod window) the end, the look before comes back.
-std::string done_label() { return g_from_menu ? "Done (your look comes back)" : "Back to the random look"; }
+std::string done_label() { return g_from_menu ? tr("Done (your look comes back)") : tr("Back to the random look"); }
 
 // Fix categories' panel: the kind open now in large letters, the style shown, then the kinds of the list to pick from.
 std::string sort_panel(const CopyGroup& g, bool keyboard)
@@ -963,36 +959,48 @@ std::string sort_panel(const CopyGroup& g, bool keyboard)
     const uint32_t kit = member_key(g, g_member);
     const uint8_t now = shown_category(g.list, kit, true), own = shown_category(g.list, kit, false);
     const uint8_t cursor = kind_cursor(g);
-    std::string text = std::string("~-") + fix_list_name(g.list) + "\n";
-    text += "~+" + upper(category_name(g.list, g.kind)) + "\n";
-    text += "~-Style " + std::to_string(g_member + 1) + " of " + std::to_string(member_count(g)) + ": " +
-            member_name(g, g_member) + "\n";
+    std::string text = "~-" + tr(fix_list_name(g.list)) + "\n";
+    text += "~+" + to_upper_text(tr(category_name(g.list, g.kind))) + "\n";
+    text += "~-" +
+            tr("Style {number} of {all}: {name}", {{"number", std::to_string(g_member + 1)},
+                                                   {"all", std::to_string(member_count(g))},
+                                                   {"name", member_name(g, g_member)}}) +
+            "\n";
     if (!g_note.empty())
         text += "~-" + g_note + "\n";
     if (g_playing)
-        text += "~+\xE2\x96\xB6 Playing\n";
+        text += "~+\xE2\x96\xB6 " + tr("Playing") + "\n";
     text += "-\n";
     for (uint8_t v = 0; v < category_value_count(g.list); ++v) {
         if (!category_name(g.list, v))
             continue;
-        const std::string tag = v == now   ? (now != own ? "filed here (fixed)" : "filed here")
-                                : v == own ? "mod's own"
-                                           : "";
-        text += "[" + std::string(v == cursor ? "1" : "0") + (v == now ? "c" : "o") + "|" + category_name(g.list, v) +
-                "|" + tag + "\n";
+        const std::string tag = v == now   ? (now != own ? tr("filed here (fixed)") : tr("filed here"))
+                                : v == own ? tr("mod's own")
+                                           : std::string();
+        text += "[" + std::string(v == cursor ? "1" : "0") + (v == now ? "c" : "o") + "|" +
+                tr(category_name(g.list, v)) + "|" + tag + "\n";
     }
-    text += "~-" + std::string(category_meaning(g.list, cursor)) + "\n";
+    text += "~-" + tr(category_meaning(g.list, cursor)) + "\n";
     text += "-\n";
-    text += ">" + key_name(keyboard, "Enter", "A", "Cross") + "|" +
-            (cursor == now ? "Right kind, next style" : std::string("Move to ") + category_name(g.list, cursor)) + "\n";
-    text += ">\xE2\x86\x91 \xE2\x86\x93|Pick the kind\n>\xE2\x86\x90 \xE2\x86\x92|Other style\n";
-    text += ">" + key_name(keyboard, "PgUp PgDn", "LB RB", "L1 R1") + "|Open another kind\n";
-    constexpr const char* kViews[] = {"front", "left", "back", "right"};
-    text += ">" + key_name(keyboard, "Del", "X", "Square") +
-            "|Turn the camera (now: " + kViews[g_camera_turn.load() & 3] + ")\n";
-    text += ">" + key_name(keyboard, "Space", "Y", "Triangle") + (g_playing ? "|Pause\n" : "|Play through\n");
-    text += ">" + key_name(keyboard, "Esc", "B", "Circle") + "|" + done_label() + "\n";
-    text += "~-" + std::to_string(category_fix_count()) + " corrections \xC2\xB7 shops show them after a restart\n";
+    text += ">" + key_name(keyboard, tr_later("Enter"), "A", tr_later("Cross")) + "|" +
+            (cursor == now ? tr("Right kind, next style")
+                           : tr("Move to {kind}", {{"kind", tr(category_name(g.list, cursor))}})) +
+            "\n";
+    text += ">\xE2\x86\x91 \xE2\x86\x93|" + tr("Pick the kind") + "\n>\xE2\x86\x90 \xE2\x86\x92|" + tr("Other style") +
+            "\n";
+    text += ">" + key_name(keyboard, tr_later("PgUp PgDn"), "LB RB", "L1 R1") + "|" + tr("Open another kind") + "\n";
+    constexpr const char* kViews[] = {tr_later("Turn the camera (now: front)"), tr_later("Turn the camera (now: left)"),
+                                      tr_later("Turn the camera (now: back)"),
+                                      tr_later("Turn the camera (now: right)")};
+    text += ">" + key_name(keyboard, tr_later("Del"), "X", tr_later("Square")) + "|" +
+            tr(kViews[g_camera_turn.load() & 3]) + "\n";
+    text += ">" + key_name(keyboard, tr_later("Space"), "Y", tr_later("Triangle")) + "|" +
+            (g_playing ? tr("Pause") : tr("Play through")) + "\n";
+    text += ">" + key_name(keyboard, tr_later("Esc"), "B", tr_later("Circle")) + "|" + done_label() + "\n";
+    text += "~-" +
+            tr("{count} corrections \xC2\xB7 shops show them after a restart",
+               {{"count", std::to_string(category_fix_count())}}) +
+            "\n";
     return text;
 }
 
@@ -1011,21 +1019,23 @@ std::string copy_check_panel(bool keyboard)
     const auto it = g_verdicts.find(g.number);
     const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
     // Short lines and a window of the list (Nico 2026-12-15: with U1's 165 rows the lines under it were off screen)
-    std::string text = "~+" + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " + std::to_string(g_group + 1) +
-                       "/" + std::to_string(g_groups.size()) + "\n";
-    text += "~-Do these styles look the same? Switch through them, then answer.\n";
-    text += std::string("~") +
-            (v == Verdict::Open   ? "-Not checked yet"
-             : v == Verdict::Same ? "+Same"
-                                  : "+Different") +
+    std::string text = "~+" + group_label(g) + " \xC2\xB7 " + tr(kind_of(g)) + " \xC2\xB7 " +
+                       std::to_string(g_group + 1) + "/" + std::to_string(g_groups.size()) + "\n";
+    text += "~-" + tr("Do these styles look the same? Switch through them, then answer.") + "\n";
+    text += (v == Verdict::Open   ? "~-" + tr("Not checked yet")
+             : v == Verdict::Same ? "~+" + tr("Same")
+                                  : "~+" + tr("Different")) +
             "\n";
-    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
+    text += "~-" +
+            tr("{count} of {all} groups checked",
+               {{"count", std::to_string(done)}, {"all", std::to_string(g_groups.size())}}) +
+            "\n";
     if (is_bundle(g))
-        text += "~-" + std::to_string(g_outliers.size()) + " outliers\n";
+        text += "~-" + tr("{count} outliers", {{"count", std::to_string(g_outliers.size())}}) + "\n";
     if (!g_note.empty())
         text += "~-" + g_note + "\n";
     if (g_playing)
-        text += "~+\xE2\x96\xB6 Playing\n";
+        text += "~+\xE2\x96\xB6 " + tr("Playing") + "\n";
     if (!g_worn_line.empty())
         text += "~" + std::string(g_worn_line.rfind("\xE2\x9C\x93", 0) == 0 ? "+" : "-") + g_worn_line + "\n";
     text += "-\n";
@@ -1036,40 +1046,26 @@ std::string copy_check_panel(bool keyboard)
         first = count - kRowsShown;
     const size_t last = std::min(count, first + kRowsShown);
     if (first > 0)
-        text += "=\xE2\x80\xA6 " + std::to_string(first) + " more above\n";
+        text += "=\xE2\x80\xA6 " + tr("{count} more above", {{"count", std::to_string(first)}}) + "\n";
     for (size_t i = first; i < last; ++i)
         text += "[" + std::string(i == g_member ? "1" : "0") + (i == g_member ? "c" : "o") + "|" + member_name(g, i) +
                 "|" + std::to_string(i + 1) + "/" + std::to_string(count) + "\n";
     if (last < count)
-        text += "=\xE2\x80\xA6 " + std::to_string(count - last) + " more below\n";
+        text += "=\xE2\x80\xA6 " + tr("{count} more below", {{"count", std::to_string(count - last)}}) + "\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
-    const char* same = bundle ? "All others same" : "Yes, the same";
-    const char* different = bundle ? "Outlier (again: undo)" : "No, they differ";
-    const bool ps = playstation_pad();
-    text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
-            std::string(keyboard ? "Enter"
-                        : ps     ? "Cross"
-                                 : "A") +
-            "|" + same + "\n>" +
-            (keyboard ? "Del"
-             : ps     ? "Square"
-                      : "X") +
-            "|" + different + "\n>" +
-            (keyboard ? "Esc"
-             : ps     ? "Circle"
-                      : "B") +
-            "|" + done_label() + "\n>" +
-            (keyboard ? "Space"
-             : ps     ? "Triangle"
-                      : "Y") +
-            (g_playing ? "|Pause\n" : "|Play through the group\n");
+    const std::string same = bundle ? tr("All others same") : tr("Yes, the same");
+    const std::string different = bundle ? tr("Outlier (again: undo)") : tr("No, they differ");
+    text += ">\xE2\x86\x90 \xE2\x86\x92|" + tr("Switch style") + "\n";
+    text += ">\xE2\x86\x91 \xE2\x86\x93|" + tr("Other group") + "\n";
+    text += ">" + key_name(keyboard, tr_later("Enter"), "A", tr_later("Cross")) + "|" + same + "\n";
+    text += ">" + key_name(keyboard, tr_later("Del"), "X", tr_later("Square")) + "|" + different + "\n";
+    text += ">" + key_name(keyboard, tr_later("Esc"), "B", tr_later("Circle")) + "|" + done_label() + "\n";
+    text += ">" + key_name(keyboard, tr_later("Space"), "Y", tr_later("Triangle")) + "|" +
+            (g_playing ? tr("Pause") : tr("Play through the group")) + "\n";
     if (can_move_shown_style())
-        text += std::string(">") +
-                (keyboard ? "PgUp PgDn"
-                 : ps     ? "L1 R1"
-                          : "LB RB") +
-                "|Move up / down" + (g_moved.count(g.number) ? " (order moved)" : "") + "\n";
+        text += ">" + key_name(keyboard, tr_later("PgUp PgDn"), "LB RB", "L1 R1") + "|" +
+                (g_moved.count(g.number) ? tr("Move up / down (order moved)") : tr("Move up / down")) + "\n";
     return text;
 }
 

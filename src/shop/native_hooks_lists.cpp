@@ -7,6 +7,7 @@
 // What a shop list holds: the game's items of a menu node plus the other character's and the NPC styles, the spread
 // of the mod's styles over the shops, and which items a tattoo camera can borrow.
 #include "shop/native_hooks_internal.hpp"
+#include "game/language.hpp"
 #include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
 
@@ -578,7 +579,8 @@ uint32_t fitting_rack_count(uint32_t node, uint32_t count)
                   "shown",
                   node, heap.free_pages, heap.pages, fitting, count);
     log_warn(LogArea::Shop, "SHOP-W10", line);
-    notify(Notice::Problem, "rack memory", "This rack shows fewer pieces: the game's script memory is nearly full.");
+    notify(Notice::Problem, "rack memory",
+           tr("This rack shows fewer pieces: the game's script memory is nearly full."));
     return fitting;
 }
 

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // Underwear only while randomizing (so tattoos can be seen): the learned sets, their files and the tick.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
@@ -174,8 +175,8 @@ std::string underwear_set_name()
     const int s = it == g_uw_looks.end() ? 1 : static_cast<int>(it->second.studio.size());
     const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
     if (set < s)
-        return set == 0 ? std::string("Studio") : "Set " + std::to_string(set + 1);
-    return "My set " + std::to_string(set - s + 1);
+        return set == 0 ? tr("Studio") : tr("Set {number}", {{"number", std::to_string(set + 1)}});
+    return tr("My set {number}", {{"number", std::to_string(set - s + 1)}});
 }
 
 namespace {
@@ -619,7 +620,7 @@ void repair_after_reload_or_game_start(bool in_game, const vise::Host& host, Ent
             underwear_restore(host, ped, static_cast<uint32_t>(_wtoi(buf)),
                               "the instance before the reload had them off");
             notify(Notice::Action, "underwear-reload",
-                   "Underwear only ended by the mod's reload: your clothes are back");
+                   tr("Underwear only ended by the mod's reload: your clothes are back"));
         } else if (GetFileAttributesW(underwear_file().c_str()) != INVALID_FILE_ATTRIBUTES) {
             // A game start with the file left: the kits it names that the player lacks come back.
             g_underwear_redress_at = GetTickCount64() + 15000;
@@ -663,8 +664,8 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
                     set.push_back(k);
         if (set.empty() || it == g_uw_looks.end()) {
             notify(Notice::Action, "underwear-set",
-                   g_underwear_on ? "Switch underwear only off first, then wear the bikini and remember it"
-                                  : "Nothing to remember: wear a bikini or underwear from the wardrobe first");
+                   g_underwear_on ? tr("Switch underwear only off first, then wear the bikini and remember it")
+                                  : tr("Nothing to remember: wear a bikini or underwear from the wardrobe first"));
             log_random("underwear: no set remembered (%zu categories, underwear %s)", cats.size(),
                        g_underwear_on ? "on" : "off");
             return true;
@@ -682,7 +683,8 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
             line += w;
         }
         log_random("underwear: set %d remembered for model %08X:%s", g_uw_set.load(), model, line.c_str());
-        notify(Notice::Action, "underwear-set", "Underwear set saved as \"" + underwear_set_name() + "\"");
+        notify(Notice::Action, "underwear-set",
+               tr("Underwear set saved as \"{name}\"", {{"name", underwear_set_name()}}));
         return true;
     }
     return false;
@@ -756,8 +758,8 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     const auto uw = g_uw_looks.find(uw_model);
     if (uw == g_uw_looks.end() || uw->second.add.empty()) {
         notify(Notice::Action, "underwear-not-ready",
-               "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns "
-               "the underwear there");
+               tr("Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod "
+                  "learns the underwear there"));
         g_uw_choice = -1;
         log_random("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)",
                    uw_model);

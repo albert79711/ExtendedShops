@@ -9,6 +9,7 @@
 #pragma once
 
 #include "game/log.hpp"
+#include "game/language.hpp"
 #include "game/text.hpp"
 #include "game/played_body.hpp"
 
@@ -678,24 +679,24 @@ struct RandomTag {
     uint32_t zone; // tattoo zone category, 0 for no zone
 };
 constexpr RandomTag kRandomTags[kRandomTagCount] = {
-    {"Hairstyle", "hair", 0},
-    {"Hair color", "hair_colour", 0},
-    {"Beard", "beard", 0},
-    {"Beard color", "beard_colour", 0},
-    {"Makeup", "makeup", 0},
-    {"Head & neck tattoos", "tattoo_head", 0x3F83FAF0u},
-    {"Chest & stomach tattoos", "tattoo_torso", 0x70A61001u},
-    {"Back tattoos", "tattoo_back", 0x12D4399Au},
-    {"Left arm tattoos", "tattoo_left_arm", 0x0B11EA18u},
-    {"Right arm tattoos", "tattoo_right_arm", 0xD3205979u},
-    {"Front of legs tattoos", "tattoo_legs_front", 0x1EDAB085u},
-    {"Back of legs tattoos", "tattoo_legs_back", 0x46FFBF1Eu},
-    {"Left leg tattoos", "tattoo_left_leg", 0xEFDD9DB8u},
-    {"Right leg tattoos", "tattoo_right_leg", 0x362DF68Bu},
-    {"Left calf (back) tattoos", "tattoo_left_leg_back", 0xB4A6AD3Eu},
-    {"Right calf (back) tattoos", "tattoo_right_leg_back", 0x04E63643u},
-    {"Piercings", "piercings", 0},
-    {"Grillz", "grillz", 0},
+    {tr_later("Hairstyle"), "hair", 0},
+    {tr_later("Hair color"), "hair_colour", 0},
+    {tr_later("Beard"), "beard", 0},
+    {tr_later("Beard color"), "beard_colour", 0},
+    {tr_later("Makeup"), "makeup", 0},
+    {tr_later("Head & neck tattoos"), "tattoo_head", 0x3F83FAF0u},
+    {tr_later("Chest & stomach tattoos"), "tattoo_torso", 0x70A61001u},
+    {tr_later("Back tattoos"), "tattoo_back", 0x12D4399Au},
+    {tr_later("Left arm tattoos"), "tattoo_left_arm", 0x0B11EA18u},
+    {tr_later("Right arm tattoos"), "tattoo_right_arm", 0xD3205979u},
+    {tr_later("Front of legs tattoos"), "tattoo_legs_front", 0x1EDAB085u},
+    {tr_later("Back of legs tattoos"), "tattoo_legs_back", 0x46FFBF1Eu},
+    {tr_later("Left leg tattoos"), "tattoo_left_leg", 0xEFDD9DB8u},
+    {tr_later("Right leg tattoos"), "tattoo_right_leg", 0x362DF68Bu},
+    {tr_later("Left calf (back) tattoos"), "tattoo_left_leg_back", 0xB4A6AD3Eu},
+    {tr_later("Right calf (back) tattoos"), "tattoo_right_leg_back", 0x04E63643u},
+    {tr_later("Piercings"), "piercings", 0},
+    {tr_later("Grillz"), "grillz", 0},
 };
 constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagMakeup = 4, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i);
@@ -710,8 +711,9 @@ extern std::atomic<int> g_better_change;
 extern std::atomic<int> g_only_es_change;
 extern std::atomic<int> g_hair_pref_change;
 extern std::atomic<int> g_hair_colour_change;
-constexpr const char* kHairColourNames[] = {"Any",      "Blonde",        "Brown",         "Black",
-                                            "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
+constexpr const char* kHairColourNames[] = {tr_later("Any"),           tr_later("Blonde"),   tr_later("Brown"),
+                                            tr_later("Black"),         tr_later("Platinum"), tr_later("Bleach blonde"),
+                                            tr_later("Red & fantasy"), tr_later("Other")};
 constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
 extern std::atomic<int> g_lucia_beard_change;
 extern std::atomic<int> g_male_makeup_change;
@@ -744,21 +746,21 @@ struct StyleRecipe {
     int head_lo = 0, head_hi = 0;
 };
 constexpr StyleRecipe kStyleRecipes[] = {
-    {"Clean", 0, 0, false, 0, 0, false, 30, 0}, // hair (and colour) only, now and then light make-up
-    {"Natural", 0, 2, true, 0, 1, true, 50, 10},
-    {"Balanced", 0, 4, true, 0, 2, true, -1, 20},
-    {"Glam", 0, 1, true, 1, 3, false, 100, 25, kThGlam}, // always make-up, a little jewellery
-    {"Bold", 2, 7, false, 1, 3, false, 90, 40},
-    {"Inked", 6, 12, false, 0, 1, true, 60, 25},          // tattoos above all
-    {"Punk", 1, 5, false, 3, 6, false, 100, 50, kThPunk}, // many piercings
-    {"Wild", 5, 12, false, 2, 6, false, 100, 60},
-    {"Gang", 14, 26, false, 0, 2, true, 40, 90, kThGang, 4, 9}, // over the top: inked all over, face included
+    {tr_later("Clean"), 0, 0, false, 0, 0, false, 30, 0}, // hair (and colour) only, now and then light make-up
+    {tr_later("Natural"), 0, 2, true, 0, 1, true, 50, 10},
+    {tr_later("Balanced"), 0, 4, true, 0, 2, true, -1, 20},
+    {tr_later("Glam"), 0, 1, true, 1, 3, false, 100, 25, kThGlam}, // always make-up, a little jewellery
+    {tr_later("Bold"), 2, 7, false, 1, 3, false, 90, 40},
+    {tr_later("Inked"), 6, 12, false, 0, 1, true, 60, 25},          // tattoos above all
+    {tr_later("Punk"), 1, 5, false, 3, 6, false, 100, 50, kThPunk}, // many piercings
+    {tr_later("Wild"), 5, 12, false, 2, 6, false, 100, 60},
+    {tr_later("Gang"), 14, 26, false, 0, 2, true, 40, 90, kThGang, 4, 9}, // over the top: inked all over, face included
     {"80s", 0, 2, true, 1, 3, false, 100, 0, kTh80s},
-    {"Hip-hop", 2, 6, false, 0, 2, true, 50, 70, kThHipHop, 0, 1},
-    {"Rockabilly", 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
-    {"Raver", 0, 3, true, 2, 5, false, 100, 10, kThRaver},
-    {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
-    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20}, // Tattoos on every place there is
+    {tr_later("Hip-hop"), 2, 6, false, 0, 2, true, 50, 70, kThHipHop, 0, 1},
+    {tr_later("Rockabilly"), 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
+    {tr_later("Raver"), 0, 3, true, 2, 5, false, 100, 10, kThRaver},
+    {tr_later("Biker"), 4, 10, false, 0, 2, true, 30, 10, kThBiker},
+    {tr_later("Max ink"), 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20}, // Tattoos on every place there is
 };
 const char* random_style_title(int s);
 
@@ -769,30 +771,35 @@ struct LevelRange {
     int lo, hi;
     bool low;
 };
-constexpr LevelRange kTattooLevels[] = {{"None", 0, 0, false},      {"Very few", 0, 2, true}, {"Few", 0, 4, true},
-                                        {"Some", 2, 6, false},      {"Many", 5, 12, false},   {"Lots", 14, 26, false},
-                                        {"Max ink", 60, 200, false}};
-constexpr LevelRange kFaceLevels[] = {
-    {"None", 0, 0, false}, {"Rare", 0, 1, false}, {"Many", 4, 9, false}, {"Full face", 11, 20, false}};
-constexpr LevelRange kPiercingLevels[] = {{"None", 0, 0, false},    {"Few", 0, 1, true},   {"Some", 0, 2, true},
-                                          {"Several", 1, 3, false}, {"Many", 2, 6, false}, {"Lots", 3, 6, false}};
+constexpr LevelRange kTattooLevels[] = {{tr_later("None"), 0, 0, false},      {tr_later("Very few"), 0, 2, true},
+                                        {tr_later("Few"), 0, 4, true},        {tr_later("Some"), 2, 6, false},
+                                        {tr_later("Many"), 5, 12, false},     {tr_later("Lots"), 14, 26, false},
+                                        {tr_later("Max ink"), 60, 200, false}};
+constexpr LevelRange kFaceLevels[] = {{tr_later("None"), 0, 0, false},
+                                      {tr_later("Rare"), 0, 1, false},
+                                      {tr_later("Many"), 4, 9, false},
+                                      {tr_later("Full face"), 11, 20, false}};
+constexpr LevelRange kPiercingLevels[] = {{tr_later("None"), 0, 0, false}, {tr_later("Few"), 0, 1, true},
+                                          {tr_later("Some"), 0, 2, true},  {tr_later("Several"), 1, 3, false},
+                                          {tr_later("Many"), 2, 6, false}, {tr_later("Lots"), 3, 6, false}};
 struct ThemeChoice {
     const char* name;
     uint8_t bits;
 };
-constexpr ThemeChoice kThemeChoices[] = {{"None", 0},
-                                         {"Glam", kThGlam},
-                                         {"Punk", kThPunk},
-                                         {"Gang", kThGang},
+constexpr ThemeChoice kThemeChoices[] = {{tr_later("None"), 0},
+                                         {tr_later("Glam"), kThGlam},
+                                         {tr_later("Punk"), kThPunk},
+                                         {tr_later("Gang"), kThGang},
                                          {"80s", kTh80s},
-                                         {"Hip-hop", kThHipHop},
-                                         {"Rockabilly", kThRockabilly},
-                                         {"Raver", kThRaver},
-                                         {"Biker", kThBiker}};
+                                         {tr_later("Hip-hop"), kThHipHop},
+                                         {tr_later("Rockabilly"), kThRockabilly},
+                                         {tr_later("Raver"), kThRaver},
+                                         {tr_later("Biker"), kThBiker}};
 // The make-up categories of the barber, as its tabs name them (appearance pages 11-17, kFirstMakeupLayerPage on).
 constexpr int kMakeupLayerCount = 7, kFirstMakeupLayerPage = 11;
-constexpr const char* kMakeupLayerNames[kMakeupLayerCount] = {"Lipstick",    "Eyeshadow", "Eyeliner",    "Blush",
-                                                              "Brow makeup", "Lashes",    "Other makeup"};
+constexpr const char* kMakeupLayerNames[kMakeupLayerCount] = {
+    tr_later("Lipstick"),    tr_later("Eyeshadow"), tr_later("Eyeliner"),    tr_later("Blush"),
+    tr_later("Brow makeup"), tr_later("Lashes"),    tr_later("Other makeup")};
 struct StyleSettings {
     int tattoos = 2, face = 0, piercings = 2, makeup = -1, grill = 20, theme = 0; // makeup / grill percent, -1 = ini
     // dev.498 (Nico: brows and make-up like in the shops): how often a look gets brows of another style instead of
@@ -902,15 +909,17 @@ enum class MenuRow : uint8_t {
 }; // 0.32.259, 266
 
 // Camera positions for screenshots; Free (the game's own camera) is the default.
-constexpr const char* kCamPresets[] = {
-    "Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
+constexpr const char* kCamPresets[] = {tr_later("Free"),      tr_later("Auto (face for face styles)"),
+                                       tr_later("Face"),      tr_later("Upper body"),
+                                       tr_later("Full body"), tr_later("Back"),
+                                       tr_later("Left side"), tr_later("Right side")};
 
 // Groups of tags as one row (all on / off with A), opened with right, closed with left.
 struct TagGroup {
     const char* title;
     int first, last;
 };
-constexpr TagGroup kTagGroups[] = {{"Hair", 0, 1}, {"Beard", 2, 3}, {"Tattoos", 5, 15}};
+constexpr TagGroup kTagGroups[] = {{tr_later("Hair"), 0, 1}, {tr_later("Beard"), 2, 3}, {tr_later("Tattoos"), 5, 15}};
 struct MenuItem {
     MenuRow type;
     int tag;
@@ -1027,7 +1036,7 @@ extern std::atomic<bool> g_copy_check;
 // Inside random mode too, with `sort`: Fix categories, the NPC styles of one kind at a time, each can be filed under
 // another kind (shop/category_fixes.hpp).
 void copy_check_start(bool sort); // random mode must be on
-const char* copy_check_title();   // the side panel's title: "Find copies" or "Sort styles"
+std::string copy_check_title();   // the side panel's title: "Find copies" or "Sort styles"
 void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs

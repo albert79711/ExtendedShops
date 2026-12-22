@@ -16,6 +16,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
 - Everything in every shop: for all shops, one kind of shop, a category or a single tab
 - Shop tiles in a 3 x 3 grid, NPC styles with real names
+- Mod menu in English or German, open for translations by players
 - Fitting NPC styles: one switch and one choice, on demand by default
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
@@ -144,6 +145,11 @@ Restart needed: yes
 
 ### Mod Menu
 
+- <details><summary>Added a language setting: English and German, more languages can be added by players</summary>
+  <sub><i>Settings > Language: English (default), German, or Automatic, the language of Windows. Covers the menu, messages, the random look panel and the
+  mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
+  yourself makes a file with every text; changes show in the game at once.</i></sub>
+  </details>
 - <details><summary>Added Play as: play as another character of the story</summary>
   <sub><i>Menu page Play as: the men for Jason, the women for Lucia, with a search. Face, skin, brows and lashes change,
   body shape and height too if you like; clothes, hair, styles, weapons, money, save and voice stay. Kept per save. Rests

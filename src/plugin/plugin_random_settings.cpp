@@ -334,7 +334,7 @@ std::atomic<int> g_menu_echo{0};
 void VISE_CALL on_underwear(void*, int32_t on)
 {
     extshops::kept_styles_underwear(on != 0);
-    menu_message(on ? "Underwear only: on" : "Underwear only: off, clothes back", "underwear");
+    menu_message(on ? tr("Underwear only: on") : tr("Underwear only: off, clothes back"), "underwear");
 }
 
 void VISE_CALL on_loop_speed(void*)
@@ -349,7 +349,7 @@ void VISE_CALL on_loop_speed(void*)
         }
     extshops::kept_styles_set_loop_seconds(next);
     WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(next).c_str(), g_ini.c_str());
-    menu_message("Random look loop: every " + std::to_string(next) + " s", "loop-speed");
+    menu_message(tr("Random look loop: every {count} s", {{"count", std::to_string(next)}}), "loop-speed");
 }
 
 void write_tags_off()
@@ -373,13 +373,14 @@ void VISE_CALL on_random_tag(void* user, int32_t on)
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
-    menu_message(std::string("Random look style: ") + extshops::kept_styles_random_style_name(), "random-style");
+    menu_message(tr("Random look style: {style}", {{"style", tr(extshops::kept_styles_random_style_name())}}),
+                 "random-style");
 }
 
 void VISE_CALL on_random_look(void*)
 {
     extshops::kept_styles_random_look();
-    menu_message("New random look", "random-new");
+    menu_message(tr("New random look"), "random-new");
 }
 
 // What the debug page's mod info reports.
@@ -394,7 +395,8 @@ void VISE_CALL on_random_loop(void*, int32_t on)
     g_info_random_loop = on != 0;
     extshops::kept_styles_random_loop(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look changes on its own: on" : "Random look changes on its own: off", "random-loop");
+        menu_message(on ? tr("Random look changes on its own: on") : tr("Random look changes on its own: off"),
+                     "random-loop");
 }
 
 void VISE_CALL on_random_mode(void*, int32_t on)
@@ -402,7 +404,7 @@ void VISE_CALL on_random_mode(void*, int32_t on)
     g_info_random_on = on != 0;
     extshops::kept_styles_random_mode(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)",
+        menu_message(on ? tr("Random look: on (your look is saved)") : tr("Random look: off (your look comes back)"),
                      "random-mode");
 }
 

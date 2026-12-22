@@ -26,8 +26,8 @@ constexpr size_t kRangeShopCount = 4;
 
 struct RangeCategory {
     RangeShop shop;
-    const char* label; // "Hairstyle"
-    const char* unit;  // what its tabs are called: "tabs", "zones", "racks"
+    const char* label;       // "Hairstyle"
+    const char* all_of_them; // "All {all} tabs", for the translators
 };
 
 struct RangeTab {

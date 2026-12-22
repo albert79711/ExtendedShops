@@ -52,7 +52,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4270";
+constexpr const char* kVersion = "1.2.2-dev.4271";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -531,7 +531,7 @@ void watch_logo(const extshops::RuleSettings& s, double dt)
                                    "logo: no longer in the game's texture store, tiles and messages go without it");
                 extshops::notify(
                     extshops::Notice::Problem, "logo",
-                    "The mod's logo was dropped by the game. If the game gets unstable, save and restart.");
+                    tr("The mod's logo was dropped by the game. If the game gets unstable, save and restart."));
             }
             static int last_users = INT32_MIN;
             const int users = extshops::mod_picture_texture_users();
@@ -595,8 +595,8 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
             since = 0.0;
             ++shown;
             log_line("self-test 7: card " + std::to_string(shown));
-            extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f,
-                                   &log_ui);
+            extshops::show_message(vise::Host(g_host), g_start_title,
+                                   ("Self-test card " + std::to_string(shown)).c_str(), 4.0f, &log_ui);
         }
     }
 }
@@ -908,9 +908,9 @@ namespace {
 // own), so the text an earlier version wrote into the ini as the default goes too.
 std::string barber_hair_tile_text()
 {
-    constexpr const wchar_t* kText = L"Remove Mod Hairstyles";
+    constexpr const char* kText = tr_later("Remove Mod Hairstyles");
     if (extshops::load_text(g_ini, L"remove_tile", kText) == "Remove all mod styles")
-        WritePrivateProfileStringW(L"Texts", L"remove_tile", kText, g_ini.c_str());
+        WritePrivateProfileStringW(L"Texts", L"remove_tile", extshops::wide(kText).c_str(), g_ini.c_str());
     return extshops::load_text(g_ini, L"remove_tile", kText);
 }
 
@@ -939,17 +939,21 @@ int tile_grid_test(const extshops::RuleSettings& s)
 void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
     extshops::item_texts_add(extshops::kAlertHeadingLabel, g_mod_name);
-    extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", L"OK"));
-    g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
+    extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", "OK"));
+    g_removed_text = extshops::load_text(g_ini, L"removed_message", "The mod's styles were taken off this character.");
     {
         // Each entry's title; its tile reads the same, the barbers' has a text of its own.
         const struct {
             const wchar_t* key;
-            const wchar_t* text;
-        } titles[] = {{L"remove_entry", L"Remove Mod Styles"},        {L"remove_tattoos", L"Remove Mod Tattoos"},
-                      {L"remove_piercings", L"Remove Mod Piercings"}, {L"remove_grillz", L"Remove Mod Grillz"},
-                      {L"remove_nails", L"Remove Mod Nails"},         {L"remove_beard_tile", L"Clean Shaven"},
-                      {L"remove_beards_tile", L"Remove Mod Beards"},  {L"remove_makeup_tile", L"Remove Mod Make-up"}};
+            const char* text;
+        } titles[] = {{L"remove_entry", tr_later("Remove Mod Styles")},
+                      {L"remove_tattoos", tr_later("Remove Mod Tattoos")},
+                      {L"remove_piercings", tr_later("Remove Mod Piercings")},
+                      {L"remove_grillz", tr_later("Remove Mod Grillz")},
+                      {L"remove_nails", tr_later("Remove Mod Nails")},
+                      {L"remove_beard_tile", tr_later("Clean Shaven")},
+                      {L"remove_beards_tile", tr_later("Remove Mod Beards")},
+                      {L"remove_makeup_tile", tr_later("Remove Mod Make-up")}};
         static_assert(std::size(titles) == std::size(extshops::kResetActions));
         size_t i = 0;
         for (const extshops::ResetAction& a : extshops::kResetActions) {
@@ -962,21 +966,21 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
                 extshops::item_texts_add(
                     extshops::name_label_of(a.all_item),
                     a.item == 0xE57D5A32u
-                        ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")
-                        : extshops::load_text(g_ini, L"remove_all_piercings", L"Remove All Piercings"));
+                        ? extshops::load_text(g_ini, L"remove_all_tattoos", "Remove All Tattoos")
+                        : extshops::load_text(g_ini, L"remove_all_piercings", "Remove All Piercings"));
             ++i;
         }
     }
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
-    g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
-    g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    g_start_title = extshops::load_text(g_ini, L"mod_name", "ExtendedShops");
+    g_start_text = extshops::load_text(g_ini, L"start_message", "Version {version} loaded");
     // The start message was already shown in this game session, so this load is a hot reload.
     g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
     // At game start the "loaded" message comes first, every other message of the mod after it
     extshops::overlay_hold(!g_hot_reloaded);
     g_info_hot_loaded = g_hot_reloaded;
     GetLocalTime(&g_info_loaded_at);
-    g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
+    g_ready_text = extshops::load_text(g_ini, L"ready_message", "All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
     extshops::set_games_tabs_first(GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0);
@@ -990,15 +994,14 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
                                  g_ini.c_str());
         extshops::item_texts_set_colour_keys(extshops::narrow(keys));
     }
-    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
-                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
-                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical,
+    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", "ExtendedShops"),
+                                   extshops::load_text(g_ini, L"npc_tab", "NPCs"), s.compare_hair,
+                                   extshops::load_text(g_ini, L"hair_variant", "Variant"), s.compare_identical,
                                    s.npc_clothing && s.clothing_colours_in_tile);
     extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
-    extshops::item_texts_add(extshops::kNpcHairVariantTabNode,
-                             extshops::load_text(g_ini, L"variants_tab", L"Variants"));
+    extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", "Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
-        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
+        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", "Standard"));
 }
 
 // developer=1 only: the recorder of the game's native calls, shop tile data and scenes (dev/recorder.hpp)
@@ -1197,8 +1200,8 @@ void configure_body_fit_and_converter()
         // 1.0.34 (audit item 1): another game build; the reason is in the log line before
         g_body_fit = 0;
         extshops::notify_alert("body_fit_game_code",
-                               "Converted styles are off: this game version is not the one ExtendedShops knows. "
-                               "Styles made for the other body sit at that body's height.");
+                               tr("Converted styles are off: this game version is not the one ExtendedShops knows. "
+                                  "Styles made for the other body sit at that body's height."));
     }
     pause_body_fit_after_a_crash();
     // 1.1.0: the converter's files are in converter\ (at the top for a session they could not be moved)
@@ -1434,11 +1437,14 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
 // The usual cause is another mod on the same game function, so the message says so.
 void warn_about_failed_hooks(const extshops::HookReport& r)
 {
-    const std::string count =
-        std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) + " hooks failed";
     const std::string what = r.not_working.empty() ? "some features are off" : "not working: " + r.not_working;
     extshops::notify(extshops::Notice::Problem, "hooks",
-                     count + ", another mod may be in the way. " + what + " (see ExtendedShops.log)");
+                     tr("{count} of {all} hooks failed, another mod may be in the way.",
+                        {{"count", std::to_string(r.wanted - r.installed)}, {"all", std::to_string(r.wanted)}}) +
+                         " " +
+                         (r.not_working.empty()
+                              ? tr("Some features are off (see ExtendedShops.log).")
+                              : tr("Not working: {features} (see ExtendedShops.log)", {{"features", r.not_working}})));
     host_log(VISE_LOG_WARN, "CORE-W01",
              std::to_string(r.installed) + " of " + std::to_string(r.wanted) + " hooks installed, " + what +
                  "; the lines above name the hook, another mod on the same game code is the usual cause");
@@ -1448,7 +1454,7 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
 void show_shot_sample_message()
 {
     extshops::notify(extshops::Notice::Action, "shot_sample",
-                     std::string("Reloaded: version ") + kVersion + " is ready");
+                     tr("Reloaded: version {version} is ready", {{"version", kVersion}}));
 }
 
 } // namespace
@@ -1490,11 +1496,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_rules.configure(s);
     extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
     extshops::g_dev_triggers = s.developer;
+    load_language();
     g_rules.set_logger(&log_shop);
     extshops::input_device_set_log(&log_ui);
-    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
-                                     extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
-    g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
+    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", "Jason"),
+                                     extshops::load_text(g_ini, L"lucia_tab", "Lucia"));
+    g_mod_name = extshops::load_text(g_ini, L"mod_name", "ExtendedShops");
     // Kinds corrected by hand (Fix categories, developer=1): the shop tabs, the hair variant groups (made in
     // read_texts_of_the_shop_entries) and the random look file styles by them.
     extshops::category_fixes_load(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"), &log_shop);

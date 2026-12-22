@@ -24,7 +24,7 @@ std::string describe_switches(const RuleSettings& s);
 // The real hairstyle every NPC hairstyle borrows its item entries from ([Templates] hair). Kept so that bought NPC
 // hairstyles have entries right after loading a save, before a barber was opened.
 // [Texts] in the ini: mod_name (shown as an NPC style's badge and source).
-std::string load_text(const std::wstring& ini_path, const wchar_t* key, const wchar_t* fallback);
+std::string load_text(const std::wstring& ini_path, const wchar_t* key, const char* fallback);
 uint32_t load_hair_template(const std::wstring& ini_path);
 void save_hair_template(const std::wstring& ini_path, uint32_t item);
 

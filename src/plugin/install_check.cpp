@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The install check: looks at the runner folder once per game start (and on "Check again"), a little per tick.
 #include "plugin/install_check.hpp"
+#include "game/language.hpp"
 
 #include "fit/convert.hpp"
 #include "game/log.hpp"
@@ -375,8 +376,9 @@ void alert_new_conflicts()
     }
     if (fresh.empty())
         return;
-    g_setup.alert("install_conflict", "ExtendedShops found mods that get in its way:" + fresh +
-                                          "\n\nThe mod window's Help page lists them (pause menu > ExtendedShops).");
+    g_setup.alert("install_conflict", tr("ExtendedShops found mods that get in its way:{mods}\n\nThe mod window's Help "
+                                         "page lists them (pause menu > ExtendedShops).",
+                                         {{"mods", fresh}}));
     if (FILE* f = open_new_version(seen_path)) {
         fputs(all.c_str(), f);
         put_new_version(f, seen_path);
@@ -389,9 +391,9 @@ void alert_old_vise()
     if (g_vise_too_old.empty() || !g_setup.alert)
         return;
     g_setup.alert("install_old_vise",
-                  "VISE " + g_vise_too_old + " is too old: ExtendedShops needs VISE " + kMinVise +
-                      " or newer. Run the ExtendedShops setup again (it updates VISE) or get VISE from "
-                      "github.com/letilav0/VISE.");
+                  tr("VISE {version} is too old: ExtendedShops needs VISE {needed} or newer. Run the ExtendedShops "
+                     "setup again (it updates VISE) or get VISE from github.com/letilav0/VISE.",
+                     {{"version", g_vise_too_old}, {"needed", kMinVise}}));
 }
 
 } // namespace

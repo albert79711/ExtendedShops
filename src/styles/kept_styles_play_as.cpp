@@ -18,6 +18,7 @@
 // A character is learnt from its ped (play_as_keep): the PLAY AS page's pick (kept_styles_play_as_pick.cpp) or the
 // developer probe ("look_as_keep.request") hands one over.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
@@ -52,7 +53,7 @@ constexpr double kQuickDressSeconds = 0.5; // a pick or the way back: dressed th
 constexpr uint64_t kSettleMs = 1500; // the look is on for this long before the controls are written (probe rounds)
 constexpr const char* kNoticeKey = "play_as";
 constexpr const char* kSaveName = "ExtendedShops.play_as"; // the name of the mod's blob in the story saves
-constexpr const char* kViseTooOld = "VISE is too old: update it to 0.7.1 or newer";
+constexpr const char* kViseTooOld = tr_later("VISE is too old: update it to 0.7.1 or newer");
 
 struct Played {
     uint64_t character = 0; // its 64-bit model hash
@@ -434,7 +435,8 @@ void settle_look(EntityHandle ped, uint32_t model)
         copies_set_lead_body(lead_rig_of(model), 0, 0);
         copies_set_lead_aliases({}, false, lead_rig_of(model));
         log("play as: the lead of model %08X is itself again (was %s)", model, p.name.c_str());
-        overlay_show("Playing as yourself", p.name + "'s look is off", 5.0f, kNoticeKey, OverlayTone::Done);
+        overlay_show(tr("Playing as yourself"), tr("{name}'s look is off", {{"name", p.name}}), 5.0f, kNoticeKey,
+                     OverlayTone::Done);
         g_played.erase(it);
         g_owed_way_back.erase(model);
         save();
@@ -541,7 +543,7 @@ bool save_takes_picks(SaveData& data, const char*& why_not)
     why_not = data.state == SaveDataState::Missing ? kViseTooOld
               : data.state == SaveDataState::NotRead || data.state == SaveDataState::Busy ||
                       data.generation != g_save_generation
-                  ? "The save is not ready yet: try again in a moment"
+                  ? tr_later("The save is not ready yet: try again in a moment")
                   : nullptr;
     return !why_not;
 }
@@ -555,7 +557,7 @@ void keep_picks_in_save(const SaveData& data)
     else {
         warn(LogArea::Styles, "STYL-W15", "play as: VISE refused the pick for the save (load %llu)",
              static_cast<unsigned long long>(data.generation));
-        overlay_show("Not kept in the save", "Your next save does not hold this pick", 6.0f, kNoticeKey,
+        overlay_show(tr("Not kept in the save"), tr("Your next save does not hold this pick"), 6.0f, kNoticeKey,
                      OverlayTone::Problem);
     }
 }
@@ -891,8 +893,8 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
         log("play as: not kept, the save cannot hold the pick (%s)", why_not);
         if (why_not == kViseTooOld)
             warn(LogArea::Styles, "STYL-W16", "play as: VISE offers no save data (older than 0.5.2): no pick is kept");
-        overlay_show("Cannot play as " + (name.empty() ? std::string("this character") : name), why_not, 6.0f,
-                     kNoticeKey, OverlayTone::Problem);
+        overlay_show(tr("Cannot play as {name}", {{"name", name.empty() ? tr("this character") : name}}), tr(why_not),
+                     6.0f, kNoticeKey, OverlayTone::Problem);
         return false;
     }
     std::vector<uint32_t> theirs, parts, mine;
@@ -965,8 +967,8 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     g_played[model] = std::move(p);
     g_aliases_changed = true;
     keep_picks_in_save(save_data);
-    overlay_show("Playing as " + g_played[model].name, "Your clothes, hair and styles stay yours", 6.0f, kNoticeKey,
-                 OverlayTone::Done);
+    overlay_show(tr("Playing as {name}", {{"name", g_played[model].name}}),
+                 tr("Your clothes, hair and styles stay yours"), 6.0f, kNoticeKey, OverlayTone::Done);
     ask_for_dressing("play as: a character was picked");
     return true;
 }

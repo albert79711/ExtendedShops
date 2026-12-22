@@ -203,64 +203,65 @@ std::string latest_text()
 void add_problem_row(extshops::GuiPage& page)
 {
     const std::vector<uint64_t> counts = extshops::log_counts();
-    page.rows.push_back(focus_row(
-        "Problems in the log", std::to_string(counts[0]) + " errors, " + std::to_string(counts[1]) + " warnings",
-        "Errors and warnings of this game session; each has a code (docs/logging.md on GitHub says what it "
-        "means). logs\\summary.txt counts them per part of the mod."));
+    page.rows.push_back(
+        focus_row(tr("Problems in the log"),
+                  tr("{errors} errors, {warnings} warnings",
+                     {{"errors", std::to_string(counts[0])}, {"warnings", std::to_string(counts[1])}}),
+                  tr("Errors and warnings of this game session; each has a code (docs/logging.md on GitHub says what "
+                     "it means). logs\\summary.txt counts them per part of the mod.")));
 }
 
 void add_services_row(extshops::GuiPage& page)
 {
-    page.rows.push_back(open_row("status_services", "What runs now",
-                                 "Opens a window over this menu with each part of the mod (shops, NPC style loader, "
-                                 "kept styles, random look, conversion, updates ...) and whether it runs."));
+    page.rows.push_back(open_row("status_services", tr("What runs now"),
+                                 tr("Opens a window over this menu with each part of the mod (shops, NPC style loader, "
+                                    "kept styles, random look, conversion, updates ...) and whether it runs.")));
 }
 
 void add_log_rows(extshops::GuiPage& page)
 {
-    page.rows.push_back(section_row("Logs"));
-    page.rows.push_back(open_row("log_show_latest", "Newest log lines",
-                                 "Opens the newest 60 lines of every part of the mod in a window over this menu."));
+    page.rows.push_back(section_row(tr("Logs")));
+    page.rows.push_back(open_row("log_show_latest", tr("Newest log lines"),
+                                 tr("Opens the newest 60 lines of every part of the mod in a window over this menu.")));
     uint64_t total = 0;
     for (const extshops::LogFileInfo& f : files_now())
         total += f.bytes;
-    page.rows.push_back(open_row("log_show_files", "Log files",
-                                 "Lists every log file of the mod with its size and age in a window over this menu. "
-                                 "There the logs of earlier sessions can be removed.",
+    page.rows.push_back(open_row("log_show_files", tr("Log files"),
+                                 tr("Lists every log file of the mod with its size and age in a window over this menu. "
+                                    "There the logs of earlier sessions can be removed."),
                                  bytes_text(total)));
-    page.rows.push_back(
-        half_button("log_open_folder", "Open the log folder",
-                    "Opens the folder logs in Windows Explorer, with every part's own log. ExtendedShops.log is one "
-                    "folder up."));
-    page.rows.push_back(half_button("log_clear_all", "Clear all logs",
-                                    "Empties this session's logs and deletes all older ones. Do it before you try "
-                                    "something again for a bug report: the log then shows only that."));
+    page.rows.push_back(half_button("log_open_folder", tr("Open the log folder"),
+                                    tr("Opens the folder logs in Windows Explorer, with every part's own log. "
+                                       "ExtendedShops.log is one folder up.")));
+    page.rows.push_back(half_button("log_clear_all", tr("Clear all logs"),
+                                    tr("Empties this session's logs and deletes all older ones. Do it before you try "
+                                       "something again for a bug report: the log then shows only that.")));
 }
 
 namespace {
 void show_log_files()
 {
     g_files_read_ms = 0;
-    extshops::gui_show_info("Log files", files_text(), {{"log_remove_old", "Remove old logs"}});
+    extshops::gui_show_info(tr("Log files"), files_text(), {{"log_remove_old", tr("Remove old logs")}});
 }
 } // namespace
 
 bool log_pages_do(const extshops::GuiInput& in)
 {
     if (in.id == "log_show_latest") {
-        extshops::gui_show_info("Newest log lines", latest_text());
+        extshops::gui_show_info(tr("Newest log lines"), latest_text());
     } else if (in.id == "log_show_files") {
         show_log_files();
     } else if (in.id == "status_services") {
-        extshops::gui_show_info("What runs now", services_text());
+        extshops::gui_show_info(tr("What runs now"), services_text());
     } else if (in.id == "log_open_folder") {
         // The area files, summary and archive are in logs\ (ExtendedShops.log itself stays one folder up).
         ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"\"" + g_dir + L"logs\"").c_str(), nullptr, SW_SHOWNORMAL);
     } else if (in.id == "log_remove_old") {
-        menu_message("Old logs removed, " + bytes_text(extshops::log_remove_old()) + " freed", "logs");
+        menu_message(tr("Old logs removed, {size} freed", {{"size", bytes_text(extshops::log_remove_old())}}), "logs");
         show_log_files();
     } else if (in.id == "log_clear_all") {
-        menu_message("All logs cleared, " + bytes_text(extshops::log_clear_all()) + " freed", "logs");
+        menu_message(tr("All logs cleared, {size} freed", {{"size", bytes_text(extshops::log_clear_all())}}), "logs");
         g_files_read_ms = 0;
     } else {
         return false;

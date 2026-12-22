@@ -7,6 +7,7 @@
 // What a shop previews and what the player buys: the preview collection, the purchase records, booking a bought
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
@@ -488,7 +489,7 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         return;
     }
     if (!kit_in_store_now(hair_variant_chosen(t->kit))) {
-        show_busy(kBusyKey, is_hair_kit(t->kit) ? "Loading hairstyle..." : "Loading style...");
+        show_busy(kBusyKey, is_hair_kit(t->kit) ? tr("Loading hairstyle...") : tr("Loading style..."));
         note_waiting_tile(*t, focused);
         return;
     }
@@ -613,7 +614,7 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         c.done = true;
         g_refit_kit = kit;
         g_refit_ms = now;
-        show_while_it_holds(kUnfittedNotice, "Fitted: it shows the next time you look at this style.");
+        show_while_it_holds(kUnfittedNotice, tr("Fitted: it shows the next time you look at this style."));
         c.shown = true;
         log("shop: tile %08X (kit %08X): fitted now, shown when it is looked at again", tile, kit);
         return;
@@ -642,17 +643,15 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     const Lead played = lead_of_model(model);
     // playing as a character: its name (Nico 12-19: the barber said Jason while he played as Cal)
     const std::string as = play_as_name(model);
-    const std::string lead = !as.empty()            ? as
-                             : played == Lead::None ? std::string("this character")
-                                                    : lead_name(played);
+    const std::string lead = !as.empty() ? as : played == Lead::None ? tr("this character") : lead_name(played);
     if (fit == KitFit::NotForBody && c.fitting)
-        text = "Being fitted to " + lead + ": it changes in a moment.";
+        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", lead}});
     else if (fit == KitFit::NotForBody)
-        text = "Not fitted to " + lead + " yet: this style may look broken.";
+        text = tr("Not fitted to {name} yet: this style may look broken.", {{"name", lead}});
     else if (fit == KitFit::NotForFace && c.fitting)
-        text = "Being fitted to " + face_sets_worn_name() + ": it changes in a moment.";
+        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", face_sets_worn_name()}});
     else if (fit == KitFit::NotForFace)
-        text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
+        text = tr("Not fitted to {name} yet: this style may sit a little off.", {{"name", face_sets_worn_name()}});
     if (text.empty()) {
         take_down_unfitted_notice(c);
         return;

@@ -32,6 +32,14 @@ std::wstring wide(const std::string& s)
     return out;
 }
 
+std::wstring to_upper_text(std::wstring w)
+{
+    CharUpperBuffW(w.data(), static_cast<DWORD>(w.size()));
+    return w;
+}
+
+std::string to_upper_text(const std::string& s) { return narrow(to_upper_text(wide(s))); }
+
 std::string format_line(const char* fmt, va_list args)
 {
     char fixed[256];

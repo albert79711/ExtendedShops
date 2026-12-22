@@ -14,6 +14,8 @@
 
 #include "dev/recorder_filter.hpp"
 #include "fit/body_fit_crash.hpp"
+#include "game/language.hpp"
+#include "game/language_files.hpp"
 #include "plugin/config.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -172,7 +174,7 @@ void ini_is_written_with_defaults_and_keeps_changes()
     CHECK(again.cross_character == s.cross_character);
     CHECK(again.enabled == defaults.enabled); // a switch nobody changed keeps its value
 
-    CHECK(load_text(ini, L"no_such_text_key", L"fallback") == "fallback");
+    CHECK(load_text(ini, L"no_such_text_key", "fallback") == "fallback");
     save_hair_template(ini, 0x1234ABCDu);
     CHECK(load_hair_template(ini) == 0x1234ABCDu);
     CHECK(describe_switches(again).find("prices") != std::string::npos);
@@ -1923,6 +1925,63 @@ void missing_base_kits_are_found_by_their_place()
     CHECK(missing_base_kits(Lead::None, {}, category).empty());
 }
 
+void texts_come_in_the_language_in_use()
+{
+    using extshops::tr;
+    const char* po = "msgid \"\"\nmsgstr \"\"\n\"X-Language-Name: Deutsch\\n\"\n\n"
+                     "#: src/a.cpp\nmsgid \"Shops\"\nmsgstr \"L\xC3\xA4"
+                     "den\"\r\n\r\n"
+                     "msgid \"\"\n\"{count} of \"\n\"{all}\"\nmsgstr \"{all}, davon {count}\"\n\n"
+                     "#, fuzzy\nmsgid \"Old\"\nmsgstr \"Alt\"\n\n"
+                     "msgid \"Hi {name}\"\nmsgstr \"Hallo {nam}\"\n\n"
+                     "msgid \"Empty\"\nmsgstr \"\"\n\n"
+                     "#~ msgid \"Gone\"\n#~ msgstr \"Weg\"\n";
+    extshops::LanguageFile file = extshops::read_po(po);
+    CHECK(file.name == "Deutsch");
+    CHECK(file.texts.size() == 2);
+    CHECK(file.problems.size() == 1 && file.problems[0] == "Hi {name}");
+    CHECK(tr("Shops") == "Shops");
+    extshops::use_translations(std::move(file.texts));
+    CHECK(tr("Shops") == "L\xC3\xA4"
+                         "den");
+    CHECK(tr("{count} of {all}", {{"count", "2"}, {"all", "{count}"}}) == "{count}, davon 2");
+    CHECK(tr("Hi {name}", {{"name", "Cal"}}) == "Hi Cal");
+    CHECK(tr("Old") == "Old");
+    CHECK(tr("Unknown {x}") == "Unknown {x}");
+    CHECK(extshops::to_upper_text(std::string("L\xC3\xA4"
+                                              "den")) == "L\xC3\x84"
+                                                         "DEN");
+    extshops::use_translations({});
+    CHECK(tr("Shops") == "Shops");
+}
+
+void a_text_the_player_changed_in_the_ini_stays()
+{
+    const std::wstring ini = temp_folder() + L"language_texts.ini";
+    DeleteFileW(ini.c_str());
+    extshops::use_translations({{"Variant", "Variante"}});
+    CHECK(load_text(ini, L"hair_variant", "Variant") == "Variante"); // written in English, shown translated
+    extshops::use_translations({});
+    CHECK(load_text(ini, L"hair_variant", "Variant") == "Variant");
+    WritePrivateProfileStringW(L"Texts", L"hair_variant", L"Look", ini.c_str());
+    extshops::use_translations({{"Variant", "Variante"}, {"Look", "Aussehen"}});
+    CHECK(load_text(ini, L"hair_variant", "Variant") == "Look");
+    extshops::use_translations({});
+    DeleteFileW(ini.c_str());
+}
+
+void built_in_languages_can_be_read()
+{
+    const size_t all = extshops::read_po(extshops::language_template()).problems.size();
+    CHECK(all == 0);
+    for (const extshops::BuiltInLanguage& l : extshops::built_in_languages()) {
+        const extshops::LanguageFile file = extshops::read_po(l.po);
+        CHECK(!file.name.empty());
+        CHECK(!file.texts.empty());
+        CHECK(file.problems.empty());
+    }
+}
+
 // hair_own_body: nearly every NPC hairstyle has a body, and a tile of variants (one 3D model) is never split by it.
 void npc_hair_knows_the_body_it_is_made_for()
 {
@@ -1948,6 +2007,9 @@ void npc_hair_knows_the_body_it_is_made_for()
 
 int main()
 {
+    texts_come_in_the_language_in_use();
+    a_text_the_player_changed_in_the_ini_stays();
+    built_in_languages_can_be_read();
     missing_base_kits_are_found_by_their_place();
     memory_given_back_is_noticed_at_once();
     text_goes_both_ways();

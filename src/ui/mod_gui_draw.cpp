@@ -13,6 +13,7 @@
 // Drawn only when something changed (or the tip changes, every few seconds), on the window's own thread: the game's
 // frames never wait for it.
 #include "ui/mod_gui_internal.hpp"
+#include "game/language.hpp"
 
 #include "game/text.hpp"
 #include "generated/gui_presets.hpp"
@@ -46,12 +47,12 @@ Keys keys_for(InputDevice d, PadKind p)
     k.move = L"\x2191\x2193";
     k.change = L"\x2190\x2192";
     if (d == InputDevice::Keyboard) {
-        k.select = L"Enter";
-        k.close = L"Esc";
-        k.column = L"Tab";
-        k.tabs = L"Tab";
+        k.select = tr_wide("Enter");
+        k.close = tr_wide("Esc");
+        k.column = tr_wide("Tab");
+        k.tabs = tr_wide("Tab");
         k.reset = L"R";
-        k.off = L"Del";
+        k.off = tr_wide("Del");
         k.turn = L"Z C";
         k.hide = L"H";
     } else if (p == PadKind::PlayStation) {
@@ -59,7 +60,7 @@ Keys keys_for(InputDevice d, PadKind p)
         k.close = L"\x25CB";
         k.column = k.reset = L"\x25A1";
         k.tabs = L"L1 R1";
-        k.off = L"Options";
+        k.off = tr_wide("Options");
         k.turn = L"R";
         k.hide = L"\x25B3";
     } else {
@@ -67,40 +68,39 @@ Keys keys_for(InputDevice d, PadKind p)
         k.close = L"B";
         k.column = k.reset = L"X";
         k.tabs = L"LB RB";
-        k.off = L"Menu";
+        k.off = tr_wide("Menu");
         k.turn = L"RS";
         k.hide = L"Y";
     }
     return k;
 }
 
-std::wstring upper(std::wstring t)
-{
-    for (wchar_t& c : t)
-        c = static_cast<wchar_t>(std::towupper(c));
-    return t;
-}
+std::wstring upper(std::wstring t) { return to_upper_text(std::move(t)); }
 
 // Short tips on the Start page, each stays a few seconds, then the next one
-const wchar_t* const kTips[] = {
-    L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back "
-    L"when you close the panel.",
-    L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. "
-    L"Nothing is bought.",
-    L"Like a random look? \"Save this look\" in the panel keeps it as your own.",
-    L"Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls page.",
-    L"In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them.",
-    L"In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad.",
-    L"A style looks wrong or will not go away? The Styles page takes the mod's styles off at once, no shop needed.",
-    L"Every shop has tiles to remove the mod's styles of that kind again.",
-    L"Something broken? Help > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug report "
-    L"form. Nothing is sent until you submit it.",
-    L"This menu opens anywhere with its own key combo and controller combo (see the Controls page), and from the "
-    L"pause menu.",
-    L"Presets are only a start: every switch on the Shops and Settings pages can be changed at any time.",
-    L"One shop should sell everything and another not? On the Shops page LB / RB (or Tab) opens each kind of shop.",
-    L"NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"All in "
-    L"advance\" on the page Fit NPC styles does every style at once.",
+const char* const kTips[] = {
+    tr_later("Random look is great for screenshots: roll until you like it, take the picture, and your own look comes "
+             "back when you close the panel."),
+    tr_later("Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever "
+             "you like. Nothing is bought."),
+    tr_later("Like a random look? \"Save this look\" in the panel keeps it as your own."),
+    tr_later(
+        "Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls page."),
+    tr_later(
+        "In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them."),
+    tr_later("In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad."),
+    tr_later(
+        "A style looks wrong or will not go away? The Styles page takes the mod's styles off at once, no shop needed."),
+    tr_later("Every shop has tiles to remove the mod's styles of that kind again."),
+    tr_later("Something broken? Help > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug "
+             "report form. Nothing is sent until you submit it."),
+    tr_later("This menu opens anywhere with its own key combo and controller combo (see the Controls page), and from "
+             "the pause menu."),
+    tr_later("Presets are only a start: every switch on the Shops and Settings pages can be changed at any time."),
+    tr_later(
+        "One shop should sell everything and another not? On the Shops page LB / RB (or Tab) opens each kind of shop."),
+    tr_later("NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"All "
+             "in advance\" on the page Fit NPC styles does every style at once."),
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
@@ -262,7 +262,7 @@ void draw_bar(Canvas& c, const State& s, const PageLayout& l)
         if (hover || active)
             c.fill(l.bar_x, y, std::max(3, u * 4 / 10), l.nav_h, kAccent);
         HFONT f = c.label_font(hover || active ? 20 : 19);
-        std::wstring name = upper(wide(s.pages[i].name));
+        std::wstring name = upper(tr_wide(s.pages[i].name));
         if (s.setup)
             name = std::to_wstring(i + 1) + L"  " + name;
         const SIZE ns = c.measure(f, name);
@@ -271,7 +271,8 @@ void draw_bar(Canvas& c, const State& s, const PageLayout& l)
     }
     HFONT vf = c.text_font(13, FW_NORMAL);
     const std::wstring version =
-        s.setup ? L"Setup" : L"Mod menu" + (s.version.empty() ? std::wstring() : L" \x00B7 " + wide(s.version));
+        s.setup ? tr_wide("Setup")
+                : tr_wide("Mod menu") + (s.version.empty() ? std::wstring() : L" \x00B7 " + wide(s.version));
     c.text(vf, kDim, l.bar_x + u * 16 / 10, y + u * 18 / 10, version);
 }
 
@@ -281,13 +282,14 @@ void draw_title(Canvas& c, const State& s, const PageLayout& l, const GuiPage* p
     const int u = l.u;
     HFONT kf = c.text_font(14, FW_MEDIUM);
     const std::wstring kicker =
-        s.setup ? L"SETUP \x00B7 STEP " + std::to_wstring(s.page + 1) + L" OF " + std::to_wstring(s.pages.size())
-        : page && !page->opened_from.empty() ? L"EXTENDEDSHOPS \x00B7 " + upper(wide(page->opened_from))
+        s.setup                              ? wide(tr("SETUP \xC2\xB7 STEP {number} OF {all}",
+                                                       {{"number", std::to_string(s.page + 1)}, {"all", std::to_string(s.pages.size())}}))
+        : page && !page->opened_from.empty() ? L"EXTENDEDSHOPS \x00B7 " + upper(tr_wide(page->opened_from))
                                              : L"EXTENDEDSHOPS";
     c.text(kf, kTeal, l.title_x, l.title_y, kicker);
     int y = l.title_y + c.measure(kf, kicker).cy + u * 6 / 10;
     HFONT tf = c.label_font(96);
-    const std::wstring title = upper(page ? wide(page->name) : wide(s.title));
+    const std::wstring title = upper(page ? tr_wide(page->name) : wide(s.title));
     c.text(tf, kWhite, l.title_x, y, c.fitted(tf, title, l.clear_lo - l.title_x));
     y += c.measure(tf, title).cy + u;
     c.polygon({{double(l.title_x), double(y)},
@@ -298,7 +300,7 @@ void draw_title(Canvas& c, const State& s, const PageLayout& l, const GuiPage* p
     y += u * 15 / 10;
     std::wstring intro = page ? wide(page->intro) : std::wstring();
     if (s.waiting_vise)
-        intro = L"Close the VISE menu to use this window";
+        intro = tr_wide("Close the VISE menu to use this window");
     c.wrapped(c.text_font(17, FW_NORMAL), s.waiting_vise ? kPink : kText2,
               RECT{l.title_x, y, l.title_x + l.left_w + (page && !page->strip.empty() ? u * 20 : u),
                    page && !page->strip.empty() ? u * kStripTop / 10 : l.list_y - u},
@@ -328,7 +330,7 @@ void draw_steps(Canvas& c, const State& s, int x, int y, int u)
         const int base = y + u * 64 / 10;
         c.art(art, x, base - nh, nw, nh, g_numbers[i][now ? 0 : 1], now ? 255 : 140);
         HFONT f = c.label_font(now ? 26 : 20);
-        const std::wstring name = upper(wide(s.pages[i].name));
+        const std::wstring name = upper(tr_wide(s.pages[i].name));
         const SIZE ns = c.measure(f, name);
         c.text(f, now ? kWhite : kDim, x + nw + u * 12 / 10, base - nh / 2 - ns.cy / 2, name);
         x += nw + u * 12 / 10 + ns.cx + u * 46 / 10;
@@ -355,7 +357,7 @@ void draw_tile(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
     if (sel)
         c.fill(x, y, std::max(4, u * 6 / 10), h, r.on ? kAccent : kChip);
     const std::wstring label = wide(r.label);
-    const std::wstring state = sel && r.on ? L"Everything" : r.on ? std::wstring() : L"Own range";
+    const std::wstring state = sel && r.on ? tr_wide("Everything") : r.on ? std::wstring() : tr_wide("Own range");
     const int pad = u * 14 / 10;
     HFONT vf = c.text_font(14, FW_NORMAL);
     const SIZE vs = c.measure(vf, state);
@@ -375,7 +377,7 @@ void draw_legend(Canvas& c, int x, int y, int h)
     HFONT f = c.text_font(14, FW_NORMAL);
     x += u / 5;
     for (const auto& [colour, what] :
-         {std::pair{kAccent, L"Everything, in every shop"}, std::pair{kChip, L"Own range per shop"}}) {
+         {std::pair{kAccent, tr_wide("Everything, in every shop")}, std::pair{kChip, tr_wide("Own range per shop")}}) {
         const SIZE s = c.measure(f, what);
         const int cy = y + h - s.cy / 2 - u / 3;
         c.fill(x, cy - box / 2, box, box, colour);
@@ -397,9 +399,9 @@ void draw_keys_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, in
     const int right = x + w - u * 2;
     c.text(lf, waiting ? kWhite : sel ? kInk : kText, x + u * 2, cy - c.measure(lf, label).cy / 2, label);
     if (waiting || r.keys.empty()) {
-        const std::wstring v = !waiting                            ? L"Off"
-                               : r.capture == GuiCapture::Keyboard ? L"Press the new keys ..."
-                                                                   : L"Press the new button ...";
+        const std::wstring v = !waiting                            ? tr_wide("Off")
+                               : r.capture == GuiCapture::Keyboard ? tr_wide("Press the new keys ...")
+                                                                   : tr_wide("Press the new button ...");
         const SIZE vs = c.measure(vf, v);
         c.text(vf, waiting ? kWhite : sel ? kInk : kDim, right - vs.cx, cy - vs.cy / 2, v);
         return;
@@ -468,7 +470,12 @@ void draw_strip(Canvas& c, const State& s, const PageLayout& l, const GuiPage& p
 {
     const int u = l.u, cap = u * 28 / 10, line = u * 6 / 10;
     const bool pad = s.device != InputDevice::Keyboard, ps = s.pad == PadKind::PlayStation;
-    const std::wstring back = !pad ? L"Shift" : ps ? L"L1" : L"LB", next = !pad ? L"Tab" : ps ? L"R1" : L"RB";
+    const std::wstring back = !pad ? tr_wide("Shift")
+                              : ps ? L"L1"
+                                   : L"LB",
+                       next = !pad ? tr_wide("Tab")
+                              : ps ? L"R1"
+                                   : L"RB";
     const std::vector<RECT> tabs = strip_tabs(l, page);
     const int cap_y = tabs[0].top + (u * kStripHeight / 10 - cap) / 2;
     c.keycap(l.left_x, cap_y, cap, back);
@@ -556,8 +563,8 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h, 
         }
         if (r.active && !opens) {
             const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
-            const int cw = c.chip(0, 0, L"ACTIVE", kWhite, kAccent, 11, false);
-            c.chip(end - cw, cy - chip_h / 2, L"ACTIVE", sel ? kAccent : kWhite, sel ? kWhite : kAccent, 11);
+            const int cw = c.chip(0, 0, tr_wide("ACTIVE"), kWhite, kAccent, 11, false);
+            c.chip(end - cw, cy - chip_h / 2, tr_wide("ACTIVE"), sel ? kAccent : kWhite, sel ? kWhite : kAccent, 11);
             end -= cw + u;
         } else if (!r.value.empty()) {
             const std::wstring v = c.fitted(vf, wide(r.value), w / 2);
@@ -585,7 +592,7 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h, 
     // anything is cut (1.1.3-dev.463: "306 fitted, ..." lost its size beside a long label)
     const bool value_beside = r.kind == GuiKind::Toggle || r.kind == GuiKind::Info || r.kind == GuiKind::Progress;
     const std::wstring value_text =
-        r.kind == GuiKind::Toggle && r.value.empty() ? (r.on ? L"On" : L"Off") : wide(r.value);
+        r.kind == GuiKind::Toggle && r.value.empty() ? (r.on ? tr_wide("On") : tr_wide("Off")) : wide(r.value);
     const int value_room = right - lx - (r.kind == GuiKind::Toggle ? c.switch_width() + u * 3 / 2 : 0);
     int label_tenths = 19, value_tenths = r.kind == GuiKind::Toggle ? 16 : 17;
     while (
@@ -699,9 +706,9 @@ void draw_cards(Canvas& c, const State& s, const GuiRow& r, int x, int y, int w,
         if (!card.badge.empty())
             chip_x += c.chip(chip_x, chip_y, upper(wide(card.badge)), kTeal, kInk, 11) + u / 2;
         if (card.active)
-            chip_x += c.chip(chip_x, chip_y, L"ACTIVE", kWhite, kAccent, 11) + u / 2;
+            chip_x += c.chip(chip_x, chip_y, tr_wide("ACTIVE"), kWhite, kAccent, 11) + u / 2;
         if (!card.warning.empty())
-            c.chip(chip_x, chip_y, L"BROKEN STYLES", kShade, kWarn, 11);
+            c.chip(chip_x, chip_y, tr_wide("BROKEN STYLES"), kShade, kWarn, 11);
         ty += ns.cy + u / 2;
         const std::wstring line = card.bullets.empty() ? std::wstring() : wide(card.bullets[0]);
         c.wrapped(lf, on || card.active ? kText : kText2, RECT{tx, ty, x + w - u, ry + rh}, line);
@@ -794,16 +801,16 @@ void draw_help(Canvas& c, const State& s, const PageLayout& l, const GuiRow* sel
     std::wstring extra;
     COLORREF extra_c = kPink;
     if (!selected) {
-        head = wide(bar_page->name);
+        head = tr_wide(bar_page->name);
         text = wide(bar_page->intro);
-        extra = L"\x00B7 Right goes into it";
+        extra = L"\x00B7 " + tr_wide("Right goes into it");
     } else if (selected->kind == GuiKind::Cards && card >= 0 && card < static_cast<int>(selected->cards.size())) {
         const GuiCard& cd = selected->cards[card];
         head = wide(cd.title);
         text = wide(cd.help);
         warning = wide(cd.warning);
         if (cd.active)
-            extra = L"\x00B7 active now";
+            extra = L"\x00B7 " + tr_wide("active now");
     } else {
         head = wide(selected->label);
         text = wide(selected->help);
@@ -816,13 +823,14 @@ void draw_help(Canvas& c, const State& s, const PageLayout& l, const GuiRow* sel
         c.text(ef, extra_c, hx, ty, extra);
     } else if (selected && !selected->recommended.empty()) {
         const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
-        hx +=
-            c.chip(hx, ty + (hs.cy - chip_h) / 2, L"Recommended: " + wide(selected->recommended), kTeal, kInk, 11) + u;
+        hx += c.chip(hx, ty + (hs.cy - chip_h) / 2,
+                     wide(tr("Recommended: {value}", {{"value", selected->recommended}})), kTeal, kInk, 11) +
+              u;
         if (selected->changed) {
             HFONT cf = c.text_font(14, FW_NORMAL);
-            const SIZE cs = c.measure(cf, L"You changed this");
+            const SIZE cs = c.measure(cf, tr_wide("You changed this"));
             c.plate(hx, ty + hs.cy / 2 - u * 3 / 10, u * 8 / 10, u * 6 / 10, kPink, u * 2 / 10);
-            c.text(cf, kText2, hx + u * 14 / 10, ty + (hs.cy - cs.cy) / 2, L"You changed this");
+            c.text(cf, kText2, hx + u * 14 / 10, ty + (hs.cy - cs.cy) / 2, tr_wide("You changed this"));
         }
     }
     // the text whole: a smaller size when it is long, never cut
@@ -850,7 +858,7 @@ void draw_start_side(Canvas& c, uint8_t* px, const State& s, const PageLayout& l
     const int u = l.u, x = l.right_x, w = l.right_w;
     HFONT hf = c.label_font(24), tf = c.text_font(14, FW_NORMAL), kf = c.label_font(13), vf = c.text_font(15, FW_BOLD);
     const std::wstring note =
-        L"A random look from every style in the game, free. Your own look comes back when you close it.";
+        tr_wide("A random look from every style in the game, free. Your own look comes back when you close it.");
     const int note_h = c.wrapped(tf, kText2, RECT{0, 0, w - u * 4, 10000}, note, false);
     const int ph = u * 9;
     const int line = c.measure(kf, L"X").cy + c.measure(vf, L"X").cy;
@@ -861,22 +869,22 @@ void draw_start_side(Canvas& c, uint8_t* px, const State& s, const PageLayout& l
           y, w, ph, g_random_card, false, 0.5, c.panel_cut(w, h));
     c.panel_mark(x, y, w, h);
     int ty = y + ph + u * 15 / 10;
-    c.text(hf, kWhite, x + u * 2, ty, L"RANDOM LOOK");
+    c.text(hf, kWhite, x + u * 2, ty, tr_wide("RANDOM LOOK"));
     ty += c.measure(hf, L"X").cy + u / 3;
     c.wrapped(tf, kText2, RECT{x + u * 2, ty, x + w - u * 2, ty + note_h + u}, note);
     ty += note_h + u;
-    const std::pair<const wchar_t*, std::wstring> combos[] = {{L"KEYBOARD", wide(s.hint_key)},
-                                                              {L"CONTROLLER", wide(s.hint_pad)}};
+    const std::pair<std::wstring, std::wstring> combos[] = {{tr_wide("KEYBOARD"), wide(s.hint_key)},
+                                                            {tr_wide("CONTROLLER"), wide(s.hint_pad)}};
     int cx = x + u * 2;
     for (const auto& [what, combo] : combos) {
         c.text(kf, kTeal, cx, ty, what);
-        c.text(vf, kWhite, cx, ty + c.measure(kf, what).cy, combo.empty() ? L"Off" : combo);
+        c.text(vf, kWhite, cx, ty + c.measure(kf, what).cy, combo.empty() ? tr_wide("Off") : combo);
         cx += w / 2 - u;
     }
     y += h + u * 26 / 10;
     if (!s.side.stats.empty()) {
         HFONT sh = c.label_font(15), sk = c.label_font(13), sv = c.label_font(26);
-        c.text(sh, kTeal, x + u * 18 / 10, y, L"YOUR STATS");
+        c.text(sh, kTeal, x + u * 18 / 10, y, tr_wide("YOUR STATS"));
         y += c.measure(sh, L"X").cy + u;
         const int cell_h = c.measure(sk, L"X").cy + c.measure(sv, L"X").cy + u * 2;
         const int col_w = (w - u * 36 / 10 - u * 28 / 10) / 2;
@@ -900,57 +908,60 @@ const GuiRow* page_row_under_cursor(const State& s, const GuiPage* page)
 }
 
 // What the select key does on a row
-const wchar_t* select_word(const GuiRow* r)
+std::wstring select_word(const GuiRow* r)
 {
     if (!r)
-        return L"SELECT";
+        return tr_wide("SELECT");
     switch (r->kind) {
     case GuiKind::Toggle:
     case GuiKind::Tile:
-        return L"ON / OFF";
+        return tr_wide("ON / OFF");
     case GuiKind::Open:
-        return L"OPEN";
+        return tr_wide("OPEN");
     case GuiKind::Choice:
     case GuiKind::Keys:
-        return L"CHANGE";
+        return tr_wide("CHANGE");
     default:
-        return L"SELECT";
+        return tr_wide("SELECT");
     }
 }
 
-void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* page)
+// Returns where it starts on the left
+int draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* page)
 {
     const Keys k = keys_for(s.device, s.pad);
     std::vector<std::pair<std::wstring, std::wstring>> items;
     if (s.notes_open) {
-        items = {{k.move, L"SCROLL"}, {k.column, L"GITHUB"}, {k.close, L"BACK"}};
+        items = {{k.move, tr_wide("SCROLL")}, {k.column, tr_wide("GITHUB")}, {k.close, tr_wide("BACK")}};
     } else if (s.editing) {
-        items = {{k.change, L"CHANGE"}, {k.select, L"DONE"}, {k.close, L"DONE"}};
+        items = {{k.change, tr_wide("CHANGE")}, {k.select, tr_wide("DONE")}, {k.close, tr_wide("DONE")}};
     } else if (s.capturing) {
         const GuiRow* row = page_row_under_cursor(s, page);
-        items = {{k.close, L"CANCEL"}};
+        items = {{k.close, tr_wide("CANCEL")}};
         if (row && row->capture != GuiCapture::PadHold)
-            items.push_back({k.off, L"OFF"});
+            items.push_back({k.off, tr_wide("OFF")});
     } else if (s.in_bar) {
-        items = {{k.move, L"PAGE"}, {k.select, L"OPEN"}, {k.close, s.setup ? L"DONE" : L"BACK"}};
+        items = {{k.move, tr_wide("PAGE")},
+                 {k.select, tr_wide("OPEN")},
+                 {k.close, s.setup ? tr_wide("DONE") : tr_wide("BACK")}};
     } else {
         const bool strip = page && !page->strip.empty();
         if (strip)
-            items.push_back({k.tabs, L"SHOP"});
+            items.push_back({k.tabs, tr_wide("SHOP")});
         else if (s.see_through && !s.setup && !(page && page->popup)) {
-            items.push_back({k.turn, L"TURN"});
-            items.push_back({k.hide, L"HIDE"});
+            items.push_back({k.turn, tr_wide("TURN")});
+            items.push_back({k.hide, tr_wide("HIDE")});
         }
         if (has_button_row(s, s.page))
-            items.push_back({k.change, L"MOVE"}); // the buttons stand side by side
+            items.push_back({k.change, tr_wide("MOVE")}); // the buttons stand side by side
         else
-            items.push_back({k.move + k.change, L"MOVE"});
+            items.push_back({k.move + k.change, tr_wide("MOVE")});
         items.push_back({k.select, select_word(page_row_under_cursor(s, page))});
         if (strip && !page->reset_label.empty())
             items.push_back({k.reset, upper(wide(page->reset_label))});
-        items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
+        items.push_back({k.close, s.setup ? tr_wide("DONE") : tr_wide("BACK")});
     }
-    c.controls_line(l.W - l.edge, l.foot_y, l.cap_h, items);
+    return l.W - l.edge - c.controls_line(l.W - l.edge, l.foot_y, l.cap_h, items);
 }
 
 // The controls line of the pages, bottom right under the help box, and bottom left one line of how to move; on the
@@ -963,19 +974,21 @@ void draw_page_controls(Canvas& c, const State& s, const PageLayout& l, const Gu
     at.edge = l.W - (l.right_x + l.right_w);
     at.foot_y = l.foot_y;
     at.cap_h = l.cap_h;
-    draw_controls(c, s, at, page);
+    // long words (a translation) make the line longer: what stands left of it ends before it
+    const int room_to = draw_controls(c, s, at, page) - u * 2;
     HFONT f = c.text_font(15, FW_NORMAL);
     const int line_h = c.measure(f, L"X").cy;
     if (page && page->start_side) {
-        const int chip_w = c.chip(0, 0, L"TIP", kTeal, kInk, 11, false);
-        const RECT r{l.left_x + chip_w + u, l.foot_y + l.cap_h / 2 - line_h, l.clear_hi, l.H};
-        c.chip(l.left_x, r.top + u / 4, L"TIP", kTeal, kInk, 11);
-        c.wrapped(f, kText2, r, kTips[tip_index()]);
+        const int chip_w = c.chip(0, 0, tr_wide("TIP"), kTeal, kInk, 11, false);
+        const RECT r{l.left_x + chip_w + u, l.foot_y + l.cap_h / 2 - line_h, std::min(l.clear_hi, room_to), l.H};
+        c.chip(l.left_x, r.top + u / 4, tr_wide("TIP"), kTeal, kInk, 11);
+        c.wrapped(f, kText2, r, tr_wide(kTips[tip_index()]));
         return;
     }
-    c.text(f, kText2, l.left_x, l.foot_y + (l.cap_h - line_h) / 2,
-           page && !page->foot.empty() ? wide(page->foot)
-                                       : L"A plate does something at once. An arrow opens something.");
+    const std::wstring foot = page && !page->foot.empty()
+                                  ? wide(page->foot)
+                                  : tr_wide("A plate does something at once. An arrow opens something.");
+    c.text(f, kText2, l.left_x, l.foot_y + (l.cap_h - line_h) / 2, c.fitted(f, foot, room_to - l.left_x));
 }
 
 // ---- whole screens ----------------------------------------------------------------------------------------------
@@ -999,21 +1012,21 @@ RECT draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
         const int icon = u * 8;
         if (draw) {
             c.art(kGuiArtIcon, x + pad, y + u * 2, icon, icon, g_icon);
-            c.chip(x + pad + icon + u * 25 / 10, y, page.name.empty() ? L"Update" : wide(page.name), kAccent, kWhite,
-                   14);
+            c.chip(x + pad + icon + u * 25 / 10, y, page.name.empty() ? tr_wide("Update") : tr_wide(page.name), kAccent,
+                   kWhite, 14);
         }
         const int chip_h = c.measure(c.text_font(14, FW_BOLD), L"X").cy + u * 4 / 10;
         const SIZE ts = c.marker_title(x + pad + icon + u * 25 / 10, y + chip_h + u / 2,
-                                       headline.empty() ? L"Update available!" : headline, 50, draw);
+                                       headline.empty() ? tr_wide("Update available!") : headline, 50, draw);
         y = std::max(y + icon + u * 2, y + chip_h + u / 2 + static_cast<int>(ts.cy)) + u * 3;
         if (!page.to_version.empty()) {
             const int ly = y, lh = c.measure(lf, L"X").cy;
             int vx = x + pad;
             if (draw) {
-                c.text(lf, kDim, vx, ly, L"YOU HAVE");
+                c.text(lf, kDim, vx, ly, tr_wide("YOU HAVE"));
                 c.text(vf, kText2, vx, ly + lh, wide(page.from_version));
             }
-            vx += std::max(c.measure(vf, wide(page.from_version)).cx, c.measure(lf, L"YOU HAVE").cx) + u * 2;
+            vx += std::max(c.measure(vf, wide(page.from_version)).cx, c.measure(lf, tr_wide("YOU HAVE")).cx) + u * 2;
             const int ay = ly + lh + c.measure(vf, L"X").cy / 2;
             if (draw) {
                 c.polygon({{double(vx), ay - u * 0.15},
@@ -1029,7 +1042,7 @@ RECT draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
             }
             vx += u * 6;
             if (draw) {
-                c.text(lf, kTeal, vx, ly, L"NEW");
+                c.text(lf, kTeal, vx, ly, tr_wide("NEW"));
                 c.text(vf, kWhite, vx, ly + lh, wide(page.to_version));
                 if (!page.chip.empty()) {
                     const int cwid = c.chip(0, 0, wide(page.chip), kTeal, kInk, 14, false);
@@ -1076,7 +1089,7 @@ RECT draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
                 c.fill(x + pad, y, inner, std::max(1, u / 10), kChip);
             y += u * 2;
             if (draw)
-                c.section_head(x + pad, y, L"What's new", 16);
+                c.section_head(x + pad, y, tr_wide("What's new"), 16);
             y += c.measure(lf, L"X").cy + u;
             for (const std::string& line : page.news) {
                 if (draw)
@@ -1151,9 +1164,10 @@ void draw_setup_done(Canvas& c, const State& s, const Layout& l, const GuiPage& 
     // the logo, the title and one line, over the band's left part
     const int lw = u * 26, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
     c.art(kGuiArtLogo, l.edge, band_y + u * 3, lw, lh, g_logo);
-    const SIZE ts = c.marker_title(l.edge, band_y + u * 3 + lh + u * 2, L"You're all set", 76);
+    const SIZE ts = c.marker_title(l.edge, band_y + u * 3 + lh + u * 2, tr_wide("You're all set"), 76);
     HFONT sf = c.text_font(22, FW_NORMAL);
-    const std::wstring line = L"Your settings are ready. Select \"Save and start playing\" to close this window.";
+    const std::wstring line =
+        tr_wide("Your settings are ready. Select \"Save and start playing\" to close this window.");
     c.text_on_picture(sf, kWhite, l.edge, band_y + u * 3 + lh + u * 3 + ts.cy, line);
     // the steps under the band
     draw_steps(c, s, l.edge, band_y + band_h + u * 8, u);
@@ -1188,8 +1202,11 @@ void draw_setup_done(Canvas& c, const State& s, const Layout& l, const GuiPage& 
     }
     std::wstring text = wide(page.intro);
     if (!s.hint_key.empty() || !s.hint_pad.empty())
-        text += L" Random look opens anywhere with " + (s.hint_key.empty() ? std::wstring() : wide(s.hint_key)) +
-                (!s.hint_key.empty() && !s.hint_pad.empty() ? L" or " : L"") + wide(s.hint_pad) + L".";
+        text += L" " + wide(!s.hint_key.empty() && !s.hint_pad.empty()
+                                ? tr("Random look opens anywhere with {keys} or {buttons}.",
+                                     {{"keys", s.hint_key}, {"buttons", s.hint_pad}})
+                                : tr("Random look opens anywhere with {keys}.",
+                                     {{"keys", s.hint_key.empty() ? s.hint_pad : s.hint_key}}));
     c.wrapped(c.text_font(18, FW_NORMAL), kText2, RECT{px + u * 28 / 10, py + u * 2, bx - u * 2, py + ph - u}, text);
     // the help of the button under the cursor, quiet, under the panel
     if (cur >= 0 && cur < static_cast<int>(page.rows.size()))
@@ -1268,8 +1285,9 @@ void draw_info(Canvas& c, const State& s, const Layout& l)
         c.fill(sx, area_y, sw, area_h, kChip);
         c.fill(sx, thumb_y, sw, thumb_h, kAccent);
         c.text(lf, kDim, bx + u * 3, by + bh - foot + u * 2,
-               std::to_wstring(first + 1) + L" - " + std::to_wstring(std::min(n, first + vis)) + L" of " +
-                   std::to_wstring(n));
+               wide(tr("{first} - {last} of {all}", {{"first", std::to_string(first + 1)},
+                                                     {"last", std::to_string(std::min(n, first + vis))},
+                                                     {"all", std::to_string(n)}})));
     }
     const Keys k = keys_for(s.device, s.pad);
     std::vector<std::pair<std::wstring, std::wstring>> items;
@@ -1282,9 +1300,9 @@ void draw_info(Canvas& c, const State& s, const Layout& l)
             c.button(x, by0, w, button_h, label, i == s.info_button);
             x += w + u;
         }
-        items.push_back({k.select, L"SELECT"});
+        items.push_back({k.select, tr_wide("SELECT")});
     }
-    items.push_back({k.close, L"CLOSE"});
+    items.push_back({k.close, tr_wide("CLOSE")});
     c.controls_line(bx + bw - u * 3, by + bh - foot + (foot - u * 3) / 2, u * 3, items);
 }
 
@@ -1456,7 +1474,8 @@ void draw_hidden_mark(Canvas& c, const State& s, int W, int H)
     const int lw = hl.u * 16, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
     c.art(kGuiArtLogo, hl.bar_x - hl.u * 8 / 10, hl.logo_y, lw, lh, g_logo);
     const Keys k = keys_for(s.device, s.pad);
-    c.chip(hl.bar_x, hl.logo_y + lh + hl.u, L"MENU HIDDEN \x00B7 " + k.hide + L" SHOWS IT", kAccent, kWhite, 11);
+    c.chip(hl.bar_x, hl.logo_y + lh + hl.u,
+           wide(tr("MENU HIDDEN \xC2\xB7 {button} SHOWS IT", {{"button", narrow(k.hide)}})), kAccent, kWhite, 11);
 }
 
 void render(const State& s, Drawing& out)

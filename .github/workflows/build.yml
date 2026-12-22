@@ -63,6 +63,8 @@ jobs:
           tools/format.sh --check
       - name: Check the licence notices
         run: python3 tools/licence_headers.py --check
+      - name: Check the translations
+        run: sudo apt-get install -y gettext && python3 tools/update_languages.py --check
 
   reports:
     # Findings of the static checkers, as a report in the run's summary. They do not fail the build yet.

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/face_sets.hpp"
 #include <unordered_map>
@@ -206,7 +207,7 @@ void check_removals()
             warn(LogArea::Styles, "STYL-W04",
                  "the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
                  it->item, since, it->asks);
-            notify(Notice::Problem, "remove-failed", "A style could not be removed. Try again or reload the save.");
+            notify(Notice::Problem, "remove-failed", tr("A style could not be removed. Try again or reload the save."));
             it = g_removal_check.erase(it);
             continue;
         }
@@ -1081,11 +1082,11 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
     if (!done)
         return;
     show_message(host, g_options.mod_name,
-                 !all ? "The mod's styles were taken off. The game's own styles you own stay."
+                 !all ? tr("The mod's styles were taken off. The game's own styles you own stay.")
                  : dressed_by_game
-                     ? "The mod's styles and NPC clothing were taken off. The game's own styles you own stay."
-                     : "The mod's styles were taken off. Some NPC clothing stays on: you own no clothing of the game "
-                       "for its place. Put some on from a store or the wardrobe.",
+                     ? tr("The mod's styles and NPC clothing were taken off. The game's own styles you own stay.")
+                     : tr("The mod's styles were taken off. Some NPC clothing stays on: you own no clothing of the "
+                          "game for its place. Put some on from a store or the wardrobe."),
                  dressed_by_game ? 6.0f : 9.0f, g_log);
 }
 

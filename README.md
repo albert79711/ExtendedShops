@@ -237,6 +237,7 @@ The mod itself sends nothing. You need a GitHub account. [What else helps](https
 | **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)** | Modmee Character Editor: support, previews, faces |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[Help sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
+| **[Translate the mod](docs/translating.md)** | The menu speaks English and German; add your language, no programming needed |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [mod API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-API), [all styles](docs/styles), building |
 
 <sub>Made by iMex6K, built with the help of Claude. Source available, not open source: [PolyForm Strict 1.0.0](LICENSE), free to play, source to read, no re-uploads or changed copies; [terms of use](docs/TERMS.md) ([Deutsch](docs/TERMS.de.md)) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).

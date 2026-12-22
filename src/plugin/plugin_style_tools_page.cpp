@@ -41,8 +41,8 @@ std::string copy_check_progress()
     if (at == std::string::npos || std::sscanf(text.c_str() + at, "# checked %u of %u groups: same %u, different %u",
                                                &checked, &groups, &same, &different) != 4)
         return {};
-    return std::to_string(checked) + " of " + std::to_string(groups) + " groups checked, " + std::to_string(same) +
-           " the same";
+    return tr("{count} of {all} groups checked, {same} the same",
+              {{"count", std::to_string(checked)}, {"all", std::to_string(groups)}, {"same", std::to_string(same)}});
 }
 
 // Close the window (and the pause menu it was opened from), then start the tool: random mode and its panel come
@@ -63,7 +63,7 @@ void export_sorting()
     const std::string fixes = read_whole_file(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"));
     const std::string copies = read_whole_file(extshops::mod_file(extshops::ModPlace::Data, L"copy_check.txt"));
     if (extshops::category_fix_count() == 0 && copies.empty()) {
-        menu_message("Nothing to export yet: sort styles or find copies first", "sort_export");
+        menu_message(tr("Nothing to export yet: sort styles or find copies first"), "sort_export");
         return;
     }
     SYSTEMTIME now{};
@@ -86,7 +86,7 @@ void export_sorting()
     const std::wstring path = folder + name;
     FILE* f = _wfopen(path.c_str(), L"wb");
     if (!f) {
-        menu_message("The export file could not be written", "sort_export");
+        menu_message(tr("The export file could not be written"), "sort_export");
         return;
     }
     fwrite(text.data(), 1, text.size(), f);
@@ -94,7 +94,7 @@ void export_sorting()
     log_line("menu window: sorting exported (" + std::to_string(extshops::category_fix_count()) + " styles moved, " +
              std::to_string(copies.size() / 1024) + " KB copy check)");
     menu_message(
-        "Saved in plugins\\ExtendedShops\\reports\\exports: send it to the mod's author to make it the default",
+        tr("Saved in plugins\\ExtendedShops\\reports\\exports: send it to the mod's author to make it the default"),
         "sort_export");
     ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
@@ -104,43 +104,42 @@ void export_sorting()
 extshops::GuiPage style_tools_page()
 {
     extshops::GuiPage page{
-        "Sort & check", "Put NPC styles into the right tabs and find styles that look the same.", {}};
-    page.rows.push_back(section_row("Sort"));
+        tr_later("Sort & check"), tr("Put NPC styles into the right tabs and find styles that look the same."), {}};
+    page.rows.push_back(section_row(tr("Sort")));
     page.rows.push_back(
-        open_row("sort_styles", "Sort styles into the right tabs",
-                 "Some of the thousands of NPC styles land in the wrong tab. Your character wears each one in turn, "
-                 "you pick the right tab. Saved at once, shown after a game restart. Your look comes back."));
+        open_row("sort_styles", tr("Sort styles into the right tabs"),
+                 tr("Some of the thousands of NPC styles land in the wrong tab. Your character wears each one in turn, "
+                    "you pick the right tab. Saved at once, shown after a game restart. Your look comes back.")));
     {
-        extshops::GuiRow r = info_row("Styles you moved", std::to_string(extshops::category_fix_count()));
+        extshops::GuiRow r = info_row(tr("Styles you moved"), std::to_string(extshops::category_fix_count()));
         r.focus = true;
-        r.help = "Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships " +
-                 std::to_string(extshops::default_category_fix_count()) +
-                 " styles sorted by players; a style you move yourself follows your choice.";
+        r.help = tr("Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships {count} styles sorted "
+                    "by players; a style you move yourself follows your choice.",
+                    {{"count", std::to_string(extshops::default_category_fix_count())}});
         page.rows.push_back(std::move(r));
     }
 
     // dev.152: copies and the export in the right column
     page.right_from = static_cast<int>(page.rows.size());
-    page.rows.push_back(section_row("Find copies"));
-    page.rows.push_back(open_row(
-        "find_copies", "Find styles that look the same",
-        "Styles whose game data is the same, one group at a time. Switch through them with left / right, then answer: "
-        "the same, or different. Picks up where you stopped last time."));
+    page.rows.push_back(section_row(tr("Find copies")));
+    page.rows.push_back(
+        open_row("find_copies", tr("Find styles that look the same"),
+                 tr("Styles whose game data is the same, one group at a time. Switch through them with left / right, "
+                    "then answer: the same, or different. Picks up where you stopped last time.")));
     {
         const std::string progress = copy_check_progress();
-        extshops::GuiRow r = info_row("Groups checked", progress.empty() ? "Not started yet" : progress);
+        extshops::GuiRow r = info_row(tr("Groups checked"), progress.empty() ? tr("Not started yet") : progress);
         r.focus = true;
-        r.help = "Kept in plugins\\ExtendedShops\\copy_check.txt. Of styles you mark as the same, the shops show "
-                 "only one, in every tab, after a game restart.";
+        r.help = tr("Kept in plugins\\ExtendedShops\\copy_check.txt. Of styles you mark as the same, the shops show "
+                    "only one, in every tab, after a game restart.");
         page.rows.push_back(std::move(r));
     }
 
-    page.rows.push_back(section_row("Share"));
-    page.rows.push_back(
-        action_row("sort_export", "Export my sorting",
-                   "Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that "
-                   "folder. Send it to the mod's author: your sorting can become the default for "
-                   "every player. Nothing is sent by the mod."));
+    page.rows.push_back(section_row(tr("Share")));
+    page.rows.push_back(action_row(
+        "sort_export", tr("Export my sorting"),
+        tr("Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that folder. Send it "
+           "to the mod's author: your sorting can become the default for every player. Nothing is sent by the mod.")));
     return page;
 }
 
