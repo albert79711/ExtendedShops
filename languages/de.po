@@ -956,10 +956,6 @@ msgstr "Einige Funktionen sind aus (siehe ExtendedShops.log)."
 msgid "Not working: {features} (see ExtendedShops.log)"
 msgstr "Geht nicht: {features} (siehe ExtendedShops.log)"
 
-#: src/plugin/plugin_main.cpp
-msgid "Reloaded: version {version} is ready"
-msgstr "Neu geladen: Version {version} ist bereit"
-
 #: src/plugin/plugin_menu.cpp
 msgid "Version {version} loaded (hot reload)"
 msgstr "Version {version} geladen (im laufenden Spiel)"
@@ -4293,6 +4289,9 @@ msgstr "MENÜ AUSGEBLENDET · {button} ZEIGT ES"
 #: src/ui/notify.cpp
 msgid "Press Enter or A to close"
 msgstr "Enter oder A drücken zum Schließen"
+
+#~ msgid "Reloaded: version {version} is ready"
+#~ msgstr "Neu geladen: Version {version} ist bereit"
 
 #~ msgid "Tiles"
 #~ msgstr "Kacheln"

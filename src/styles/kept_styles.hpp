@@ -194,29 +194,6 @@ void kept_styles_start_check(bool sort);
 // Called (script thread) when a check started from the mod window is closed with B / Esc, after random mode went
 // off: the plugin takes the player back to the window (dev.172, Nico: "wieder im Pausenmenue sowie unserem Menue").
 void kept_styles_on_menu_check_closed(void (*fn)());
-// Developer screenshot scenes (developer=1, docs/screenshot-scenes.md; kept_styles_shots.cpp): NPC styles put on the
-// player (some scenes: also on the other character brought beside them and four NPCs spawned in front) and held
-// until the next scene or the end, then both characters get their look from before. Any thread: done in the tick.
-enum class ShotScene { SameStyle, SameStyleGroup, Makeup, FaceTattoo, NextLook, GreenAfro, Count };
-void kept_styles_start_shot_scene(ShotScene scene);
-void kept_styles_end_shot_scene();
-std::string kept_styles_shot_scene_name(); // the scene held now, "" when none
-// Poses (the game's scenarios) for the player and, while a scene holds them, the other character; 0 is "None".
-int kept_styles_shot_pose_count();
-const char* kept_styles_shot_pose_name(int pose);
-void kept_styles_set_shot_pose(int pose); // done in the tick
-int kept_styles_shot_pose();              // the pose on now
-// The player's mouth held open (the barber's facial clip, as for grillz in the random look) until switched off.
-void kept_styles_set_shot_mouth(bool open);
-bool kept_styles_shot_mouth();
-// Glasses of the two characters while a scene holds them: 0 their own, 1 off, 2 another pair an NPC nearby wears
-int kept_styles_shot_glasses_count();
-const char* kept_styles_shot_glasses_name(int pick);
-void kept_styles_set_shot_glasses(int pick); // done in the tick
-// The in-game screenshot panel (kept_styles_shots_panel.cpp): R3 + left or Ctrl+Shift+P, or this call
-void kept_styles_open_shot_panel();
-// What "Show a sample message" in the panel shows (the plugin's, it knows the version)
-void kept_styles_set_shot_sample(void (*show)());
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)

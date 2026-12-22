@@ -163,5 +163,5 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
   game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
   kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).
-  The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); `item_kits.request` lists
-  every pair ([item kits probe](../item-kits-probe.md)).
+  The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop
+  items were asked for their kits, these three pairs are the whole list.

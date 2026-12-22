@@ -28,7 +28,6 @@
 #include "game/hook_code.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_picture.hpp"
-#include "dev/wheel_trace.hpp"
 #include "dev/wide_trace.hpp"
 #include "shop/native_aliases.hpp"
 #include "styles/npc_outfits.hpp"

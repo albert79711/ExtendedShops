@@ -936,10 +936,6 @@ msgstr ""
 msgid "Not working: {features} (see ExtendedShops.log)"
 msgstr ""
 
-#: src/plugin/plugin_main.cpp
-msgid "Reloaded: version {version} is ready"
-msgstr ""
-
 #: src/plugin/plugin_menu.cpp
 msgid "Version {version} loaded (hot reload)"
 msgstr ""
