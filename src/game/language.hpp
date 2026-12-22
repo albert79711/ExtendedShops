@@ -14,6 +14,7 @@
 // shown. Log lines and files for bug reports stay English.
 #pragma once
 
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -47,6 +48,11 @@ struct LanguageFile {
 // Reads a .po file's text. Entries without a translation, marked fuzzy or with other {names} than the English text are
 // left out: those stay English.
 LanguageFile read_po(std::string_view po);
+
+// The game names its language by the hash of its short code ("fr" = AA176149). A code's hash, and the code for the hash
+// the game answered with ("pt-br"), empty for one that is not known.
+uint32_t hash_of_language(std::string_view code);
+std::string language_with_hash(uint32_t hash);
 
 // The language in use from now on; empty = English
 void use_translations(Translations texts);
