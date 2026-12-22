@@ -844,7 +844,7 @@ view and zooms, <kbd>Y</kbd> / <kbd>△</kbd> (<kbd>H</kbd>) hides the menu for 
 | **Controls** | The combos that open this menu and Random look or report a wrong style in a shop: select a line and press the new keys. Switches for the keys in the shops and, behind a line, for those inside the Random look panel |
 | **Fit NPC styles** | Left: the switch Fit NPC styles and "When to fit" (On demand or All in advance). Right: the progress, fit all again (with All in advance) and delete the fitted files |
 | **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)), start Random look |
-| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), the guide, the website; version, problems of this session, the install check, what runs right now; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder** |
+| **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), **Repair invisible character**, the guide, the website; version, problems of this session, the install check, what runs right now; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder** |
 
 A plate with cut corners does something at once, an arrow › opens something, a switch is on or off (half = some of what
 it covers is on). The bottom row shows the keys for the device you use:
@@ -1134,7 +1134,9 @@ character has a face of its own, ExtendedShops fits the styles to that face by i
 - **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
   is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
 - **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.
-  Keep the setup's save backup, and send a [bug report](#found-a-bug) with the logs if it happens to you.
+  A Jason or Lucia without a head is given head, eyes and body again a few seconds after a load; **Repair invisible
+  character** on the menu page **Help** does it by hand. Save the game afterwards. For a save that doesn't load, keep the
+  setup's save backup and send a [bug report](#found-a-bug) with the logs.
 - **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
   Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
   about a second, until the character has changed, before you pick the next one.

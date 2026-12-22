@@ -483,19 +483,15 @@ void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
     g_store_due = GetTickCount64() + 3000;
 }
 
-// Whether the ped's look was read and names no head kit, neither the game's nor an own kit that stands for one.
-bool look_lacks_head(EntityHandle ped)
-{
-    std::vector<uint32_t> kits, parts;
-    if (!ped_worn_kits(ped, kits, parts))
-        return false;
-    return std::none_of(kits.begin(), kits.end(), [](uint32_t kit) {
-        return kit_category(kit) == kHeadKitCategory || kit_category(copies_game_kit_of(kit)) == kHeadKitCategory;
-    });
-}
 } // namespace
 
 namespace kept_styles_parts {
+
+void store_look_soon(uint32_t model)
+{
+    g_store_model = model;
+    g_store_due = GetTickCount64() + 1000;
+}
 
 void store_players_look(EntityHandle ped, uint32_t model)
 {
@@ -507,7 +503,7 @@ void store_players_look(EntityHandle ped, uint32_t model)
     }
     // A look without a head (the player invisible, the body still loading) must not go into the save: the lead would
     // stay invisible there, also without the mod.
-    if (look_lacks_head(ped)) {
+    if (lead_lacks_head(ped, model)) {
         log("stored outfit: not written, the player's look holds no head kit now");
         return;
     }

@@ -170,8 +170,9 @@ zurück. Einige Namen darauf heißen inzwischen anders.</sub>
 - **Play as, NPC-Kleidung und andere Mods:** Play as ist aus, solange Protagonist Swap oder Modmee geladen ist, und die
   NPC-Kleidung, solange Wardrobe Studio geladen ist. Beides kommt wieder, sobald der andere Mod weg ist.
 - **Spielstände von 1.2.1 ohne sichtbare Figur oder die nicht laden.** Das haben einzelne Spieler gemeldet, die Ursache
-  ist noch nicht gefunden. Behalte die Sicherung des Setups, und schick einen [Fehlerbericht](#fehler-gefunden) mit den Logs, wenn es
-  dir passiert.
+  ist noch nicht gefunden. Fehlt Jason oder Lucia der Kopf, setzt der Mod Kopf, Augen und Körper ein paar Sekunden nach
+  dem Laden wieder ein; **Repair invisible character** auf der Menüseite **Help** macht das von Hand. Danach speichern.
+  Lädt ein Spielstand nicht, die Sicherung des Setups behalten und einen [Fehlerbericht](#fehler-gefunden) mit den Logs schicken.
 - **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
   Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
   noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.

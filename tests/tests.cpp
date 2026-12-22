@@ -1658,8 +1658,23 @@ void memory_given_back_is_noticed_at_once()
     CHECK(!readable_now(p + 0x1000, 8));
 }
 
+void missing_base_kits_are_found_by_their_place()
+{
+    const auto category = [](uint32_t kit) -> uint32_t {
+        return kit == 1 ? kHeadKitCategory : kit == 2 ? kOtherHeadKitCategory : kit == 3 ? 0x3817131Du : 0;
+    };
+    const LeadBase own = base_of(Lead::Lucia);
+    using Kits = std::vector<uint32_t>;
+    CHECK((missing_base_kits(Lead::Lucia, {77}, category) == Kits{own.head, own.eyes, own.torso, own.legs}));
+    CHECK((missing_base_kits(Lead::Lucia, {own.head, own.eyes, own.torso, own.legs}, category).empty()));
+    CHECK((missing_base_kits(Lead::Lucia, {1, own.eyes, 3}, category) == Kits{own.legs}));
+    CHECK((missing_base_kits(Lead::Lucia, {2, own.eyes, 3, own.legs}, category).empty())); // another face
+    CHECK(missing_base_kits(Lead::None, {}, category).empty());
+}
+
 int main()
 {
+    missing_base_kits_are_found_by_their_place();
     memory_given_back_is_noticed_at_once();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();

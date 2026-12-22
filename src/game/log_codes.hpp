@@ -115,6 +115,8 @@ inline constexpr LogCode kLogCodes[] = {
      "the outfit of an NPC that wears them was not loaded within 10 s (the game busy, or the garment table "
      "changed)",
      "styles/kept_styles_character_steps.cpp"},
+    {"STYL-W18", "a lead without a head or body did not get the own base kits back",
+     "the game did not take the kits, or another mod takes them off again", "styles/kept_styles_missing_body.cpp"},
     {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",
