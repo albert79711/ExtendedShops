@@ -32,6 +32,7 @@
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
+#include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
@@ -1642,8 +1643,24 @@ void tile_places_count_per_view()
     CHECK(places.place(1939) == 41);
 }
 
+void memory_given_back_is_noticed_at_once()
+{
+    auto* p = static_cast<char*>(VirtualAlloc(nullptr, 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+    CHECK(p != nullptr);
+    if (!p)
+        return;
+    p[0] = p[0x1000] = 1;
+    CHECK(readable_now(p + 0xFDC, 0x25, true)); // over a page border, as a tile's model before its value
+    CHECK(VirtualFree(p, 0x1000, MEM_DECOMMIT));
+    CHECK(!readable_now(p + 0xFDC, 0x25, true));
+    CHECK(readable_now(p + 0x1000, 8, true));
+    VirtualFree(p, 0, MEM_RELEASE);
+    CHECK(!readable_now(p + 0x1000, 8));
+}
+
 int main()
 {
+    memory_given_back_is_noticed_at_once();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     converter_folder_is_read_the_same_by_game_and_window();

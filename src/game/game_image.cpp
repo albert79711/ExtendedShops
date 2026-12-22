@@ -114,6 +114,14 @@ bool readable_remembered(const void* p, size_t n, bool writable)
     return true;
 }
 
+bool readable_now(const void* p, size_t n, bool writable)
+{
+    const auto at = reinterpret_cast<uintptr_t>(p);
+    if (!p || at + n < at)
+        return false;
+    return pages_resident(at, at + n, writable) || readable(p, n, writable);
+}
+
 bool write_game_memory(void* at, const void* src, size_t n)
 {
     if (!at || !src || !n)

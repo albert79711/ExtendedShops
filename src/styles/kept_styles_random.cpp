@@ -1011,8 +1011,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     int head_got = 0;
     if (do_tattoos && rec.head_hi > 0) {
         RandomPools head;
-        for (const auto& [from, to] :
-             {std::make_pair(&tattoos.npc, &head.npc), std::make_pair(&tattoos.game, &head.game)})
+        for (const auto& [from, to] : {std::pair{&tattoos.npc, &head.npc}, std::pair{&tattoos.game, &head.game}})
             for (uint32_t k : *from)
                 if (category_in_zone(kit_category(k), kRandomTags[kTagZoneFirst].zone))
                     to->push_back(k);
@@ -1030,8 +1029,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         std::shuffle(zones.begin(), zones.end(), rng);
         zones.resize(std::min<size_t>(zones.size(), rec.tat_hi <= 4 ? 1 : rec.tat_hi <= 8 ? 2 : 3));
         RandomPools focus;
-        for (const auto& [from, to] :
-             {std::make_pair(&tattoos.npc, &focus.npc), std::make_pair(&tattoos.game, &focus.game)})
+        for (const auto& [from, to] : {std::pair{&tattoos.npc, &focus.npc}, std::pair{&tattoos.game, &focus.game}})
             for (uint32_t k : *from)
                 for (int z : zones)
                     if (category_in_zone(kit_category(k), kRandomTags[z].zone)) {
