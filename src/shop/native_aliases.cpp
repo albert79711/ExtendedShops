@@ -12,6 +12,7 @@
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/rack_looks.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
@@ -1677,6 +1678,8 @@ bool is_own_code(const void* address)
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller) && rack_kit_asked_for())
+        note_store_look_piece(low(c->args[0]), c->args[1]);
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result) {
         on_purchase_applied(c->result[0] != 0);
         note_tiles_bound_anew();
@@ -1697,6 +1700,8 @@ bool is_own_code(const void* address)
     if (I == g_add_to_ped)
         log_rack_look_call("put on", c);
     if (I == g_apply_with_overrides) {
+        if (c->arg_count >= 2 && c->args && !is_own_code(caller) && rack_kit_asked_for())
+            note_store_look_garment(low(c->args[0]), low(c->args[1]));
         note_garment_look_built(c);
         log_rack_look_call("built", c);
     }
@@ -1971,6 +1976,7 @@ void forget_held_garment_previews()
     std::lock_guard<SafeMutex> g(g_held_previews_mutex);
     g_held_previews.clear();
     g_rack_asked_kit.store(0, std::memory_order_relaxed);
+    forget_store_looks();
 }
 
 void set_fillout_as_template(bool on) { g_fillout_as_template.store(on, std::memory_order_relaxed); }

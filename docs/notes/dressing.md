@@ -353,6 +353,13 @@ before that build.
   long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
   Other garments have a way of their own that hides far more than the plain one (model `DDCA264D1771B370`, way
   `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
+- Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
+  NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
+  (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
+  the lead after the purchase. Since 1.2.2-dev.4262 the mod draws them the plain way (`way_with_a_part`).
+- The mod's own dressing at a rack starts from a copy of the ped: a hospital gown (one piece) had taken the trousers off,
+  and every shirt put on in place after it stood there without. The pieces missing against the store's own look of the
+  tile go back in (`shop/rack_looks.hpp`).
 - The rack's `_ADD_INVENTORY_ITEM_TO_PED` call cannot be kept back and made a tick later: the game crashed as the rack
   opened (dev.4245, 2 of 2: +0x3DF4D9C, then the assert trap +0x22106E0). The call always goes through.
 - Six models that sold garments name are in none of the game's files (all archives searched): the "invisible" bra and

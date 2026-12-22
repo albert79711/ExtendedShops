@@ -28,6 +28,7 @@
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/rack_looks.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/tile_places.hpp"
@@ -1665,6 +1666,24 @@ void tile_places_count_per_view()
 }
 
 // A small shop catalog as the game holds it: Jason's wardrobe with Shirts > Casual, Hawaiian, and one rack.
+void store_looks_name_the_pieces_of_a_tile()
+{
+    const uint64_t worn = 0x44E21C90ull << 32;
+    note_store_look_piece(0x0E0051u, worn | 0x8C0ECB75u);
+    note_store_look_piece(0x0E0051u, worn | 0x8C0ECB75u);
+    note_store_look_garment(0x0E0051u, 0x24890903u);
+    note_store_look_piece(0x100053u, worn | 0x9E2F7319u);
+    note_store_look_piece(0x100053u, worn | 0x113F8B8Au);
+    CHECK(store_look_pieces(0x24890903u) == std::vector<uint64_t>{worn | 0x8C0ECB75u});
+    CHECK(store_look_pieces(0x113F8B8Au) == std::vector<uint64_t>{worn | 0x9E2F7319u}); // the garment is left out
+    CHECK(store_look_pieces(0x468E7EA4u).empty());
+    for (uint32_t look = 1; look < 40; ++look) // the newest ones are kept
+        note_store_look_piece(look, worn | look);
+    CHECK(store_look_pieces(0x24890903u).empty());
+    forget_store_looks();
+    CHECK(store_look_pieces(0x113F8B8Au).empty());
+}
+
 void wardrobe_groups_get_a_shelf_for_the_npc_garments()
 {
     using namespace extshops;
@@ -1785,6 +1804,7 @@ int main()
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
     item_names_are_sorted_and_unique();
+    store_looks_name_the_pieces_of_a_tile();
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;

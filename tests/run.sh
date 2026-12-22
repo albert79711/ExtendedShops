@@ -19,7 +19,7 @@ mkdir -p build
     src/plugin/hot_reload.cpp src/game/game_image.cpp src/game/sha256.cpp src/game/model_hash.cpp src/plugin/release_info.cpp src/plugin/update_test_source.cpp src/ui/markdown.cpp \
     src/dev/recorder_filter.cpp src/plugin/install_check_lists.cpp src/shop/style_copies.cpp src/shop/virtual_items.cpp src/shop/npc_garments.cpp src/shop/shop_ranges.cpp src/game/safe_lock.cpp src/game/thread_stop.cpp src/game/zip_file.cpp \
     src/game/mod_files.cpp src/plugin/folder_migration.cpp src/fit/body_fit_crash.cpp src/fit/convert_files.cpp src/plugin/mod_api.cpp \
-    src/styles/play_as_picks.cpp src/shop/tile_places.cpp src/shop/shop_tabs.cpp src/shop/wardrobe_shelves.cpp \
+    src/styles/play_as_picks.cpp src/shop/tile_places.cpp src/shop/rack_looks.cpp src/shop/shop_tabs.cpp src/shop/wardrobe_shelves.cpp \
     -static -o build/tests.exe -lbcrypt
 
 if [[ "$(uname -s)" == Linux ]]; then

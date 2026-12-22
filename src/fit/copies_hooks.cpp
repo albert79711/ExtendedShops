@@ -1484,6 +1484,73 @@ WornPart worn_in_way(const std::vector<WornPart>& chain, uint32_t way)
     return shown;
 }
 
+// The parts of a garment's record and of its bases, its own first. False: not all in the store yet.
+struct KitParts {
+    uint32_t base = 0;
+    std::vector<WornPart> parts;
+};
+bool read_kit_chain(uint32_t store, uint32_t kit, std::vector<KitParts>& chain)
+{
+    for (int depth = 0; kit && depth < 6; ++depth) {
+        KitParts record;
+        if (!read_worn_parts(game_record(store, kit), record.base, record.parts))
+            return false;
+        kit = record.base;
+        chain.push_back(std::move(record));
+    }
+    return true;
+}
+
+std::vector<WornPart> all_parts(const std::vector<KitParts>& chain)
+{
+    std::vector<WornPart> all;
+    for (const KitParts& record : chain)
+        all.insert(all.end(), record.parts.begin(), record.parts.end());
+    return all;
+}
+
+// The stores and the game's dressing wear a garment in the first way its record lists (`1C65C1AA`: open, knotted ...).
+// 255 NPC garments list one that neither they nor their bases have a part for: nothing was drawn, the lead stood there
+// bare until a colour step wore it the plain way, and after the purchase too (B0413688, 468E7EA4 as F656C40F, Nico
+// 2026-12-22 18:03). Those are worn the plain way. Returns the way to draw `kit` in.
+// Only for the ways those lists begin with: a part made for under a jacket may be missing on purpose, on NPCs too.
+constexpr uint32_t kWaysListedWithoutPart[] = {0xD3D1DBA2u, 0xF656C40Fu, 0xCB405BB8u, 0xD859B1DCu, 0x9C783318u,
+                                               0xE4DF46D5u, 0x6370F541u, 0x3F016923u, 0x05C36E72u};
+
+uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked)
+{
+    if (std::find(std::begin(kWaysListedWithoutPart), std::end(kWaysListedWithoutPart), asked) ==
+        std::end(kWaysListedWithoutPart))
+        return asked;
+    static SafeMutex mutex;
+    static std::unordered_map<uint64_t, uint32_t> known;
+    const uint64_t key = (uint64_t(asked) << 32) | kit;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (const auto it = known.find(key); it != known.end())
+            return it->second;
+    }
+    std::vector<KitParts> chain;
+    if (!read_kit_chain(store, kit, chain))
+        return asked; // asked again
+    bool has_asked = false, has_plain = false;
+    for (const WornPart& part : all_parts(chain)) {
+        has_asked |= part.way == asked;
+        has_plain |= part.way == kKitRefTag && part.model;
+    }
+    const uint32_t way = !has_asked && has_plain ? kKitRefTag : asked;
+    if (way != asked) {
+        char line[160];
+        std::snprintf(line, sizeof line,
+                      "copies: NPC garment %08X has no part for the way %08X, drawn the plain way (body %d)", kit,
+                      asked, t_look_rig);
+        log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
+    }
+    std::lock_guard<SafeMutex> g(mutex);
+    known[key] = way;
+    return way;
+}
+
 // Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
 // up) and takes the rest from its base. The stores and the mod put a garment on the lead the plain way ("base"), whose
 // hidden zones are cut for long sleeves: the lead stood there without forearms (Nico 2026-12-22, 07B7F0D7). Such a
@@ -1498,23 +1565,15 @@ uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
         if (const auto it = known.find(kit); it != known.end())
             return it->second;
     }
-    std::vector<WornPart> chain;
+    std::vector<KitParts> records;
+    if (!read_kit_chain(store, kit, records))
+        return 0; // not in the store yet: asked again
     uint32_t way = 0;
-    uint32_t at = kit;
-    for (int depth = 0; at && depth < 6; ++depth) {
-        uint32_t base = 0;
-        std::vector<WornPart> parts;
-        if (!read_worn_parts(game_record(store, at), base, parts))
-            return 0; // not in the store yet: asked again
-        if (chain.empty() && !parts.empty()) {
-            if (!base || parts.size() != 1 || parts[0].way == kKitRefTag)
-                break;
-            way = parts[0].way;
-        }
-        chain.insert(chain.end(), parts.begin(), parts.end());
-        at = base;
-    }
+    const auto first = std::find_if(records.begin(), records.end(), [](const KitParts& r) { return !r.parts.empty(); });
+    if (first != records.end() && first->base && first->parts.size() == 1 && first->parts[0].way != kKitRefTag)
+        way = first->parts[0].way;
     if (way) {
+        const std::vector<WornPart> chain = all_parts(records);
         const WornPart own = worn_in_way(chain, way), plain = worn_in_way(chain, kKitRefTag);
         if (!own.model || own.model != plain.model || own.hides < 0 || own.hides >= plain.hides)
             way = 0;
@@ -1552,6 +1611,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     if (t_look && part == kKitRefTag && is_npc_garment(kit))
         if (const uint32_t way = own_way_of_npc_garment(store & 0xFF, kit))
             kit_part = way;
+    if (t_look && part != kKitRefTag && is_npc_garment(kit))
+        kit_part = way_with_a_part(store & 0xFF, kit, part);
     // on the way back from a character the lead's kits are drawn as the game holds them again
     bool drawn = false;
     const bool plain = lead_alias_of(kit, &drawn) && !drawn;
