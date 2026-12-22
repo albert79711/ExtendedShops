@@ -753,7 +753,7 @@ msgid "Language"
 msgstr ""
 
 #: src/plugin/plugin_language.cpp
-msgid "The language of the mod's menu, messages and panels. Automatic: the one Windows is set to. The names in the shops change at the next game start. NPC styles keep their English names."
+msgid "The language of the mod's menu, messages and panels. Automatic: the one the game is set to. The names in the shops change at the next game start. NPC styles keep their English names."
 msgstr ""
 
 #: src/plugin/plugin_language.cpp

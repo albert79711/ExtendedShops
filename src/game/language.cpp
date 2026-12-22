@@ -181,6 +181,30 @@ LanguageFile read_po(std::string_view po)
     return out;
 }
 
+uint32_t hash_of_language(std::string_view code)
+{
+    uint32_t h = 0;
+    for (const char c : code) {
+        const char lower = c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c;
+        h += static_cast<unsigned char>(lower == '_' ? '-' : lower);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    return h + (h << 15);
+}
+
+std::string language_with_hash(uint32_t hash)
+{
+    // Only "fr" was seen in the game; the others are its usual languages by the same rule
+    for (const char* code : {"en", "de", "fr", "es", "es-es", "es-mx", "es-419", "it",    "pt",      "pt-br",  "pl",
+                             "ru", "tr", "ar", "ja", "ko",    "zh",    "zh-cn",  "zh-tw", "zh-hans", "zh-hant"})
+        if (hash_of_language(code) == hash)
+            return code;
+    return {};
+}
+
 void use_translations(Translations texts)
 {
     auto fresh = std::make_shared<const Translations>(std::move(texts));
