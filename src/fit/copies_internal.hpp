@@ -52,7 +52,8 @@ struct StrandCopyState {
 };
 
 // One converted.txt's copies. Never changed once published (the lookups read it from game threads without a lock);
-// only the states change. A new list replaces it and the old one stays in memory (a reader may still be in it).
+// only the states change. A new list replaces it and the old one is given back a minute later (a reader may still be in
+// it: take the list with list_now() anew in each call and keep no pointer into it).
 struct CopyList {
     std::vector<CopyEntry> models, strands;
     std::unique_ptr<ModelCopyState[]> model_state;
@@ -99,7 +100,8 @@ bool tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting);
 void note_kit_waiting(uint32_t kit, int rig);
 std::vector<std::pair<uint32_t, int>> take_kits_waiting();
 // The part models of a kit in the game's kit store (its base kits' too); false when it is not there. Any thread.
-bool kit_models(uint32_t kit, std::vector<uint64_t>& models);
+// `whole`: whether every base of the kit was there too (one not loaded yet brings its models later)
+bool kit_models(uint32_t kit, std::vector<uint64_t>& models, bool* whole = nullptr);
 std::string hook_counts_text(); // "own kits 12, swapped 340 (female 300, male 40), ..." for the log
 
 } // namespace extshops::copies_parts

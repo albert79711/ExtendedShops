@@ -1038,14 +1038,39 @@ bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
 extern bool g_mark_only;
+// What a ped wears: its kits and their parts, as the game answers
+struct WornLook {
+    std::vector<uint32_t> kits, parts;
+};
+bool look_wears(const WornLook& look, uint32_t style);
+// Which of a list of garments an inventory marks worn. Every garment is asked for by itself and there are some 30,000:
+// at once that held the game 120-140 ms, at every garment bought and after every load and character switch. So a
+// slice is read each tick (garment_scans_tick).
+class GarmentScan {
+public:
+    void start(uint32_t of_inventory, std::vector<uint32_t> garments);
+    void go_on(double ms);
+    bool done() const { return next_ >= items_.size(); }
+    uint32_t inventory = 0;       // 0: none started
+    std::vector<uint32_t> marked; // the garments marked worn, complete once done()
+
+private:
+    std::vector<uint32_t> items_;
+    size_t next_ = 0;
+};
+extern GarmentScan g_bought_look_scan; // of a garment bought at a rack: what it may have replaced
+extern GarmentScan g_save_scan;        // after a load: the NPC garments the save's inventory wears
+void garment_scans_tick();             // script thread, not while a look of the mod loads
 struct WearMark {
     uint32_t kit = 0, model = 0;
     uint64_t due_ms = 0;
     int pass = 0;
-    bool only_if_on_ped = false;    // a garment: bought to wear only when the lead wears it after the purchase
-    bool replaced_read = false;     // `replaced` was read while the shop still showed the bought look
-    std::vector<uint32_t> replaced; // garments marked worn that the bought look left out
-    bool wear = false;              // the store put it on the lead (buy and wear, wear): it has to be on afterwards
+    bool only_if_on_ped = false;         // a garment: bought to wear only when the lead wears it after the purchase
+    bool replaced_read = false;          // `replaced` was worked out from the look the shop showed (`look`)
+    std::vector<uint32_t> replaced = {}; // garments marked worn that the bought look left out
+    bool wear = false;      // the store put it on the lead (buy and wear, wear): it has to be on afterwards
+    bool look_read = false; // `look` was taken while the shop still showed it
+    WornLook look = {};     // what the ped wore in the bought look
 };
 extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;

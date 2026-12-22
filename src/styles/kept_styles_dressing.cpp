@@ -1173,18 +1173,23 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
     return worn;
 }
 
+namespace kept_styles_parts {
+bool look_wears(const WornLook& look, uint32_t style)
+{
+    bool is_on = wears(look.kits, look.parts, style);
+    for (uint32_t kit : kits_of_item(style))
+        is_on = is_on || wears(look.kits, look.parts, kit);
+    return is_on;
+}
+} // namespace kept_styles_parts
+
 // Developer self-test ([Developer] self_test=1): one style of each kind is put on the player the way kept styles
 // are, read back from the ped, taken off the way the shops' remove tiles do it, read back again, and the look from
 // before is loaded again. Everything is logged; nothing is noted or booked.
 bool style_on_ped(EntityHandle ped, uint32_t style)
 {
-    std::vector<uint32_t> on, parts;
-    if (!ped_worn_kits(ped, on, parts))
-        return false;
-    bool is_on = wears(on, parts, style);
-    for (uint32_t kit : kits_of_item(style))
-        is_on = is_on || wears(on, parts, kit);
-    return is_on;
+    WornLook look;
+    return ped_worn_kits(ped, look.kits, look.parts) && look_wears(look, style);
 }
 
 // Self-test 13 (kit probe): kits of the game's kit store that are neither shop items nor known to the mod are put
