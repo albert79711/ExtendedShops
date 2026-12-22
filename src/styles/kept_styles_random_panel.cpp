@@ -103,9 +103,6 @@ void keyboard_keys(WORD pad_now)
         return;
     }
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
-    const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
-    if (shot_panel_keyboard(ctrl_shift && down('P'), down))
-        return; // the developer screenshot panel has the keys while it shows
     // The random look's and the mod menu's combos (Controls tab): their modifiers, and none of the others, plus the key
     const auto combo_down = [&](int m, int vk) {
         const bool c = down(VK_CONTROL), sh = down(VK_SHIFT), al = down(VK_MENU);
@@ -244,14 +241,7 @@ void pad_thread_main()
         const bool camera_keys =
             g_camera_keys.load(std::memory_order_relaxed) && key_binding_on(KeyBinding::TattooCamera);
         const bool tie_keys = g_tie_hair_keys.load(std::memory_order_relaxed) && key_binding_on(KeyBinding::TieHair);
-        if (shot_panel_open()) {
-            // The developer screenshot panel (kept_styles_shots_panel.cpp) has the pad while it shows
-            want = 0xF7FF;
-            if (o.pad_hold && (now & o.pad_hold) && (pressed & 0x0004))
-                shot_panel_toggle(); // the same combo closes it
-            else if (pressed)
-                shot_panel_press(pressed);
-        } else if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
+        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
             // The hold button itself reaches the game until a combo button joins it (before 1.0.33 it never
             // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
             // while it is held, not the whole D-pad.
@@ -261,11 +251,7 @@ void pad_thread_main()
             if (pressed & combo)
                 combo_used = true;
             want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
-            if (!random_on && o.pad_toggle != 0x0004 && (pressed & 0x0004) && dev_triggers()) {
-                combo_used = true;
-                want |= 0x0004;
-                shot_panel_toggle(); // R3 + left: the developer screenshot panel
-            } else if (pressed & o.pad_toggle)
+            if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_menu && (pressed & o.pad_menu))
                 g_menu_combo = true;
@@ -1204,7 +1190,6 @@ void random_pad_tick(const vise::Host& host)
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
     random_panel_tick();
-    shot_panel_tick(host);
     {
         // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
         // (it held the look axes too); the pad mask hides every button from the game while the panel shows.

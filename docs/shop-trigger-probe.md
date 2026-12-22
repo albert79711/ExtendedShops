@@ -1,8 +1,8 @@
 # Shop trigger probe (developer tool)
 
 Research for opening a shop without the press and without walking there, and later for a shop or a stand of the
-mod's own. The [shop open probe](shop-open-probe.md) showed that a shop opens when the engine calls the shop script's
-delegate, registered on an interaction option (`_REGISTER_INTERACTION_ON_TRIGGERED`); calling `_GRANT_INTERACTION`,
+mod's own. A shop opens when the engine calls the shop script's
+delegate, registered on an interaction option (`_REGISTER_INTERACTION_ON_TRIGGERED`, [what opens a shop](notes/shops.md)); calling `_GRANT_INTERACTION`,
 `_HOLD_INTERACTION` or `_GRANT_INTERACTION_GROUP` on that option does not set it off. This probe looks for the code that
 does, and for how the game starts a shop's own script when the player comes near (a location instance begun by GUID).
 

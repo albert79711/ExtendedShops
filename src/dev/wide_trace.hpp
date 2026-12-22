@@ -41,8 +41,5 @@ void wide_trace_focus(uint32_t key, bool npc_tattoo);
 void wide_trace_set_purchase_box(bool on);
 bool wide_trace_purchase_box();
 void wide_trace_purchase_started(const std::string& why);
-// The same ring's last 15 s written out when a style shop's menu was found open (dev/shop_open_probe.hpp): what the
-// game's code did between the press at the chair and the menu.
-void wide_trace_shop_opened(const std::string& why);
 
 } // namespace extshops

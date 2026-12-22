@@ -956,10 +956,6 @@ msgstr "Certaines fonctions sont désactivées (voir ExtendedShops.log)."
 msgid "Not working: {features} (see ExtendedShops.log)"
 msgstr "Ne fonctionne pas : {features} (voir ExtendedShops.log)"
 
-#: src/plugin/plugin_main.cpp
-msgid "Reloaded: version {version} is ready"
-msgstr "Rechargé : la version {version} est prête"
-
 #: src/plugin/plugin_menu.cpp
 msgid "Version {version} loaded (hot reload)"
 msgstr "Version {version} chargée (rechargement à chaud)"
@@ -4273,3 +4269,6 @@ msgstr "MENU MASQUÉ · {button} POUR L'AFFICHER"
 #: src/ui/notify.cpp
 msgid "Press Enter or A to close"
 msgstr "Entrée ou A pour fermer"
+
+#~ msgid "Reloaded: version {version} is ready"
+#~ msgstr "Rechargé : la version {version} est prête"

@@ -1102,7 +1102,7 @@ void old_files_move_into_the_mod_folders()
     CreateDirectoryW((f + L"data").c_str(), nullptr);
     write_text(f + L"data\\items.tsv", "items");
     write_text(f + L"someone_elses.txt", "not ours");
-    write_text(f + L"wheel_probe1.request", "");
+    write_text(f + L"scene.request", "");
 
     mod_files_set_folder(f);
     FolderMigrationReport r = tidy_mod_folder(f, true);
@@ -1117,9 +1117,9 @@ void old_files_move_into_the_mod_folders()
     CHECK(file_there(f + L"converter\\converted.txt"));
     CHECK(file_there(f + L"converter\\esconvert.exe"));
     CHECK(read_text_of(f + L"dev\\items.tsv") == "items");
-    CHECK(file_there(f + L"ExtendedShops.ini"));    // stays at the top
-    CHECK(file_there(f + L"someone_elses.txt"));    // not the mod's: left alone
-    CHECK(file_there(f + L"wheel_probe1.request")); // request files stay at the top
+    CHECK(file_there(f + L"ExtendedShops.ini")); // stays at the top
+    CHECK(file_there(f + L"someone_elses.txt")); // not the mod's: left alone
+    CHECK(file_there(f + L"scene.request"));     // request files stay at the top
     CHECK(mod_file(ModPlace::Data, L"KeptStyles.txt") == f + L"data\\KeptStyles.txt");
     CHECK(mod_place(ModPlace::Converter) == f + L"converter\\");
 
