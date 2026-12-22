@@ -120,6 +120,7 @@ Restart needed: yes
 - Pencil Mustache, Half Horseshoe Mustache and Horseshoe & Growth no longer also offered as NPC beards
 - Worn NPC make-up, nails, brows and lashes show "Applied" on their tile
 - Random Look: no make-up on men and no beard on women unless switched on
+- Random Look: Jason mostly gets short or medium hair, seldom long, unless you choose a hair length
 - NPC brows show their own name and price instead of "Subtle Natural"
 - After loading, the make-up tick sits on the NPC make-up bought last
 - <details><summary>Piercing Sets tab lists each set once</summary>
