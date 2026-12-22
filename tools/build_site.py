@@ -188,7 +188,8 @@ def main():
         version, changes_title, changes = release_notes(f.read(), settings)
     with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
         readme = f.read()
-    issues = readme_list(readme, "known-issues", "Known issues")
+    # the README's bug chapter is the part "Help" on the page
+    issues = readme_list(readme, "known-issues", "Known issues").replace('"#found-a-bug"', '"#help"')
     upcoming = readme_list(readme, "upcoming", "Upcoming features")
     with open(os.path.join(SITE, "index.html"), encoding="utf-8") as f:
         page = f.read()
