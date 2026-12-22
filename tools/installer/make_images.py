@@ -9,7 +9,7 @@
 
     python3 tools/installer/make_images.py <shots folder> [repo root] [--slides-only]
 
-The shots folder is the maintainer's screenshot set for 1.2.0 (F:\\Games\\Mods\\ExtendedShops\\shots-1.2.0, its
+The shots folder is the maintainer's screenshot set for 1.2.0 (not in the repository, its
 LISTE.txt names every shot): A* are scenes without UI, B* the shops and the mod's menus. A name starting with docs/ is
 read from the repository instead (a shot already cleaned up there). --slides-only makes only s/b.
 
