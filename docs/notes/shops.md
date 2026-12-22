@@ -185,8 +185,11 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `GET_ITEM_SET_ENTRIES` for a wardrobe type does not mean that the wardrobe opens: up to 1.2.2-dev.4278 it turned a
   store opened again into one row and stopped the colour keys. A shop that asked keeps the menu until it closes; the
   script removes the focus key `CC31EF4A` then (func_0FF3C8).
-- The panel beside the preview holds, counted from its name label: price +0x34, price before a discount +0x38 (0 when
-  the same), show-price byte +0x30 (shared.cs func_2D1DD2, func_2D238A). It is filled when the focus comes to a tile.
+- The panel beside the preview, counted from its name label: colour line +0x10 or +0x24, price +0x34 (before a discount
+  +0x38, 0 when the same), price shown +0x30, status text +0x68 / shown +0x50, tick +0x58 / shown +0x60 (shared.cs
+  func_2D1DD2, func_2D238A, func_2D2883, func_2D21BE). A grid tile, from its name label: `90E38586` at -4, `4CE02008` at
+  +0x14, tick +0x74 / shown +0x70 (func_2A222B, func_087083). Ticks: worn `3DBC53CCE0D7040F`, owned
+  `F895ABA1F6B04599`. They are worked out only when a tile is bound or focused, so a colour shown in place writes them.
 - A look the rack put on before the garment's models were in stays bare although a check of the kit's parts says
   "loaded" (39 of 165 tiles of one round, 24 of them loaded within 0.2 s). Whether it can be drawn tells only a look of
   the mod's own that holds the garment (`garment_models_ready`); 1.2.2-dev.4261 puts such a tile on again in place.

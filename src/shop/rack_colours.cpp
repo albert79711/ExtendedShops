@@ -187,11 +187,6 @@ constexpr size_t kFieldsPerLabel = 2;
 SafeMutex g_label_fields_mutex;
 std::vector<LabelField> g_label_fields;
 
-// The price stands in the object that holds the name beside the preview (shared.cs func_2D238A): the price and the one
-// before a discount, counted from the name's label. A tile's own name has something else there.
-constexpr uintptr_t kPriceAfterName = 0x34;
-constexpr uintptr_t kFullPriceAfterName = 0x38;
-
 // The noted fields holding `from` get `to`; returns them (not told to the game yet).
 std::vector<uintptr_t> write_label(uint32_t from, uint32_t to)
 {
@@ -207,20 +202,76 @@ std::vector<uintptr_t> write_label(uint32_t from, uint32_t to)
     return written;
 }
 
-// The menu reads the price only when the focus comes to a tile. Only a field that shows `from`'s price is changed (a
-// discount is left as it is). Returns whether `to`'s price stands there now.
-bool write_price(uintptr_t name_field, uint32_t from_price, uint32_t to_price)
+// The menu works out a tile's price and tick only when it binds the tile or the focus comes to it, so a colour shown in
+// place kept the state of the one before: no price and a tick on every colour after one the player owns (2026-12-22).
+// Two objects of the script hold a garment's name (shared.cs); all places below are counted from that name's label.
+// The panel beside the preview (func_2D1DD2, func_2D238A, func_2D2883, func_2D21BE):
+constexpr uintptr_t kPanelSubLine = 0x10, kPanelLine = 0x24; // one of them holds the garment's colour line
+constexpr uintptr_t kPanelPriceShown = 0x30, kPanelPrice = 0x34, kPanelFullPrice = 0x38;
+constexpr uintptr_t kPanelStatusShown = 0x50, kPanelStatus = 0x68;
+constexpr uintptr_t kPanelIcon = 0x58, kPanelIconShown = 0x60;
+constexpr uintptr_t kPanelSize = 0x6C;
+// The tile (func_2A222B, func_087083), told by two numbers every new tile gets:
+constexpr uint32_t kTileFirstMark = 0x90E38586u, kTileSecondMark = 0x4CE02008u; // 4 before, 0x14 after the name
+constexpr uintptr_t kTileIconShown = 0x70, kTileIcon = 0x74;
+constexpr uintptr_t kTileSize = 0x7C;
+constexpr uint64_t kWornIcon = 0x3DBC53CCE0D7040Full, kOwnedIcon = 0xF895ABA1F6B04599ull; // func_3B0A97
+constexpr uint32_t kOwnedStatus = 0x046D6935u; // func_753EE3, for a garment owned or worn
+
+template <typename T>
+void write_field(uintptr_t at, T value)
 {
-    const uintptr_t at = name_field + kPriceAfterName;
-    if (!readable(reinterpret_cast<const void*>(at), 8, true))
-        return false;
-    uint32_t& price = *reinterpret_cast<uint32_t*>(at);
-    const uint32_t full = *reinterpret_cast<const uint32_t*>(name_field + kFullPriceAfterName);
-    if (price != from_price || full != 0)
-        return false;
-    price = to_price;
+    T old{};
+    std::memcpy(&old, reinterpret_cast<const void*>(at), sizeof old);
+    if (old == value)
+        return;
+    std::memcpy(reinterpret_cast<void*>(at), &value, sizeof value);
     notify_ui_field_changed(at);
-    return true;
+}
+
+uint64_t icon_of(ShopperHas has)
+{
+    return has == ShopperHas::Worn ? kWornIcon : has == ShopperHas::Owned ? kOwnedIcon : 0;
+}
+
+bool is_tile_name(uintptr_t name)
+{
+    return readable(reinterpret_cast<const void*>(name - 4), 4 + kTileSize, true) &&
+           u32_at(name - 4) == kTileFirstMark && u32_at(name + 0x14) == kTileSecondMark;
+}
+
+bool is_panel_name(uintptr_t name, uint32_t colour_line)
+{
+    return colour_line && readable(reinterpret_cast<const void*>(name), kPanelSize, true) &&
+           (u32_at(name + kPanelSubLine) == colour_line || u32_at(name + kPanelLine) == colour_line);
+}
+
+struct ColourState { // of the colour before and the one shown now
+    uint32_t price = 0;
+    ShopperHas has = ShopperHas::Nothing;
+};
+
+void show_state_on_tile(uintptr_t name, const ColourState& from, const ColourState& to)
+{
+    if (from.has == to.has)
+        return;
+    write_field<uint64_t>(name + kTileIcon, icon_of(to.has));
+    write_field<uint8_t>(name + kTileIconShown, to.has != ShopperHas::Nothing);
+}
+
+void show_state_on_panel(uintptr_t name, const ColourState& from, const ColourState& to)
+{
+    if (to.price && u32_at(name + kPanelFullPrice) == 0) // a discount is left as it is
+        write_field<uint32_t>(name + kPanelPrice, to.price);
+    if (from.has == to.has)
+        return;
+    const bool has = to.has != ShopperHas::Nothing;
+    write_field<uint8_t>(name + kPanelPriceShown, !has);
+    write_field<uint64_t>(name + kPanelIcon, icon_of(to.has));
+    write_field<uint8_t>(name + kPanelIconShown, has);
+    if (has)
+        write_field<uint32_t>(name + kPanelStatus, kOwnedStatus);
+    write_field<uint8_t>(name + kPanelStatusShown, has);
 }
 
 // The fields holding `from`'s name and colour line labels get `to`'s and are read again. Returns how many.
@@ -228,19 +279,24 @@ int relabel_fields(uint32_t from, uint32_t to)
 {
     const int lines = relabel_text_fields(colour_line_label(from), colour_line_label(to));
     const std::vector<uintptr_t> names = write_label(name_label_of(from), name_label_of(to));
-    const uint32_t from_price = shown_cash_price(from), to_price = shown_cash_price(to);
-    bool priced = false;
-    for (const uintptr_t field : names) {
-        notify_ui_field_changed(field);
-        if (from_price && to_price && from_price != to_price)
-            priced |= write_price(field, from_price, to_price);
+    const ColourState before{shown_cash_price(from), shopper_has(from)}, now{shown_cash_price(to), shopper_has(to)};
+    int tiles = 0, panels = 0;
+    for (const uintptr_t name : names) {
+        notify_ui_field_changed(name);
+        if (is_tile_name(name)) {
+            show_state_on_tile(name, before, now);
+            ++tiles;
+        } else if (is_panel_name(name, colour_line_label(to))) {
+            show_state_on_panel(name, before, now);
+            ++panels;
+        }
     }
-    if (from_price != to_price) {
-        char line[140];
-        std::snprintf(line, sizeof line, "rack colours: price %u of %08X instead of %u: %s", to_price, to, from_price,
-                      priced ? "shown" : "no field with the old price found");
-        log_text_line(LogArea::Shop, line);
-    }
+    static constexpr const char* kHas[] = {"not owned", "owned", "worn"};
+    char line[180];
+    std::snprintf(line, sizeof line, "rack colours: %08X price %u %s -> %08X price %u %s, told %d tiles, %d panels",
+                  from, before.price, kHas[static_cast<int>(before.has)], to, now.price,
+                  kHas[static_cast<int>(now.has)], tiles, panels);
+    log_text_line(LogArea::Shop, line);
     return lines + static_cast<int>(names.size());
 }
 
@@ -875,6 +931,11 @@ int relabel_text_fields(uint32_t from, uint32_t to)
     for (uintptr_t field : told)
         notify_ui_field_changed(field);
     return static_cast<int>(told.size());
+}
+
+uint32_t rack_colour_in_place(uint32_t focused)
+{
+    return focused && g_in_place.bound == focused ? g_in_place.shown : 0;
 }
 
 bool rack_show_in_place(uint32_t kit)

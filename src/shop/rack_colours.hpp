@@ -30,6 +30,8 @@ void rack_colours_tick(const vise::Host& h); // script thread, every tick
 // the mod, in place of the garment the last preview left there; the focus stays. False while another one is being put
 // on or no rack preview ped is known. Script thread.
 bool rack_show_in_place(uint32_t kit);
+// The colour the mod shows on the tile the store has the focus on as `focused`; 0: the tile's own. Script thread.
+uint32_t rack_colour_in_place(uint32_t focused);
 // Developer: how the mod puts a colour on the preview ped, read at every dress (0 after the look loaded, 1 the same
 // with the plain preview call, 2 the store's preview call at once, 3 the inventory apply that stays on the lead,
 // 4 the store's own tile look on the store's ped, 5 a copy of the store ped's look on it (default)).

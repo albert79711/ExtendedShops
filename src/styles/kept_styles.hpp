@@ -272,6 +272,9 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.
 uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi);
+// What the lead the shop serves has of a garment, as the shop's tiles tell it. Script thread.
+enum class ShopperHas { Nothing, Owned, Worn };
+ShopperHas shopper_has(uint32_t item);
 // The ped other than the player a look went on last: at a rack the store's own. Buying and wearing puts a look on the
 // player, who would else be taken for it. Script thread.
 EntityHandle store_ped_shown();
