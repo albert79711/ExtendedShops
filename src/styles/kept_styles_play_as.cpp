@@ -83,12 +83,19 @@ uint64_t g_fit_at = 0;    // when the worn clothes are fitted to the big body (0
 uint64_t g_settle_at = 0; // when the controls and the height are written (0: nothing due)
 uint32_t g_settle_model = 0;
 bool g_own_head_change = false; // the mod's own dressing changed the lead's head (no swap mod did)
-bool g_kits_awaited = false;    // the character's kits are not in the kit store yet: no dressing takes them
-bool g_look_drawn = true;       // the last dressing drew the character (false: its kits were not there yet)
-uint64_t g_kits_asked_at = 0;
-bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
-bool g_clothes_twice = false;   // a big body came on: its clothes are asked for once more when the look is on
-bool g_clothes_anew = false;    // ... and the clothes in it are asked for anew (another body, copies that came)
+// Each lead has its own: shared, the look of the lead left at a character switch decided for the one switched to, and
+// Lucia lost her character's skin at the next random look because Jason's kits had been missing (2026-12-22).
+struct LeadLook {
+    bool drawn = true;            // the last dressing drew the character (false: its kits were not there yet)
+    bool kits_awaited = false;    // the character's kits are not in the kit store: a dressing follows when they came
+    bool told_late = false;       // the log says once that they take long
+    bool aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
+    uint64_t kits_asked_at = 0;
+};
+LeadLook g_lead_looks[2];
+LeadLook& look_of(uint32_t model) { return g_lead_looks[is_lucia_model(model) ? 0 : 1]; }
+bool g_clothes_twice = false; // a big body came on: its clothes are asked for once more when the look is on
+bool g_clothes_anew = false;  // ... and the clothes in it are asked for anew (another body, copies that came)
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -320,18 +327,28 @@ std::vector<uint32_t> kits_of(const Played& p)
 // Whether the game's kit store holds every kit of the character. They are there only while an outfit of its model
 // is loaded (dev.2072 test: the character's ped gone, four of its kits did not go into the look and the lead stood
 // without eyes, head and body): the outfit is asked for and held, and the dressing follows when the kits came.
-bool character_kits_ready(const Played& p, const std::vector<uint32_t>& kits)
+bool character_kits_ready(uint32_t model, const Played& p, const std::vector<uint32_t>& kits)
 {
-    npc_outfit_hold_model(p.character);
+    npc_outfit_hold_model(p.character, kits);
+    LeadLook& look = look_of(model);
     size_t missing = 0;
+    std::string names;
     for (uint32_t k : kits)
-        missing += kit_in_store_now(k) ? 0 : 1;
-    if (missing && !g_kits_awaited) {
-        g_kits_awaited = true;
-        g_kits_asked_at = GetTickCount64();
+        if (!kit_in_store_now(k)) {
+            ++missing;
+            char word[12];
+            std::snprintf(word, sizeof word, " %08X", k);
+            names += word;
+        }
+    if (!missing)
+        look.kits_awaited = false; // the dressing that asks takes them
+    if (missing && !look.kits_awaited) {
+        look.kits_awaited = true;
+        look.told_late = false;
+        look.kits_asked_at = GetTickCount64();
         log("play as: %zu of %zu kits of %s are not in the game's kit store yet: the lead keeps its look until they "
-            "came",
-            missing, kits.size(), p.name.c_str());
+            "came (missing:%s)",
+            missing, kits.size(), p.name.c_str(), names.c_str());
     }
     return missing == 0;
 }
@@ -431,7 +448,7 @@ void settle_look(EntityHandle ped, uint32_t model)
             write_size(ped, p.own_size, p);
         return;
     }
-    if (!g_look_drawn)
+    if (!look_of(model).drawn)
         return; // the lead still wears its own body: shape and height follow the dressing that draws the character
     const int written = p.controls.empty() ? 0 : set_ped_body_controls(ped, p.controls);
     log("play as: %d of %zu body controls of %s written to the lead", written, p.controls.size(), p.name.c_str());
@@ -489,7 +506,7 @@ void mark_lead_body(uint32_t model, Played& p)
         if (!p.pairs.empty())
             remember(model, p);
     }
-    if (!g_look_drawn && !p.leaving) {
+    if (!look_of(model).drawn && !p.leaving) {
         // The dressing waits for the character's kits (character_kits_ready): the lead keeps its own look whole.
         // With the aliases on, the kits already in the store drew the character and the rest the lead, and the big
         // body's marker sized the lead's own kits: Lucia as Raina stood without head, skin and arms after a
@@ -574,7 +591,7 @@ void take_pick(uint32_t model, uint64_t character, bool loading)
         return;
     if (model != g_player_model.load(std::memory_order_relaxed))
         return; // its next dressing (a character switch) takes the pick
-    g_aliases_changed = true;
+    look_of(model).aliases_changed = true;
     mark_lead_body(model, g_played[model]);
     if (!loading)
         ask_for_dressing("play as: a save was loaded", true);
@@ -761,8 +778,8 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
             put_extra.push_back(k);
             ++changed;
         }
-    const bool ready = p->leaving || character_kits_ready(*p, kits_of(*p));
-    g_look_drawn = ready;
+    const bool ready = p->leaving || character_kits_ready(model, *p, kits_of(*p));
+    look_of(model).drawn = ready;
     if (ready && !p->leaving && !p->big_body) {
         // a torso kit names its models only in the kit store: at the keep the character's kits may be out of it
         for (uint32_t k : p->body)
@@ -774,8 +791,8 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
         }
     }
     mark_lead_body(model, *p);
-    if (g_aliases_changed && ready) {
-        g_aliases_changed = false;
+    if (look_of(model).aliases_changed && ready) {
+        look_of(model).aliases_changed = false;
         g_clothes_anew = true;
         g_clothes_twice = p->big_body && !p->leaving;
         ++changed; // the look is loaded anew: its kit objects are asked for again
@@ -832,7 +849,7 @@ PlayedFace play_as_face(uint32_t model)
         return {};
     PlayedFace face{true, 0};
     // the look draws the character and its face shape is written (settle_look): before that the face is the lead's
-    if (!g_look_drawn || g_settle_model == model || p->pairs.empty())
+    if (!look_of(model).drawn || g_settle_model == model || p->pairs.empty())
         return face;
     for (uint32_t k : p->face)
         if (place_of(k) == kHeadCategory)
@@ -860,10 +877,11 @@ bool play_as_ready_for_companion(uint32_t model)
     Played* p = played(model);
     if (!p || p->leaving)
         return true;
-    npc_outfit_hold_model(p->character);
-    const std::vector<uint32_t> kits = kits_of(*p);
-    if (!std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); }))
+    look_of(model).drawn = character_kits_ready(model, *p, kits_of(*p));
+    if (!look_of(model).drawn) {
+        mark_lead_body(model, *p); // with a part of the kits there, half the character would be drawn
         return false;
+    }
     find_pairs(*p);
     if (p->pairs.empty())
         return false;
@@ -987,7 +1005,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     find_pairs(p);
     remember(model, p);
     g_played[model] = std::move(p);
-    g_aliases_changed = true;
+    look_of(model).aliases_changed = true;
     keep_picks_in_save(save_data);
     overlay_show(tr("Playing as {name}", {{"name", g_played[model].name}}),
                  tr("Your clothes, hair and styles stay yours"), 6.0f, kNoticeKey, OverlayTone::Done);
@@ -1004,7 +1022,7 @@ bool play_as_stop(uint32_t model)
     if (it == g_played.end() || it->second.leaving)
         return false;
     it->second.leaving = true;
-    g_aliases_changed = true;
+    look_of(model).aliases_changed = true;
     mark_lead_body(model, it->second);
     save(); // the way back is owed until it is done, also over a hot reload
     if (SaveData data; save_takes_picks(data, why_not))
@@ -1113,8 +1131,7 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     if (shop == given && (complete || dressed == given_at_dressing))
         return;
     const Played* p = played(model);
-    if (!p || p->leaving || !g_options.play_as_body || (!g_look_drawn && !serves_other) || p->controls.empty() ||
-        !shop.valid())
+    if (!p || p->leaving || !g_options.play_as_body || !look_of(model).drawn || p->controls.empty() || !shop.valid())
         return;
     if (!(shop == checked)) {
         const uint32_t theirs = entity_model(host, shop);
@@ -1179,7 +1196,7 @@ void keep_body_after_look(uint32_t model)
     if (std::exchange(look, put_on) != put_on)
         restores = 0;
     const Played* p = played(model);
-    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() ||
+    if (!p || p->leaving || !g_options.play_as_body || !look_of(model).drawn || p->controls.empty() ||
         restores >= kMostRestores)
         return;
     const GameCallMark mark("styles", "play as: body after a look");
@@ -1214,7 +1231,8 @@ void keep_companion_body_after_look()
     if (std::exchange(look, put_on) != put_on)
         restores = 0;
     const Played* p = played(g_companion_model);
-    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || restores >= kMostRestores)
+    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || !look_of(g_companion_model).drawn ||
+        restores >= kMostRestores)
         return;
     const GameCallMark mark("styles", "play as: body of the lead standing by");
     const int back = controls_set_back(g_companion, *p);
@@ -1293,13 +1311,15 @@ void name_kept_bodies(uint32_t model, bool loading)
         static const std::vector<BodyControl> kNone;
         keep_body_controls_of(place, drawn ? ped_body_of_controls(ped) : nullptr, drawn ? p->controls : kNone);
     };
-    const Played* mine = g_look_drawn ? played(model) : nullptr;
+    const Played* mine = look_of(model).drawn ? played(model) : nullptr;
     keep(0, player, mine);
     // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
     const uint32_t served = shop == served_leads_ped() ? served_leads_model() : 0;
     keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
     const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
-    keep(2, g_companion, theirs && !theirs->pairs.empty() && !(g_companion == player) ? theirs : nullptr);
+    keep(2, g_companion,
+         theirs && !theirs->pairs.empty() && look_of(g_companion_model).drawn && !(g_companion == player) ? theirs
+                                                                                                          : nullptr);
 }
 
 } // namespace
@@ -1435,6 +1455,37 @@ void want_garment_fitted(uint32_t kit)
     g_fit_queue_ms = GetTickCount64();
 }
 
+namespace {
+
+// The character's kits came into the kit store: the dressing that waited for them. It waits as long as it takes, the
+// outfit that brings them is asked for again meanwhile (npc_outfits.cpp).
+void dress_when_kits_came(uint32_t model)
+{
+    constexpr uint64_t kLateMs = 60000;
+    static uint64_t checked_at = 0;
+    LeadLook& look = look_of(model);
+    const uint64_t now = GetTickCount64();
+    if (!look.kits_awaited || now - checked_at < 500 || g_state != Dress::Idle || g_dressing.load() || shop_menu_open())
+        return;
+    checked_at = now;
+    const Played* p = played(model);
+    if (!p || p->leaving) {
+        look.kits_awaited = false;
+        return;
+    }
+    const std::vector<uint32_t> kits = kits_of(*p);
+    if (std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); })) {
+        look.kits_awaited = false;
+        look.aliases_changed = true;
+        ask_for_dressing("play as: the character's kits came");
+    } else if (now - look.kits_asked_at > kLateMs && !std::exchange(look.told_late, true)) {
+        log("play as: the kits of %s did not come within a minute, the lead keeps its look until they do",
+            p->name.c_str());
+    }
+}
+
+} // namespace
+
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
 {
     if (!g_read)
@@ -1447,7 +1498,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
     if (asked_for != model && is_lead_model(model)) {
         asked_for = model;
         if (Played* p = played(model)) {
-            npc_outfit_hold_model(p->character);
+            npc_outfit_hold_model(p->character, kits_of(*p));
             mark_lead_body(model, *p);
         }
     }
@@ -1458,7 +1509,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         if (Played* p = played(model); p && p->pairs.empty()) {
             mark_lead_body(model, *p);
             if (!p->pairs.empty() && !loading) {
-                g_aliases_changed = true;
+                look_of(model).aliases_changed = true;
                 ask_for_dressing("play as: the character's kits are known");
             }
         }
@@ -1474,7 +1525,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         // dressing of the copy before still owed is done at its next dressing
         first = false;
         if (Played* p = played(model)) {
-            npc_outfit_hold_model(p->character);
+            npc_outfit_hold_model(p->character, kits_of(*p));
             mark_lead_body(model, *p);
             // a hot reload in the moment between a dressing and its controls: they are written now
             if (!p->leaving) {
@@ -1483,26 +1534,7 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
             }
         }
     }
-    // the character's kits came into the kit store: the dressing that waited for them
-    static uint64_t kits_checked_at = 0;
-    if (g_kits_awaited && GetTickCount64() - kits_checked_at >= 500 && g_state == Dress::Idle && !g_dressing.load() &&
-        !shop_menu_open()) {
-        kits_checked_at = GetTickCount64();
-        const Played* p = played(model);
-        const uint64_t waited = kits_checked_at - g_kits_asked_at;
-        if (!p || p->leaving || waited > 60000) {
-            if (p && !p->leaving)
-                log("play as: the kits of %s did not come within a minute, the lead keeps its look", p->name.c_str());
-            g_kits_awaited = false;
-        } else {
-            const std::vector<uint32_t> kits = kits_of(*p);
-            if (std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); })) {
-                g_kits_awaited = false;
-                g_aliases_changed = true;
-                ask_for_dressing("play as: the character's kits came");
-            }
-        }
-    }
+    dress_when_kits_came(model);
     // the game built a look of the lead with a garment not fitted to the big body yet (the wardrobe, a shop): it is
     // fitted once the lead wears it
     if (copies_take_body_copy_missing())
