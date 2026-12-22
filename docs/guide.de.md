@@ -373,10 +373,12 @@ und die Meldung sagt, wo er passiert ist.
 
 ### NPC-Kleidung
 
-<p align="center">
-  <img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim" width="100%"><br>
-  <sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub>
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg" alt="NPC-Kleidung an einem von Lucias Ständern"><br><sub>NPC-Kleidung an einem von Lucias Ständern</sub></td>
+  </tr>
+</table>
 
 - **Die Kleidung, die nur NPCs tragen, zu kaufen:** über 27.800 verschiedene Teile, 14.005 für Jason und 13.859 für
   Lucia, alle Farben und Muster mitgezählt, genaue Kopien weggelassen. Sie hängen zwischen den eigenen Teilen des Ladens am Ständer ihrer Art;
@@ -831,7 +833,7 @@ meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der engl
     <td width="50%"><img src="screenshots/play-as.jpg" alt="Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
+    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
     <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
   </tr>
   <tr>
@@ -849,6 +851,10 @@ meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der engl
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
     <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="Ein zweifarbiger Grill"><br><sub>Ein zweifarbiger Grill</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
   </tr>
 </table>
 
@@ -1083,7 +1089,7 @@ gelöscht wird nichts). **Help > Open the mod folder** im Fenster des Mods öffn
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `play_as.txt` (als welche Figur jede Hauptfigur spielt), `play_as_names.txt` (die Namen, die das Spiel den Figuren gibt, die du gesehen hast, für „nur getroffene Figuren“), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Styles), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat), `stats.txt` (die Spielstatistik auf der Seite Start des Menüs) |
 | Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `ExtendedShops Converter.exe` (passt sie ohne das Spiel an), `convert_models.txt` (die Modelle, die er umwandelt), `game_folder.txt` (der Spielordner, für das Konverter-Fenster), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `convert_tidy.request` (nach einem fertigen Lauf: nicht gelistete angepasste Dateien werden beim nächsten Start gelöscht), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, Sitzungen ohne erkanntes Ende) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
-| Ordner `languages\` | Deine eigenen Übersetzungen (`fr.po`) und `ExtendedShops.pot`, die Vorlage zum Übersetzen. Angelegt von **Settings > Translate the mod yourself** |
+| Ordner `languages\` | Deine eigenen Übersetzungen (`es.po`) und `ExtendedShops.pot`, die Vorlage zum Übersetzen. Angelegt von **Settings > Translate the mod yourself** |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, `pictures\` mit den Style-Bildern, ...). Wird neu angelegt, wenn du ihn löschst |
 | Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der Seite Help, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Styles |
 | Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<Version>\` (deine Dateien vor dem Update) |
@@ -1163,6 +1169,11 @@ und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt is
    <kbd>Bild↓</kbd> den nächsten öffnen. Nach dem letzten Tab einer Liste kommt die nächste Liste.
 5. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es im zuletzt offenen Tab weiter.
 
+<p align="center">
+  <img src="screenshots/sort-styles.jpg" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
+  <sub>Das Feld Sort styles mit einer Frisur an der Figur</sub>
+</p>
+
 Weitere Tasten: links / rechts zeigt einen anderen Style, ohne etwas zu verschieben; <kbd>Y</kbd> / <kbd>△</kbd> /
 <kbd>Leertaste</kbd> spielt den Tab von selbst durch (noch einmal: Pause). Wer einen Style zurück in den Tab mit
 `mod's own` schiebt, nimmt seine Änderung zurück.
@@ -1200,6 +1211,11 @@ entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (S
    (**No, they differ**).
 3. Hoch / runter geht zur nächsten oder vorigen Gruppe.
 4. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es dort weiter, wo du aufgehört hast.
+
+<p align="center">
+  <img src="screenshots/find-copies.jpg" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
+  <sub>Das Feld Find copies mit einer Gruppe Frisuren</sub>
+</p>
 
 In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht als der Rest, mit <kbd>X</kbd> /
 <kbd>□</kbd> / <kbd>Entf</kbd> markieren (**Outlier**, noch einmal: zurück), dann <kbd>A</kbd> / <kbd>✕</kbd> /
