@@ -9,6 +9,7 @@
 #include "shop/native_hooks_internal.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/vise_clothing.hpp"
 #include "fit/copies.hpp"
 
 #include <cstring>
@@ -789,6 +790,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     hook_layout_research(image_base, r);
     r.count(hook_sound_probe(image_base, r.details)); // developer research, off unless enabled
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
+    note_item_lookup_hook(reinterpret_cast<void*>(image_base + kItemDefLookupRva), kItemDefLookupCode,
+                          sizeof kItemDefLookupCode, reinterpret_cast<void**>(&g_orig_item_def_lookup));
     r.count(hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                       &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details));
     // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
@@ -818,6 +821,7 @@ void remove_hooks()
     // Only disabled: a game thread may still be inside a trampoline or one of our detours, so neither the
     // trampolines nor this module are freed (the module pins itself, see plugin_main.cpp).
     MH_DisableHook(MH_ALL_HOOKS);
+    put_back_vise_item_lookup_jump();
 }
 
 void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits)

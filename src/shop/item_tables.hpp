@@ -45,6 +45,8 @@ bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // From the item definition lookup, before the game's own lookup: once the start thread is ready, extends the tables
 // on the thread that looks items up (the one reading a save at the title), never beside it. True when it did.
 bool extend_tables_on_game_thread(uintptr_t image_base);
+// True once every item table the mod knows is extended (or was by an earlier copy). Any thread.
+bool item_tables_extended();
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 // Hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).

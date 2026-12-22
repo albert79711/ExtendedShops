@@ -126,6 +126,9 @@ Restart needed: yes
   spot and whether anything changed, and can take over a spot the player cleared in their menu
   (guide: Mod API).</i></sub>
   </details>
+- <details><summary>Clothing other mods add through VISE works beside ExtendedShops</summary>
+  <sub><i>Needs VISE 0.9.5 or newer.</i></sub>
+  </details>
 
 ### Mod Menu
 

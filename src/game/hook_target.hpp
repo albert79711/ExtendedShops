@@ -48,4 +48,14 @@ inline HookTarget hook_target_kind(const uint8_t* found, const uint8_t* code, si
     return HookTarget::kForeignJump;
 }
 
+// Where the short jump (jmp rel32) at `code` leads; nullptr when no such jump stands there.
+inline void* short_jump_destination(const uint8_t* code)
+{
+    if (code[0] != 0xE9)
+        return nullptr;
+    int32_t distance = 0;
+    std::memcpy(&distance, code + 1, sizeof distance);
+    return const_cast<uint8_t*>(code) + 5 + distance;
+}
+
 } // namespace extshops

@@ -73,6 +73,7 @@ struct TableState {
     const uint8_t* db = nullptr;
     const uint8_t* array = nullptr; // our array (or the game's, when nothing had to be added)
     size_t pairs = 0;               // how many NPC styles with a template were known then
+    size_t held = 0;                // how many of the mod's keys the array held then
     bool failed = false;
 };
 TableState g_tables[std::size(kDbTables)];
@@ -820,6 +821,30 @@ bool is_marked_extended(size_t table, const uint8_t* array)
     return std::strcmp(value, mine) == 0;
 }
 
+size_t count_held_keys(const DbTable& t, const uint8_t* db, const std::vector<VirtualPair>& pairs)
+{
+    const uint8_t* arr = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
+    const size_t n = *reinterpret_cast<const uint16_t*>(db + t.count_off);
+    if (!arr || !n || !readable(arr, n * t.stride))
+        return 0;
+    return static_cast<size_t>(std::count_if(pairs.begin(), pairs.end(), [&](const VirtualPair& p) {
+        return find_entry(arr, n, t.stride, p.key) != nullptr;
+    }));
+}
+
+// Another mod's items (VISE::_ITEM_INFO_ADD and the like) come as a new array that holds the mod's entries too:
+// that array is the extended one from now on, also for the next copy after a hot reload, and nothing is inserted
+// into it while the game runs.
+bool takes_over_grown_array(size_t k, const uint8_t* db, const uint8_t* now, const std::vector<VirtualPair>& pairs)
+{
+    TableState& st = g_tables[k];
+    if (db != st.db || !st.held || count_held_keys(kDbTables[k], db, pairs) < st.held)
+        return false;
+    st.array = now;
+    mark_extended(k, now);
+    return true;
+}
+
 // Room the item tables keep free (other mods add items too, and the game's own count may grow).
 constexpr size_t kTableReserve = 256;
 
@@ -895,6 +920,8 @@ bool extend_tables_locked(uintptr_t image_base)
         const uint8_t* now = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
         if (db == st.db && (now == st.array || st.failed))
             continue;
+        if (takes_over_grown_array(k, db, now, pairs))
+            continue;
         const uint16_t before = *reinterpret_cast<const uint16_t*>(db + t.count_off);
         if (!st.db && now) {
             // A copy of ExtendedShops loaded earlier in this session (before an update) already extended it: leave
@@ -904,6 +931,7 @@ bool extend_tables_locked(uintptr_t image_base)
                 st.db = db;
                 st.array = now;
                 st.pairs = pairs.size();
+                st.held = count_held_keys(t, db, pairs);
                 if (k == kUiTable)
                     g_ui_data_own = true; // an earlier copy named them; its labels are ours too (same hashes)
                 if (g_log)
@@ -943,6 +971,7 @@ bool extend_tables_locked(uintptr_t image_base)
         st.db = db;
         st.pairs = pairs.size();
         st.array = a;
+        st.held = count_held_keys(t, db, pairs);
         st.failed = !a;
         if (g_log) {
             char line[260];
@@ -1336,6 +1365,13 @@ void dump_makeup_entries()
                 dump_entry(t, g, "NPC");
         }
     }
+}
+
+bool item_tables_extended()
+{
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    return std::all_of(std::begin(g_tables), std::end(g_tables),
+                       [](const TableState& st) { return st.verified < 0 || st.db != nullptr; });
 }
 
 void item_tables_tick(uintptr_t image_base)

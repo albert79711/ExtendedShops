@@ -48,6 +48,11 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   extends them from a start thread as soon as table B is built (count steady above 1000).
 - Write the new array pointer first, then the larger count: a reader in between sees the old count on the
   longer array.
+- VISE 0.9.5 and newer hook the lookup `0xB1ED80` too, for clothing other mods add (`VISE::_ITEM_INFO_ADD`): once a
+  session, at the first call, and only while the function's first 16 bytes are the game's. The mod takes its own hook
+  off once the tables are extended, lets VISE place its hook and goes back in front (`shop/vise_clothing.cpp`; read
+  from VISE 0.9.7's source, not yet seen in game). Both sides publish new arrays: one that still holds the mod's
+  entries counts as extended (`takes_over_grown_array`).
 
 ## Character kit files
 

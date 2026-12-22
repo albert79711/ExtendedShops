@@ -38,6 +38,7 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
+#include "shop/vise_clothing.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
@@ -639,6 +640,15 @@ void say_reload_is_done(double dt)
     }
 }
 
+// VISE's clothing function for other mods, as soon as the item tables are ready (or at once when the mod adds no styles
+// to them): shop/vise_clothing.hpp.
+void make_room_for_vise_clothing(const extshops::RuleSettings& s)
+{
+    const bool extends_tables = s.enabled && s.npc_styles && s.book_npc_styles;
+    if (g_hooked && !extshops::is_vise_clothing_settled() && (!extends_tables || extshops::item_tables_extended()))
+        extshops::vise_clothing_tick(g_host);
+}
+
 // "Version X loaded" once per game start. Not on the first start with the mod (1.0.2, Nico): the setup window
 // opens at the same moment and says it all.
 void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
@@ -794,6 +804,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    extshops::tick_step("VISE clothing");
+    make_room_for_vise_clothing(s);
     extshops::tick_step("hair variants");
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));

@@ -36,6 +36,7 @@
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/mod_files.hpp"
+#include "game/pause_row_name.hpp"
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
@@ -640,6 +641,26 @@ void hook_target_tells_game_code_from_another_mods_jump()
     const uint8_t absolute[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00, 0x10, 0x20,
                                 0x30, 0x40, 0x50, 0x60, 0x00, 0x00, 0x35};
     CHECK(hook_target_kind(absolute, code, sizeof code) == HookTarget::kForeignJump);
+
+    CHECK(short_jump_destination(code) == nullptr);
+    const uint8_t back[] = {0xE9, 0xF6, 0xFF, 0xFF, 0xFF};
+    CHECK(short_jump_destination(back) == back - 5);
+    const uint8_t ahead[] = {0xE9, 0x10, 0x00, 0x00, 0x00};
+    CHECK(short_jump_destination(ahead) == ahead + 0x15);
+}
+
+// The Settings row's copy in the pause list, as the game, the mod and VISE (0.9.1 and newer) name it.
+void pause_row_copies_are_known_by_name()
+{
+    CHECK(is_mod_row_copy("PREFAB_List_Item_Settings"));
+    CHECK(is_mod_row_copy("PREFAB_List_Item_ExtShop"));
+    CHECK(is_mod_row_copy("0000002Aist_Item_Settings"));
+    CHECK(is_mod_row_copy("C96FEC6Bist_Item_Settings"));
+    CHECK(!is_mod_row_copy("PREFAB_List_Item_LarpSettings")); // LarpCity's own row
+    CHECK(!is_mod_row_copy("PREFAB_List_Item_Map"));
+    CHECK(!is_mod_row_copy("ist_Item_Settings"));
+    CHECK(!is_mod_row_copy("0000002Gist_Item_Settings"));
+    CHECK(!is_mod_row_copy(""));
 }
 
 } // namespace
@@ -1441,6 +1462,7 @@ int main()
     log_codes_are_unique_and_named_for_their_area();
     game_call_mark_names_the_last_call();
     hook_target_tells_game_code_from_another_mods_jump();
+    pause_row_copies_are_known_by_name();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();

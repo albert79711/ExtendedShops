@@ -9,6 +9,7 @@
 #include "dev/ui_research.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "game/pause_row_name.hpp"
 
 #include <windows.h>
 
@@ -575,7 +576,7 @@ std::string row_name(const void* row)
 }
 
 // ---- dev.711: the mod's pause row beside rows of other mods and runners --------------------------------------------
-// VISE (0.5.0 to 0.7.1) puts its rows into the pause list only when the list's layout source has exactly seven
+// VISE (0.5.0 to 0.9.7) puts its rows into the pause list only when the list's layout source has exactly seven
 // children: the game's six rows (Settings the sixth) and a hidden rage__fwuiStackPanel. LarpCity patches the same
 // source with a row of its own ("Settings PC", PREFAB_List_Item_LarpSettings, under Settings; its play.log: "pause
 // menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row (Nico
@@ -596,11 +597,6 @@ using InsertAfterFn = void (*)(void* element, void* previous);
 std::atomic<CopyElementFn> g_copy_element{nullptr};
 std::atomic<InsertAfterFn> g_insert_after{nullptr};
 int g_row_lines = 0;
-
-bool is_mod_row_copy(const std::string& name)
-{
-    return name == "PREFAB_List_Item_Settings" || name == "PREFAB_List_Item_ExtShop";
-}
 
 void put_in_pause_row(void* element)
 {
@@ -761,7 +757,7 @@ void pause_icon_before_parse(void* element)
                             uint8_t ce[kElementBytes];
                             std::string t;
                             if (rd(c, ce, sizeof ce) && elem_name(ce) == "Name" && leaf_text(ce, t) &&
-                                t == "PREFAB_List_Item_Settings") {
+                                t == kSettingsRowName) {
                                 renamed = rewrite_leaf(c, "PREFAB_List_Item_ExtShop");
                                 if (!renamed)
                                     ++failed;

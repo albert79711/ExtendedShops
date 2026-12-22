@@ -67,6 +67,10 @@ inline constexpr LogCode kLogCodes[] = {
      "wardrobe shelves: the game's shop catalog was not found in memory, bought NPC clothing stays out of "
      "the wardrobe",
      "a game update moved or changed the catalog (catalog_shop_sp)", "shop/wardrobe_shelves.cpp"},
+    {"SHOP-W12",
+     "the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after "
+     "a load until the next game start",
+     "another mod changed the same place at the same moment", "shop/vise_clothing.cpp"},
     {"SHOP-W07", "no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store)",
      "kept so the code is never used again", "-"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",
