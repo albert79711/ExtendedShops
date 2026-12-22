@@ -14,6 +14,7 @@
 
 #include <cstring>
 
+#include "game/body_control_hook.hpp"
 #include "game/hook_count.hpp"
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
@@ -123,38 +124,30 @@ void note_garment_list(uint32_t list, const ListEntry* entries, uint32_t count)
     g_log(line);
 }
 
-// Research (developer=1): a rack's first tab hands out the store's own garments first, yet the store shows none of
-// them there (round 4124: CROP TOPS 176 handed out, 107 shown = the NPC ones). What the store asks about its own
-// garments after a rack list was handed out, 40 lines per rack opening.
-void note_rack_game_garment_query(uint32_t item, uint32_t list, bool game_answer)
+// The game's own answer to IS_SOURCE_LIST_ITEM. A store's source list pairs each item with the rack it hangs on, and the
+// store asks with the node it shows. The mod's first tab of a rack ("All") is in no pair: without the rack in its place
+// the game says no to all of the store's own garments, and the tab shows only the NPC ones.
+void ask_game_for_source_list_item(NativeCallContext* c)
 {
-    static uint32_t asks = 0;
-    static int lines = 0;
-    if (asks != rack_list_asks()) {
-        asks = rack_list_asks();
-        lines = 0;
-    }
-    if (!asks || lines >= 40 || !is_game_garment(item))
-        return;
-    ++lines;
-    char line[160];
-    std::snprintf(line, sizeof line, "dev: rack game garment %08X asked in source list %08X, the game says %s", item,
-                  list, game_answer ? "yes" : "no");
-    g_log(line);
+    const uint32_t rack = c->arg_count > 3 ? rack_above_first_tab(arg_u32(c, 1), arg_u32(c, 3)) : 0;
+    if (!rack)
+        return g_orig_source_list(c);
+    const uint64_t asked = c->args[3];
+    c->args[3] = rack;
+    g_orig_source_list(c);
+    c->args[3] = asked;
 }
 
-// IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
+// IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32 store rules, u32 node, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", "detour_source_list");
     const HookTimer timer(Timed::ItemLists);
-    g_orig_source_list(c);
+    ask_game_for_source_list_item(c);
     if (c->arg_count < 2)
         return;
     if (developer() && is_npc_garment(arg_u32(c, 0)))
         note_garment_list_query(arg_u32(c, 1), answer(c));
-    if (developer() && g_log)
-        note_rack_game_garment_query(arg_u32(c, 0), arg_u32(c, 1), answer(c));
     // A clothing rack asks whether its shop type sells an item (the list is the shop type itself, seen 12-20), a
     // store's stock list may be asked too: the NPC garments of the store (or every store, all_styles_everywhere).
     if (const int sold =
@@ -792,6 +785,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.count(hook_process_end(r.details));
     // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
     r.count(copies_hook(image_base, r.details));
+    hook_body_controls(image_base, r.details); // a played character's body while a look goes on
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wide_trace && g_log)

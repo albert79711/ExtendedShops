@@ -375,7 +375,8 @@ switches them on as well. Any other crash leaves them on, and the message says w
   [Where to find NPC clothing](#npc-clothing-racks) lists every rack and its stores
 - **One tile per cut:** a color wheel in the tile's corner says that it comes in more colours, <kbd>V</kbd> (controller:
   View) steps through them, and the line under the name shows the colour
-- **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own
+- **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own. The
+  wardrobe has a shelf "ExtendedShops" for them in each group, such as Tops > Shirts > ExtendedShops
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
 - **Prices** run from the cheapest to the dearest piece the stores sell of the same kind, after the NPCs
@@ -925,7 +926,7 @@ Changes in the ini are read at the next game start.
 | Key | Default | Meaning |
 |---|:---:|---|
 | `enabled` | 1 | `0` switches the whole mod off |
-| `language` | en | Language of the mod's menu, messages and shop names: `auto` = the one the game is set to, `en`, `de`, `fr`, or the name of a file in `languages\` (`es` for `es.po`). On the menu's page Settings |
+| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one the game is set to, `en`, `de`, `fr`, or the name of a file in `languages\` (`es` for `es.po`). On the menu's page Settings |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
@@ -968,7 +969,8 @@ Changes in the ini are read at the next game start.
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
 | `tile_numbers` | 1 | Tiles of the mod's styles show their place in the tab at the top left (drawn on `logo.png`) |
-| `shop_grid` | 3 | The tiles of barbers, tattoo studios and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; takes a game restart (Shops > Shop tiles) |
+| `shop_grid` | 3 | The tiles of barbers, tattoo studios and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; the wardrobe always has the one row; takes a game restart (Shops > Shop tiles) |
+| `game_tabs_first` | 0 | The mod's tabs stand behind all of the game's in every shop's row, instead of starting in second place; takes a game restart (Shops > Game's tabs first) |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
@@ -1016,7 +1018,7 @@ Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few
 example to give the mod another name. A text you change here stays as you wrote it in every language.
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
-messages, panels and shop tabs: English (the default), German, French, or Automatic, the language the game is set to. The names in the
+messages, panels and shop tabs: Automatic (the default: the game's language), English, German or French. The names in the
 shops change at the next game start; the names of NPC styles, the logs and the Setup stay English.
 
 **Your language is missing?** **Settings > Translate the mod yourself** makes a file with every text and opens its folder;

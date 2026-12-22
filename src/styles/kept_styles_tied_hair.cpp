@@ -401,8 +401,9 @@ std::vector<uint32_t> tied_kits_configured(uint32_t model)
     return kits;
 }
 
-// The look of `who` with exactly the hair kits `want`: every other hair kit off, `want` in, handed to the game to
-// load. 0 when the game took none.
+} // namespace
+
+// Every kit of `off` out, `want` in, handed to the game to load. 0 when the game took none.
 uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
 {
     const uint32_t coll = request_outfit_collection();
@@ -429,6 +430,8 @@ uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const
     }
     return coll;
 }
+
+namespace {
 
 // The second ped's hair look right after the switch, loading beside the first one. Until the player wore the new
 // hair, the studio copied the player's old hair to its ped at the first tile and the hair flickered: the player's
@@ -1300,6 +1303,8 @@ void own_hair_into_preview(uint32_t coll, uint32_t model)
 // After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 {
+    if (kept_styles_parts::shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
+        return; // the lead standing by is served: the tied hair is chosen for the player
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (!tie_zone_open() || !tied_hair_item(model)) {
         untie_hair(coll, filled, model);
@@ -1471,7 +1476,7 @@ void note_look_use(uint32_t coll, bool dressing, int tie)
 // look whose kits the game reads to dress a ped now gets the wanted hair first, like the previews.
 void tie_hair_in_look(uint32_t coll, bool dressing)
 {
-    if (!coll)
+    if (!coll || kept_styles_parts::shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
         return;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     const int tie = tie_state_for_look(model);

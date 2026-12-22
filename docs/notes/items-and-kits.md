@@ -51,8 +51,12 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - VISE 0.9.5 and newer hook the lookup `0xB1ED80` too, for clothing other mods add (`VISE::_ITEM_INFO_ADD`): once a
   session, at the first call, and only while the function's first 16 bytes are the game's. The mod takes its own hook
   off once the tables are extended, lets VISE place its hook and goes back in front (`shop/vise_clothing.cpp`; read
-  from VISE 0.9.7's source, not yet seen in game). Both sides publish new arrays: one that still holds the mod's
+  from VISE 0.9.7's source, works in game with 1.2.2-dev.4257). Both sides publish new arrays: one that still holds the mod's
   entries counts as extended (`takes_over_grown_array`).
+- `VISE::_ITEM_SET_ADD_TO_NODE` puts another mod's item into the game's own list of a clothing rack, at any time. The
+  mod answers a rack from a list made once, so each ask looks for items that are new in the game's list
+  (`take_items_other_mods_put_on_rack`). VISE's counter functions hook four `PLAYER::` interaction natives, again only
+  on untouched code: the developer trace leaves those alone when VISE offers them (`wide_trace_leave_rack_natives`).
 
 ## Character kit files
 

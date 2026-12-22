@@ -8,6 +8,8 @@
 #include "fit/copies.hpp"
 #include "fit/copies_internal.hpp"
 
+#include "dev/hook_times.hpp"
+
 #include "fit/body_fit.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "fit/face_sets.hpp"
@@ -213,8 +215,13 @@ bool registered_now(const CopyEntry& c, uint32_t type)
     if (body_fit_str_index(c.copy, type) != 0xFFFFFFFF)
         return true; // a hot reload: the game kept the slot
     // the game opens the file through the runner first (body_fit_guard: a file it cannot open must not get a slot)
-    if (!body_fit_guard_game_opens(g_dir_utf8 + c.path))
-        return false;
+    const std::string file = g_dir_utf8 + c.path;
+    {
+        const HookTimer open_timer(Timed::CopyFileOpen);
+        if (!body_fit_guard_game_opens(file))
+            return false;
+    }
+    const HookTimer register_timer(Timed::CopyFileRegister);
     if (body_fit_register_copy_file(c.path, c.copy, type) == 0xFFFFFFFF)
         return false;
     if (!g_any_registered.exchange(true))

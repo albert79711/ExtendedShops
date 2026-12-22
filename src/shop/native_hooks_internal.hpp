@@ -137,7 +137,8 @@ struct NpcKindTab {
     uint64_t pages; // ... of these style pages (bit per page); group -1: what fits the row's own items
     const char* name;
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
-    uint32_t after = 0; // the tab goes behind this one (a tab of the same row listed before it), else behind the game's
+    uint32_t after =
+        0; // the tab goes behind this one (a tab of the same row listed before it), else as add_first_mod_tab
     KindFilter filter = KindFilter::All;
     // ColourFamily: the family (hair_colour_families.hpp), the last takes unknown ones too; PiercingKind: the kind
     // (generated/style_kinds.hpp), 0 the piercings of no known kind.

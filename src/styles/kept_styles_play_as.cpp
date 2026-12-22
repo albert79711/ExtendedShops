@@ -22,6 +22,7 @@
 
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
+#include "game/body_control_hook.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
@@ -33,9 +34,12 @@
 #include "styles/hair_variants.hpp"
 #include "styles/npc_outfits.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/portrait_refresh.hpp"
 #include "ui/overlay_toast.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -402,6 +406,8 @@ void settle_look(EntityHandle ped, uint32_t model)
     if (it == g_played.end())
         return;
     Played& p = it->second;
+    if (ped == current_player_ped())
+        portrait_refresh_redraw(0); // drawn before the look and the body were on, the picture showed the one before
     if (p.leaving) {
         if (!p.own_controls.empty())
             set_ped_body_controls(ped, own_controls_back(p));
@@ -474,6 +480,8 @@ std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool als
     return pairs;
 }
 
+void draw_character(uint32_t model, const Played& p);
+
 void mark_lead_body(uint32_t model, Played& p)
 {
     if (p.pairs.empty()) {
@@ -490,6 +498,12 @@ void mark_lead_body(uint32_t model, Played& p)
         copies_set_lead_body(lead_rig_of(model), 0, 0);
         return;
     }
+    draw_character(model, p);
+}
+
+// The looks of the lead of `model` draw the character from now on (on the way back: the lead's own kits).
+void draw_character(uint32_t model, const Played& p)
+{
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)
@@ -826,9 +840,41 @@ PlayedFace play_as_face(uint32_t model)
     return face;
 }
 
+namespace {
+size_t ask_clothes_of(EntityHandle ped, uint32_t model, uint32_t coll)
+{
+    return copies_ask_clothes_anew(coll, lead_rig_of(model), ped.lo, ped.hi);
+}
+} // namespace
+
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll)
 {
-    return std::exchange(g_clothes_anew, false) ? copies_ask_clothes_anew(coll, lead_rig_of(model)) : 0;
+    return std::exchange(g_clothes_anew, false) ? ask_clothes_of(current_player_ped(), model, coll) : 0;
+}
+
+// The other lead, standing by, plays as a character too. Its kits are drawn only once the character's are in the kit
+// store, and until now that was seen to only when the lead was played: after a load with Jason, Lucia stood there and
+// on the switch wheel as herself (2026-12-22, seen by the skin). False: the kits are still on their way.
+bool play_as_ready_for_companion(uint32_t model)
+{
+    Played* p = played(model);
+    if (!p || p->leaving)
+        return true;
+    npc_outfit_hold_model(p->character);
+    const std::vector<uint32_t> kits = kits_of(*p);
+    if (!std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); }))
+        return false;
+    find_pairs(*p);
+    if (p->pairs.empty())
+        return false;
+    draw_character(model, *p);
+    return true;
+}
+
+size_t play_as_ask_companion_anew(uint32_t model, EntityHandle ped, uint32_t coll)
+{
+    const Played* p = played(model);
+    return p && !p->leaving && !p->pairs.empty() ? ask_clothes_of(ped, model, coll) : 0;
 }
 
 void play_as_note_dressed(EntityHandle ped)
@@ -836,6 +882,7 @@ void play_as_note_dressed(EntityHandle ped)
     if (!g_settle_model || !(ped == current_player_ped()))
         return;
     g_settle_at = GetTickCount64() + kSettleMs;
+    play_as_note_look_put_on();
 }
 
 bool play_as_takes_head_change(uint32_t model, uint32_t head)
@@ -1013,41 +1060,83 @@ namespace {
 // 2026-12-19).
 // The character's controls and the ped's own four height places, without a line. The stance places are left alone:
 // behind a shop's ped they are the lead's, and the lead's follow at settle_look.
+size_t write_height_quietly(EntityHandle ped, const Played& p)
+{
+    if (!p.has_size)
+        return 0;
+    const std::vector<float*> places = size_places(ped);
+    for (float* at : places)
+        write_game_memory(at, &p.size, 4);
+    return places.size();
+}
+
 int write_body_quietly(EntityHandle ped, const Played& p)
 {
     const int written = set_ped_body_controls(ped, p.controls);
-    if (written > 0 && p.has_size)
-        for (float* at : size_places(ped))
-            write_game_memory(at, &p.size, 4);
+    if (written > 0)
+        write_height_quietly(ped, p);
     return written;
+}
+
+// The controls the character was not learnt with, as the player has them: its ped lists 6 more (two of them not at
+// nothing), and the shop's ped is to look like the player.
+void copy_other_controls_of_player(EntityHandle shop, const Played& p)
+{
+    std::vector<BodyControl> others;
+    if (!ped_body_controls(current_player_ped(), others))
+        return;
+    std::erase_if(others, [&](const BodyControl& c) {
+        return std::any_of(p.controls.begin(), p.controls.end(),
+                           [&](const BodyControl& theirs) { return theirs.hash == c.hash; });
+    });
+    if (!others.empty())
+        set_ped_body_controls(shop, others);
 }
 
 // Written once per shop ped; again only at a later dressing of that ped while some of the character's controls were
 // not in its table yet (the studio's ped had 146 of 164 at the first write, dev.4026: its table grows with the look).
+EntityHandle g_shop_ped_with_body{};
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
-    static EntityHandle checked{}, given{};
+    static EntityHandle checked{};
+    EntityHandle& given = g_shop_ped_with_body;
     static bool is_lead_copy = false, complete = false;
     static uint64_t given_at_dressing = 0;
-    if (!g_shop_ped_alive_ms.load(std::memory_order_relaxed))
-        return;
-    const EntityHandle shop = shop_ped();
-    const uint64_t dressed = g_other_ped_ms.load(std::memory_order_relaxed);
+    // a shop can serve the lead standing by: its ped then gets the body of the character that lead is played as
+    const EntityHandle shop = shown_shop_ped();
+    const bool serves_other = served_leads_model() && shop == served_leads_ped();
+    if (serves_other)
+        model = served_leads_model();
+    const uint64_t dressed =
+        serves_other ? served_leads_ped_dressed_ms() : g_other_ped_ms.load(std::memory_order_relaxed);
     if (shop == given && (complete || dressed == given_at_dressing))
         return;
     const Played* p = played(model);
-    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
+    if (!p || p->leaving || !g_options.play_as_body || (!g_look_drawn && !serves_other) || p->controls.empty() ||
+        !shop.valid())
         return;
     if (!(shop == checked)) {
+        const uint32_t theirs = entity_model(host, shop);
+        if (!theirs)
+            return;
         checked = shop;
-        is_lead_copy = entity_model(host, shop) == model;
+        is_lead_copy = theirs == model;
+        // The height first: its controls come up to half a second later, and until then the player saw the lead's own
+        // height, then the ped changed its size in the chair (2026-12-22)
+        if (is_lead_copy)
+            log("play as: height factor %.3f written to %zu places of the shop's ped", p->size + 1.0f,
+                write_height_quietly(shop, *p));
     }
-    if (!is_lead_copy)
+    // Not once the shop's menu is known to be open: the controls went on 50 ms after it showed, and Mendez grew broader
+    // before the maintainer's eyes (2026-12-22). A ped that is gone answers no model.
+    if (!is_lead_copy || entity_model(host, shop) != model)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
+    if (!serves_other)
+        copy_other_controls_of_player(shop, *p);
     const bool now_complete = size_t(written) >= p->controls.size();
     if (!(shop == given) || now_complete)
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
@@ -1058,12 +1147,191 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     given_at_dressing = dressed;
 }
 
+// A look that goes on sets 35 of the 165 controls back, 23 to the lead's own value (measured 2026-12-22, on the player
+// after a purchase in the chair; nobody wrote them again, and the maintainer walked about as a broader Sparky). It comes some
+// ticks after the call, so for a moment after each look the controls are compared and written where they went.
+constexpr uint64_t kLookSettlesMs = 3000;
+constexpr int kMostRestores = 8; // for one look: never against something that writes them all the time
+std::atomic<uint64_t> g_look_put_on_ms{0};
+
+int controls_set_back(EntityHandle ped, const Played& p)
+{
+    std::vector<BodyControl> now;
+    if (!ped.valid() || !ped_body_controls(ped, now))
+        return 0;
+    int back = 0;
+    for (const BodyControl& c : now) {
+        const auto it = std::find_if(p.controls.begin(), p.controls.end(),
+                                     [&](const BodyControl& theirs) { return theirs.hash == c.hash; });
+        back += it != p.controls.end() && std::fabs(it->value - c.value) > 0.01f;
+    }
+    return back;
+}
+
+void keep_body_after_look(uint32_t model)
+{
+    static uint64_t look = 0;
+    static int restores = 0;
+    const uint64_t put_on = g_look_put_on_ms.load(std::memory_order_relaxed);
+    if (!put_on || GetTickCount64() - put_on > kLookSettlesMs)
+        return;
+    if (std::exchange(look, put_on) != put_on)
+        restores = 0;
+    const Played* p = played(model);
+    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() ||
+        restores >= kMostRestores)
+        return;
+    const GameCallMark mark("styles", "play as: body after a look");
+    const EntityHandle shop = shop_ped();
+    for (const EntityHandle ped : {current_player_ped(), shop}) {
+        // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
+        if (ped == shop && !(ped == current_player_ped()) &&
+            (!(ped == g_shop_ped_with_body) || ped == served_leads_ped()))
+            continue;
+        const int back = controls_set_back(ped, *p);
+        if (!back)
+            continue;
+        ++restores;
+        write_body_quietly(ped, *p);
+        if (ped == shop)
+            copy_other_controls_of_player(shop, *p);
+        log("play as: a look set %d body controls of %s back on the %s, written again %llu ms after it", back,
+            p->name.c_str(), ped == shop ? "shop's ped" : "lead",
+            static_cast<unsigned long long>(GetTickCount64() - put_on));
+    }
+}
+
+// The same for the other lead standing by.
+void keep_companion_body_after_look()
+{
+    static uint64_t look = 0;
+    static int restores = 0;
+    const uint64_t put_on = g_look_put_on_ms.load(std::memory_order_relaxed);
+    if (!put_on || GetTickCount64() - put_on > kLookSettlesMs || !g_companion.valid() || !g_companion_model ||
+        g_companion == current_player_ped())
+        return;
+    if (std::exchange(look, put_on) != put_on)
+        restores = 0;
+    const Played* p = played(g_companion_model);
+    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || restores >= kMostRestores)
+        return;
+    const GameCallMark mark("styles", "play as: body of the lead standing by");
+    const int back = controls_set_back(g_companion, *p);
+    if (!back)
+        return;
+    ++restores;
+    set_ped_body_controls(g_companion, p->controls);
+    log("play as: %d body controls of %s written to the lead standing by", back, p->name.c_str());
+}
+
+// Its height and stance, once its look is on: with both leads out together one of them had the wrong height until
+// switched to (2026-12-22).
+EntityHandle g_dressed_companion{};
+uint64_t g_companion_settle_at = 0;
+bool g_companion_settles_again = false;
+uint64_t g_companion_dressed_ms = 0;
+
+void settle_companion()
+{
+    if (!g_companion_settle_at || GetTickCount64() < g_companion_settle_at)
+        return;
+    // once more some seconds later: right after a load not all blocks of a ped that hold its stance are made yet
+    g_companion_settle_at = std::exchange(g_companion_settles_again, false) ? GetTickCount64() + 6000 : 0;
+    const Played* p = played(g_companion_model);
+    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || !p->has_size ||
+        !(g_dressed_companion == g_companion) || g_companion == current_player_ped())
+        return;
+    log("play as: %s stands by: height and stance follow", p->name.c_str());
+    write_size(g_companion, p->size, *p);
+}
+
+// Blocks that hold the stance are made anew while the lead stands by (2 to 18 places were found from one write to the
+// next), with the lead's own height in them: Lucia, own 0.942, played as someone of 1.029, stood with bent knees beside
+// Jason (2026-12-22 21:41). The ped's middle tells: it is as high above the ground as the stance says. Looked at now
+// and then, written only when it stands at the lead's own height, a few times for one look.
+void correct_companion_stance(const vise::Host& host)
+{
+    constexpr uint64_t kLookEveryMs = 4000;
+    constexpr int kMostCorrections = 6;
+    constexpr float kSameHeight = 0.015f;
+    static uint64_t next = 0, for_look = 0;
+    static int corrections = 0;
+    const uint64_t now = GetTickCount64();
+    if (now < next || g_companion_settle_at)
+        return;
+    next = now + kLookEveryMs;
+    const Played* p = g_companion_model ? played(g_companion_model) : nullptr;
+    if (!p || p->leaving || !g_options.play_as_body || !p->has_size || !(g_dressed_companion == g_companion) ||
+        g_companion == current_player_ped() || std::fabs(p->size - p->own_size) < 2 * kSameHeight)
+        return;
+    if (std::exchange(for_look, g_companion_dressed_ms) != g_companion_dressed_ms)
+        corrections = 0;
+    if (corrections >= kMostCorrections || entity_model(host, g_companion) != g_companion_model)
+        return;
+    static const uint64_t height = native_of(host, "ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND");
+    vise::NativeCall c;
+    c.push_handle({g_companion.lo, g_companion.hi});
+    if (!height || invoke_marked(host, "styles", height, c) != VISE_OK)
+        return;
+    const float stands = c.return_f32();
+    if (std::fabs(stands - (1.0f + p->own_size)) > kSameHeight)
+        return;
+    ++corrections;
+    log("play as: the lead standing by stands %.3f m high, its own height and not the %.3f of %s: written again",
+        stands, 1.0f + p->size, p->name.c_str());
+    write_size(g_companion, p->size, *p);
+}
+
+// Whose body keeps which character's controls while a look goes on it: the setter's hook writes them in place of the
+// lead's (game/body_control_hook.cpp). keep_body_after_look stays for what does not go through the setter.
+void name_kept_bodies(uint32_t model, bool loading)
+{
+    const EntityHandle player = current_player_ped(), shop = shown_shop_ped();
+    const auto keep = [&](size_t place, EntityHandle ped, const Played* p) {
+        const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
+        static const std::vector<BodyControl> kNone;
+        keep_body_controls_of(place, drawn ? ped_body_of_controls(ped) : nullptr, drawn ? p->controls : kNone);
+    };
+    const Played* mine = g_look_drawn ? played(model) : nullptr;
+    keep(0, player, mine);
+    // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
+    const uint32_t served = shop == served_leads_ped() ? served_leads_model() : 0;
+    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
+    const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
+    keep(2, g_companion, theirs && !theirs->pairs.empty() && !(g_companion == player) ? theirs : nullptr);
+}
+
 } // namespace
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
 {
     if (!loading && is_lead_model(model))
         give_shop_ped_the_body(host, model);
+    if (!loading && is_lead_model(model))
+        keep_body_after_look(model);
+    if (!loading && is_lead_model(model))
+        keep_companion_body_after_look();
+    if (!loading && is_lead_model(model)) {
+        settle_companion();
+        correct_companion_stance(host);
+    }
+    name_kept_bodies(model, loading);
+    body_control_hook_tick();
+}
+
+void play_as_note_companion_dressed(EntityHandle ped)
+{
+    play_as_note_look_put_on();
+    g_dressed_companion = ped;
+    g_companion_settles_again = true;
+    g_companion_settle_at = GetTickCount64() + kSettleMs;
+    g_companion_dressed_ms = GetTickCount64();
+}
+
+void play_as_note_look_put_on()
+{
+    g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    body_controls_expect_look(uint32_t(kLookSettlesMs));
 }
 
 namespace {

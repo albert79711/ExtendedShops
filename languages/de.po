@@ -1685,8 +1685,8 @@ msgid "Repair invisible character"
 msgstr "Unsichtbare Figur reparieren"
 
 #: src/plugin/plugin_menu.cpp
-msgid "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the current character and loads the look again. Your styles stay. Save the game afterwards."
-msgstr "Von Jason oder Lucia sind nur Haare oder Kleidung übrig? Gibt der jetzigen Figur Kopf, Augen und Körper zurück und lädt den Look neu. Deine Styles bleiben. Speichere danach das Spiel."
+msgid "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the current character and loads the look again; the other one follows the next time you play them. Your styles stay. Save the game afterwards."
+msgstr "Von Jason oder Lucia sind nur Haare oder Kleidung übrig? Gibt der jetzigen Figur Kopf, Augen und Körper zurück und lädt den Look neu; die andere folgt, sobald du sie wieder spielst. Deine Styles bleiben. Speichere danach das Spiel."
 
 #: src/plugin/plugin_menu.cpp
 msgid "Open the guide"
@@ -2136,6 +2136,14 @@ msgid "Shop tiles: {layout} from the next game start"
 msgstr "Shop-Kacheln: {layout} ab dem nächsten Spielstart"
 
 #: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first: on from the next game start"
+msgstr "Tabs des Spiels zuerst: an ab dem nächsten Spielstart"
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first: off from the next game start"
+msgstr "Tabs des Spiels zuerst: aus ab dem nächsten Spielstart"
+
+#: src/plugin/plugin_shops_page.cpp
 msgid "Lucia's styles"
 msgstr "Lucias Styles"
 
@@ -2197,8 +2205,16 @@ msgid "What the shops add"
 msgstr "Was die Shops dazubekommen"
 
 #: src/plugin/plugin_shops_page.cpp
-msgid "Tiles"
-msgstr "Kacheln"
+msgid "Tabs and tiles"
+msgstr "Tabs und Kacheln"
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first"
+msgstr "Tabs des Spiels zuerst"
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: the mod's tabs stand behind all of the game's. Off: they start in second place, right behind the first tab. Takes a game restart."
+msgstr "An: Die Tabs der Mod stehen hinter allen Tabs des Spiels. Aus: Sie beginnen an zweiter Stelle, gleich hinter dem ersten Tab. Braucht einen Neustart des Spiels."
 
 #: src/plugin/plugin_shops_page.cpp
 msgid "Shop tiles"
@@ -3534,6 +3550,10 @@ msgid "Missing parts of the character are back. Save the game to keep them."
 msgstr "Die fehlenden Teile der Figur sind zurück. Speichere das Spiel, damit sie bleiben."
 
 #: src/styles/kept_styles_missing_body.cpp
+msgid "Nothing was missing. The character's look was loaded again."
+msgstr "Es hat nichts gefehlt. Der Look der Figur wurde neu geladen."
+
+#: src/styles/kept_styles_missing_body.cpp
 msgid "The missing parts could not be put back. Load an older save and report the problem on the page Help."
 msgstr "Die fehlenden Teile kamen nicht zurück. Lade einen älteren Spielstand und melde das Problem auf der Seite Hilfe."
 
@@ -4272,3 +4292,6 @@ msgstr "Enter oder A drücken zum Schließen"
 
 #~ msgid "Reloaded: version {version} is ready"
 #~ msgstr "Neu geladen: Version {version} ist bereit"
+
+#~ msgid "Tiles"
+#~ msgstr "Kacheln"

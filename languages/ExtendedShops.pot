@@ -1665,7 +1665,7 @@ msgid "Repair invisible character"
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
-msgid "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the current character and loads the look again. Your styles stay. Save the game afterwards."
+msgid "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the current character and loads the look again; the other one follows the next time you play them. Your styles stay. Save the game afterwards."
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
@@ -2116,6 +2116,14 @@ msgid "Shop tiles: {layout} from the next game start"
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first: on from the next game start"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first: off from the next game start"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
 msgid "Lucia's styles"
 msgstr ""
 
@@ -2177,7 +2185,15 @@ msgid "What the shops add"
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
-msgid "Tiles"
+msgid "Tabs and tiles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Game's tabs first"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: the mod's tabs stand behind all of the game's. Off: they start in second place, right behind the first tab. Takes a game restart."
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
@@ -3511,6 +3527,10 @@ msgstr ""
 
 #: src/styles/kept_styles_missing_body.cpp
 msgid "Missing parts of the character are back. Save the game to keep them."
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "Nothing was missing. The character's look was loaded again."
 msgstr ""
 
 #: src/styles/kept_styles_missing_body.cpp

@@ -384,13 +384,23 @@ std::atomic<bool> g_tile_research{false};
 void (*g_tile_log)(const std::string&) = nullptr;
 std::atomic<int> g_bound_lines{0};
 
+// Whether a tile bound now cannot be a tab opening: see tile_places.hpp.
+std::atomic<uint64_t> g_bought_ms{0};
+bool tab_stays(uint32_t key)
+{
+    constexpr uint64_t kBoundAnewWithinMs = 3000;
+    const uint64_t bought = g_bought_ms.load(std::memory_order_relaxed);
+    return focus_just_moved_to(key) || (bought && GetTickCount64() - bought < kBoundAnewWithinMs);
+}
+
 void note_bound_tile(uint32_t key)
 {
     uint32_t place = 0;
     const bool told = g_tile_research.load(std::memory_order_relaxed) && g_bound_lines.load() > 0;
+    const bool same_tab = tab_stays(key);
     {
         std::lock_guard<SafeMutex> g(g_places_mutex);
-        g_places.note_bound(key);
+        g_places.note_bound(key, same_tab);
         if (told)
             place = g_places.place(key);
     }
@@ -403,12 +413,12 @@ void note_bound_tile(uint32_t key)
 
 } // namespace
 
-void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack, bool whole)
 {
     uint32_t highest = 0;
     {
         std::lock_guard<SafeMutex> g(g_places_mutex);
-        highest = g_places.note_list(entries, count, stride, look_tab, rack);
+        highest = g_places.note_list(entries, count, stride, look_tab, rack, whole);
     }
     g_bound_lines.store(400);
     bool wheels = false;
@@ -427,6 +437,8 @@ std::vector<uint32_t> tiles_beside(uint32_t item, size_t ahead)
     std::lock_guard<SafeMutex> g(g_places_mutex);
     return g_places.neighbours(item, ahead);
 }
+
+void note_tiles_bound_anew() { g_bought_ms.store(GetTickCount64(), std::memory_order_relaxed); }
 
 void note_garment_stock(uint32_t item, bool sold)
 {

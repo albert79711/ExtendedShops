@@ -44,8 +44,8 @@ inline constexpr LogCode kLogCodes[] = {
      "shop/native_aliases.cpp"},
     {"SHOP-W02", "the mod's logo was dropped from the game's picture store", "memory pressure in the game",
      "plugin/plugin_main.cpp"},
-    {"SHOP-W03", "the shop menu could not be moved off a tile", "end of the list both ways",
-     "styles/hair_variants.cpp"},
+    {"SHOP-W03", "no longer written (up to 1.2.2-dev.4264: the shop menu could not be moved off a tile)",
+     "kept so the code is never used again", "-"},
     {"SHOP-W04",
      "NPC styles were left out of a shop row: their kind does not match the game's items of their kit "
      "category",
@@ -64,13 +64,16 @@ inline constexpr LogCode kLogCodes[] = {
      "other mods or scripts filling the game's 13 MB script memory, or very long rack lists",
      "shop/native_hooks_lists.cpp"},
     {"SHOP-W11",
-     "wardrobe shelves: the game's shop catalog was not found in memory, bought NPC clothing stays out of "
+     "wardrobe shelves: the game's shop catalog is not loaded, bought NPC clothing stays out of "
      "the wardrobe",
-     "a game update moved or changed the catalog (catalog_shop_sp)", "shop/wardrobe_shelves.cpp"},
+     "the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it",
+     "shop/wardrobe_shelves.cpp"},
     {"SHOP-W12",
      "the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after "
      "a load until the next game start",
      "another mod changed the same place at the same moment", "shop/vise_clothing.cpp"},
+    {"SHOP-W13", "a hairstyle's variant could not be put on the barber's preview, the tile keeps the one before",
+     "the variant's kit or look did not load in time", "styles/hair_variants.cpp"},
     {"SHOP-W07", "no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store)",
      "kept so the code is never used again", "-"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",

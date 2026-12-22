@@ -18,7 +18,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CORE-W07` | a file of an earlier version could not be moved into the mod's folders: it is used where it is | the file is open in another program, or no rights to write there | `src/plugin/folder_migration.cpp` |
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
-| `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
+| `SHOP-W03` | no longer written (up to 1.2.2-dev.4264: the shop menu could not be moved off a tile) | kept so the code is never used again | - |
 | `SHOP-W04` | NPC styles were left out of a shop row: their kind does not match the game's items of their kit category | a style filed under the wrong group, or a kit category the mod reads wrong | `src/shop/native_hooks_lists.cpp` |
 | `SHOP-W05` | a purchase the shop started without a press of the player was refused | the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back | `src/shop/native_aliases.cpp` |
 | `SHOP-W06` | no longer written (up to 1.2.2-dev.4030: style pictures, the game's window read as one colour) | kept so the code is never used again | - |
@@ -26,8 +26,9 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W08` | tile numbers: a numbered logo could not be put into the game's picture store; tiles from that number on show the plain logo | the game's texture code or memory | `src/shop/tile_numbers.cpp` |
 | `SHOP-W09` | rack colours: the store script's copy of the rack list was not found; the tile keeps its colour | the store script keeps its tiles elsewhere (game update) or the rack closed during the search | `src/shop/rack_colours.cpp` |
 | `SHOP-W10` | clothing rack: the game's script memory was nearly full; the rack showed only its first tiles instead of stopping the game | other mods or scripts filling the game's 13 MB script memory, or very long rack lists | `src/shop/native_hooks_lists.cpp` |
-| `SHOP-W11` | wardrobe shelves: the game's shop catalog was not found in memory; bought NPC clothing stays out of the wardrobe | a game update moved or changed the catalog (catalog_shop_sp) | `src/shop/wardrobe_shelves.cpp` |
+| `SHOP-W11` | wardrobe shelves: the game's shop catalog is not loaded; bought NPC clothing stays out of the wardrobe | the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it | `src/shop/wardrobe_shelves.cpp` |
 | `SHOP-W12` | the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after a load until the next game start | another mod changed the same place at the same moment | `src/shop/vise_clothing.cpp` |
+| `SHOP-W13` | a hairstyle's variant could not be put on the barber's preview, the tile keeps the one before | the variant's kit or look did not load in time | `src/styles/hair_variants.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |

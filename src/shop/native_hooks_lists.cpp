@@ -19,6 +19,7 @@
 #include "shop/hair_bodies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/look_layers.hpp"
+#include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/shop_ranges.hpp"
@@ -583,12 +584,37 @@ uint32_t fitting_rack_count(uint32_t node, uint32_t count)
     return fitting;
 }
 
+// The game's own list of a rack the mod answers can have grown since (another mod's clothing). A tab of the mod's is
+// asked for the rack above it, which holds what was added.
+void take_items_other_mods_put_on_rack(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
+    uint32_t rack = node;
+    if (const uint32_t above = rack_above_first_tab(type, node)) {
+        rack = above;
+        const uint64_t asked = c->args[1];
+        c->args[1] = above;
+        g_orig_set_entries(c);
+        c->args[1] = asked;
+    }
+    if (!span->entries || !span->count || span->stride != sizeof(SetEntry))
+        return;
+    const size_t added =
+        show_items_put_on_rack(type, rack, reinterpret_cast<const TabItem*>(span->entries), span->count);
+    if (added && g_log) {
+        char line[120];
+        std::snprintf(line, sizeof line, "clothing rack %08X of %08X: +%zu items of another mod", rack, type, added);
+        g_log(line);
+    }
+}
+
 // A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
 // The store's stock list decides which of them this store sells. Made again when the game hands another list.
 void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     g_orig_set_entries(c);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    take_items_other_mods_put_on_rack(c, type, node);
     // A rack, look tab or colour group the mod made (rack_overview.hpp): its list is made once.
     if (const std::vector<TabItem>* mine = rack_answer(type, node)) {
         static_assert(sizeof(TabItem) == sizeof(SetEntry), "a tree item is a set entry");
@@ -635,15 +661,19 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         std::vector<uint32_t> garments = garments_for_rack(type, items.data(), items.size());
         std::vector<SetEntry> list(span->entries, span->entries + span->count);
         list.reserve(list.size() + garments.size());
+        const std::unordered_set<uint32_t> listed(items.begin(), items.end()); // wardrobe_shelves.cpp adds some too
         for (uint32_t kit : garments) {
+            if (listed.count(kit))
+                continue;
             SetEntry e = span->entries[0];
             e.item = kit;
             list.push_back(e);
         }
         if (g_log && (developer() || m.from == nullptr)) {
             char line[160];
-            std::snprintf(line, sizeof line, "clothing rack node %08X of %08X: %u game garments, +%zu NPC garments",
-                          node, type, span->count, garments.size());
+            std::snprintf(line, sizeof line,
+                          "clothing rack node %08X of %08X: %u items of its own list, +%zu NPC garments", node, type,
+                          span->count, list.size() - span->count);
             g_log(line);
         }
         g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
@@ -1044,11 +1074,11 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     span->count = static_cast<uint32_t>(m.list.size());
 }
 
-// The body the barber's NPC hairstyles are for: the one played, else that of the shop's lead.
+// The body the barber's NPC hairstyles are for: the lead it serves, else that of the shop's type.
 Body body_at_barber(uint32_t type)
 {
-    const Body played = played_body();
-    return played != kNoBody ? played : body_of(type == kBarberLucia ? Lead::Lucia : Lead::Jason);
+    const Body served = body_served_by_shop();
+    return served != kNoBody ? served : body_of(type == kBarberLucia ? Lead::Lucia : Lead::Jason);
 }
 
 // hair_own_body (issue 614): takes the NPC hairstyles made for the other body out of a barber's list. Runs before
@@ -1094,12 +1124,33 @@ void note_list_places(NativeCallContext* c)
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
     const uint32_t node = arg_u32(c, 1);
-    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(node), rack_of_tab(arg_u32(c, 0), node));
+    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(node), rack_of_tab(arg_u32(c, 0), node),
+                     !is_wardrobe_type(arg_u32(c, 0)));
 }
 
 } // namespace
 
 uint32_t current_shop_place() { return shop_location(); }
+
+// Shops and wardrobes ask for their lists before their menu's layout is read. Not every ask is a menu: after a change
+// of the inventory the game reads the wardrobe's lists in the background, so a store opened again just after a purchase
+// was taken for the wardrobe (one row, no colour keys, 2026-12-22).
+void tell_layout_which_menu_opens(uint32_t type)
+{
+    if (is_wardrobe_type(type)) {
+        static bool told = false; // once per walk through the wardrobe's lists (tree lock held)
+        if (tile_row_wardrobe_asked()) {
+            item_texts_show_colour_keys(false);
+            told = false;
+        } else if (!std::exchange(told, true) && g_log) {
+            g_log("the wardrobe's lists are read while a shop's menu is open: it stays the shop's");
+        }
+    } else if (is_clothing_shop_type(type) ||
+               std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes)) {
+        tile_row_shop_asked();
+        item_texts_show_colour_keys(true);
+    }
+}
 
 void detour_set_entries(NativeCallContext* c)
 {
@@ -1119,6 +1170,7 @@ void detour_set_entries(NativeCallContext* c)
         std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes) &&
         !is_sold_everywhere(s, range_tab_of_node(type, tab_of_list(node))))
         spread_over_shops(c, type, node);
+    tell_layout_which_menu_opens(type);
     note_list_places(c);
 }
 

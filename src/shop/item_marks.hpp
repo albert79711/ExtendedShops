@@ -59,11 +59,13 @@ void item_marks_research(bool on, void (*log)(const std::string&));
 // The items of a shop list in the order the menu gets them: the number on a mod item's tile is its place in the
 // view the menu shows (shop/tile_places.hpp). `entries`: `count` records of `stride` bytes, each starting with an
 // item's key; `look_tab`: a look tab of a rack, asked with the rack's "All"; `rack`: rack_of_tab.
-void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack);
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack, bool whole);
 // The items on the `ahead` tiles after the item's in the view on screen and on the one before it, the nearest first.
 std::vector<uint32_t> tiles_beside(uint32_t item, size_t ahead);
 // A clothing rack asked whether the store sells a game garment: only sold ones count for the numbers.
 void note_garment_stock(uint32_t item, bool sold);
+// A purchase went through: the menu binds the tiles on screen anew, in the same tab.
+void note_tiles_bound_anew();
 // NPC styles whose tile the menu bound for the first time since the last call (log: which list styles are shown).
 std::vector<uint32_t> take_new_tile_styles();
 std::string tile_picture_counts(); // log line: how the tiles of the mod's styles were found when bound

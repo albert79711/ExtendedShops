@@ -32,6 +32,8 @@ namespace {
 
 constexpr uint32_t kClothingFemale = 0x9D28EA9Cu; // st_clothing_female
 constexpr uint32_t kClothingMale = 0x39C5D33Fu;   // st_clothing_male
+constexpr uint32_t kWardrobeJason = 0x584369CBu;
+constexpr uint32_t kWardrobeLucia = 0xD1F7F979u;
 // Spread over the stores: of the garments whose style a store has, this share (per cent) is sold there.
 constexpr uint32_t kSpreadShare = 50;
 
@@ -105,6 +107,7 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
     0x21F1B161u,                           // undrawn although its other colours draw, same night
     0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
     0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
+    0x640582EBu,                           // hospital gown, a template: loaded but never drawn, 2026-12-22
     0x9B98DC25u, 0x43D76491u, 0xCD122B19u, // the game refuses the only outfit that brings their kits, 2026-12-22
 };
 
@@ -112,6 +115,14 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
 
 // A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
 // it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
+uint32_t garment_drawn_for(uint32_t kit)
+{
+    const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
+    const auto it = std::lower_bound(std::begin(kGarmentCopies), end, kit,
+                                     [](const GarmentCopy& c, uint32_t k) { return c.kit < k; });
+    return it != end && it->kit == kit ? it->original : 0;
+}
+
 bool is_left_out_of_racks(uint32_t kit)
 {
     if (std::find(std::begin(kGarmentsWithoutModels), std::end(kGarmentsWithoutModels), kit) !=
@@ -253,6 +264,12 @@ uint64_t garment_holder_model(uint32_t key)
 bool is_sellable_garment(uint32_t key) { return garment_holder_model(key) && !is_virtual_item(key); }
 
 bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || type == kClothingMale; }
+
+int clothing_shop_body(uint32_t type) { return type == kClothingFemale ? 1 : type == kClothingMale ? 2 : 0; }
+
+bool is_wardrobe_type(uint32_t type) { return type == kWardrobeJason || type == kWardrobeLucia; }
+
+std::array<uint32_t, 2> wardrobe_types() { return {kWardrobeJason, kWardrobeLucia}; }
 
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count)
 {

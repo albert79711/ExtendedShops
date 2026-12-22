@@ -68,15 +68,16 @@ Restart needed: yes
   steps through them with V (controller: View), shown with the game's key symbol after its name. Setting "Shop
   tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
-- <details><summary>The game's own tabs come first</summary>
-  <sub><i>In every shop the mod's tabs now stand behind all of the game's, and the other character's tab comes last.
-  They used to start in second place.</i></sub>
+- <details><summary>Setting to put the game's own tabs first</summary>
+  <sub><i>"Game's tabs first" on the Shops page: the mod's tabs stand behind all of the game's in every shop, instead of
+  starting in second place. Off by default, takes a game restart.</i></sub>
   </details>
 - <details><summary>Clothing stores sell NPC clothing</summary>
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose
   body they fit. Bags, gloves, socks, ties, helmets, costumes and other pieces no store sells a rack for hang on the
   closest rack; the guide's page "Where to find NPC clothing" lists every rack and the stores that have it. Bought
-  pieces are real clothes: wardrobe, saves and changing room as with the game's own. Each store
+  pieces are real clothes: wardrobe, saves and changing room as with the game's own. In the
+  wardrobe they lie on a shelf "ExtendedShops" of their own in each group (Tops > Shirts > ExtendedShops). Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
   all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind,
   after the NPCs that wear them: clothes of well-off NPCs cost close to the most the stores ask for that kind, work clothes are cheap; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
@@ -153,7 +154,7 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Added a language setting: English, German and French, more languages can be added by players</summary>
-  <sub><i>Settings > Language: English (default), German, French, or Automatic, the game's language. Covers the menu, messages, the random look panel and the
+  <sub><i>Settings > Language: Automatic (default, the game's language), English, German or French. Covers the menu, messages, the random look panel and the
   mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
   yourself makes a file with every text; changes show in the game at once.</i></sub>
   </details>
@@ -311,6 +312,7 @@ Restart needed: yes
   - Fixed the other character's grillz and piercings sitting off close up
 - **Hair**
   - Fixed a moustache color or a beard color being gone after the next load when both were worn
+  - Fixed the other character leaving a salon with your character's styles when it served them
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
   - Fixed Delete fitted files leaving the files for other faces, other bodies and copies behind
@@ -350,6 +352,7 @@ Restart needed: yes
     him its clothes; their make-up and nails taken off in a shop; an NPC's own brows under bought ones; toenail
     previews in the floor when the mod makes you taller.</i></sub>
     </details>
+  - Fixed the other character standing by without their hair after the game changed their clothes
   - <details><summary>Fixed remove tiles giving a previous character's hairstyle</summary>
     <sub><i>They gave you the hairstyle of a character played before; now they give the played character their own
     hairstyle, beard and make-up back.</i></sub>
@@ -379,6 +382,11 @@ Restart needed: yes
   - Fixed a crash after looking at many NPC clothes
   - Fixed a bought piercing coming off when buying clothes
   - Fixed the body showing for a moment at the first look at some NPC clothes
+  - Fixed a store's own clothes missing on racks with tabs
+  - Fixed Down skipping tiles in long shop lists
+  - The wardrobe shows the game's own row of tiles again, so Up and Down change the wear style there
+  - Fixed racks showing the worn clothes instead of the selected NPC clothes after loading a save
+  - Fixed wrong tile numbers after changing a color or buying clothes, and in the wardrobe
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
   - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as

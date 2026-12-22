@@ -748,15 +748,20 @@ struct ControlTable {
     uint32_t count = 0, value_count = 0;
 };
 
-bool control_table_of(EntityHandle ped, ControlTable& t)
+const uint8_t* body_of_ped(EntityHandle ped)
 {
     const Wearer w = wearer_of(ped);
     if (!w.ped ||
         std::memcmp(reinterpret_cast<const void*>(w.base + kObjectOfId), kObjectOfIdCode, sizeof kObjectOfIdCode) != 0)
-        return false;
+        return nullptr;
     const GameCallMark mark("game", "body controls: object of id");
     const auto* object = reinterpret_cast<const uint8_t* (*)(uint32_t)>(w.base + kObjectOfId)(w.id);
-    const uint8_t* body = object ? body_of_object(w.base, object) : nullptr;
+    return object ? body_of_object(w.base, object) : nullptr;
+}
+
+bool control_table_of(EntityHandle ped, ControlTable& t)
+{
+    const uint8_t* body = body_of_ped(ped);
     const uint8_t* entries = nullptr;
     if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) || !t.count || t.count > 50000)
         return false;
@@ -788,6 +793,8 @@ float* control_value(const ControlTable& t, uint32_t i, uint32_t& hash, bool& is
     return reinterpret_cast<float*>(t.values + index * 4);
 }
 } // namespace
+
+const void* ped_body_of_controls(EntityHandle ped) { return ped.valid() ? body_of_ped(ped) : nullptr; }
 
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
 {

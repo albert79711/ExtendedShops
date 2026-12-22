@@ -478,6 +478,7 @@ void load_locked()
 // The NPC make-up / NPC nails bought last: the tick marks it worn in the inventory and the others of its kind not
 // worn (the shop's tick on a tile is the inventory's worn mark; the game's own purchase takes the first owned
 // style of the kind out, which for NPC styles is not the one worn; log of 2026-12-11 22:03). Guarded by g_mutex.
+uint32_t g_used_up_model = 0;    // whose
 std::vector<uint32_t> g_used_up; // NPC styles the game used up (the shop's remove): the tick clears the shop's looks
 
 uint32_t g_mark_kit = 0, g_mark_model = 0;
@@ -857,6 +858,8 @@ void on_preview_kit(uint32_t kit)
         watch_item_texts(); // research: the NPC beard colour the tab code watches ("Applied" on every tile)
     if (g_loading_now.load(std::memory_order_relaxed))
         return; // behind a loading screen: the game dresses the characters, no shop previews anything
+    if (is_switch_dressing())
+        return;
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
@@ -924,6 +927,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     skin_probe_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");
+    note_shops_new_ped(host);
     play_as_pick_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_shop_ped_tick(host, g_player_model.load(), g_in_loading);
@@ -970,12 +974,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
-    take_off_tattoo_the_game_took_out(current_player_ped(), purchase_model());
+    take_off_tattoo_the_game_took_out(ped_of_lead(purchase_model()), purchase_model());
     if (g_clean_in.load(std::memory_order_relaxed))
-        clean_kind_leftovers(current_player_ped(), purchase_model());
+        clean_kind_leftovers(ped_of_lead(purchase_model()), purchase_model());
     watch_out_item_tick();
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
+    put_corrected_look_on();
     tick_step("tile numbers");
     tile_numbers_tick(!g_in_loading && !shop_menu_open_for_guard());
     tick_step("style not fitted notice");
@@ -1009,12 +1014,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return loading_screen_active(host);
     }();
     note_loading_change(loading);
+    hold_worn_garments_of_both_leads();
     const uint32_t model = [&] {
         SlowPart t("model");
         return ped.valid() ? entity_model(host, ped) : 0;
     }();
     if (model) {
-        g_player_model.store(model, std::memory_order_relaxed);
+        note_played_lead(g_player_model.exchange(model, std::memory_order_relaxed), model);
         // 1.2.2: a model that is not a lead's (a swap mod's "Body: theirs", Menyoo "Become") is asked for its body
         g_player_body.store(is_lead_model(model) ? body_of_model(model) : npc_body(host, ped),
                             std::memory_order_relaxed);
@@ -1077,6 +1083,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (release_asked_slots(ped, model))
         return;
     if (do_what_was_asked(host, ped, model))
+        return;
+    if (put_bought_variant_on(ped, model))
         return;
     if (bring_back_missing_body(ped, model))
         return;

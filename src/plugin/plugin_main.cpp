@@ -48,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4257";
+constexpr const char* kVersion = "1.2.2-dev.4280";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -833,7 +833,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
         g_since_tables = 0.0;
         extshops::item_tables_tick(g_image_base);
-        extshops::wardrobe_shelves_tick();
+        extshops::wardrobe_shelves_tick(g_image_base);
     }
     if (g_dump_requested) {
         g_dump_requested = false;
@@ -974,6 +974,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", "All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
+    extshops::set_games_tabs_first(GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0);
     // 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
     extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
                                       &log_shop);
@@ -1038,6 +1039,9 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
+    uint64_t racks_watch = 0;
+    extshops::wide_trace_leave_rack_natives(
+        vise::Host(g_host).resolve_native_name("VISE::_STORE_RACKS_WATCH", &racks_watch) == VISE_OK && racks_watch);
     // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
                              extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
@@ -1087,7 +1091,7 @@ extshops::TileGridSizes read_tile_grid_sizes()
     extshops::TileGridSizes sizes;
     sizes.width = 712;  // three tiles of about 236 px
     sizes.height = 708; // three rows
-    sizes.ahead = 30;   // tiles made ahead: 6 stopped five columns at tile 18
+    sizes.ahead = 6;    // tiles made ahead, as the game's own grid: with 30 Down jumped from tile 15 to 30
     if (g_grid_developer_sizes.load()) {
         const auto developer = [](const wchar_t* key, int value) {
             const int set = static_cast<int>(GetPrivateProfileIntW(L"Developer", key, 0, g_ini.c_str()));
@@ -1189,7 +1193,8 @@ void configure_body_fit_and_converter()
     const std::wstring converter = extshops::mod_place(extshops::ModPlace::Converter);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(converter, &log_convert);
-    extshops::face_sets_configure(converter, &log_convert); // the faces the leads wore last: their sets go on now
+    extshops::face_sets_configure(converter, &log_convert,
+                                  !g_hot_reloaded); // the faces the leads wore last: their sets go on now
     extshops::body_fit_load_converted(converter + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
@@ -1527,8 +1532,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::tattoo_camera_set_title(g_start_title);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
     configure_tile_numbers(s);
-    extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) !=
-                                        0);
     extshops::mod_picture_fill(
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 100, g_ini.c_str())));
     g_outfit_keep_seconds =

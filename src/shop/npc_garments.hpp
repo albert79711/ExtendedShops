@@ -19,6 +19,7 @@
 
 #include "shop/style_rules.hpp"
 
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -59,11 +60,16 @@ uint64_t garment_holder_model(uint32_t key);
 bool is_sellable_garment(uint32_t key);
 
 bool is_clothing_shop_type(uint32_t type);
+int clothing_shop_body(uint32_t type); // 1 the stores' racks for a female body, 2 for a male one, 0 no clothing store
+bool is_wardrobe_type(uint32_t type);  // a lead's wardrobe: its lists hold everything, it shows what is owned
+std::array<uint32_t, 2> wardrobe_types();
 // The NPC garments for a rack: those of the kinds of the rack's game items (`items`, `count`) and of the shop type's
 // body, in the order of the table. Empty when the rack holds no garment or the switch is off.
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
 // A garment no rack offers: another one shows its look, or the game cannot draw it.
 bool is_left_out_of_racks(uint32_t kit);
+// The garment that shows the look of one left out (a copy, or a bare template that draws nothing itself), else 0.
+uint32_t garment_drawn_for(uint32_t kit);
 // Whether a store sells an NPC garment: `list` is the stock list the game asks about. Returns -1 when the list is
 // no clothing store's (the game's answer stands), else 0 / 1.
 int garment_sold_at(uint32_t kit, uint32_t list);

@@ -18,7 +18,8 @@
 namespace extshops {
 
 // The converter folder (with the backslash); reads which faces the leads wore last (their sets go on at once).
-void face_sets_configure(const std::wstring& converter_dir, void (*log)(const std::string&));
+// game_start: not a hot reload, no file of a set was opened yet (face_files.hpp looks for misplaced ones).
+void face_sets_configure(const std::wstring& converter_dir, void (*log)(const std::string&), bool game_start);
 // The face the lead shows while it plays as another character (styles/kept_styles_play_as.cpp): its look keeps the
 // lead's own head kit and draws the character's, so the worn head kit alone would name the lead's own face.
 struct PlayedFace {

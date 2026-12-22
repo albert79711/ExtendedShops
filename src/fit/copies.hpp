@@ -54,6 +54,9 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
+// Whether an own kit draws a character a lead plays as (its face, its body, a garment on a big body). In a worn look it
+// must keep its name: under the game's name the lead's own body showed at each tile (2026-12-19 and 12-22).
+bool copies_kit_draws_character(uint32_t kit);
 // The same without asking the game (the mod API, from other mods' threads): only own kits this copy of the mod made;
 // one a copy before a hot reload made is known once the lead is dressed again.
 uint32_t copies_made_kit_original(uint32_t kit);
@@ -103,7 +106,7 @@ bool copies_take_body_copy_waited();
 // The player's clothes drawn for another body, or before their copies were ready, are named anew in `coll` (a copy of
 // the player's look): the game keeps a kit's finished parts from look to look as long as its name stays the same.
 // How many. Game thread.
-size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig);
+size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig, uint64_t ped_lo, uint64_t ped_hi);
 // Developer research (2026-12-22: a big body's feet stand bare and flat in heels after some dressings): the player's
 // body and clothes as drawn now, the name, the ped's list entry and the state of the copies. Goes once answered.
 void copies_tell_worn_kits();
@@ -123,6 +126,9 @@ bool copies_body_fit_running();
 // models). False says little: the game keeps model data of some models only (69 of 106 tiles of a rack read "not
 // loaded" and were drawn, 2026-12-22); garment_models_ready (shop/garment_models.hpp) is the real answer. Game thread.
 bool copies_kit_models_loaded(uint32_t kit);
+// The way of wearing (part tag) an NPC garment asked for as `way` can be drawn in: `way`, or the plain one when the
+// garment has no part for it (it names 255 times one it has not). Any thread the game asks kits on.
+uint32_t garment_way_with_a_part(uint32_t kit, uint32_t way);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();

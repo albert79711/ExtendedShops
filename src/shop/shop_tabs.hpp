@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace extshops {
@@ -93,10 +94,14 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // -1 when it is not found. Script thread.
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
                     uint32_t kind);
-// The same behind the last of the game's own tabs in the row of `games_tab`, in front of the mod's (2026-12-22, issue
-// 616: the game's tabs come first in every shop). The new tab is made like `games_tab`. Script thread.
-TabResult add_tab_behind_games(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab);
-// Adds the node `tab` to the tabs of the node `row`, behind the game's own (add_tab_behind_games). AlreadyThere when the
+// Where the mod's tabs start in every row: behind the game's first tab (2026-12-11), or behind all of the game's
+// with the setting game_tabs_first (issue 616; an option since 2026-12-22). Set before the first tab is placed.
+void set_games_tabs_first(bool on);
+bool games_tabs_first();
+// Adds the first of the mod's tabs to the row of `games_tab` (the row's first tab) at that place. The new tab is made
+// like `games_tab`. Script thread.
+TabResult add_first_mod_tab(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab);
+// Adds the node `tab` to the tabs of the node `row`, at the place of add_first_mod_tab. AlreadyThere when the
 // row holds it. Script thread.
 TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab);
 // Makes a list without tabs (a node with items and no child nodes) a row of two tabs: `own_tab` takes the list's
@@ -122,7 +127,7 @@ bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 // `added_keys` gets the keys of the added nodes.
 //
 // With `partner_tabs`, a row of tabs both shops have (Hairstyle, Hair Color, a tattoo zone, Piercings ...) is not
-// filled up tab by tab: it gets ONE tab (the last of the row) for every item only the other character's row has. The tab's
+// filled up tab by tab: it gets ONE tab (behind the mod's last) for every item only the other character's row has. The tab's
 // title is the text whose label is PartnerTab::key (the caller makes it: "Jason" at Lucia's, "Lucia" at Jason's),
 // its items are answered from PartnerTab::items in the GET_ITEM_SET_ENTRIES hook, and the nodes listed in
 // `covered` no longer get the other character's items mixed in.
@@ -160,6 +165,28 @@ struct ItemNode {
     std::vector<TabItem> items;
 };
 bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out);
+// Every item list of the loaded catalog, of the shop types `wanted` says yes to: where it lies as {items, count,
+// capacity}. False while the catalog is not loaded. Script thread.
+struct ItemList {
+    TabItem* items;
+    uint16_t count;
+    uint16_t capacity;
+};
+bool all_item_lists(uintptr_t image_base, bool (*wanted)(uint32_t shop_type), std::vector<ItemList*>& out);
+// Gives a list these items (its own memory, never freed: the game reads it for as long as it runs, also after a reload
+// of the mod). Script thread.
+bool replace_items(ItemList& list, const std::vector<TabItem>& items);
+// A node with the item lists right below it (Shirts with Casual, Denim, Hawaiian ...).
+struct ShelfGroup {
+    uint32_t key;
+    std::vector<std::pair<uint32_t, ItemList*>> shelves; // node key, its list
+};
+// Every such node of a shop type. False while the catalog is not loaded or the type is not there. Script thread.
+bool shelf_groups(uintptr_t image_base, uint32_t shop_type, std::vector<ShelfGroup>& out);
+// Adds a shelf `key` with these items at the end of the node `group`, made like the group's shelf `model`. False when
+// it could not be made; the caller looks first whether the group has it. Script thread; never freed.
+bool add_shelf(uintptr_t image_base, uint32_t shop_type, uint32_t group, uint32_t model, uint32_t key,
+               const std::vector<TabItem>& items);
 // A node to add below another: its key, kind, child nodes; `takes_items` moves the parent's items into it (the
 // first tab of a list made a row of tabs).
 struct NewNode {

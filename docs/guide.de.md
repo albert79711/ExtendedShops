@@ -387,7 +387,8 @@ und die Meldung sagt, wo er passiert ist.
   [Wo du NPC-Kleidung findest](#npc-kleidung-staender) zeigt jeden Ständer und seine Läden
 - **Eine Kachel pro Schnitt:** ein Farbrad in der Ecke der Kachel heißt, dass es mehr Farben gibt, <kbd>V</kbd>
   (Controller: View) geht sie durch, und die Zeile unter dem Namen nennt die Farbe
-- **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels
+- **Echte Kleidung:** sie liegt im Kleiderschrank, im Spielstand und in der Umkleide wie die des Spiels. Im
+  Kleiderschrank hat jede Gruppe dafür ein eigenes Fach „ExtendedShops“, zum Beispiel unter Tops > Shirts
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
 - **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen,
@@ -942,7 +943,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
 | `enabled` | 1 | `0` schaltet den ganzen Mod ab |
-| `language` | en | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die des Spiels, `en`, `de`, `fr` oder der Name einer Datei in `languages\` (`es` für `es.po`). Auf der Menüseite Settings (Einstellungen) |
+| `language` | auto | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die des Spiels, `en`, `de`, `fr` oder der Name einer Datei in `languages\` (`es` für `es.po`). Auf der Menüseite Settings (Einstellungen) |
 | `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
 | `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
 | `all_styles_everywhere` | 1 | 1: jeder Laden verkauft alle Styles, die der Mod hinzufügt. 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment, einen festen Teil (rund 40 %), bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. Die Styles des Spiels bleiben unverändert |
@@ -985,7 +986,8 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die rechte untere Ecke des Logos |
 | `tile_numbers` | 1 | Kacheln der Mod-Styles zeigen oben links ihre Stelle im Tab (auf `logo.png` gezeichnet) |
-| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; wirkt ab dem nächsten Spielstart (Shops > Shop tiles) |
+| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; der Kleiderschrank hat immer die eine Reihe; wirkt ab dem nächsten Spielstart (Shops > Shop tiles) |
+| `game_tabs_first` | 0 | Die Reiter des Mods stehen in jedem Laden hinter allen des Spiels, statt an zweiter Stelle zu beginnen; wirkt ab dem nächsten Spielstart (Shops > Game's tabs first) |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
 | `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
@@ -1036,7 +1038,7 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 ändern, zum Beispiel um dem Mod einen anderen Namen zu geben. Was du hier änderst, bleibt in jeder Sprache so.
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
-von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Englisch (Standard), Deutsch, Französisch oder Automatisch, die Sprache des Spiels. Die Namen in den Shops ändern sich
+von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch, Deutsch oder Französisch. Die Namen in den Shops ändern sich
 beim nächsten Spielstart; die Namen der NPC-Styles, die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 

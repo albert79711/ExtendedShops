@@ -811,7 +811,8 @@ extshops::GuiPage help_page()
     help.rows.push_back(
         action_row("repair_body", tr("Repair invisible character"),
                    tr("Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the "
-                      "current character and loads the look again. Your styles stay. Save the game afterwards.")));
+                      "current character and loads the look again; the other one follows the next time you play them. "
+                      "Your styles stay. Save the game afterwards.")));
     help.rows.push_back(half_button("open_guide", tr("Open the guide"),
                                     tr("Opens the mod's guide (the wiki on GitHub) in your browser: every setting, the "
                                        "shops, the conversion and what to do when something goes wrong.")));
@@ -944,7 +945,7 @@ void reset_to_recommended()
     g_notice_corner = 0;
     extshops::overlay_set_corner(0);
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
-    choose_language("en");
+    choose_language("auto");
     set_menu_sound_level(2);
     ini_write(L"ExtendedShops", L"menu_shade", L"1");
     extshops::gui_set_shade(1);

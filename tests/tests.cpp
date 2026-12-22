@@ -35,6 +35,8 @@
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/rack_looks.hpp"
+#include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/shop_tabs.hpp"
 #include "shop/tile_places.hpp"
@@ -43,6 +45,7 @@
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
+#include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -53,6 +56,8 @@
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "fit/convert_files.hpp"
+#include "fit/face_files.hpp"
+#include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
@@ -62,6 +67,9 @@
 #include "game/zip_file.hpp"
 
 #include <windows.h>
+
+#include <filesystem>
+#include <fstream>
 
 #include <algorithm>
 #include <string>
@@ -956,6 +964,7 @@ struct TestShops {
 void the_games_tabs_come_before_the_mods()
 {
     using namespace extshops;
+    set_games_tabs_first(true);
     using Node = TestShops::Node;
     const Node mine{0x100,
                     {{0x200, {{0x11, {}, 2}, {0x12, {}, 2}, {0x13, {}, 1}}}, {0x300, {{0x21, {}, 1}, {0x22, {}, 1}}}}};
@@ -966,7 +975,7 @@ void the_games_tabs_come_before_the_mods()
     // the steps in the order prepare_shop_trees runs them; the second round is what a hot reload does
     for (int round = 0; round < 2; ++round) {
         for (uint32_t type : {1u, 2u}) {
-            CHECK(add_tab_behind_games(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
+            CHECK(add_first_mod_tab(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
             add_tab_after(base, type, npc, more);
         }
         for (uint32_t type : {1u, 2u}) {
@@ -988,11 +997,38 @@ void the_games_tabs_come_before_the_mods()
     }
     // the order an earlier version left in this game session: the mod's tabs in second place
     TestShops old({{1, {0x100, {{0x200, {{0x11, {}, 1}, {npc, {}}, {more, {}}, {0x12, {}, 1}, {0x13, {}, 1}}}}}}});
-    CHECK(add_tab_behind_games(old.image_base(), 1, 0x11, npc) == TabResult::Moved);
+    CHECK(add_first_mod_tab(old.image_base(), 1, 0x11, npc) == TabResult::Moved);
     add_tab_after(old.image_base(), 1, npc, more);
     const auto moved = old.tabs(0, 0);
     CHECK(moved.size() == 5 && moved[1].first == 0x12 && moved[2].first == 0x13 && moved[3].first == npc &&
           moved[4].first == more);
+    set_games_tabs_first(false);
+}
+
+// The setting is off: the mod's tabs start in second place, the other character's follows them.
+void the_mods_tabs_start_in_second_place()
+{
+    using namespace extshops;
+    using Node = TestShops::Node;
+    const uint32_t npc = kNpcTabNode, more = kNpcHairMediumTabNode;
+    const Node mine{0x100, {{0x200, {{0x11, {}, 2}, {0x12, {}, 2}, {0x13, {}, 1}}}}};
+    const Node other{0x100, {{0x200, {{0x11, {}, 3}, {0x12, {}, 2}}}}};
+    TestShops shops({{1, mine}, {2, other}});
+    const uintptr_t base = shops.image_base();
+    for (int round = 0; round < 2; ++round) {
+        for (uint32_t type : {1u, 2u}) {
+            CHECK(add_first_mod_tab(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
+            add_tab_after(base, type, npc, more);
+        }
+        PartnerTabs partner;
+        share_missing_tabs(base, 1, 2, nullptr, &partner);
+        const auto hair = shops.tabs(0, 0);
+        CHECK(hair.size() == 6);
+        if (hair.size() != 6)
+            return;
+        CHECK(hair[0].first == 0x11 && hair[1].first == npc && hair[2].first == more);
+        CHECK(!is_mod_row_tab(hair[3].first) && hair[4].first == 0x12 && hair[5].first == 0x13);
+    }
 }
 
 void install_check_reads_the_setups_lists()
@@ -1827,6 +1863,21 @@ void tile_places_count_per_view()
     CHECK(places.place(1001) == 7);
     CHECK(places.place(1003) == 9);
     CHECK(places.place(5000) == 7); // a colour stepped in tile 1001
+    // The stepped colour stands in the wardrobe's list as well: the rack's tile and the ones after it keep their places.
+    std::vector<Entry> wardrobe = {{2500, {}}, {2501, {}}, {5000, {}}, {1002, {}}};
+    places.note_list(wardrobe.data(), uint32_t(wardrobe.size()), sizeof(Entry), false, 0);
+    CHECK(places.place(5000) == 3); // a list with every colour as a tile of its own is shown
+    std::vector<Entry> owned = {{2600, {}}, {5000, {}}, {1003, {}}};
+    CHECK(places.note_list(owned.data(), uint32_t(owned.size()), sizeof(Entry), false, 0, false) == 0);
+    places.note_bound(5000);
+    CHECK(places.place(5000) == 0); // the wardrobe shows only a part of its list: no number
+    CHECK(places.place(1003) == 0);
+    CHECK(places.neighbours(1003, 2).empty());
+    for (uint32_t i = 1; i <= 6; ++i)
+        places.note_bound(i);
+    places.note_bound(5000);
+    CHECK(places.place(5000) == 7);
+    CHECK(places.place(1002) == 8);
     // A list asked again (same span) is the view again; bound values of no list change nothing.
     places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false, 0);
     places.note_bound(0xDEADBEEF);
@@ -1900,6 +1951,12 @@ void tile_places_count_per_view()
     CHECK(places.place(1900) == 2);
     bind(1938, 1939); // one step left from its first tile: the last ones
     CHECK(places.place(1939) == 41);
+    // A tab's first garment bound out of turn in "All": a page that starts with it, a purchase.
+    places.note_bound(50);
+    places.note_bound(1920, true);
+    CHECK(places.place(1920) == 22);
+    places.note_bound(1921);
+    CHECK(places.place(1921) == 23);
     // The store asks for the lists of its other racks as well: this rack's stay known.
     std::vector<std::vector<Entry>> others(300, std::vector<Entry>{{60, {}}, {3000, {}}});
     for (const auto& other : others)
@@ -1909,6 +1966,97 @@ void tile_places_count_per_view()
     CHECK(places.place(1910) == 12);
     bind(1938, 1939);
     CHECK(places.place(1939) == 41);
+}
+
+void store_looks_name_the_pieces_of_a_tile()
+{
+    const uint64_t worn = 0x44E21C90ull << 32;
+    note_store_look_piece(0x0E0051u, worn | 0x8C0ECB75u);
+    note_store_look_piece(0x0E0051u, worn | 0x8C0ECB75u);
+    note_store_look_garment(0x0E0051u, 0x24890903u);
+    note_store_look_piece(0x100053u, worn | 0x9E2F7319u);
+    note_store_look_piece(0x100053u, worn | 0x113F8B8Au);
+    CHECK(store_look_pieces(0x24890903u) == std::vector<uint64_t>{worn | 0x8C0ECB75u});
+    CHECK(store_look_pieces(0x113F8B8Au) == std::vector<uint64_t>{worn | 0x9E2F7319u}); // the garment is left out
+    CHECK(store_look_pieces(0x468E7EA4u).empty());
+    for (uint32_t look = 1; look < 40; ++look) // the newest ones are kept
+        note_store_look_piece(look, worn | look);
+    CHECK(store_look_pieces(0x24890903u).empty());
+    forget_store_looks();
+    CHECK(store_look_pieces(0x113F8B8Au).empty());
+}
+
+// A small shop catalog as the game holds it: Jason's wardrobe with Shirts > Casual, Hawaiian, and one rack.
+void wardrobe_groups_get_a_shelf_for_the_npc_garments()
+{
+    using namespace extshops;
+    struct Node {
+        uint32_t key, kind;
+        uint64_t flags = 0, flag = 0;
+        Node** children = nullptr;
+        uint16_t child_count = 0, child_capacity = 0;
+        ItemList list{};
+    };
+    struct Type {
+        uint64_t key;
+        Node** roots;
+        uint64_t root_count;
+        ItemList list{};
+    };
+    struct Catalog {
+        uint64_t head[2] = {};
+        Type* types;
+        uint64_t type_count;
+    };
+    static_assert(sizeof(Node) == 0x38 && sizeof(Type) == 40);
+    constexpr uint32_t kHawaiian = 0x01054C8Cu;
+    uint32_t garment = 0;
+    size_t garments = 0;
+    for (const GarmentPair& g : garment_pairs())
+        if (g.tmpl == kHawaiian) {
+            garment = g.key;
+            ++garments;
+        }
+    CHECK(garments > 1);
+    const auto item = [](uint32_t key) { return TabItem{key, {7, 0, 0, 0, 0}}; };
+    std::vector<TabItem> casual_items{item(1), item(2)};
+    // An earlier version put the garments on the game's own shelf.
+    std::vector<TabItem> hawaiian_items{item(3), item(kHawaiian), item(garment)};
+    std::vector<TabItem> rack_items{item(kHawaiian)};
+    const auto list_of = [](std::vector<TabItem>& v) {
+        return ItemList{v.data(), uint16_t(v.size()), uint16_t(v.size())};
+    };
+    Node casual{0x8ED27279u, 5}, hawaiian{0x11111111u, 5}, shirts{0x22222222u, 4}, root{0x8B4AFEEFu, 3},
+        rack{0x33333333u, 9};
+    casual.list = list_of(casual_items);
+    hawaiian.list = list_of(hawaiian_items);
+    hawaiian.flags = 6;
+    rack.list = list_of(rack_items);
+    Node* shelves[] = {&casual, &hawaiian};
+    Node* tops[] = {&shirts};
+    Node* roots[] = {&root};
+    Node* racks[] = {&rack};
+    shirts.children = shelves;
+    shirts.child_count = shirts.child_capacity = 2;
+    root.children = tops;
+    root.child_count = root.child_capacity = 1;
+    Type types[] = {{0x39C5D33Fu, racks, 1}, {0x584369CBu, roots, 1}};
+    Catalog catalog{{}, types, 2};
+    Catalog* at = &catalog;
+    const uintptr_t image_base = reinterpret_cast<uintptr_t>(&at) - 0x0ABB8E50u;
+
+    wardrobe_shelves_tick(image_base);
+    CHECK(shirts.child_count == 3);
+    if (shirts.child_count != 3)
+        return;
+    const Node& own = *shirts.children[2];
+    CHECK(shirts.children[0] == &casual && shirts.children[1] == &hawaiian);
+    CHECK(own.kind == 5 && own.flags == 6 && own.child_count == 0);
+    CHECK(own.list.count == garments && is_npc_garment(own.list.items[0].item) && own.list.items[0].fields[0] == 7);
+    CHECK(wardrobe_shelf_title(own.key) && std::string(wardrobe_shelf_title(own.key)) == "ExtendedShops");
+    CHECK(!wardrobe_shelf_title(casual.key));
+    CHECK(casual.list.count == 2 && hawaiian.list.count == 2 && hawaiian.list.items[1].item == kHawaiian);
+    CHECK(rack.list.count == garments + 1 && rack.child_count == 0);
 }
 
 void memory_given_back_is_noticed_at_once()
@@ -2030,6 +2178,75 @@ void npc_hair_knows_the_body_it_is_made_for()
             CHECK(of_group.emplace(h.group, body).first->second == body);
 }
 
+// A look sets a control back to the lead's value: a kept body gets the character's, every other body the game's.
+void a_played_body_keeps_its_controls()
+{
+    KeptBodyControls kept;
+    const int body = 0, other = 0;
+    kept.keep(1, &body, {{0x083E8443u, 0.0f}, {0x09AFD383u, -1.0f}});
+    CHECK(kept.place_of(&body) == 1);
+    CHECK(kept.place_of(&other) == -1);
+    CHECK(kept.place_of(nullptr) == -1);
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.0f);
+    CHECK(kept.value_for(&body, 0x09AFD383u, 1.0f) == -1.0f);
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.005f) == 0.005f); // breathing stays the game's
+    CHECK(kept.value_for(&body, 0x12345678u, 0.75f) == 0.75f);
+    CHECK(kept.value_for(&other, 0x083E8443u, 0.75f) == 0.75f);
+    kept.keep(1, nullptr, {});
+    CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
+}
+
+// A converted strand part file with ten points `x` (a half float) sideways
+std::vector<uint8_t> strand_file(uint16_t x)
+{
+    constexpr uint32_t kVirtual = 0x80, kPoints = 0x60;
+    std::vector<uint8_t> file(16 + kVirtual + kPoints + 10 * 8);
+    const auto put = [&](size_t at, const auto& v) { std::memcpy(file.data() + at, &v, sizeof v); };
+    put(8, kVirtual | 0x80000000u);
+    put(16 + kVirtual + 4 * 17, kPoints);
+    put(16 + kVirtual + 4 * 18, kPoints + 10 * 8);
+    for (size_t i = 0; i < 10; ++i)
+        put(16 + kVirtual + kPoints + 8 * i, x);
+    return file;
+}
+
+void a_face_read_too_early_is_not_used()
+{
+    for (const OwnFace& own : kOwnFaces)
+        CHECK(face_text_is_whole(own.text));
+    const std::string bones = "# played face  model 1545B75D  head kit BF43D9DD  controls 164  body bones ";
+    CHECK(!face_text_is_whole(bones + "560\n34C53E77: 0.00000 0.00000 0.00000 1.00000 0 0 1.35 1 1 1\n"));
+    CHECK(!face_text_is_whole(bones + "253\n34C53E77: -0.09 -0.69 0.02 0.71 0 0 0.5 1 1 1\n"));
+    CHECK(face_text_is_whole(bones + "560\n34C53E77: -0.09 -0.69 0.02 0.71 0 0 0.5 1 1 1\n"));
+
+    const std::vector<uint8_t> right = strand_file(0x2E66), off = strand_file(0xBD66); // 0.1 and -1.35
+    CHECK(!strands_lie_far_off(right));
+    CHECK(strands_lie_far_off(off));
+    CHECK(!strands_lie_far_off({}));
+    CHECK(!strands_lie_far_off(std::vector<uint8_t>(off.begin(), off.begin() + 0x100)));
+
+    namespace fs = std::filesystem;
+    const fs::path faces = fs::temp_directory_path() / L"es_face_sets_test";
+    fs::remove_all(faces);
+    const auto write = [&](const wchar_t* set, const std::vector<uint8_t>& data) {
+        fs::create_directories(faces / set / L"r2");
+        std::ofstream(faces / set / L"r2" / L"hair.strands", std::ios::binary)
+            .write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+    };
+    write(L"AAAAAAAA", right);
+    write(L"BBBBBBBB", off);
+    const auto look = [&] {
+        drop_misplaced_face_sets(faces.wstring() + L"\\", {L"BBBBBBBB"}, 60000, [](const std::string&) {});
+    };
+    look();
+    CHECK(fs::exists(faces / L"AAAAAAAA" / L"r2" / L"hair.strands"));
+    CHECK(!fs::exists(faces / L"BBBBBBBB" / L"r2"));
+    write(L"BBBBBBBB", off); // looked at once only
+    look();
+    CHECK(fs::exists(faces / L"BBBBBBBB" / L"r2"));
+    fs::remove_all(faces);
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2074,6 +2291,7 @@ int main()
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     the_games_tabs_come_before_the_mods();
+    the_mods_tabs_start_in_second_place();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
     deleting_the_fitted_files_keeps_the_measured_faces();
@@ -2087,7 +2305,11 @@ int main()
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
     item_names_are_sorted_and_unique();
+    store_looks_name_the_pieces_of_a_tile();
+    wardrobe_groups_get_a_shelf_for_the_npc_garments();
     npc_hair_knows_the_body_it_is_made_for();
+    a_played_body_keeps_its_controls();
+    a_face_read_too_early_is_not_used();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);

@@ -52,11 +52,6 @@ void* mod_picture_asset(void* context, void* data, void* place);
 // The logo texture's size in pixels (0 while unknown, e.g. after a reload of the mod in a running game).
 void mod_picture_size(uint32_t& width, uint32_t& height);
 
-// Whether red and blue are swapped before the pixels go to the game (default yes, see mod_picture.cpp).
-void mod_picture_swap_red_blue(bool on);
-// Whether logo pixels get red and blue swapped (same switch for the tiles and the mod's own windows).
-bool mod_picture_swaps_red_blue();
-
 // ---- the same route for the numbered logos of the tiles (shop/tile_numbers.cpp) ----
 // The game's image base and the log, once; mod_picture_load sets them too. Any thread.
 void mod_picture_start(uintptr_t image_base, void (*log)(const std::string&));
@@ -66,7 +61,7 @@ struct StoredPicture {
     void* texture = nullptr;
     void* dictionary = nullptr;
 };
-// A texture of `pixels` (width x height, 4 bytes each in the order the game draws, see mod_picture_swaps_red_blue)
+// A texture of `pixels` (width x height, red, green, blue, alpha)
 // in a dictionary of its own under `name`, registered under `key` and held by the mod for the session. Script thread;
 // `what` names it in the log.
 bool mod_picture_store(uint64_t key, uint32_t name, const uint8_t* pixels, uint32_t width, uint32_t height,

@@ -258,8 +258,8 @@ before that build.
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
-- The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
-  visit (dev.2235 to dev.2311).
+- The body controls stay after one write over a teleport and a hot reload (dev.2235 to dev.2311), but not over a new
+  look (35 of them are set back, measured 2026-12-22, below).
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
   controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). The character's
@@ -353,6 +353,43 @@ before that build.
   long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
   Other garments have a way of their own that hides far more than the plain one (model `DDCA264D1771B370`, way
   `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
+- Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
+  NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
+  (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
+  the lead after the purchase. The look build asks for no kit object then, so the way is changed to the plain one where a
+  script names it and in the look's list before the build (`way_with_a_part`, 1.2.2-dev.4264).
+- The wardrobe names a garment with its way at every build of a tile's look. The mod's dressing in place put it in the
+  plain way (`44E21C90`), so the wear style changed about 100 ms after the tile opened and `0AC04512` (`8E14AAC1`) could
+  lose the body under it. It takes the way the rack named last (`rack_way_of`, 1.2.2-dev.4267).
+- The same in every dressing of the mod's and in the stored look: they name a garment the plain way. One whose list has no
+  plain way (`02D5C4D4`: `8E14AAC1`) is drawn in the first way it lists that has a model (`first_listed_way`,
+  1.2.2-dev.4271).
+- Every look that goes on a ped sets 35 of its 165 body controls back (23 to the lead's own value, 12 to 1.0), some ticks
+  after the call. While a character is played they are written again right then (`keep_body_after_look`), 31 to 94 ms
+  after it, which showed as a flash of the lead's body at every shop tile. So the setter `0x4F95310` is hooked and
+  writes the character's values itself, whenever it is called (`game/body_control_hook.cpp`; until 1.2.2-dev.4277 only
+  for 3 s after a look, too short for a colour still loading). That the look
+  goes through this setter is an inference from the code (16 callers, best candidate `0x556CB00`), not seen in the
+  game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
+- Seen in the game (1.2.2-dev.4274): at a shop tile the look sets 49 controls from `+0x1184325` (35 kept at the
+  character's) and 52 from `+0x3998155` (21 kept), through this setter; the flash is gone.
+- A skeleton read right after a load or a switch can be unposed: 253 or 280 bones, `SKEL_Head` `34C53E77` with rotation
+  0 0 0 1 at 0 0 1.35 (1.75). A face written from it moves every strand fitted to it 1.3 to 1.8 m to the side (a lock
+  floating beside Jason, 1.2.2-dev.4272). Since 1.2.2-dev.4275 such a reading is not written and is read again every
+  5 s, such files count as missing, and face sets with strands far off are deleted once at a game start
+  (`fit/face_files.cpp`). The boxes in a strand file do not show it, only the points do.
+- The control table is built anew by `0x54F9A40` (only caller `0x2BA9DA0`): it saves the values into the body's map
+  (`+0xA8`) first and takes them from there, so it does not reset anything.
+- The lead standing by gets its character's controls, height and stance too, each ped with its own places (`g_stances`,
+  1.2.2-dev.4273).
+- A bare template (`640582EB`) is dropped before the ped is dressed: the look names it, the ped has no top. So the call
+  that builds the look names the garment made from it (`garment_to_name`); swapping the kit object is too late.
+- 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
+  (0 to 6 and more): an open collar shows the inside. Of the game's own garments with such a plain way (141) none lists it
+  first. Since 1.2.2-dev.4263 they are drawn in the way with the same model that leaves the neck (`way_with_a_neck`).
+- The mod's own dressing at a rack starts from a copy of the ped: a hospital gown (one piece) had taken the trousers off,
+  and every shirt put on in place after it stood there without. The pieces missing against the store's own look of the
+  tile go back in (`shop/rack_looks.hpp`).
 - The rack's `_ADD_INVENTORY_ITEM_TO_PED` call cannot be kept back and made a tick later: the game crashed as the rack
   opened (dev.4245, 2 of 2: +0x3DF4D9C, then the assert trap +0x22106E0). The call always goes through.
 - Six models that sold garments name are in none of the game's files (all archives searched): the "invisible" bra and

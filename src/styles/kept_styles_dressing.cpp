@@ -856,6 +856,53 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
     }
     return changed;
 }
+
+// The other lead's bought hairstyle on this one, who neither keeps nor holds it (Lucia with Jason's after a salon that
+// served her while he was played, 2026-12-22): it goes, and the own hair comes back. Never bald: without a known own
+// hairstyle it stays.
+void give_own_hair_back_for_other_leads(uint32_t model, const std::vector<uint32_t>& on_ped,
+                                        const std::vector<uint32_t>& kits, std::vector<uint32_t>& take_off,
+                                        std::vector<uint32_t>& put_extra)
+{
+    const uint32_t inv = inventory_of_model(model), other_model = other_lead_model(model);
+    if (!inv || !inventory_calls_ready() || g_random_on.load() || shop_menu_open())
+        return;
+    std::vector<uint32_t> kept, other_kept, other_mod;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept = it->second;
+        if (const auto it = g_kept.find(other_model); it != g_kept.end())
+            other_kept = it->second;
+        if (const auto it = g_other_mod_slots.find(model); it != g_other_mod_slots.end())
+            other_mod = it->second;
+    }
+    const auto has = [](const std::vector<uint32_t>& list, uint32_t k) {
+        return std::find(list.begin(), list.end(), k) != list.end();
+    };
+    for (uint32_t k : on_ped) {
+        AppearanceItem a{};
+        if (!is_virtual_item(k) || !describe(k, a) || a.group != StyleGroup::Hair || !has(other_kept, k) ||
+            has(kept, k) || has(other_mod, k) || has(take_off, k) || is_played_character_kit(model, k) ||
+            count_in_save(inv, k))
+            continue;
+        const char* where = "the kept hairstyle";
+        std::vector<uint32_t> own;
+        if (std::none_of(kits.begin(), kits.end(), [](uint32_t kit) { return is_hair_kit(kit); }))
+            own = own_hair_to_put_back(model, &where);
+        else
+            own = kits; // goes in with the kept styles
+        if (own.empty() || has(own, k))
+            continue;
+        take_off.push_back(k);
+        for (uint32_t kit : own)
+            if (!has(kits, kit) && !has(put_extra, kit))
+                put_extra.push_back(kit);
+        log("dressing: NPC hairstyle %08X of the other lead is on model %08X without being its own: the own hair comes "
+            "back (%s)",
+            k, model, where);
+    }
+}
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -882,6 +929,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
+    // The game has just put other clothes on the lead standing by (a bikini top for the bed): those stay.
+    if (std::exchange(g_companion_clothes_stay, false))
+        std::erase_if(kits, [](uint32_t kit) { return is_npc_garment(kit); });
     const bool players = ped == current_player_ped() && model == g_player_model.load(std::memory_order_relaxed);
     const bool plays_as = players && !play_as_name(model).empty();
     if ((kits.empty() && !refresh && !plays_as && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
@@ -940,8 +990,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         return;
     }
     // playing as another character: its face (and body) go into every look of the player the mod loads
-    if (ped_read && is_lead_model(model))
+    if (ped_read && is_lead_model(model)) {
         take_off_unowned_npc_styles(model, on_ped, take_off);
+        give_own_hair_back_for_other_leads(model, on_ped, kits, take_off, put_extra);
+    }
     // the other lead's ped: a character's kits its stored outfit still holds go as well
     const size_t played = !ped_read || shop_menu_open() ? 0
                           : players                     ? add_played_character(model, on_ped, take_off, put_extra)
@@ -1002,6 +1054,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             }
         if (players)
             clothes_anew = play_as_ask_clothes_anew(model, coll);
+        else if (other_char.on && ped == g_companion)
+            clothes_anew = play_as_ask_companion_anew(model, ped, coll);
         // A kit renewed in this load goes into the look anew (it is taken off the ped right before it is applied)
         std::erase_if(renew, [&](uint32_t kit) {
             if (std::find(kits.begin(), kits.end(), kit) != kits.end())
@@ -1254,6 +1308,10 @@ void poll_dressing(double dt)
         const bool player = g_dress_ped.lo == g_player_lo.load(std::memory_order_relaxed) &&
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
+        if (ok && !player) {
+            play_as_note_companion_dressed(g_dress_ped);
+            portrait_refresh_redraw(1);
+        }
         if (ok && player) {
             g_look_event_ms = GetTickCount64();
             note_player_look_event("the mod's own dressing", "the mod");

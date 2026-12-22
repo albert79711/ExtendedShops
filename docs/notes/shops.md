@@ -32,7 +32,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - **Tabs** are the child nodes of the node that is open: `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS(u32 shop
   type, path of node keys, 0)` (handler `0x03E8DD30`) returns one `{key, kind, flags, switch}` per child. A tab's
   title is the text whose label is the node's key.
-  Order in a row: the game's tabs, the mod's, the other character's (`add_tab_behind_games`). A new tab copies kind,
+  Order in a row: the game's first tab, the mod's, the other character's, the game's others; with `game_tabs_first=1`
+  the game's tabs, the mod's, the other character's (`add_first_mod_tab`). A new tab copies kind,
   flags and switch from the row's first tab, never from the last one, whose flags may hide it.
 - **The menu filters entries** whose item record does not belong to the list it shows. An extra entry has to
   borrow the record of an item that is in that very list (we use the list's first item), not just of an item of the
@@ -173,6 +174,31 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   garment's name and colour line (noted from `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, then notified). 40-140 ms, the
   focus stays. A preview held back for a late kit is put on the same way. No focus hop is left at the racks.
 
+- What a store leaves out: it keeps an entry only when `IS_SOURCE_LIST_ITEM(item, shop type, store rules, node, 0)`
+  says yes. The source list pairs each item with the key of the rack it hangs on, so the node must be the rack. Asked
+  for the mod's first tab ("All", `E58xxxxF`) the game said no to every garment of the store; the detour puts the rack
+  in its place (after 1.2.2-dev.4258: Suburban's shirts 0 of 4 own shown with tabs, 4 without).
+- The wardrobe shelves can be filled before the racks are prepared: the racks' lists then hold NPC garments already
+  (the t-shirt rack 1384 items). Such a rack is prepared like the others.
+- About 2 s after the player's inventory changes (a purchase) the game walks the wardrobe's lists (`584369CB` /
+  `D1F7F979`) in the background to sort what is owned (shared.cs func_85F63A, timer 2000 ms, func_85F83A). So a
+  `GET_ITEM_SET_ENTRIES` for a wardrobe type does not mean that the wardrobe opens: up to 1.2.2-dev.4278 it turned a
+  store opened again into one row and stopped the colour keys. A shop that asked keeps the menu until it closes; the
+  script removes the focus key `CC31EF4A` then (func_0FF3C8).
+- The panel beside the preview, counted from its name label: colour line +0x10 or +0x24, price +0x34 (before a discount
+  +0x38, 0 when the same), price shown +0x30, status text +0x68 / shown +0x50, tick +0x58 / shown +0x60 (shared.cs
+  func_2D1DD2, func_2D238A, func_2D2883, func_2D21BE). A grid tile, from its name label: `90E38586` at -4, `4CE02008` at
+  +0x14, tick +0x74 / shown +0x70 (func_2A222B, func_087083). Ticks: worn `3DBC53CCE0D7040F`, owned
+  `F895ABA1F6B04599`. They are worked out only when a tile is bound or focused, so a colour shown in place writes them.
+- A look the rack put on before the garment's models were in stays bare although a check of the kit's parts says
+  "loaded" (39 of 165 tiles of one round, 24 of them loaded within 0.2 s). Whether it can be drawn tells only a look of
+  the mod's own that holds the garment (`garment_models_ready`); 1.2.2-dev.4261 puts such a tile on again in place.
+- Under a shirt the store script lays a piece of its own (Jason: his t-shirt `028692F9`). For three hospital gowns it was
+  the G-String `41102F7B` that Lucia wears; since 1.2.2-dev.4261 garments of the other body stay out of a rack's look.
+- `garment_groups.hpp` and `item_names.hpp` are made from `npc_garments.hpp`: whenever that table changes, run
+  `tools/gen_garment_groups.py` and `tools/gen_item_names.py` too. Without it a new piece takes the name of the game's
+  piece it copies and has no tile of its own cut (760 pieces up to 1.2.2-dev.4260, `tests/run.sh` tells).
+
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new
   objects, then 176 pages of 64 KB (0x5B53D90). Globals: 0xABCE178 start, 0xABCE180 page count, 0xABCE188 bytes
@@ -215,6 +241,21 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
   wrap panel +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row.
 
+## Hairstyle variants in the grid (2026-12-22, 1.2.2-dev.4265)
+- A step (V / View) puts the variant on the shop's preview ped in place: a copy of what the ped wears, the group's other
+  kits out, the variant in, loaded, applied; the text field gets a label of the variant's own (the menu looks a text up
+  only when the label changes). Before, the mod moved the focus one tile off and back. Untested in the game when written.
+- The key symbol in the name covered the number of the tile counter: the menu seems to measure the line without the
+  symbol (read from one picture, not from code). No-break spaces behind it make the room.
+
+- The shop knows only the tile: the purchase books the tile's own hairstyle and dresses the player in it. The look is no
+  help (the variant put into it right before `_ADD_INVENTORY_ITEM_TO_PED` did not show, dev.4267): the call's 4th
+  argument is a list the script read from the look earlier (dev.4268 log: an object with a data pointer at +0x10 and
+  0x00140001 or 0x000A0001 at +0x18, 20 or 10 entries; entry layout not known), and that list is what goes on. The same
+  brought the beard of a bought remove tile back into the preview. dev.4269 leaves the list alone and puts the corrected
+  look on the same ped again once it wears a kit that had left the look (`kept_styles_corrected_look.cpp`); the bought
+  variant is booked and worn a moment after the purchase (`kept_styles_bought_variant.cpp`).
+
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 
 - The wardrobe (script Story000, 5B5EEFFE) does not list what the player owns. Each shelf (Tops > Shirts > Casual ...)
@@ -227,7 +268,19 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   +0x28 `{entries*, u16 count, u16 count, u32 0}`. The script reads the entries directly, no native in between.
 - A sorted table item key -> group (2480 pairs) in the same file is not what the wardrobe reads.
 - `wardrobe_shelves.cpp` gives every shelf that lists an NPC garment's template a list of its own with the garment
-  appended (the template's entry, key changed).
+  appended (the template's entry, key changed). It walks the catalog from the game's own pointer (`0xABB8E50`, all
+  records and their nodes, as VISE's `_ITEM_SET_ADD_LIKE` does); up to 1.2.2-dev.4258 it searched the memory for the
+  image. A record holds a list of its own at +0x18 besides its nodes.
+- 1.2.2-dev.4261 (2026-12-22): in the two wardrobes (`584369CB` Jason, `D1F7F979` Lucia) the garments no longer go
+  on the game's shelves (all 466 casual shirts share one template, so they all lay under Hawaiian). Each group with a
+  shelf that holds a template gets one more shelf at its end, key `0xE59.....`, title "ExtendedShops", copied from the
+  sibling (kind, flags). The racks' lists are filled as before.
+- The wardrobe's tree (root `8B4AFEEF`, 124 nodes for Jason, 158 for Lucia, each key once): kind `BAEE5C24` the page's
+  tabs (Tops `F037FB2C`, Bottoms `9429D50A`, Footwear `BCBE8C8A`, Accessories `022D877B`, One Pieces `A9077E07`),
+  `B9FDE434` groups of shelves (Jackets, Shirts `EEF07A0D`, Pants ...), `89BA4F9A` shelves, which hold items or a row of
+  tabs `70734FA0` (T-Shirts, Tank Tops, Crop Tops, Baseball Caps). Tops, Footwear and One Pieces hold shelves and groups
+  side by side, so their own shelf mixes hoodies, sweatshirts ... Two more small types (`18A93C8A`, `78A16518`) have the
+  same root; what they are is not known.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

@@ -18,6 +18,8 @@
 
 #include <vector>
 
+#include "game/game_calls.hpp"
+
 #include <vise.hpp>
 
 #include "game/played_body.hpp"
@@ -176,6 +178,7 @@ void kept_styles_set_report_keys(uint16_t pad, int key_mod, int key_vk); // 0.32
 bool kept_styles_take_menu_combo(); // the combo that opens the mod menu was pressed since the last call (dev.2001)
 // The body played now: a lead's, or what the game says of a swapped model; kNoBody before the first tick.
 Body played_body();
+Body body_served_by_shop();     // of the lead in the shop's chair: the played one, or the one standing by
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
 void kept_styles_random_loop(
     bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
@@ -259,13 +262,29 @@ void note_other_look_item(uint32_t collection, uint32_t item);
 bool mark_own_collection_calls(bool on);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
+void play_as_note_look_put_on(); // a look goes on a ped: it sets some of a played character's body controls back
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
 // A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
-void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection);     // 1.1.3-dev.471
+void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
+// Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.
+void note_corrected_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // a tile shown before its kit
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.
 uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi);
+// What the lead the shop serves has of a garment, as the shop's tiles tell it. Script thread.
+enum class ShopperHas { Nothing, Owned, Worn };
+ShopperHas shopper_has(uint32_t item);
+// The ped other than the player a look went on last: at a rack the store's own. Buying and wearing puts a look on the
+// player, who would else be taken for it. Script thread.
+EntityHandle store_ped_shown();
+// The ped a style shop shows its previews on (not valid: none seen yet). Script thread.
+EntityHandle style_preview_ped();
+// A look of the mod's own for `who` (copied from it, the kits `off` out, `want` in), handed to the game to load; 0 when
+// the game took none. Released by the caller (release_outfit_collection). Script thread.
+uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off);
+// Puts a loaded look on a style shop's preview ped as the mod's own dressing. Script thread.
+bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request);
 void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
 // The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
 // the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).
@@ -279,12 +298,13 @@ uint8_t hair_colour_family_listed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
-bool other_look_mod_seen();             // another mod put a look on the player in this session (shown in the menu)
-bool shop_menu_open_for_guard();        // Shop ped still there since the last preview (15 min)
-uint32_t focused_tile_this_tick();      // the shop tile the menu's focus was on in this tick (0: none known)
-bool shop_menu_open();                  // a style shop's menu is open (its own ped is there)
-bool in_style_shop();                   // the shop's item list within minutes while its ped is there
-uint32_t kept_makeup_of_page(int page); // the NPC make-up of that category worn (kept, held), 0: none
+bool other_look_mod_seen();              // another mod put a look on the player in this session (shown in the menu)
+bool shop_menu_open_for_guard();         // Shop ped still there since the last preview (15 min)
+bool focus_just_moved_to(uint32_t tile); // the menu's focus came to this tile within the last ticks
+uint32_t focused_tile_this_tick();       // the shop tile the menu's focus was on in this tick (0: none known)
+bool shop_menu_open();                   // a style shop's menu is open (its own ped is there)
+bool in_style_shop();                    // the shop's item list within minutes while its ped is there
+uint32_t kept_makeup_of_page(int page);  // the NPC make-up of that category worn (kept, held), 0: none
 bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
 bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 

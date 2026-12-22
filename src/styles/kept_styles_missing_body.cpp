@@ -34,8 +34,10 @@ struct Repair {
     bool seen = false;
     bool asked = false; // by the player: every missing base kit counts, not only the head, and the end is told
     int tries = 0;
+    bool lacked = false; // something was missing at one of the tries
 };
 Repair g_repair;
+uint32_t g_other_lead_waits = 0; // the lead the button was pressed as: the other one follows once played
 
 bool missing_on(EntityHandle ped, uint32_t model, std::vector<uint32_t>& missing)
 {
@@ -70,8 +72,15 @@ void look_for_missing_body_after_load() { g_repair = {GetTickCount64() + kAfterL
 bool bring_back_missing_body(EntityHandle ped, uint32_t model)
 {
     const uint64_t now = GetTickCount64();
-    if (g_asked.exchange(false))
-        g_repair = {now, true, true, 0};
+    if (g_asked.exchange(false)) {
+        g_repair = {now, true, true, 0, false};
+        g_other_lead_waits = model;
+    } else if (g_other_lead_waits && model != g_other_lead_waits && is_lead_model(model) && !play_as_rests() &&
+               play_as_name(model).empty()) {
+        // One press is for both leads (2026-12-22); the other one's look can only be read once it is played
+        g_repair = {now + kAfterLoadMs, true, true, 0, false};
+        g_other_lead_waits = 0;
+    }
     if (!g_repair.due || now < g_repair.due || look_is_busy())
         return false;
     const Repair at = g_repair;
@@ -94,12 +103,14 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
         if (at.tries) {
             log("missing body: the lead of model %08X has its head and body again", model);
             store_look_soon(model);
-            tell(tr("Missing parts of the character are back. Save the game to keep them."), OverlayTone::Info);
+            tell(at.lacked ? tr("Missing parts of the character are back. Save the game to keep them.")
+                           : tr("Nothing was missing. The character's look was loaded again."),
+                 OverlayTone::Info);
         }
         return false;
     }
     if (!at.seen) {
-        g_repair = {now + kLookAgainMs, true, at.asked, 0};
+        g_repair = {now + kLookAgainMs, true, at.asked, 0, false};
         return false;
     }
     if (at.tries >= kMostTries) {
@@ -118,7 +129,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
     }
     log("missing body: model %08X, %s, try %d, base kits put in:%s", model, at.asked ? "asked for" : "after a load",
         at.tries + 1, missing.empty() ? " none missing, the look is loaded again" : list.c_str());
-    g_repair = {now + kResultMs, true, at.asked, at.tries + 1};
+    g_repair = {now + kResultMs, true, at.asked, at.tries + 1, at.lacked || !missing.empty()};
     start_dressing(ped, model, true);
     return true;
 }

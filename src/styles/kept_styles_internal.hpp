@@ -214,6 +214,7 @@ bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<ui
 extern std::unordered_set<uint32_t> g_rolled;
 extern std::map<uint32_t, std::vector<uint32_t>> g_dropped_free;
 extern std::vector<uint32_t> g_used_up;
+extern uint32_t g_used_up_model;
 extern uint32_t g_mark_kit, g_mark_model;
 void note_bought(uint32_t model, uint32_t kit, bool rolled = false);
 
@@ -288,6 +289,20 @@ void store_look_soon(uint32_t model); // the player's look goes into the stored 
 bool lead_lacks_head(EntityHandle ped, uint32_t model); // the look was read and holds no head at all
 void look_for_missing_body_after_load();                // at a load or a new ped: looked at once it is quiet
 bool bring_back_missing_body(EntityHandle ped, uint32_t model);
+// kept_styles_switch.cpp: the lead played before and now (0: not known yet), every look round.
+void note_played_lead(uint32_t before, uint32_t now);
+void hold_worn_garments_of_both_leads(); // every look round, also while a save loads
+// The NPC garment bought last per lead, once the inventory marked it worn (0: none).
+uint32_t worn_garment_of(uint32_t model);
+// The game's own dressing right after a character switch, which is no shop's preview.
+bool is_switch_dressing();
+// kept_styles_corrected_look.cpp: kits taken out of the look the shop is putting on.
+void forget_kits_out_of_look();
+void note_kit_out_of_look(uint32_t kit);
+void put_corrected_look_on(); // every tick
+// kept_styles_bought_variant.cpp: the hairstyle variant `kit` was bought through the tile `tile`.
+void note_bought_variant(uint32_t model, uint32_t tile, uint32_t kit);
+bool put_bought_variant_on(EntityHandle ped, uint32_t model);
 } // namespace kept_styles_parts
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
@@ -375,8 +390,12 @@ uint8_t played_character_face_parts(uint32_t model);
 PlayedFace play_as_face(uint32_t model);
 // The mod's dressing of the player is on: body controls and height follow a moment later, once.
 void play_as_note_dressed(EntityHandle ped);
+void play_as_note_companion_dressed(EntityHandle ped);
 // The look `coll` (a copy of the player's) asks for its clothes anew when the body drawn changed or copies came.
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll);
+// The other lead standing by draws the character it plays as; false while that character's kits are not loaded yet.
+bool play_as_ready_for_companion(uint32_t model);
+size_t play_as_ask_companion_anew(uint32_t model, EntityHandle ped, uint32_t coll);
 // A clothing rack garment the lead looks at: fitted to the big body if the lead plays as such a character.
 void want_garment_fitted(uint32_t kit);
 // The lead's head changed through the mod's own dressing (no swap mod gave it another look). Asked once per change.
@@ -417,7 +436,8 @@ extern std::atomic<uint64_t> g_shop_list_ms;
 // styles only, a whole look (the other character standing by, a portrait, a cutscene) holds clothes too and is
 // not the mod's to change.
 struct FilledCollection {
-    int others = 0; // kits put in that are no styles
+    uint32_t model = 0; // the lead it was filled for
+    int others = 0;     // kits put in that are no styles
     bool whole_look = false;
     std::vector<uint32_t> put_in;            // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;             // kits of the game's the mod took out for them
@@ -508,6 +528,7 @@ bool style_is_of(uint32_t key, uint32_t groups);
 // shop has closed without its purchase.
 extern std::atomic<bool> g_preview_took_off;
 void forget_remove_tile_preview();
+bool a_preview_took_a_kept_style(uint32_t model);
 // The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
 std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
 bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle ped, uint32_t model);
@@ -829,6 +850,8 @@ extern uint32_t g_companion_model;
 extern uint64_t g_companion_due;
 extern std::vector<uint32_t> g_companion_worn;
 extern int g_companion_tries;
+extern bool g_companion_new_clothes;  // the game dressed the known ped anew since
+extern bool g_companion_clothes_stay; // the next dressing is that ped's: hair and other styles only
 extern SafeMutex g_kit_back_mutex;
 extern std::vector<uint32_t> g_kit_back;
 
@@ -1040,6 +1063,25 @@ std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, boug
 void mod_api_tick();
 // Script thread: the slots other mods gave up through the mod API go to them (taken off the player). True: it dressed.
 bool release_asked_slots(EntityHandle ped, uint32_t model);
+// A shop that serves the lead standing by (kept_styles_served_lead.cpp): its menu shows a copy of that lead.
+EntityHandle served_leads_ped();
+uint32_t served_leads_model(); // 0: the shop serves the player
+uint64_t served_leads_ped_dressed_ms();
+EntityHandle shown_shop_ped();                // the shop's own ped, whichever lead it is a copy of
+uint32_t shop_lead_model();                   // the lead the shop's looks are for
+uint32_t lead_model_of_ped(EntityHandle ped); // the player's, the shop's or the lead standing by; 0 for any other ped
+EntityHandle ped_of_lead(uint32_t model);     // the player or the lead standing by
+// What follows a purchase is done on the lead it was for: changes `ped` and `model` to the one standing by.
+void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, uint32_t& model);
+uint32_t stored_outfit_of_lead(uint32_t model); // the collection the character's look is stored in, 0: not known
+bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model);
+void note_shops_new_ped(const vise::Host& host); // every tick: whose copy a ped is that a shop has just dressed
+// Forgets the copy once it is gone; valid when it was no copy but the lead standing by.
+EntityHandle served_lead_left_over(const vise::Host& host, uint32_t& model);
+// Right before a shop look goes on a ped: filled for the other lead, it gets the styles of its own.
+void fill_look_for_its_lead(uint32_t coll, uint32_t model);
+bool style_of_kind(uint32_t kit, uint32_t groups, int sub);
+bool tile_takes_place_of(uint32_t tile, uint32_t kept);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
 extern bool g_mark_only;

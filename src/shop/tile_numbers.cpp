@@ -141,9 +141,6 @@ std::vector<uint8_t> numbered_logo(uint32_t number, bool wheel)
             left += static_cast<uint32_t>(d.width) - 4; // the outlines overlap, as in the sample the maintainer picked
         }
     }
-    if (mod_picture_swaps_red_blue())
-        for (size_t i = 0; i + 3 < picture.size(); i += 4)
-            std::swap(picture[i], picture[i + 2]);
     return picture;
 }
 

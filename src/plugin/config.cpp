@@ -93,7 +93,7 @@ constexpr Switch kSwitches[] = {
      ";    hairstyle. Variants count once. 0: every hairstyle a tile of its own. Needs a game restart."},
     {L"hair_variant_native", nullptr, &RuleSettings::hair_variant_native,
      "1: the variant tiles use the game's own variant groups (as in the tattoo studio: up / down are the game's,\n"
-     ";    the preview changes at once). 0: the mod's own keys and tile hop. Needs hair_variant_tiles and a restart."},
+     ";    the preview changes at once). 0: the mod's own keys. Needs hair_variant_tiles and a restart."},
     {L"compare_hair", nullptr, &RuleSettings::compare_hair,
      "1 (for sorting out duplicates): the NPC hairstyle tabs are sorted by 3D model, so hairstyles with the same\n"
      ";    model stand together, and every NPC tile is named with its group (NPC Hairstyle 12 \xc2\xb7 G4). List:\n"
