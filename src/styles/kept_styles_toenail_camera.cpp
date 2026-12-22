@@ -119,6 +119,27 @@ int32_t foot_bone(const vise::Host& host, EntityHandle ped, bool left)
     return -1;
 }
 
+// Whether the ped sits (the salon's chair): the pelvis is then about a lower leg above the feet, not a whole leg.
+// A ped whose bones cannot be read counts as sitting: it is not to be moved.
+bool is_sitting(const vise::Host& host, EntityHandle ped, float& pelvis_over_feet)
+{
+    static const uint64_t by_name = native_of(host, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME");
+    constexpr float kStandingAtLeast = 0.7f;
+    pelvis_over_feet = 0.0f;
+    if (!by_name)
+        return true;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    c.push_u32(0x8133DE19u); // SKEL_Pelvis
+    vise::Vec3 pelvis{}, l{}, r{};
+    if (invoke_marked(host, "styles", by_name, c) != VISE_OK || !bone_position(host, ped, c.return_i32(), pelvis) ||
+        !bone_position(host, ped, foot_bone(host, ped, true), l) ||
+        !bone_position(host, ped, foot_bone(host, ped, false), r))
+        return true;
+    pelvis_over_feet = pelvis.z - (l.z + r.z) * 0.5f;
+    return pelvis_over_feet < kStandingAtLeast;
+}
+
 // Between the feet; without foot bones a little above the ground under the ped.
 bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const char*& how)
 {
@@ -153,6 +174,9 @@ float feet_above_ground(const vise::Host& host, EntityHandle ped)
 // 6 % bigger, lifted 5 cm); the salon's copy of the lead gets the size but not the lift, so its toes stand in the floor
 // (12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
 // raised by the difference while the feet are shown (it is the shop's own ped and goes with the shop).
+// Only a standing copy of the played lead: placing a ped takes it out of the chair it sits in, and the other lead's
+// height says nothing about this one's (2026-12-22: Lucia in the salon, raised 0.092 m to Jason's feet, stood up and
+// the camera showed one foot).
 void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, EntityHandle player)
 {
     static const uint64_t freeze = native_of(host, "ENTITY::FREEZE_ENTITY_POSITION"),
@@ -169,6 +193,15 @@ void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, Enti
     }
     if (tries >= 4)
         return;
+    float pelvis_over_feet = 0.0f;
+    const bool sits = is_sitting(host, ped, pelvis_over_feet);
+    const bool other_lead = entity_model(host, ped) != entity_model(host, player);
+    if (sits || other_lead) {
+        log("toenail camera: the salon's ped is left where it is (%s, pelvis %.2f m above the feet)",
+            sits ? "it sits" : "the other lead, standing", pelvis_over_feet);
+        tries = 4;
+        return;
+    }
     const float own = feet_above_ground(host, ped), want = feet_above_ground(host, player);
     if (own < -50.0f || want < -50.0f)
         return;

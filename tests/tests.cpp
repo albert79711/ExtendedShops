@@ -50,6 +50,7 @@
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/pause_row_name.hpp"
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
@@ -313,6 +314,41 @@ void own_range_survives_the_ini()
     save_switches(ini, s);
     CHECK(count_range(load_settings(ini, none), {}).is_none());
     DeleteFileW(ini.c_str());
+}
+
+void other_mods_are_told_by_their_modules()
+{
+    const auto mod_of = [](const wchar_t* name, bool swap_files = false) { return other_mod_of({name, swap_files}); };
+    CHECK(mod_of(L"modmee.asi") == OtherMod::Modmee);
+    CHECK(mod_of(L"Modmee.3.4711.asi") == OtherMod::Modmee); // VISE's hot copy
+    CHECK(mod_of(L"lucia_mandy.asi") == OtherMod::Modmee);
+    CHECK(mod_of(L"protagonist-swap.dll") == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"Protagonist-Swap (1).dll") == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"winmm.dll", true) == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"winmm.dll") == OtherMod::None);
+    CHECK(mod_of(L"WardrobeStudio.asi") == OtherMod::WardrobeStudio);
+    CHECK(mod_of(L"WardrobeStudio.0.4711.asi") == OtherMod::WardrobeStudio);
+    CHECK(mod_of(L"0-WardrobeStudioRow.asi") == OtherMod::None);
+    CHECK(mod_of(L"WardrobeStudioArchives.dll") == OtherMod::None);
+    CHECK(mod_of(L"ExtendedShops.asi") == OtherMod::None);
+    // In this process there is none of them until Wardrobe Studio's mark appears
+    look_for_other_mods();
+    CHECK(!other_mod_loaded(OtherMod::Modmee));
+    CHECK(!other_mod_loaded(OtherMod::ProtagonistSwap));
+    CHECK(!other_mod_loaded(OtherMod::WardrobeStudio));
+}
+
+// Last of all tests: a mod found stays found.
+void wardrobe_studio_is_told_by_its_mark()
+{
+    set_garment_settings({true, true, {}});
+    CHECK(npc_clothing_on());
+    const std::wstring name = L"Local\\WardrobeStudio-running-" + std::to_wstring(GetCurrentProcessId());
+    const HANDLE mark = CreateMutexW(nullptr, FALSE, name.c_str());
+    CHECK(find_wardrobe_studio());
+    CloseHandle(mark);
+    CHECK(!npc_clothing_on());
+    CHECK(other_mod_folder(OtherMod::WardrobeStudio).empty());
 }
 
 void npc_garments_follow_the_range_of_their_rack()
@@ -2215,6 +2251,8 @@ int main()
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
     a_face_read_too_early_is_not_used();
+    other_mods_are_told_by_their_modules();
+    wardrobe_studio_is_told_by_its_mark();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

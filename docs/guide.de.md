@@ -396,7 +396,8 @@ und die Meldung sagt, wo er passiert ist.
   was arme NPCs tragen, ist billig. Farben eines Schnitts können verschieden viel kosten, wenn verschiedene NPCs sie tragen. Ohne Preise (Lite) ist sie kostenlos
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
-- Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
+- Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus, und schon gekaufte Teile
+  [können aus deinem Spielstand verschwinden](#andere-mods)
 - **Etwas sieht falsch aus?** Bei so vielen Teilen konnten wir nicht jedes ansehen. [Melde](#fehler-gefunden) Fehler
   gerne, am besten gesammelt: mehrere Teile mit Namen in einem Bericht
 
@@ -1260,6 +1261,7 @@ Im F5-Menü von Protagonist Swap, unter der Figur:
 2. **Wardrobe** auf **On** stellen. Mit Off lässt er sein eigenes Outfit an, und die Vorschauen der Shops erscheinen nicht.
 3. Speichern und diesen Spielstand unter **Spiel laden** laden („Fortsetzen“ würde den Autosave laden). Erst danach gehen
    Kleiderschrank und Shops für die neue Figur. Mach das jedes Mal, wenn du eine andere Figur wählst oder Body änderst.
+   Ab seiner Version 3.0 ist das laut Protagonist Swap nur noch nach einer Änderung von Body nötig.
 
 ### Was mit deinen Styles passiert
 
@@ -1309,7 +1311,9 @@ des Setups und die Menüseite **Help**.
   - Wo er etwas Eigenes hinlegt, gehört der Platz ab dann dem anderen Mod, auch nach dem Laden.
   - Der Style gehört dir weiter. Zieh ihn im Shop wieder an oder kauf ihn neu, dann kümmert sich wieder ExtendedShops um
     den Platz.
-- **Wardrobe Studio:** Solange er geladen ist, ist die [NPC-Kleidung](#npc-kleidung) aus.
+- **Wardrobe Studio:** Solange er geladen ist, ist die [NPC-Kleidung](#npc-kleidung) aus. Haare, Bärte, Tattoos und alle
+  anderen Styles gehen wie gewohnt. Schon gekaufte NPC-Kleidung kann aus deinem Spielstand verschwinden, wenn Wardrobe
+  Studio das Teil nicht selbst hat. Heb einen älteren Spielstand auf, falls du zurück willst.
 - **Protagonist Swap** und **Modmee** haben eigene Kapitel: [Protagonist Swap](#protagonist-swap), [Modmee](#modmee).
 - **Mods, die dieselben Spielfunktionen hooken**, etwa die Textsuche, werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional. Sein <kbd>F4</kbd>-Menü hat ebenfalls einen Eintrag für das Menü des Mods.
