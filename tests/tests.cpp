@@ -890,6 +890,7 @@ struct TestShops {
 void the_games_tabs_come_before_the_mods()
 {
     using namespace extshops;
+    set_games_tabs_first(true);
     using Node = TestShops::Node;
     const Node mine{0x100,
                     {{0x200, {{0x11, {}, 2}, {0x12, {}, 2}, {0x13, {}, 1}}}, {0x300, {{0x21, {}, 1}, {0x22, {}, 1}}}}};
@@ -900,7 +901,7 @@ void the_games_tabs_come_before_the_mods()
     // the steps in the order prepare_shop_trees runs them; the second round is what a hot reload does
     for (int round = 0; round < 2; ++round) {
         for (uint32_t type : {1u, 2u}) {
-            CHECK(add_tab_behind_games(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
+            CHECK(add_first_mod_tab(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
             add_tab_after(base, type, npc, more);
         }
         for (uint32_t type : {1u, 2u}) {
@@ -922,11 +923,38 @@ void the_games_tabs_come_before_the_mods()
     }
     // the order an earlier version left in this game session: the mod's tabs in second place
     TestShops old({{1, {0x100, {{0x200, {{0x11, {}, 1}, {npc, {}}, {more, {}}, {0x12, {}, 1}, {0x13, {}, 1}}}}}}});
-    CHECK(add_tab_behind_games(old.image_base(), 1, 0x11, npc) == TabResult::Moved);
+    CHECK(add_first_mod_tab(old.image_base(), 1, 0x11, npc) == TabResult::Moved);
     add_tab_after(old.image_base(), 1, npc, more);
     const auto moved = old.tabs(0, 0);
     CHECK(moved.size() == 5 && moved[1].first == 0x12 && moved[2].first == 0x13 && moved[3].first == npc &&
           moved[4].first == more);
+    set_games_tabs_first(false);
+}
+
+// The setting is off: the mod's tabs start in second place, the other character's follows them.
+void the_mods_tabs_start_in_second_place()
+{
+    using namespace extshops;
+    using Node = TestShops::Node;
+    const uint32_t npc = kNpcTabNode, more = kNpcHairMediumTabNode;
+    const Node mine{0x100, {{0x200, {{0x11, {}, 2}, {0x12, {}, 2}, {0x13, {}, 1}}}}};
+    const Node other{0x100, {{0x200, {{0x11, {}, 3}, {0x12, {}, 2}}}}};
+    TestShops shops({{1, mine}, {2, other}});
+    const uintptr_t base = shops.image_base();
+    for (int round = 0; round < 2; ++round) {
+        for (uint32_t type : {1u, 2u}) {
+            CHECK(add_first_mod_tab(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
+            add_tab_after(base, type, npc, more);
+        }
+        PartnerTabs partner;
+        share_missing_tabs(base, 1, 2, nullptr, &partner);
+        const auto hair = shops.tabs(0, 0);
+        CHECK(hair.size() == 6);
+        if (hair.size() != 6)
+            return;
+        CHECK(hair[0].first == 0x11 && hair[1].first == npc && hair[2].first == more);
+        CHECK(!is_mod_row_tab(hair[3].first) && hair[4].first == 0x12 && hair[5].first == 0x13);
+    }
 }
 
 void install_check_reads_the_setups_lists()
@@ -1931,6 +1959,7 @@ int main()
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     the_games_tabs_come_before_the_mods();
+    the_mods_tabs_start_in_second_place();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
     deleting_the_fitted_files_keeps_the_measured_faces();

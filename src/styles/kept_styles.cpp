@@ -976,6 +976,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     watch_out_item_tick();
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
+    put_corrected_look_on();
     tick_step("tile numbers");
     tile_numbers_tick(!g_in_loading && !shop_menu_open_for_guard());
     tick_step("style not fitted notice");
@@ -1005,6 +1006,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return loading_screen_active(host);
     }();
     note_loading_change(loading);
+    hold_worn_garments_of_both_leads();
     const uint32_t model = [&] {
         SlowPart t("model");
         return ped.valid() ? entity_model(host, ped) : 0;

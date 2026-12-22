@@ -600,8 +600,7 @@ void before_look_is_put_on(const NativeCallContext* c)
 {
     // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
     refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
-    if (c->arg_count >= 4)
-        correct_read_kits(c->args[3]);
+    note_corrected_look(c->args[0], c->args[1], low(c->args[2]));
     note_shop_look_put_on(c->args[0], c->args[1], low(c->args[2]));
     before_ped_dressed(low(c->args[2]));
     before_player_dressed(c->args[0], c->args[1], low(c->args[2]));

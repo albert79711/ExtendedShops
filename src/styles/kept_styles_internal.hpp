@@ -289,10 +289,15 @@ void look_for_missing_body_after_load();                // at a load or a new pe
 bool bring_back_missing_body(EntityHandle ped, uint32_t model);
 // kept_styles_switch.cpp: the lead played before and now (0: not known yet), every look round.
 void note_played_lead(uint32_t before, uint32_t now);
+void hold_worn_garments_of_both_leads(); // every look round, also while a save loads
 // The NPC garment bought last per lead, once the inventory marked it worn (0: none).
 uint32_t worn_garment_of(uint32_t model);
 // The game's own dressing right after a character switch, which is no shop's preview.
 bool is_switch_dressing();
+// kept_styles_corrected_look.cpp: kits taken out of the look the shop is putting on.
+void forget_kits_out_of_look();
+void note_kit_out_of_look(uint32_t kit);
+void put_corrected_look_on(); // every tick
 // kept_styles_bought_variant.cpp: the hairstyle variant `kit` was bought through the tile `tile`.
 void note_bought_variant(uint32_t model, uint32_t tile, uint32_t kit);
 bool put_bought_variant_on(EntityHandle ped, uint32_t model);
@@ -519,6 +524,7 @@ bool style_is_of(uint32_t key, uint32_t groups);
 // shop has closed without its purchase.
 extern std::atomic<bool> g_preview_took_off;
 void forget_remove_tile_preview();
+bool a_preview_took_a_kept_style(uint32_t model);
 // The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
 std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
 bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle ped, uint32_t model);

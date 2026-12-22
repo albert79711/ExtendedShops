@@ -1412,12 +1412,6 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 
 namespace {
 
-// What refresh_shop_look changed in the look: the game's list of the look's kits, read earlier, gets the same.
-struct KitChange {
-    uint32_t from = 0, to = 0; // to 0: taken out
-};
-std::vector<KitChange> g_list_changes; // script thread
-
 // The shop builds a hairstyle tile's look once, with the variant the tile stood for then, and puts it on again at every
 // return to the tile and on the player at the purchase. A variant stepped to since is only on the preview ped, so the
 // look gets it right before the game uses it (Nico 2026-12-22: the variant was bought, the first one was worn).
@@ -1446,7 +1440,7 @@ void put_chosen_variant_in(uint32_t coll)
     for (uint32_t k = 0; k < count; ++k)
         if (const uint32_t other = hair_variant_at(tile, k); other != chosen) {
             remove_collection_item(coll, other);
-            g_list_changes.push_back({other, chosen});
+            kept_styles_parts::note_kit_out_of_look(other);
         }
     const bool in = insert_kit(coll, chosen);
     g_dressing = was;
@@ -1511,7 +1505,7 @@ bool tile_takes_place_of(uint32_t tile, uint32_t kept)
 // their place goes in - except where the tile looked at is of that kind, as when the look was filled.
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
-    g_list_changes.clear();
+    kept_styles_parts::forget_kits_out_of_look();
     if (!coll || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() || !outfit_calls_ready())
         return;
     const EntityHandle ped{ped_lo, ped_hi};
@@ -1564,7 +1558,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
             continue;
         if (!remove_collection_item(coll, kit))
             continue;
-        g_list_changes.push_back({kit, 0});
+        kept_styles_parts::note_kit_out_of_look(kit);
         ++out;
         const uint32_t now_kept = whole ? 0 : kept_style_in_place_of(kit, current);
         if (!now_kept || now_kept == shown || tile_takes_place_of(shown, now_kept) ||
@@ -1580,63 +1574,6 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         log("shop look %08X put on %s again: %zu styles the player no longer has taken out, %zu kept styles in their "
             "place",
             coll, player ? "the player" : "the shop's ped", out, in);
-}
-
-// The shop script reads a look's kits into an array of its own when it builds the look and hands that array to the
-// dressing, which goes by it: a kit taken out of the look only came back (the variant's tile, the beard of a remove
-// tile, 2026-12-22). The array: count at +8, entry size at +0x10, entries from +0x28 (as the inventory's arrays).
-void correct_read_kits(uint64_t array)
-{
-    const std::vector<KitChange> changes = std::exchange(g_list_changes, {});
-    auto* const base = reinterpret_cast<uint8_t*>(array);
-    if (changes.empty() || array < 0x10000 || (array & 7) || !readable(base, 0x28, true))
-        return;
-    uint32_t count = 0, size = 0;
-    std::memcpy(&count, base + 8, 4);
-    std::memcpy(&size, base + 0x10, 4);
-    static int lines = 0;
-    const bool as_expected = count && count <= 512 && size >= 8 && size <= 0x80 && size % 8 == 0 &&
-                             readable(base + 0x28, size_t(count) * size, true);
-    size_t changed = 0, out = 0;
-    if (as_expected)
-        for (uint32_t i = 0; i < count;) {
-            uint8_t* const entry = base + 0x28 + size_t(i) * size;
-            bool gone = false;
-            for (uint32_t at = 0; at + 4 <= size && !gone; at += 4) {
-                uint32_t kit = 0;
-                std::memcpy(&kit, entry + at, 4);
-                const auto c = std::find_if(changes.begin(), changes.end(),
-                                            [&](const KitChange& k) { return kit && k.from == kit; });
-                if (c == changes.end())
-                    continue;
-                if (c->to) {
-                    std::memcpy(entry + at, &c->to, 4);
-                    ++changed;
-                } else {
-                    gone = true;
-                }
-            }
-            if (!gone) {
-                ++i;
-                continue;
-            }
-            std::memmove(entry, base + 0x28 + size_t(count - 1) * size, size);
-            --count;
-            ++out;
-        }
-    if (out)
-        std::memcpy(base + 8, &count, 4);
-    if (lines >= 40)
-        return;
-    ++lines;
-    uint64_t cells[8] = {};
-    std::memcpy(cells, base, 0x28);
-    if (readable(base + 0x28, 0x18))
-        std::memcpy(cells + 5, base + 0x28, 0x18);
-    log("shop look: the kits the script read earlier: %s, %zu changed, %zu taken out (%llX %llX %llX %llX %llX | %llX "
-        "%llX %llX)",
-        as_expected ? "corrected" : "not laid out as expected, left alone", changed, out, cells[0], cells[1], cells[2],
-        cells[3], cells[4], cells[5], cells[6], cells[7]);
 }
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
@@ -2141,6 +2078,10 @@ uint32_t unworn_game_beard_colour(uint32_t asked)
 
 uint32_t known_inventory() { return g_inventory.load(std::memory_order_relaxed); }
 
+namespace {
+void keep_only_what_previews_took_in_visit();
+}
+
 void kept_styles_remove_all(uint32_t tile)
 {
     // A purchase is seen at more than one place within a moment: once is enough.
@@ -2150,7 +2091,7 @@ void kept_styles_remove_all(uint32_t tile)
     const uint64_t now = GetTickCount64();
     if (now - last.exchange(now) < 3000)
         return;
-    forget_remove_tile_preview(); // bought: what the preview took off stays off
+    keep_only_what_previews_took_in_visit();
     g_remove_asked = tile;
 }
 
@@ -2212,6 +2153,17 @@ void note_tile_look(uint32_t coll, uint32_t tile, std::vector<uint32_t> take)
     if (g_pending_tile_looks.size() > 16)
         g_pending_tile_looks.erase(g_pending_tile_looks.begin());
     g_pending_tile_looks.push_back({coll, tile, std::move(take), false, GetTickCount64()});
+}
+
+// A remove tile was bought. What the previews of the other remove tiles took off this visit still goes back on as the
+// shop closes (Nico 2026-12-22: Remove Mod Styles only passed, the beards' tile bought, hair gone); the bought tile's own
+// styles are not owned any more by then and stay off.
+void keep_only_what_previews_took_in_visit()
+{
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    g_preview_off.clear();
+    g_pending_tile_looks.clear();
+    g_preview_tile = 0;
 }
 
 void forget_preview_off()
@@ -2437,6 +2389,21 @@ void forget_remove_tile_preview()
 {
     g_preview_took_off = false;
     forget_preview_off();
+}
+
+// Whether a remove tile's preview of this visit took off a style that is still kept.
+bool a_preview_took_a_kept_style(uint32_t model)
+{
+    std::vector<uint32_t> took;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        took = g_preview_off_in_visit;
+    }
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it != g_kept.end() && std::any_of(took.begin(), took.end(), [&](uint32_t kit) {
+               return std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
+           });
 }
 
 // Hot reload: what a remove tile's preview took off the player, to go back on when the shop closes unbought.

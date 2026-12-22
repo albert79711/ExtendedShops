@@ -282,8 +282,8 @@ void before_look_kits_fetched(uint32_t collection);                             
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
 // A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
-// Right after it: the script's array of the look's kits (4th argument of _ADD_INVENTORY_ITEM_TO_PED) gets the changes.
-void correct_read_kits(uint64_t array);
+// Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.
+void note_corrected_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // a tile shown before its kit
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.

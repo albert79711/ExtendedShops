@@ -125,7 +125,7 @@ void add_npc_tab()
         return;
     bool ready = true, added = true;
     for (uint32_t type : {kBarberJason, kBarberLucia}) {
-        const TabResult r = add_tab_behind_games(g_game_base, type, kHairstyleSignatureNode, kNpcTabNode);
+        const TabResult r = add_first_mod_tab(g_game_base, type, kHairstyleSignatureNode, kNpcTabNode);
         ready = ready && r != TabResult::NotReady;
         added = added && r != TabResult::NotFound;
         if (g_log && r != TabResult::NotReady) {
@@ -133,7 +133,7 @@ void add_npc_tab()
             std::snprintf(line, sizeof line, "NPC tab of barber %08X: %s", type,
                           r == TabResult::Added          ? "added"
                           : r == TabResult::AlreadyThere ? "there already"
-                          : r == TabResult::Moved        ? "moved behind the game's tabs"
+                          : r == TabResult::Moved        ? "moved to its place"
                                                          : "no place found");
             g_log(line);
         }
@@ -187,7 +187,7 @@ void add_npc_nails_tab()
         return;
     }
     const TabResult r =
-        add_tab_behind_games(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // made like Short Nails
+        add_first_mod_tab(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // made like Short Nails
     if (r == TabResult::NotReady)
         return; // the shop catalog is not loaded yet
     tried = true;
@@ -329,10 +329,10 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
         // barbers' main list, Grillz in the studios', the last tab in the nail salon (or the mod's NPC tab there).
-        uint32_t behind = shop == ResetShop::Barber   ? kBeardColorNode
-                          : shop == ResetShop::Studio ? kGrillzNode
-                          : g_npc_nails_tab           ? kNpcToenailsTabNode
-                                                      : kNailsLastTab;
+        uint32_t behind = shop == ResetShop::Barber               ? kBeardColorNode
+                          : shop == ResetShop::Studio             ? kGrillzNode
+                          : g_npc_nails_tab && games_tabs_first() ? kNpcToenailsTabNode
+                                                                  : kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
             if (!a.node || a.shop != shop || !reset_entry_ready(a))
                 continue;

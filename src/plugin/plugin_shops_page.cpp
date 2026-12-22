@@ -100,6 +100,19 @@ void set_grid_choice(int choice)
     menu_message("Shop tiles: " + std::string(kGridNames[choice]) + " from the next game start", "shop-grid");
 }
 
+// [ExtendedShops] game_tabs_first: read at the start, the rows of tabs are made once per session
+bool games_tabs_first_choice()
+{
+    return GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0;
+}
+void set_games_tabs_first_choice(bool on)
+{
+    if (on == games_tabs_first_choice())
+        return;
+    ini_write(L"ExtendedShops", L"game_tabs_first", on ? L"1" : L"0");
+    menu_message(std::string("Game's tabs first: ") + (on ? "on" : "off") + " from the next game start", "game-tabs");
+}
+
 int g_open_tab = 0;                                                // 0 all shops, else the shop's number + 1
 int g_open_category[extshops::kRangeShopCount] = {-1, -1, -1, -1}; // whose tabs stand on the right
 
@@ -194,7 +207,11 @@ GuiPage all_shops_page()
     page.rows.push_back(section_row("What the shops add"));
     for (const ShopSwitch& w : kAddSwitches)
         page.rows.push_back(setting_row(w));
-    page.rows.push_back(section_row("Tiles"));
+    page.rows.push_back(section_row("Tabs and tiles"));
+    page.rows.push_back(toggle_row("game_tabs_first", "Game's tabs first",
+                                   "On: the mod's tabs stand behind all of the game's. Off: they start in second "
+                                   "place, right behind the first tab. Takes a game restart.",
+                                   games_tabs_first_choice(), false));
     page.rows.push_back(choice_row("shop_grid", "Shop tiles",
                                    "How the tiles of the barbers, tattoo studios and clothing stores are laid out: a "
                                    "grid that scrolls down, or one row like in the game. Takes a game restart.",
@@ -329,6 +346,7 @@ void reset_open_tab()
             s.*(w.field) = w.rec;
         s.tile_numbers = true;
         set_grid_choice(1);
+        set_games_tabs_first_choice(false);
     } else {
         extshops::set_range(s, {g_open_tab - 1}, true);
         if (g_open_tab - 1 == static_cast<int>(RangeShop::Clothing))
@@ -410,6 +428,7 @@ void reset_shop_settings()
     extshops::set_range(s, {}, true);
     set_recommended_racks(s);
     s.tile_numbers = s.play_as_body = true;
+    set_games_tabs_first_choice(false);
     set_grid_choice(1);
     apply_settings(s);
 }
@@ -431,6 +450,10 @@ bool shops_page_do(const extshops::GuiInput& in)
     if (const int c = category_to_open(id); c >= 0) {
         open_category(c);
         extshops::gui_go_to_row(kTabsRow + std::to_string(c));
+        return true;
+    }
+    if (id == "game_tabs_first") {
+        set_games_tabs_first_choice(!games_tabs_first_choice());
         return true;
     }
     if (id == "shop_grid") {

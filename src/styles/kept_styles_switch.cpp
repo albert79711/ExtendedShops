@@ -9,6 +9,9 @@
 // The game dresses the lead it switches to through an outfit collection, as a shop fills a preview. Taken for one, the
 // mod believed in an open shop menu for 8 s, waited with its own dressing, and Jason stood without the NPC shirt he
 // wears for 13 s instead of 4 (Nico 2026-12-22).
+//
+// The game builds that collection from the inventory at the very switch, and at a load as early: a garment whose kit is
+// not in the kit store then is left out. So the outfits of the garments both leads wear stay loaded all the time.
 #include "styles/kept_styles_internal.hpp"
 
 #include "shop/npc_garments.hpp"
@@ -32,9 +35,25 @@ void note_played_lead(uint32_t before, uint32_t now)
     g_rack_asks_at_switch = rack_list_asks();
     g_switched_ms = GetTickCount64();
     g_last_kit_ms = 0; // the other lead's shop visit is over
-    // asked for now, so it is there when the dressing after the switch comes
-    if (const uint32_t kit = worn_garment_of(now))
+}
+
+void hold_worn_garments_of_both_leads()
+{
+    static uint32_t held[2] = {};
+    const uint32_t leads[2] = {kJasonModel, kLuciaModel};
+    for (int i = 0; i < 2; ++i) {
+        const uint32_t kit = worn_garment_of(leads[i]);
+        if (kit == held[i])
+            continue;
+        held[i] = kit;
+        if (!kit)
+            continue;
         npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+        char line[140];
+        std::snprintf(line, sizeof line, "%s wears NPC garment %08X: its outfit is held for the session",
+                      is_lucia_model(leads[i]) ? "Lucia" : "Jason", kit);
+        log(line);
+    }
 }
 
 bool is_switch_dressing()

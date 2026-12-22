@@ -993,7 +993,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         log("the mod's styles removed in a shop: %zu own base kits (brows, lashes) go back on", face.size());
     }
     g_take_off.clear();
-    if ((put_hair || !face.empty() || !character.empty()) && !g_put_on_extra.empty())
+    // a style only another tile's preview took off goes back on with it, not only once the shop has closed
+    if (((put_hair || !face.empty() || !character.empty()) && !g_put_on_extra.empty()) ||
+        a_preview_took_a_kept_style(model))
         start_dressing(ped, model, true);
     if (quiet)
         return;

@@ -32,7 +32,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - **Tabs** are the child nodes of the node that is open: `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS(u32 shop
   type, path of node keys, 0)` (handler `0x03E8DD30`) returns one `{key, kind, flags, switch}` per child. A tab's
   title is the text whose label is the node's key.
-  Order in a row: the game's tabs, the mod's, the other character's (`add_tab_behind_games`). A new tab copies kind,
+  Order in a row: the game's first tab, the mod's, the other character's, the game's others; with `game_tabs_first=1`
+  the game's tabs, the mod's, the other character's (`add_first_mod_tab`). A new tab copies kind,
   flags and switch from the row's first tab, never from the last one, whose flags may hide it.
 - **The menu filters entries** whose item record does not belong to the list it shows. An extra entry has to
   borrow the record of an item that is in that very list (we use the list's first item), not just of an item of the
@@ -243,9 +244,11 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 
 - The shop knows only the tile: the purchase books the tile's own hairstyle and dresses the player in it. The look is no
   help (the variant put into it right before `_ADD_INVENTORY_ITEM_TO_PED` did not show, dev.4267): the call's 4th
-  argument seems to be the script's array of the look's kits, read earlier. dev.4268 corrects that array
-  (`correct_read_kits`, its layout is logged) and books and wears the variant itself a moment after the purchase
-  (`kept_styles_bought_variant.cpp`). Untested when written.
+  argument is a list the script read from the look earlier (dev.4268 log: an object with a data pointer at +0x10 and
+  0x00140001 or 0x000A0001 at +0x18, 20 or 10 entries; entry layout not known), and that list is what goes on. The same
+  brought the beard of a bought remove tile back into the preview. dev.4269 leaves the list alone and puts the corrected
+  look on the same ped again once it wears a kit that had left the look (`kept_styles_corrected_look.cpp`); the bought
+  variant is booked and worn a moment after the purchase (`kept_styles_bought_variant.cpp`).
 
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 

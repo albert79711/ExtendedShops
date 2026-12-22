@@ -8,7 +8,8 @@
 //
 // The shop only knows the tile: it books the tile's own hairstyle and dresses the player in it (Nico 2026-12-22: the
 // variant was bought, the tile's first hairstyle worn). A moment later the variant is booked in its place, as the
-// game's purchase would (the slot holds one hairstyle, the tile's leaves the save), and goes on the player.
+// game's purchase would (the slot holds one hairstyle, the tile's leaves the save), and goes on the player. The shop
+// dresses the player from its own memory as the chair is left: looked at once more then.
 #include "styles/kept_styles_internal.hpp"
 
 namespace extshops::kept_styles_parts {
@@ -22,6 +23,7 @@ constexpr uint64_t kBookedWithinMs = 6000;
 struct BoughtVariant {
     uint32_t model = 0, tile = 0, kit = 0; // kit 0: nothing to do
     uint64_t due = 0, booked_at = 0;
+    bool put_on = false; // in the shop; once more after it
 };
 BoughtVariant g_bought;
 
@@ -31,8 +33,26 @@ void note_bought_variant(uint32_t model, uint32_t tile, uint32_t kit)
 {
     g_bought = {};
     if (kit != tile)
-        g_bought = {model, tile, kit, GetTickCount64() + kAfterPurchaseMs, 0};
+        g_bought = {model, tile, kit, GetTickCount64() + kAfterPurchaseMs, 0, false};
 }
+
+namespace {
+
+// The shop has closed: the player wears the variant, or it goes on again.
+bool check_after_the_shop(EntityHandle ped, uint32_t model)
+{
+    if (!shop_closed_since_preview() || shop_menu_open())
+        return false;
+    const BoughtVariant b = std::exchange(g_bought, {});
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts) || wears(on, parts, b.kit))
+        return false;
+    log("the shop has closed: the bought hairstyle variant %08X is not on the player, put on again", b.kit);
+    start_dressing(ped, model, true);
+    return true;
+}
+
+} // namespace
 
 bool put_bought_variant_on(EntityHandle ped, uint32_t model)
 {
@@ -41,6 +61,8 @@ bool put_bought_variant_on(EntityHandle ped, uint32_t model)
     if (!b.kit || now < b.due || model != b.model || g_state != Dress::Idle || g_dressing.load() ||
         !outfit_calls_ready())
         return false;
+    if (b.put_on)
+        return check_after_the_shop(ped, model);
     const uint32_t inventory = inventory_of_model(model);
     const bool held = inventory && inventory_item_count(inventory, b.kit) != 0;
     if (!held && inventory && !b.booked_at) {
@@ -56,7 +78,7 @@ bool put_bought_variant_on(EntityHandle ped, uint32_t model)
     note_held_again(model, b.kit);
     log("purchase of hairstyle tile %08X: its variant %08X %s, put on the player", b.tile, b.kit,
         held ? "is booked in its place" : "could not be booked (the mod's list keeps it)");
-    b = {};
+    b.put_on = true;
     start_dressing(ped, model, true);
     return true;
 }

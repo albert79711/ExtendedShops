@@ -67,9 +67,9 @@ Restart needed: yes
   steps through them with V (controller: View), shown with the game's key symbol after its name. Setting "Shop
   tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
-- <details><summary>The game's own tabs come first</summary>
-  <sub><i>In every shop the mod's tabs now stand behind all of the game's, and the other character's tab comes last.
-  They used to start in second place.</i></sub>
+- <details><summary>Setting to put the game's own tabs first</summary>
+  <sub><i>"Game's tabs first" on the Shops page: the mod's tabs stand behind all of the game's in every shop, instead of
+  starting in second place. Off by default, takes a game restart.</i></sub>
   </details>
 - <details><summary>Clothing stores sell NPC clothing</summary>
   <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose

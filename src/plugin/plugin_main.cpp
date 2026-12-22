@@ -52,7 +52,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4268";
+constexpr const char* kVersion = "1.2.2-dev.4269";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -979,6 +979,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
+    extshops::set_games_tabs_first(GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0);
     // Nico 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
     extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
                                       &log_shop);

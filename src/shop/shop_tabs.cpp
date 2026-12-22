@@ -128,6 +128,9 @@ bool made_by_mod(uint32_t key, uint32_t parent)
            (parent && key == partner_tab_key(g_other_type, parent));
 }
 
+// Set once before the first tab is placed (set_games_tabs_first).
+bool g_games_tabs_first = false;
+
 // Whether a tab in the row `row` is one of the game's: not the mod's, but the tab that holds a split list's own items is.
 bool is_games_tab(uint32_t key, uint32_t shop_type, uint32_t row)
 {
@@ -238,7 +241,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: the row's last tab, behind the game's own and the mod's (Nico 2026-12-22: the game's tabs first).
+    // Its place: behind the mod's last tab, else behind the row's first one; with the game's tabs first the row's end.
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -260,7 +263,11 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     for (uint16_t i = 0; i < *row.count; ++i)
         if (old[i] != node)
             order.push_back(old[i]);
-    order.push_back(node);
+    size_t behind = g_games_tabs_first ? order.size() : 0;
+    for (size_t i = 0; i < order.size() && !g_games_tabs_first; ++i)
+        if (readable(order[i], kNodeBytes) && is_mod_row_tab(key_of(order[i])))
+            behind = i;
+    order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {
         // A new array: the game's own stays as it is, and so does an earlier one of the mod's (never freed).
         auto** list = static_cast<uint8_t**>(std::malloc(order.size() * sizeof(void*)));
@@ -306,18 +313,19 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
     // 1.1.0-dev.114 (Nico 2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
-    // goes behind the node that stands before it in the other character's list, else behind the game's last one.
+    // goes behind the node that stands before it in the other character's list, else at the end (with the game's tabs
+    // first behind the game's last one).
     for (const auto& [index, theirs] : missing) {
         uint8_t* copy = empty_copy(theirs, depth);
         if (!copy)
             continue;
         uint16_t place = n;
-        while (place > 0 && nodes[place - 1] && is_mod_row_tab(key_of(nodes[place - 1])))
+        while (g_games_tabs_first && place > 0 && nodes[place - 1] && is_mod_row_tab(key_of(nodes[place - 1])))
             --place;
         bool found = false;
         for (int j = int(index) - 1; j >= 0 && !found; --j)
             if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j));
-                before && !made_by_mod(key_of(before), from_parent))
+                before && !(g_games_tabs_first && made_by_mod(key_of(before), from_parent)))
                 for (uint16_t k = 0; k < n && !found; ++k)
                     if (nodes[k] && key_of(nodes[k]) == key_of(before)) {
                         place = static_cast<uint16_t>(k + 1);
@@ -495,8 +503,14 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     return put_tab_after(image_base, shop_type, sibling, sibling, tab);
 }
 
-TabResult add_tab_behind_games(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab)
+void set_games_tabs_first(bool on) { g_games_tabs_first = on; }
+
+bool games_tabs_first() { return g_games_tabs_first; }
+
+TabResult add_first_mod_tab(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab)
 {
+    if (!g_games_tabs_first)
+        return add_tab_after(image_base, shop_type, games_tab, tab);
     NodeList roots{};
     bool ready = false;
     if (!roots_of(image_base, shop_type, roots, ready))
@@ -571,7 +585,7 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
     const uint8_t* const first = node_at(tabs, 0);
     if (!first)
         return TabResult::NotFound;
-    return add_tab_behind_games(image_base, shop_type, key_of(first), tab);
+    return add_first_mod_tab(image_base, shop_type, key_of(first), tab);
 }
 
 namespace {

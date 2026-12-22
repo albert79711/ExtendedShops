@@ -1074,7 +1074,9 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
             log("play as: height factor %.3f written to %zu places of the shop's ped", p->size + 1.0f,
                 write_height_quietly(shop, *p));
     }
-    if (!is_lead_copy || !g_shop_ped_alive_ms.load(std::memory_order_relaxed))
+    // Not once the shop's menu is known to be open: the controls went on 50 ms after it showed, and Mendez grew broader
+    // before Nico's eyes (2026-12-22). A ped that is gone answers no model.
+    if (!is_lead_copy || entity_model(host, shop) != model)
         return;
     const GameCallMark mark("styles", "play as: shop ped's body");
     const int written = write_body_quietly(shop, *p);
