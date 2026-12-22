@@ -258,9 +258,8 @@ before that build.
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
-- The body controls stay after one write over a teleport and a hot reload (dev.2235 to dev.2311), but not over a look
-  that goes on (35 of them are set back, see below, 1.2.2-dev.4272), nor over
-  a new look (measured 2026-12-22, below).
+- The body controls stay after one write over a teleport and a hot reload (dev.2235 to dev.2311), but not over a new
+  look (35 of them are set back, measured 2026-12-22, below).
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
   controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). The character's
