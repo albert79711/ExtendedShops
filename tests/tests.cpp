@@ -22,9 +22,12 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "shop/hair_bodies.hpp"
 #include "shop/npc_garments.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
+#include "generated/hair_bodies.hpp"
+#include "generated/hair_duplicates.hpp"
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
@@ -1778,6 +1781,29 @@ void missing_base_kits_are_found_by_their_place()
     CHECK(missing_base_kits(Lead::None, {}, category).empty());
 }
 
+// hair_own_body: nearly every NPC hairstyle has a body, and a tile of variants (one 3D model) is never split by it.
+void npc_hair_knows_the_body_it_is_made_for()
+{
+    CHECK(std::is_sorted(std::begin(kFemaleHairKits), std::end(kFemaleHairKits)));
+    CHECK(std::is_sorted(std::begin(kMaleHairKits), std::end(kMaleHairKits)));
+    size_t unknown = 0;
+    for (uint32_t kit : kVirtualHairKits) {
+        const Body body = body_of_npc_hair(kit);
+        unknown += body == kNoBody ? 1 : 0;
+        CHECK(!is_hair_for_other_body(kit, body));
+        CHECK(!is_hair_for_other_body(kit, kNoBody));
+        CHECK(body == kNoBody || is_hair_for_other_body(kit, body == kMaleBody ? kFemaleBody : kMaleBody));
+    }
+    CHECK(unknown <= 2);
+    CHECK(body_of_npc_hair(0x002D51E3u) == kMaleBody);      // hairflow_mr1_025
+    CHECK(body_of_npc_hair(0x0060FE0Eu) == kFemaleBody);    // hairtopknot_fr1_001
+    CHECK(!is_hair_for_other_body(0x7605D5AEu, kMaleBody)); // the game's own hairstyle stays
+    std::unordered_map<uint16_t, Body> of_group;
+    for (const HairDuplicate& h : kHairDuplicates)
+        if (const Body body = body_of_npc_hair(h.kit); body != kNoBody)
+            CHECK(of_group.emplace(h.group, body).first->second == body);
+}
+
 int main()
 {
     missing_base_kits_are_found_by_their_place();
@@ -1829,6 +1855,7 @@ int main()
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
     item_names_are_sorted_and_unique();
+    npc_hair_knows_the_body_it_is_made_for();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }
