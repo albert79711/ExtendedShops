@@ -319,6 +319,7 @@ Restart needed: yes
   - Fixed a crash after looking at many NPC clothes
   - Fixed a bought piercing coming off when buying clothes
   - Fixed the body showing for a moment at the first look at some NPC clothes
+  - Fixed a store's own clothes missing on racks with tabs
   - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
   - Fixed remove tiles showing "Currently sold out"
   - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as

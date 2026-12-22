@@ -64,7 +64,7 @@ inline constexpr LogCode kLogCodes[] = {
      "other mods or scripts filling the game's 13 MB script memory, or very long rack lists",
      "shop/native_hooks_lists.cpp"},
     {"SHOP-W11",
-     "wardrobe shelves: the game's shop catalog was not found in memory, bought NPC clothing stays out of "
+     "wardrobe shelves: the game's shop catalog is not loaded, bought NPC clothing stays out of "
      "the wardrobe",
      "the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it",
      "shop/wardrobe_shelves.cpp"},

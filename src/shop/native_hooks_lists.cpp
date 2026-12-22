@@ -656,15 +656,19 @@ void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
         std::vector<uint32_t> garments = garments_for_rack(type, items.data(), items.size());
         std::vector<SetEntry> list(span->entries, span->entries + span->count);
         list.reserve(list.size() + garments.size());
+        const std::unordered_set<uint32_t> listed(items.begin(), items.end()); // wardrobe_shelves.cpp adds some too
         for (uint32_t kit : garments) {
+            if (listed.count(kit))
+                continue;
             SetEntry e = span->entries[0];
             e.item = kit;
             list.push_back(e);
         }
         if (g_log && (developer() || m.from == nullptr)) {
             char line[160];
-            std::snprintf(line, sizeof line, "clothing rack node %08X of %08X: %u game garments, +%zu NPC garments",
-                          node, type, span->count, garments.size());
+            std::snprintf(line, sizeof line,
+                          "clothing rack node %08X of %08X: %u items of its own list, +%zu NPC garments", node, type,
+                          span->count, list.size() - span->count);
             g_log(line);
         }
         g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given

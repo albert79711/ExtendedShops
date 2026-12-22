@@ -175,6 +175,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   garment's name and colour line (noted from `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, then notified). 40-140 ms, the
   focus stays. A preview held back for a late kit is put on the same way. No focus hop is left at the racks.
 
+- What a store leaves out: it keeps an entry only when `IS_SOURCE_LIST_ITEM(item, shop type, store rules, node, 0)`
+  says yes. The source list pairs each item with the key of the rack it hangs on, so the node must be the rack. Asked
+  for the mod's first tab ("All", `E58xxxxF`) the game said no to every garment of the store; the detour puts the rack
+  in its place (after 1.2.2-dev.4258: Suburban's shirts 0 of 4 own shown with tabs, 4 without).
+- The wardrobe shelves can be filled before the racks are prepared: the racks' lists then hold NPC garments already
+  (the t-shirt rack 1384 items). Such a rack is prepared like the others.
+
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new
   objects, then 176 pages of 64 KB (0x5B53D90). Globals: 0xABCE178 start, 0xABCE180 page count, 0xABCE188 bytes

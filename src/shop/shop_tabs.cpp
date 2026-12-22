@@ -692,7 +692,9 @@ void walk_items(uint8_t* node, uint32_t parent, int depth, std::vector<ItemNode>
     const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
     const uint16_t count = item_count(node);
     const uint8_t* const first = children_ok && *children.count ? node_at(children, 0) : nullptr;
-    if (list && count && count <= 1024 && readable_remembered(list, count * sizeof(TabItem)))
+    // No limit on the count: with the NPC garments on it (wardrobe_shelves.cpp) the t-shirt rack holds 1384 items, and a
+    // rack left out here got neither tabs nor one tile per cut.
+    if (list && count && readable_remembered(list, count * sizeof(TabItem)))
         out.push_back({key_of(node), parent, children_ok ? *children.count : uint16_t{0}, first ? key_of(first) : 0u,
                        std::vector<TabItem>(list, list + count)});
     if (!children_ok)
