@@ -392,6 +392,7 @@ uint8_t played_character_face_parts(uint32_t model);
 PlayedFace play_as_face(uint32_t model);
 // The mod's dressing of the player is on: body controls and height follow a moment later, once.
 void play_as_note_dressed(EntityHandle ped);
+void play_as_note_companion_dressed(EntityHandle ped);
 // The look `coll` (a copy of the player's) asks for its clothes anew when the body drawn changed or copies came.
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll);
 // The other lead standing by draws the character it plays as; false while that character's kits are not loaded yet.

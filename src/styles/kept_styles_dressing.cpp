@@ -1255,7 +1255,7 @@ void poll_dressing(double dt)
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
         if (ok && !player) {
-            play_as_note_look_put_on();
+            play_as_note_companion_dressed(g_dress_ped);
             portrait_refresh_redraw(1);
         }
         if (ok && player) {

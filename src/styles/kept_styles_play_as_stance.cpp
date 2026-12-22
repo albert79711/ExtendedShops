@@ -42,6 +42,7 @@ struct Item {
 };
 
 struct Stance {
+    EntityHandle ped{};
     std::vector<float> values; // the lead's own factor and every one written since
     float wanted = 0.0f;       // the factor the places are to hold
     bool walking = false;
@@ -51,165 +52,207 @@ struct Stance {
     std::vector<std::pair<float*, float>> written; // places written since the ped was made, and what they got
     size_t blocks = 0;
 };
-Stance g_stance;
+// One for each lead: the played one and the one standing by have a height of their own each (Nico 2026-12-22). They
+// stay with their ped when the player switches.
+Stance g_stances[2];
+
+// The one of this ped; a new ped takes the place of one that is no lead's any more.
+Stance& stance_of(EntityHandle ped)
+{
+    for (Stance& s : g_stances)
+        if (s.ped == ped)
+            return s;
+    const bool players = ped == current_player_ped();
+    Stance* taken = nullptr;
+    for (Stance& s : g_stances) {
+        // places taken over at a hot reload name no ped: they are the player's
+        const bool in_use =
+            s.ped.valid() ? s.ped == current_player_ped() || s.ped == g_companion : !s.written.empty() && !players;
+        if (!taken && !in_use)
+            taken = &s;
+    }
+    if (!taken)
+        taken = &g_stances[0];
+    if (taken->ped.valid())
+        *taken = {};
+    taken->ped = ped;
+    return *taken;
+}
 
 // 1.0 is in far too many places near a ped to tell its height from them: a character of height 1.000 (Vicki) found
 // 25 places, more than kMostPlaces, so nothing was written going there or back (2026-12-21). Places that hold 1.0
 // because the mod wrote it are found again through `written`.
 bool is_common(float v) { return std::fabs(v - 1.0f) < kSame; }
 
-bool is_known(float v)
+bool is_known(const Stance& stance, float v)
 {
-    return std::isfinite(v) && std::any_of(g_stance.values.begin(), g_stance.values.end(),
-                                           [&](float k) { return std::fabs(v - k) < kSame; });
+    return std::isfinite(v) &&
+           std::any_of(stance.values.begin(), stance.values.end(), [&](float k) { return std::fabs(v - k) < kSame; });
 }
 
-bool holds_known(const float* at)
+bool holds_known(const Stance& stance, const float* at)
 {
     float v = 0.0f;
     if (!readable_remembered(at, 4, true))
         return false;
     std::memcpy(&v, at, 4);
-    return is_known(v);
+    return is_known(stance, v);
 }
 
-bool first_time(const uint8_t* block)
+bool first_time(Stance& stance, const uint8_t* block)
 {
-    const auto it = std::lower_bound(g_stance.seen.begin(), g_stance.seen.end(), block);
-    if (it != g_stance.seen.end() && *it == block)
+    const auto it = std::lower_bound(stance.seen.begin(), stance.seen.end(), block);
+    if (it != stance.seen.end() && *it == block)
         return false;
-    g_stance.seen.insert(it, block);
+    stance.seen.insert(it, block);
     return true;
 }
 
-void look_at(const Item& item)
+void look_at(Stance& stance, const Item& item)
 {
     for (uint32_t o = 0; o + 4 <= item.bytes; o += 4) {
         const float* at = reinterpret_cast<const float*>(item.block + o);
         float v = 0.0f;
         std::memcpy(&v, at, 4);
-        if (is_known(v) && g_stance.places.size() <= kMostPlaces)
-            g_stance.places.push_back(const_cast<float*>(at));
+        if (is_known(stance, v) && stance.places.size() <= kMostPlaces)
+            stance.places.push_back(const_cast<float*>(at));
         if (item.depth >= kDepth || (o & 7) != 0 || o + 8 > item.bytes)
             continue;
         const uint8_t* to = nullptr;
         std::memcpy(&to, item.block + o, sizeof to);
         const auto p = reinterpret_cast<uintptr_t>(to);
-        if (p < 0x10000 || p >= 0x7FFFFFFF0000ull || (p & 7) != 0 || !first_time(to) ||
+        if (p < 0x10000 || p >= 0x7FFFFFFF0000ull || (p & 7) != 0 || !first_time(stance, to) ||
             !readable_remembered(to, kBlockBytes))
             continue;
-        g_stance.stack.push_back({to, kBlockBytes, item.depth + 1});
+        stance.stack.push_back({to, kBlockBytes, item.depth + 1});
     }
 }
 
-void note_written(float* at)
+void note_written(Stance& stance, float* at)
 {
-    for (auto& [place, value] : g_stance.written)
+    for (auto& [place, value] : stance.written)
         if (place == at) {
-            value = g_stance.wanted;
+            value = stance.wanted;
             return;
         }
-    g_stance.written.push_back({at, g_stance.wanted});
+    stance.written.push_back({at, stance.wanted});
 }
 
-void write_places()
+void write_places(Stance& stance)
 {
     size_t written = 0;
-    for (float* at : g_stance.places)
-        if (holds_known(at) && write_game_memory(at, &g_stance.wanted, 4)) {
-            note_written(at);
+    for (float* at : stance.places)
+        if (holds_known(stance, at) && write_game_memory(at, &stance.wanted, 4)) {
+            note_written(stance, at);
             ++written;
         }
-    log("play as: stance %.3f written to %zu of %zu places", g_stance.wanted, written, g_stance.places.size());
+    log("play as: stance %.3f written to %zu of %zu places", stance.wanted, written, stance.places.size());
 }
 
 // The places the mod wrote before get the new factor while they still hold what it wrote (1.0 is not looked for)
-void write_written_places()
+void write_written_places(Stance& stance)
 {
     size_t written = 0;
-    for (auto& [at, value] : g_stance.written) {
+    for (auto& [at, value] : stance.written) {
         float v = 0.0f;
         if (!readable_remembered(at, 4, true))
             continue;
         std::memcpy(&v, at, 4);
-        if (std::fabs(v - value) < kSame && write_game_memory(at, &g_stance.wanted, 4)) {
-            value = g_stance.wanted;
+        if (std::fabs(v - value) < kSame && write_game_memory(at, &stance.wanted, 4)) {
+            value = stance.wanted;
             ++written;
         }
     }
     if (written)
-        log("play as: stance %.3f written to %zu places written before", g_stance.wanted, written);
+        log("play as: stance %.3f written to %zu places written before", stance.wanted, written);
 }
 
-void start_walk(EntityHandle ped)
+void start_walk(Stance& stance, EntityHandle ped)
 {
     const uint8_t* object = game_ped_object(ped);
-    g_stance.places.clear();
-    g_stance.stack.clear();
-    g_stance.seen.clear();
-    g_stance.blocks = 0;
+    stance.places.clear();
+    stance.stack.clear();
+    stance.seen.clear();
+    stance.blocks = 0;
     if (!object || !readable(object, 0x100))
         return;
-    g_stance.walking = true;
-    g_stance.stack.push_back({object, 0x100, 0});
-    first_time(object);
+    stance.walking = true;
+    stance.stack.push_back({object, 0x100, 0});
+    first_time(stance, object);
 }
 
 } // namespace
 
 void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> lead_factors)
 {
+    Stance& stance = stance_of(ped);
     for (float v : lead_factors)
-        if (!is_known(v) && !is_common(v))
-            g_stance.values.push_back(v);
-    g_stance.wanted = factor;
+        if (!is_known(stance, v) && !is_common(v))
+            stance.values.push_back(v);
+    stance.wanted = factor;
     // the places found before get it at once (each while it still holds a factor of the lead); the walk runs every
     // time all the same: right after a load the ped's blocks are not all made yet (dev.3933: 2 places found at the
     // spawn, 9 to 13 a few seconds later, and the feet stayed up)
-    if (!g_stance.walking && !g_stance.places.empty())
-        write_places();
-    write_written_places();
-    start_walk(ped);
+    if (!stance.walking && !stance.places.empty())
+        write_places(stance);
+    write_written_places(stance);
+    start_walk(stance, ped);
 }
+
+namespace {
+
+void walk_a_little(Stance& stance)
+{
+    const auto start = std::chrono::steady_clock::now();
+    while (!stance.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
+        const Item item = stance.stack.back();
+        stance.stack.pop_back();
+        ++stance.blocks;
+        if (readable_remembered(item.block, item.bytes))
+            look_at(stance, item);
+    }
+    if (!stance.stack.empty())
+        return;
+    stance.walking = false;
+    if (stance.places.empty() || stance.places.size() > kMostPlaces) {
+        log("play as: stance not written: %zu places hold a factor of the lead within %zu blocks", stance.places.size(),
+            stance.blocks);
+        stance.places.clear();
+        return;
+    }
+    write_places(stance);
+}
+
+} // namespace
 
 void stance_tick(bool loading)
 {
     if (loading) {
-        g_stance.walking = false; // the ped may be made anew: its places are looked for again at the next write
-        g_stance.places.clear();
-        g_stance.written.clear();
+        for (Stance& stance : g_stances) {
+            stance.walking = false; // the ped may be made anew: its places are looked for again at the next write
+            stance.places.clear();
+            stance.written.clear();
+        }
         return;
     }
-    if (!g_stance.walking)
-        return;
-    const auto start = std::chrono::steady_clock::now();
-    while (!g_stance.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
-        const Item item = g_stance.stack.back();
-        g_stance.stack.pop_back();
-        ++g_stance.blocks;
-        if (readable_remembered(item.block, item.bytes))
-            look_at(item);
-    }
-    if (!g_stance.stack.empty())
-        return;
-    g_stance.walking = false;
-    if (g_stance.places.empty() || g_stance.places.size() > kMostPlaces) {
-        log("play as: stance not written: %zu places hold a factor of the lead within %zu blocks",
-            g_stance.places.size(), g_stance.blocks);
-        g_stance.places.clear();
-        return;
-    }
-    write_places();
+    for (Stance& stance : g_stances)
+        if (stance.walking) {
+            walk_a_little(stance);
+            return; // one ped after the other, 2 ms a tick at most
+        }
 }
 
 void stance_hand_over(std::vector<uint64_t>& out)
 {
-    for (const auto& [at, value] : g_stance.written) {
-        uint32_t bits = 0;
-        std::memcpy(&bits, &value, 4);
-        out.push_back(reinterpret_cast<uintptr_t>(at));
-        out.push_back(bits);
-    }
+    // the played lead's: the lead standing by is written anew at its next dressing
+    for (const Stance& stance : g_stances)
+        if (!stance.ped.valid() || stance.ped == current_player_ped())
+            for (const auto& [at, value] : stance.written) {
+                uint32_t bits = 0;
+                std::memcpy(&bits, &value, 4);
+                out.push_back(reinterpret_cast<uintptr_t>(at));
+                out.push_back(bits);
+            }
 }
 
 size_t stance_take_over(const std::vector<uint64_t>& in)
@@ -218,7 +261,7 @@ size_t stance_take_over(const std::vector<uint64_t>& in)
         float value = 0.0f;
         const auto bits = static_cast<uint32_t>(in[i + 1]);
         std::memcpy(&value, &bits, 4);
-        g_stance.written.push_back({reinterpret_cast<float*>(static_cast<uintptr_t>(in[i])), value});
+        g_stances[0].written.push_back({reinterpret_cast<float*>(static_cast<uintptr_t>(in[i])), value});
     }
     return in.size() / 2;
 }

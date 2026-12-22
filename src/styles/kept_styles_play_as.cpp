@@ -1211,8 +1211,7 @@ void keep_body_after_look(uint32_t model)
     }
 }
 
-// The same for the other lead standing by. Not its height: the places its stance is taken from are found for the player
-// only, and a taller character would stand in the ground.
+// The same for the other lead standing by.
 void keep_companion_body_after_look()
 {
     static uint64_t look = 0;
@@ -1235,6 +1234,26 @@ void keep_companion_body_after_look()
     log("play as: %d body controls of %s written to the lead standing by", back, p->name.c_str());
 }
 
+// Its height and stance, once its look is on: with both leads out together one of them had the wrong height until
+// switched to (Nico 2026-12-22).
+EntityHandle g_dressed_companion{};
+uint64_t g_companion_settle_at = 0;
+bool g_companion_settles_again = false;
+
+void settle_companion()
+{
+    if (!g_companion_settle_at || GetTickCount64() < g_companion_settle_at)
+        return;
+    // once more some seconds later: right after a load not all blocks of a ped that hold its stance are made yet
+    g_companion_settle_at = std::exchange(g_companion_settles_again, false) ? GetTickCount64() + 6000 : 0;
+    const Played* p = played(g_companion_model);
+    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || !p->has_size ||
+        !(g_dressed_companion == g_companion) || g_companion == current_player_ped())
+        return;
+    log("play as: %s stands by: height and stance follow", p->name.c_str());
+    write_size(g_companion, p->size, *p);
+}
+
 } // namespace
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
@@ -1245,6 +1264,16 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         keep_body_after_look(model);
     if (!loading && is_lead_model(model))
         keep_companion_body_after_look();
+    if (!loading && is_lead_model(model))
+        settle_companion();
+}
+
+void play_as_note_companion_dressed(EntityHandle ped)
+{
+    play_as_note_look_put_on();
+    g_dressed_companion = ped;
+    g_companion_settles_again = true;
+    g_companion_settle_at = GetTickCount64() + kSettleMs;
 }
 
 void play_as_note_look_put_on() { g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed); }
