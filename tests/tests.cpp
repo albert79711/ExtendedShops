@@ -31,6 +31,7 @@
 #include "shop/rack_looks.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
+#include "shop/shop_tabs.hpp"
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/play_as_picks.hpp"
@@ -58,6 +59,7 @@
 #include <algorithm>
 #include <string>
 #include <unordered_map>
+#include <deque>
 #include <vector>
 
 using namespace extshops;
@@ -825,6 +827,107 @@ void pause_row_copies_are_known_by_name()
 }
 
 } // namespace
+
+// A shop catalog as the game holds it (shop_tabs.cpp describes it), with one shop type per tree.
+struct TestShops {
+    struct Node {
+        uint32_t key;
+        std::vector<Node> children;
+        uint16_t items = 0;
+    };
+    std::vector<uint8_t> catalog = std::vector<uint8_t>(0x20), types;
+    std::deque<std::vector<uint8_t>> blocks;
+    uint8_t* pointer = nullptr;
+
+    uint8_t* block(size_t n) { return blocks.emplace_back(n).data(); }
+    uint8_t* list_of(const std::vector<Node>& nodes)
+    {
+        uint8_t* list = block(nodes.size() * 8 + 8);
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            uint8_t* n = block(0x40);
+            *reinterpret_cast<uint32_t*>(n) = nodes[i].key;
+            *reinterpret_cast<uint32_t*>(n + 4) = extshops::kTabNodeKind;
+            *reinterpret_cast<uint32_t*>(n + 8) = nodes[i].key & 0xFF; // flags: tell which tab a new one was made like
+            *reinterpret_cast<uint8_t**>(n + 0x18) = list_of(nodes[i].children);
+            *reinterpret_cast<uint16_t*>(n + 0x20) = static_cast<uint16_t>(nodes[i].children.size());
+            auto* items =
+                reinterpret_cast<extshops::TabItem*>(block((nodes[i].items + 1u) * sizeof(extshops::TabItem)));
+            for (uint16_t k = 0; k < nodes[i].items; ++k)
+                items[k].item = nodes[i].key * 16 + k;
+            *reinterpret_cast<void**>(n + 0x28) = items;
+            *reinterpret_cast<uint16_t*>(n + 0x30) = nodes[i].items;
+            reinterpret_cast<uint8_t**>(list)[i] = n;
+        }
+        return list;
+    }
+    explicit TestShops(const std::vector<std::pair<uint32_t, Node>>& shops) : types(shops.size() * 40)
+    {
+        for (size_t i = 0; i < shops.size(); ++i) {
+            *reinterpret_cast<uint32_t*>(&types[i * 40]) = shops[i].first;
+            *reinterpret_cast<uint8_t**>(&types[i * 40 + 8]) = list_of({shops[i].second});
+            *reinterpret_cast<uint16_t*>(&types[i * 40 + 0x10]) = 1;
+        }
+        *reinterpret_cast<uint8_t**>(&catalog[0x10]) = types.data();
+        *reinterpret_cast<uint16_t*>(&catalog[0x18]) = static_cast<uint16_t>(shops.size());
+        pointer = catalog.data();
+    }
+    uintptr_t image_base() const { return reinterpret_cast<uintptr_t>(&pointer) - 0x0ABB8E50u; }
+    // The keys (and flags) of the tabs in the row at `row` below the shop's only root node.
+    std::vector<std::pair<uint32_t, uint32_t>> tabs(size_t shop, size_t row) const
+    {
+        const uint8_t* root = **reinterpret_cast<uint8_t***>(const_cast<uint8_t*>(&types[shop * 40 + 8]));
+        const uint8_t* r = (*reinterpret_cast<uint8_t* const* const*>(root + 0x18))[row];
+        const auto* list = *reinterpret_cast<uint8_t* const* const*>(r + 0x18);
+        std::vector<std::pair<uint32_t, uint32_t>> out;
+        for (uint16_t i = 0; i < *reinterpret_cast<const uint16_t*>(r + 0x20); ++i)
+            out.emplace_back(*reinterpret_cast<const uint32_t*>(list[i]),
+                             *reinterpret_cast<const uint32_t*>(list[i] + 8));
+        return out;
+    }
+};
+
+// Issue 616: in every row the game's tabs come first, then the mod's, then the other character's.
+void the_games_tabs_come_before_the_mods()
+{
+    using namespace extshops;
+    using Node = TestShops::Node;
+    const Node mine{0x100,
+                    {{0x200, {{0x11, {}, 2}, {0x12, {}, 2}, {0x13, {}, 1}}}, {0x300, {{0x21, {}, 1}, {0x22, {}, 1}}}}};
+    const Node other{0x100, {{0x200, {{0x11, {}, 3}, {0x12, {}, 2}}}, {0x300, {{0x21, {}, 2}, {0x23, {}, 1}}}}};
+    TestShops shops({{1, mine}, {2, other}});
+    const uintptr_t base = shops.image_base();
+    const uint32_t npc = kNpcTabNode, more = kNpcHairMediumTabNode, kind = kNpcHairColorTabNode;
+    // the steps in the order prepare_shop_trees runs them; the second round is what a hot reload does
+    for (int round = 0; round < 2; ++round) {
+        for (uint32_t type : {1u, 2u}) {
+            CHECK(add_tab_behind_games(base, type, 0x11, npc) == (round ? TabResult::AlreadyThere : TabResult::Added));
+            add_tab_after(base, type, npc, more);
+        }
+        for (uint32_t type : {1u, 2u}) {
+            PartnerTabs partner;
+            share_missing_tabs(base, type, 3 - type, nullptr, &partner);
+            CHECK(partner.tabs.size() == 2 || type == 2);
+        }
+        for (uint32_t type : {1u, 2u})
+            add_tab_in_row(base, type, 0x300, kind);
+        const auto hair = shops.tabs(0, 0), colour = shops.tabs(0, 1);
+        CHECK(hair.size() == 6 && colour.size() == 4);
+        if (hair.size() != 6 || colour.size() != 4)
+            return;
+        CHECK(hair[0].first == 0x11 && hair[1].first == 0x12 && hair[2].first == 0x13);
+        CHECK(hair[3].first == npc && hair[4].first == more && !is_mod_row_tab(hair[5].first));
+        CHECK(hair[3].second == 0x11); // made like the first tab, not like the last one
+        CHECK(colour[0].first == 0x21 && colour[1].first == 0x22 && colour[2].first == kind);
+        CHECK(!is_mod_row_tab(colour[3].first));
+    }
+    // the order an earlier version left in this game session: the mod's tabs in second place
+    TestShops old({{1, {0x100, {{0x200, {{0x11, {}, 1}, {npc, {}}, {more, {}}, {0x12, {}, 1}, {0x13, {}, 1}}}}}}});
+    CHECK(add_tab_behind_games(old.image_base(), 1, 0x11, npc) == TabResult::Moved);
+    add_tab_after(old.image_base(), 1, npc, more);
+    const auto moved = old.tabs(0, 0);
+    CHECK(moved.size() == 5 && moved[1].first == 0x12 && moved[2].first == 0x13 && moved[3].first == npc &&
+          moved[4].first == more);
+}
 
 void install_check_reads_the_setups_lists()
 {
@@ -1827,6 +1930,7 @@ int main()
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
+    the_games_tabs_come_before_the_mods();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
     deleting_the_fitted_files_keeps_the_measured_faces();

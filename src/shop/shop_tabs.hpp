@@ -21,10 +21,10 @@
 
 namespace extshops {
 
-// The node of the tab that holds the NPC hairstyles (both barbers, next to Signature ... Special).
+// The node of the tab that holds the NPC hairstyles (both barbers, behind the game's Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 // 1.1.0-dev.92 (Nico 2026-12-15: a tab per kind of hair, named after it): the NPC hairstyles by kind behind
-// Signature. kNpcTabNode holds the short ones, these the others; the kind is the hair length and dreads of
+// the game's tabs. kNpcTabNode holds the short ones, these the others; the kind is the hair length and dreads of
 // generated/hair_types.hpp (dreads have a tab of their own whatever their length).
 constexpr uint32_t kNpcHairMediumTabNode = 0xE57D5A60u;
 constexpr uint32_t kNpcHairLongTabNode = 0xE57D5A61u;
@@ -45,7 +45,7 @@ constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
 // The variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
 constexpr uint32_t kHairGroupNodeBase = 0xE57E0000u;
 constexpr uint32_t kHairGroupNodeKind = 0x2587FED1u;
-// The nail salon's tab that holds the NPC fingernails (behind the salon's first tab) and, behind it, the NPC toenails
+// The nail salon's tab that holds the NPC fingernails (behind the salon's own tabs) and, behind it, the NPC toenails
 // (1.1.0-dev.97).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
 constexpr uint32_t kNpcToenailsTabNode = 0xE57D5A77u;
@@ -69,7 +69,7 @@ constexpr uint32_t kNpcMakeupPageTabNode = 0xE57D5A71u; // + page - 12
 // NPC piercings by where they sit: kNpcPiercingTabNode holds the sets, these earrings, nose, lips, brows, other.
 constexpr uint32_t kNpcPiercingKindTabNode = 0xE57D5A78u; // + kind - 2
 
-// Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind the last of them).
+// Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind them).
 constexpr bool is_mod_row_tab(uint32_t key)
 {
     return (key >= 0xE57D5A20u && key <= 0xE57D5A2Fu) || (key >= 0xE57D5A40u && key <= 0xE57D5A7Fu);
@@ -94,9 +94,12 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 // -1 when it is not found. Script thread.
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
                     uint32_t kind);
-// Adds the node `tab` to the tabs of the node `row`: at their end, or behind the first one. AlreadyThere when the row
-// holds it. Script thread.
-TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end);
+// The same behind the last of the game's own tabs in the row of `games_tab`, in front of the mod's (Nico 2026-12-22, issue
+// 616: the game's tabs come first in every shop). The new tab is made like `games_tab`. Script thread.
+TabResult add_tab_behind_games(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab);
+// Adds the node `tab` to the tabs of the node `row`, behind the game's own (add_tab_behind_games). AlreadyThere when the
+// row holds it. Script thread.
+TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab);
 // Makes a list without tabs (a node with items and no child nodes) a row of two tabs: `own_tab` takes the list's
 // items, `npc_tab` is empty. AlreadyThere when the node has those tabs, NotFound when it has other child nodes or
 // the shop has no tab to model them on. Script thread.
@@ -120,7 +123,7 @@ bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 // `added_keys` gets the keys of the added nodes.
 //
 // With `partner_tabs`, a row of tabs both shops have (Hairstyle, Hair Color, a tattoo zone, Piercings ...) is not
-// filled up tab by tab: it gets ONE tab (behind the NPC tab, else behind the first tab) for every item only the other character's row has. The tab's
+// filled up tab by tab: it gets ONE tab (the last of the row) for every item only the other character's row has. The tab's
 // title is the text whose label is PartnerTab::key (the caller makes it: "Jason" at Lucia's, "Lucia" at Jason's),
 // its items are answered from PartnerTab::items in the GET_ITEM_SET_ENTRIES hook, and the nodes listed in
 // `covered` no longer get the other character's items mixed in.

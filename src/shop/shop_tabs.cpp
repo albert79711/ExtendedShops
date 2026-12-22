@@ -52,8 +52,9 @@ uint8_t* node_at(const NodeList& l, uint16_t i)
     return readable_remembered(node, kNodeBytes) ? node : nullptr;
 }
 
-// The list that holds a node with this key, searched from `l` downwards; `index` gets the node's place in it.
-bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t& index)
+// The list that holds a node with this key, searched from `l` downwards; `index` gets the node's place in it, `parent`
+// the key of the node the list belongs to (unchanged for the roots).
+bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t& index, uint32_t* parent = nullptr)
 {
     if (depth > kDeepest || !list_ok(l))
         return false;
@@ -70,7 +71,9 @@ bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t
         if (!node)
             continue;
         const NodeList children{reinterpret_cast<uint8_t**>(node + 0x18), reinterpret_cast<uint16_t*>(node + 0x20)};
-        if (find_list_of(children, key, depth + 1, found, index))
+        if (parent)
+            *parent = *reinterpret_cast<const uint32_t*>(node);
+        if (find_list_of(children, key, depth + 1, found, index, parent))
             return true;
     }
     return false;
@@ -123,6 +126,15 @@ bool made_by_mod(uint32_t key, uint32_t parent)
     const uint32_t high = key >> 16;
     return high == 0xE57Du || high == 0xE57Eu || (key >> 20) == 0xE58u || (key >> 20) == 0xE59u ||
            (parent && key == partner_tab_key(g_other_type, parent));
+}
+
+// Whether a tab in the row `row` is one of the game's: not the mod's, but the tab that holds a split list's own items is.
+bool is_games_tab(uint32_t key, uint32_t shop_type, uint32_t row)
+{
+    if (key == kBeardColorOwnTabNode || key == kGrillzOwnTabNode)
+        return true;
+    const uint32_t high = key >> 16;
+    return high != 0xE57Du && high != 0xE57Eu && key != partner_tab_key(shop_type, row);
 }
 
 // A node like `model` (key, kind, flags) and its child nodes, all without items. Never freed.
@@ -226,7 +238,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: behind the mod's last tab where the row has tabs of the mod's, else behind the row's first tab.
+    // Its place: the row's last tab, behind the game's own and the mod's (Nico 2026-12-22: the game's tabs first).
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -248,11 +260,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     for (uint16_t i = 0; i < *row.count; ++i)
         if (old[i] != node)
             order.push_back(old[i]);
-    size_t behind = 0;
-    for (size_t i = 0; i < order.size(); ++i)
-        if (readable(order[i], kNodeBytes) && is_mod_row_tab(key_of(order[i])))
-            behind = i;
-    order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
+    order.push_back(node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {
         // A new array: the game's own stays as it is, and so does an earlier one of the mod's (never freed).
         auto** list = static_cast<uint8_t**>(std::malloc(order.size() * sizeof(void*)));
@@ -298,18 +306,22 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
     // 1.1.0-dev.114 (Nico 2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
-    // goes behind the node that stands before it in the other character's list, else at the end.
+    // goes behind the node that stands before it in the other character's list, else behind the game's last one.
     for (const auto& [index, theirs] : missing) {
         uint8_t* copy = empty_copy(theirs, depth);
         if (!copy)
             continue;
         uint16_t place = n;
-        for (int j = int(index) - 1; j >= 0 && place == n; --j)
-            if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j)))
-                for (uint16_t k = 0; k < n; ++k)
+        while (place > 0 && nodes[place - 1] && is_mod_row_tab(key_of(nodes[place - 1])))
+            --place;
+        bool found = false;
+        for (int j = int(index) - 1; j >= 0 && !found; --j)
+            if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j));
+                before && !made_by_mod(key_of(before), from_parent))
+                for (uint16_t k = 0; k < n && !found; ++k)
                     if (nodes[k] && key_of(nodes[k]) == key_of(before)) {
                         place = static_cast<uint16_t>(k + 1);
-                        break;
+                        found = true;
                     }
         std::memmove(nodes + place + 1, nodes + place, (n - place) * sizeof(void*));
         nodes[place] = copy;
@@ -421,7 +433,9 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
     return add_missing(ours, theirs, 0, 0);
 }
 
-TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+namespace {
+// add_tab_after; a new tab gets the kind, flags and switch of `model`, a tab of the same row.
+TabResult put_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t model, uint32_t tab)
 {
     NodeList roots{};
     bool ready = false;
@@ -461,7 +475,8 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
         std::free(nodes);
         return TabResult::NotReady;
     }
-    std::memcpy(node, node_at(list, at), 0x18); // kind, flags and switch of the tab next to it; no children, no items
+    const uint8_t* const like = find_in(list, model);
+    std::memcpy(node, like ? like : node_at(list, at), 0x18); // no children, no items
     *reinterpret_cast<uint32_t*>(node) = tab;
     auto** old = reinterpret_cast<uint8_t**>(*list.nodes);
     std::memcpy(nodes, old, (at + 1u) * sizeof(void*));
@@ -471,6 +486,32 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     list.count[0] = static_cast<uint16_t>(count + 1); // count
     list.count[1] = static_cast<uint16_t>(count + 1); // capacity
     return TabResult::Added;
+}
+
+} // namespace
+
+TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+{
+    return put_tab_after(image_base, shop_type, sibling, sibling, tab);
+}
+
+TabResult add_tab_behind_games(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return ready ? TabResult::NotFound : TabResult::NotReady;
+    NodeList list{};
+    uint16_t at = 0;
+    uint32_t row = 0;
+    if (!find_list_of(roots, games_tab, 0, list, at, &row))
+        return TabResult::NotFound;
+    uint32_t last = games_tab;
+    for (uint16_t i = 0; i < *list.count; ++i)
+        if (const uint8_t* node = node_at(list, i); node && is_games_tab(key_of(node), shop_type, row))
+            last = key_of(node);
+    // Made like `games_tab`, not like the last one: a tab such as Reward has flags of its own.
+    return put_tab_after(image_base, shop_type, last, games_tab, tab);
 }
 
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
@@ -510,7 +551,7 @@ int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, c
     return static_cast<int>(n);
 }
 
-TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end)
+TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab)
 {
     NodeList roots{};
     bool ready = false;
@@ -526,11 +567,11 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
     const NodeList tabs = children_of(node);
     if (!list_ok(tabs) || *tabs.count == 0)
         return TabResult::NotFound;
-    // A tab an earlier load of the mod added is moved to its place by add_tab_after.
-    const uint8_t* const sibling = node_at(tabs, at_end ? static_cast<uint16_t>(*tabs.count - 1) : 0);
-    if (!sibling)
+    // A tab an earlier load of the mod added is moved to its place there.
+    const uint8_t* const first = node_at(tabs, 0);
+    if (!first)
         return TabResult::NotFound;
-    return add_tab_after(image_base, shop_type, key_of(sibling), tab);
+    return add_tab_behind_games(image_base, shop_type, key_of(first), tab);
 }
 
 namespace {
