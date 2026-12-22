@@ -18,7 +18,7 @@
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · play as 100+ characters · no trainer menu"
   },
   "social": {
     "background": "screenshots",
@@ -33,7 +33,7 @@
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "For Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · play as 100+ characters · no trainer menu"
   },
   "portwatch": {
     "background": "hero",
@@ -53,7 +53,7 @@
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · play as 100+ characters · no trainer menu"
   },
   "sections": [
     {
@@ -225,7 +225,7 @@
         "title_en": "NPC clothing",
         "text_en": "Different pieces only NPCs wore: clothes, shoes, hats and accessories, on the racks of the clothing stores.",
         "title_de": "NPC-Kleidung",
-        "text_de": "Verschiedene Teile, die nur NPCs trugen: Kleidung, Schuhe, Hüte und Accessoires, an den Ständern der Kleidungsgeschäfte.",
+        "text_de": "Kleidung, Schuhe, Hüte und Accessoires, die nur NPCs trugen, in den Kleidungsgeschäften.",
         "shot": [
           "screenshots/npc-clothing",
           1.0,
@@ -237,8 +237,8 @@
       },
       {
         "title_en": "Play as someone else",
-        "text_en": "More than 100 story characters: their face and body, your clothes, styles and save.",
-        "title_de": "Als jemand anderes spielen",
+        "text_en": "More than 100 story characters: their face and body, your clothes and save.",
+        "title_de": "Als andere spielen",
         "text_de": "Über 100 Story-Figuren: ihr Gesicht und Körper, deine Kleidung, Styles und dein Spielstand.",
         "shot": [
           "screenshots/play-as",
@@ -250,7 +250,7 @@
       {
         "title_en": "Every style, every shop",
         "text_en": "Every branch sells it all, or each its own part. Locked styles are unlocked.",
-        "title_de": "Jeder Style, jeder Shop",
+        "title_de": "Alles in jedem Shop",
         "text_de": "Jede Filiale verkauft alles, oder jede ihren Teil. Gesperrte Styles sind frei.",
         "shot": [
           "screenshots/hair-variants",
@@ -263,7 +263,7 @@
         "title_en": "Jason and Lucia",
         "text_en": "Each character can buy the other's styles, in a tab of their own.",
         "title_de": "Jason und Lucia",
-        "text_de": "Jede Figur kann die Styles der anderen kaufen, in einem eigenen Tab.",
+        "text_de": "Jede Figur kann die Styles der anderen kaufen, im eigenen Tab.",
         "shot": [
           "screenshots/partner-tab",
           0.55,
@@ -274,7 +274,7 @@
       {
         "title_en": "Fitted to your body",
         "text_en": "Fitted from your own game files, so everything sits right.",
-        "title_de": "Passend für deinen Körper",
+        "title_de": "Passt deinem Körper",
         "text_de": "Aus deinen Spieldateien angepasst, damit alles richtig sitzt.",
         "shot": [
           "images/shots/feat-same-hair-group",
@@ -309,9 +309,9 @@
       },
       {
         "title_en": "Feels like the original",
-        "text_en": "Bought, ticked and saved like the game's own styles. No trainer menu.",
+        "text_en": "Bought, ticked and saved like the game's own styles.",
         "title_de": "Wie im Original",
-        "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels. Kein Trainer-Menü.",
+        "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels.",
         "shot": [
           "screenshots/makeup-tabs",
           0.5,
@@ -321,7 +321,7 @@
       },
       {
         "title_en": "Off again any time",
-        "text_en": "One tile in the shop or the mod's menu takes the mod's styles off.",
+        "text_en": "One tile in the shop takes the mod's styles off again.",
         "title_de": "Jederzeit wieder weg",
         "text_de": "Eine Kachel im Shop oder das Menü des Mods nimmt die Styles des Mods wieder ab.",
         "shot": [

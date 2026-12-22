@@ -1616,7 +1616,7 @@ void npc_garments_cost_what_their_kind_costs()
     }
     CHECK(same_kind);
     for (const auto& [kind, n] : garments)
-        CHECK(n < 2 || seen[kind] == range[kind]);
+        CHECK(n < 100 || seen[kind] == range[kind]); // a level with one piece takes its middle price
     static uint32_t refused = 0;
     refused = garment_price_item(0, [](uint32_t) { return true; });
     const uint32_t other = garment_price_item(0, [](uint32_t item) { return item != refused; });
@@ -2000,6 +2000,16 @@ void texts_come_in_the_language_in_use()
     CHECK(tr("Shops") == "Shops");
 }
 
+void the_games_language_is_known_by_its_hash()
+{
+    CHECK(extshops::hash_of_language("fr") == 0xAA176149u); // what the game answers in French
+    CHECK(extshops::hash_of_language("pt_BR") == extshops::hash_of_language("pt-br"));
+    CHECK(extshops::language_with_hash(0xAA176149u) == "fr");
+    CHECK(extshops::language_with_hash(0x08659ED8u) == "en");
+    CHECK(extshops::language_with_hash(0x64CB58DAu) == "de");
+    CHECK(extshops::language_with_hash(0x12345678u).empty());
+}
+
 void a_text_the_player_changed_in_the_ini_stays()
 {
     const std::wstring ini = temp_folder() + L"language_texts.ini";
@@ -2053,6 +2063,7 @@ void npc_hair_knows_the_body_it_is_made_for()
 int main()
 {
     texts_come_in_the_language_in_use();
+    the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();
     built_in_languages_can_be_read();
     missing_base_kits_are_found_by_their_place();

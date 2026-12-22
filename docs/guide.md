@@ -3,7 +3,8 @@
 
 <p><a href="../README.md">← Back to the short README</a> · <b>English</b> · <a href="guide.de.md">Deutsch</a></p>
 
-Everything about ExtendedShops in one place: installing, features, settings, other mods, help with problems and how it
+ExtendedShops puts the styles and clothes of GTA VI's NPCs into the game's own shops and lets you
+[play as](#play-as) more than 100 story characters. Here is everything about it in one place: installing, features, settings, other mods, help with problems and how it
 works inside. The [README](../README.md) is the short version. The
 [wiki](https://github.com/iMex6K/ExtendedShops/wiki) has the same text, one page per chapter.
 
@@ -376,8 +377,9 @@ switches them on as well. Any other crash leaves them on, and the message says w
   wardrobe has a shelf "ExtendedShops" for them in each group, such as Tops > Shirts > ExtendedShops
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
-- **Prices** run from the cheapest to the dearest piece the stores sell of the same kind: work clothes and other thrift
-  store pieces at the cheap end, designer clothes at the dear end. With prices off (preset Lite) they are free
+- **Prices** run from the cheapest to the dearest piece the stores sell of the same kind, after the NPCs
+  that wear them: what well-off NPCs wear costs close to the dearest piece, work clothes and what poor NPCs wear
+  is cheap. Colours of one cut can cost different prices when different NPCs wear them. With prices off (preset Lite) they are free
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
@@ -919,7 +921,7 @@ Changes in the ini are read at the next game start.
 | Key | Default | Meaning |
 |---|:---:|---|
 | `enabled` | 1 | `0` switches the whole mod off |
-| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one Windows is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
+| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one the game is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
@@ -1012,7 +1014,7 @@ Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few
 example to give the mod another name. A text you change here stays as you wrote it in every language.
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
-messages, panels and shop tabs: Automatic (the default: the language of Windows), English or German. The names in the
+messages, panels and shop tabs: Automatic (the default: the game's language), English or German. The names in the
 shops change at the next game start; the names of NPC styles, the logs and the Setup stay English.
 
 **Your language is missing?** **Settings > Translate the mod yourself** makes a file with every text and opens its folder;

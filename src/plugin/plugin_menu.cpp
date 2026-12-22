@@ -1349,6 +1349,11 @@ void gui_main_tick(double dt)
             }
         }
     }
+    static bool language_asked = false;
+    if (!language_asked) {
+        language_asked = true;
+        ask_game_language(host);
+    }
     ask_about_update(host, dt);
     ask_about_game_folder(host);
     take_picked_game_folder();
@@ -1370,7 +1375,7 @@ void gui_main_tick(double dt)
         set_gui_content();
         return;
     }
-    language_tick(dt);
+    language_tick(host, dt);
     // a running conversion's progress
     if (extshops::convert_running()) {
         static double read = 0.0;

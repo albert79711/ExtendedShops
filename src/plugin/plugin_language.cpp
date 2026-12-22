@@ -8,6 +8,7 @@
 // files in languages\, and writes a file to translate from (docs/translating.md).
 #include "plugin/plugin_internal.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "game/language_files.hpp"
 #include "game/mod_files.hpp"
 #include "game/state_file.hpp"
@@ -34,6 +35,7 @@ std::vector<Language> g_languages; // the built-in ones and the player's, by nam
 std::string g_choice = kAutomatic; // [ExtendedShops] language
 std::string g_folder_state;        // names, sizes and times of the player's files when they were read
 std::string g_in_use = kEnglish;   // the code whose texts show now
+std::string g_game_language;       // [ExtendedShops] game_language: the game's own when last asked, "" = not known
 
 std::string lower_code(std::string code)
 {
@@ -141,13 +143,17 @@ std::string best_match(const std::string& wanted)
     return near_one.empty() ? kEnglish : near_one;
 }
 
-// Windows' display language, "de_DE": no way is known to ask the game for its own
+// Windows' display language, "de_DE"
 std::string windows_language()
 {
     wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
     LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), name, LOCALE_NAME_MAX_LENGTH, 0);
     return lower_code(extshops::narrow(name));
 }
+
+// The game's own language: read once the game's scripts run, remembered in the ini for the next start, whose shop names
+// are made before that. A language the mod has no code for leaves it to Windows.
+std::string automatic_language() { return g_game_language.empty() ? windows_language() : g_game_language; }
 
 std::string name_of(const std::string& code)
 {
@@ -160,7 +166,7 @@ std::string name_of(const std::string& code)
 // Reads the chosen language: the built-in texts, over them the player's own file
 void use_chosen_language(bool tell_problems)
 {
-    g_in_use = best_match(g_choice == kAutomatic ? windows_language() : g_choice);
+    g_in_use = best_match(g_choice == kAutomatic ? automatic_language() : g_choice);
     extshops::LanguageFile texts;
     if (const char* po = built_in_po(g_in_use))
         texts = extshops::read_po(po);
@@ -211,17 +217,44 @@ void load_language()
     if (!chosen[0])
         ini_write(L"ExtendedShops", L"language", extshops::wide(kAutomatic));
     g_choice = chosen[0] ? extshops::narrow(chosen) : kAutomatic;
+    wchar_t game[32] = {};
+    GetPrivateProfileStringW(L"ExtendedShops", L"game_language", L"", game, 32, g_ini.c_str());
+    g_game_language = extshops::narrow(game);
     g_folder_state = folder_state();
     find_languages();
     use_chosen_language(false); // no message window yet
 }
 
-void language_tick(double dt)
+void ask_game_language(const vise::Host& host)
+{
+    constexpr uint64_t kGetCurrentLanguage = 0x397CA033246E825Aull; // LOCALIZATION::GET_CURRENT_LANGUAGE()
+    vise::NativeCall c;
+    if (extshops::invoke_marked(host, "ui", kGetCurrentLanguage, c) != VISE_OK)
+        return;
+    static uint32_t last = 0;
+    const uint32_t hash = c.return_u32();
+    if (!hash || hash == last)
+        return;
+    last = hash;
+    const std::string code = extshops::language_with_hash(hash);
+    char hex[16];
+    std::snprintf(hex, sizeof hex, "%08X", hash);
+    log_line(std::string("language: the game's own is ") + hex + (code.empty() ? ", not known" : " = " + code));
+    if (code == g_game_language)
+        return;
+    g_game_language = code;
+    ini_write(L"ExtendedShops", L"game_language", extshops::wide(code));
+    if (g_choice == kAutomatic)
+        use_chosen_language(false);
+}
+
+void language_tick(const vise::Host& host, double dt)
 {
     static double since = 0.0;
     if ((since += dt) < kLookAgainSeconds)
         return;
     since = 0.0;
+    ask_game_language(host); // it can be changed in the game's settings
     std::string now = folder_state();
     if (now == g_folder_state)
         return;
@@ -232,10 +265,11 @@ void language_tick(double dt)
 
 void add_language_rows(extshops::GuiPage& page)
 {
-    const std::string automatic = tr("Automatic ({language})", {{"language", name_of(best_match(windows_language()))}});
+    const std::string automatic =
+        tr("Automatic ({language})", {{"language", name_of(best_match(automatic_language()))}});
     page.rows.push_back(choice_row("language", tr("Language"),
-                                   tr("The language of the mod's menu, messages and panels. Automatic: the one Windows "
-                                      "is set to. The names in the "
+                                   tr("The language of the mod's menu, messages and panels. Automatic: the one the "
+                                      "game is set to. The names in the "
                                       "shops change at the next game start. NPC styles keep their English names."),
                                    g_choice == kAutomatic ? automatic : name_of(g_choice), automatic));
 }

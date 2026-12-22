@@ -3,7 +3,8 @@
 
 <p><a href="README.de.md">← Zurück zur kurzen README</a> · <a href="guide.md">English</a> · <b>Deutsch</b></p>
 
-Alles über ExtendedShops an einem Ort: Installation, Funktionen, Einstellungen, andere Mods, Hilfe bei Problemen und wie
+ExtendedShops bringt die Styles und Kleidung der NPCs von GTA VI in die Shops des Spiels und lässt dich
+[als eine von über 100 Story-Figuren spielen](#play-as). Hier steht alles darüber an einem Ort: Installation, Funktionen, Einstellungen, andere Mods, Hilfe bei Problemen und wie
 der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 [Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Startseite) steht derselbe Text, eine Seite pro Kapitel.
 
@@ -388,8 +389,9 @@ und die Meldung sagt, wo er passiert ist.
   Kleiderschrank hat jede Gruppe dafür ein eigenes Fach „ExtendedShops“, zum Beispiel unter Tops > Shirts
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
-- **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen: Arbeitskleidung
-  und andere Teile für Secondhandläden am unteren Ende, Designerkleidung am oberen. Ohne Preise (Lite) ist sie kostenlos
+- **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen,
+  je nachdem, welche NPCs sie tragen: Was reiche NPCs tragen, kostet fast so viel wie das teuerste Teil, Arbeitskleidung und
+  was arme NPCs tragen, ist billig. Farben eines Schnitts können verschieden viel kosten, wenn verschiedene NPCs sie tragen. Ohne Preise (Lite) ist sie kostenlos
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
@@ -936,7 +938,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
 | `enabled` | 1 | `0` schaltet den ganzen Mod ab |
-| `language` | auto | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die von Windows, `en`, `de` oder der Name einer Datei in `languages\` (`fr` für `fr.po`). Auf der Menüseite Settings (Einstellungen) |
+| `language` | auto | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die des Spiels, `en`, `de` oder der Name einer Datei in `languages\` (`fr` für `fr.po`). Auf der Menüseite Settings (Einstellungen) |
 | `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
 | `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
 | `all_styles_everywhere` | 1 | 1: jeder Laden verkauft alle Styles, die der Mod hinzufügt. 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment, einen festen Teil (rund 40 %), bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. Die Styles des Spiels bleiben unverändert |
@@ -1032,7 +1034,7 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 ändern, zum Beispiel um dem Mod einen anderen Namen zu geben. Was du hier änderst, bleibt in jeder Sprache so.
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
-von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache von Windows), Englisch oder Deutsch. Die Namen in den Shops ändern sich
+von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Automatisch (Standard: die Sprache des Spiels), Englisch oder Deutsch. Die Namen in den Shops ändern sich
 beim nächsten Spielstart; die Namen der NPC-Styles, die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 

@@ -4,7 +4,7 @@
   <img src="images/readme/banner.jpg?v=2" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
-<h3 align="center">Jede Frisur, jedes Tattoo, Piercing, Make-up, Nageldesign und jeder Grill von GTA VI und die Kleidung der NPCs,<br>in den Shops des Spiels, angepasst an Jason und Lucia. Kein Trainer-Menü.</h3>
+<h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als eine von über 100 Story-Figuren. Kein Trainer-Menü.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -27,7 +27,7 @@
   <a href="#installieren">Installieren</a> ·
   <a href="#deine-wahl">Einrichten</a> ·
   <a href="#screenshots">Bilder</a> ·
-  <a href="#andere-mods">Andere Mods</a> ·
+  <a href="#andere-mods">Andere Mods</a><br>
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#geplant">Geplant</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
@@ -39,19 +39,20 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=9" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Jeder Style in jedem Shop · Jason und Lucia · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=10" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 **ExtendedShops** verkauft dir Styles, die GTA VI nur NPCs oder der anderen Hauptfigur gibt oder hinter Editionen und
 Story-Kapiteln versteckt. Du kaufst sie beim Friseur, im Tattoostudio, im Nagelstudio oder im Kleidungsgeschäft, und sie
-bleiben in deinem Spielstand wie alles andere, was dir gehört.
+bleiben in deinem Spielstand wie alles andere, was dir gehört. Und wenn du jemand anderes sein willst, spielst du als
+eine von über 100 Story-Figuren.
 
 | Shop | Was der Mod ergänzt |
 |---|---|
-| **Friseur / Haarsalon** | Frisuren, Bärte, Haarfarben, Make-up, Brauen und Wimpern der NPCs, in Tabs sortiert |
-| **Tattoostudio** | NPC-Tattoos für jede Körperzone, Gang-Gesichtstattoos, Piercings, Grillz in vielen weiteren Farben |
+| **Friseur** | Frisuren, Bärte, Haarfarben, Make-up, Brauen und Wimpern der NPCs |
+| **Tattoostudio** | NPC-Tattoos für jede Körperzone, Gang-Tattoos, Piercings, Grillz in mehr Farben |
 | **Nagelstudio** | NPC-Nägel für Finger und Zehen |
-| **Kleidungsgeschäfte** | Über 27.800 Teile, die nur NPCs tragen, am Ständer ihrer Art ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)) |
+| **Kleidungsgeschäfte** | Über 27.800 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)) |
 | **Alle Shops** | Styles aus Magazinen, Kapiteln, Editionen und Packs ohne Warten, dazu die Styles der anderen Figur in einem eigenen Tab |
 
 **Neu in dieser Version**
@@ -119,7 +120,7 @@ Beim ersten Spielstart fragt der Mod, wie du spielen willst. Umstellen kannst du
 
 | Voreinstellung | Kurz gesagt |
 |---|---|
-| **Complete** (empfohlen) | Alles in jedem Shop, die Styles beider Figuren. Styles kosten Geld |
+| **Complete** | Empfohlen. Alles in jedem Shop, die Styles beider Figuren. Styles kosten Geld |
 | **Immersive** | Näher am Originalspiel: Jeder Shop hat sein eigenes Sortiment, es gibt nur die Styles deiner Figur und NPC-Frisuren für ihren Körper, und du kannst nur Figuren spielen, die du getroffen hast. Styles kosten Geld |
 | **Lite** | Alles in jedem Shop und kostenlos. Styles werden nicht an deinen Körper angepasst, deshalb sitzen mehr davon falsch, dafür brauchen sie keinen zusätzlichen Speicherplatz |
 | **Custom** | Geht jede Einstellung mit dir durch |
@@ -128,10 +129,10 @@ Die wichtigsten Tasten (änderbar auf der Menüseite **Controls**):
 
 | | Tastatur | Controller |
 |---|---|---|
-| Menü des Mods öffnen | <kbd>Strg</kbd> + <kbd>M</kbd> oder Pause-Menü → **ExtendedShops** | <kbd>R3</kbd> + Steuerkreuz rechts |
+| Menü des Mods öffnen | <kbd>Strg</kbd> + <kbd>M</kbd> oder Pause-Menü | <kbd>R3</kbd> + Steuerkreuz rechts |
 | Zufalls-Look | <kbd>Strg</kbd> + <kbd>R</kbd> | <kbd>R3</kbd> + Steuerkreuz hoch |
-| Nächste Variante oder Farbe einer Kachel | <kbd>V</kbd> | <kbd>View</kbd> |
-| Falsch sitzenden Style melden, im Shop | <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd> | <kbd>R3</kbd> + Steuerkreuz runter |
+| Nächste Variante oder Farbe | <kbd>V</kbd> | <kbd>View</kbd> |
+| Style im Shop melden | <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd> | <kbd>R3</kbd> + Steuerkreuz runter |
 
 Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
 
@@ -142,18 +143,18 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 <table>
   <tr>
     <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg" alt="Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg" alt="Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren beim Friseur, nach Länge sortiert"><br><sub>NPC-Frisuren beim Friseur, nach Länge sortiert</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/random-panel.jpg" alt="Der Zufalls-Look: ein neuer Look auf Knopfdruck"><br><sub>Der Zufalls-Look: ein neuer Look auf Knopfdruck</sub></td>
     <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: wechseln mit V oder View"><br><sub>Eine Kachel, mehrere Varianten: wechseln mit V oder View</sub></td>
     <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
@@ -173,7 +174,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
 
-Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Ändert ein anderer Mod dein Aussehen, bleibt es so.
+Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer Mods bleiben, wie sie sind.
 
 - **Protagonist Swap:** In seinem F5-Menü unter der Figur **Body: Lucia's own** (oder Jason's own) und **Wardrobe: On**
   einstellen, dann einmal speichern und laden. Mit **Body: theirs** gehen die Shops nicht. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)
@@ -234,17 +235,17 @@ Der Mod selbst verschickt nichts. Du brauchst ein GitHub-Konto. [Was sonst noch 
 |---|---|
 | **[Installieren](https://github.com/iMex6K/ExtendedShops/wiki/Installieren)** | Voraussetzungen, von Hand installieren, aktualisieren, deinstallieren |
 | **[Voreinstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Voreinstellungen)** | Die vier Voreinstellungen im Vergleich |
-| **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, NPC-Kleidung, Play as, Anpassen, Zufalls-Look, Styles entfernen |
+| **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, NPC-Kleidung, Play as, Anpassen, Zufalls-Look, Entfernen |
 | **[NPC-Kleidung](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)** | Jeder Ständer mit NPC-Kleidung und die Läden, die ihn haben |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods Seite für Seite, jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
-| **[Hilfe bei Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen)** | Menü öffnet nicht, Tab ist leer, Style ist weg, Spielstand zurückholen |
+| **[Hilfe&nbsp;bei&nbsp;Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen)** | Menü öffnet nicht, Tab ist leer, Style ist weg, Spielstand zurückholen |
 | **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)** | Der Mod Protagonist Swap neben ExtendedShops: Einstellungen, Bilder, Grenzen |
 | **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)** | Modmee Character Editor: Unterstützung, Vorschauen, Gesichter |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
-| **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
-| **[Mod übersetzen](translating.md)** | Das Menü spricht Englisch und Deutsch; füge deine Sprache hinzu, ganz ohne Programmieren (englische Anleitung) |
-| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), selbst bauen |
+| **[Styles sortieren](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
+| **[Mod übersetzen](translating.md)** | Füge dem Menü deine Sprache hinzu, ohne Programmieren (englisch) |
+| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), Bauen |
 
 <sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. Quellcode einsehbar, aber nicht Open Source: [PolyForm Strict 1.0.0](../LICENSE), kostenlos spielen, Quellcode lesen, keine Re-Uploads oder geänderten Kopien; [Nutzungsbedingungen](TERMS.de.md) ([English](TERMS.md)) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.

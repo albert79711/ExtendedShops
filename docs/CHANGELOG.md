@@ -79,8 +79,8 @@ Restart needed: yes
   pieces are real clothes: wardrobe, saves and changing room as with the game's own. In the
   wardrobe they lie on a shelf "ExtendedShops" of their own in each group (Tops > Shirts > ExtendedShops). Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
-  all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind, work
-  clothes cheap, designer clothes dear; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
+  all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind,
+  after the NPCs that wear them: clothes of well-off NPCs cost close to the most the stores ask for that kind, work clothes are cheap; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
   off by itself while Wardrobe Studio is loaded. On a
   rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
@@ -149,7 +149,7 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Added a language setting: English and German, more languages can be added by players</summary>
-  <sub><i>Settings > Language: Automatic (default, the language of Windows), English or German. Covers the menu, messages, the random look panel and the
+  <sub><i>Settings > Language: Automatic (default, the game's language), English or German. Covers the menu, messages, the random look panel and the
   mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
   yourself makes a file with every text; changes show in the game at once.</i></sub>
   </details>
