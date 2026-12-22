@@ -26,6 +26,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/save_data.hpp"
 #include "game/state_file.hpp"
 #include "shop/garment_models.hpp"
@@ -35,8 +36,6 @@
 #include "styles/play_as_picks.hpp"
 #include "styles/portrait_refresh.hpp"
 #include "ui/overlay_toast.hpp"
-
-#include <tlhelp32.h>
 
 #include <algorithm>
 #include <atomic>
@@ -90,8 +89,6 @@ uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
 bool g_clothes_twice = false;   // a big body came on: its clothes are asked for once more when the look is on
 bool g_clothes_anew = false;    // ... and the clothes in it are asked for anew (another body, copies that came)
-int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
-std::string g_swap_mod_name;    // its name for the menu ("Modmee", "Protagonist Swap")
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -279,50 +276,28 @@ void read()
         g_older_picks = active;
 }
 
-// The name of a loaded module that gives the lead another look itself, "" for any other module. Protagonist Swap
-// comes as protagonist-swap.dll (Vodka's mods folder) or as winmm.dll (LarpCity's bin), its ini beside it either way.
-std::string swap_mod_of(const MODULEENTRY32W& entry)
+// The mod that gives the leads another look itself ("Modmee", "Protagonist Swap"), "" without one: the two would take
+// each other's kits off, so playing as a character through this mod rests while one is loaded (2026-12-18 and 12-19).
+// The test switch play_as_beside_modmee lets it run beside Modmee only; beside Protagonist Swap it always rests
+// (12-19: the two crashed the game in a clothes shop).
+const char* other_swap_mod()
 {
-    std::wstring name = entry.szModule;
-    std::transform(name.begin(), name.end(), name.begin(), towlower);
-    if (name.find(L"modmee") != std::wstring::npos)
+    if (other_mod_loaded(OtherMod::ProtagonistSwap))
+        return "Protagonist Swap";
+    if (other_mod_loaded(OtherMod::Modmee) && !g_options.play_as_beside_modmee)
         return "Modmee";
-    if (name.find(L"protagonist") != std::wstring::npos)
-        return "Protagonist Swap";
-    std::wstring folder = entry.szExePath;
-    folder.resize(folder.find_last_of(L"\\/") + 1);
-    if (GetFileAttributesW((folder + L"protagonist-swap.ini").c_str()) != INVALID_FILE_ATTRIBUTES &&
-        name.find(L"winmm") != std::wstring::npos)
-        return "Protagonist Swap";
     return "";
 }
 
-// A mod that gives the lead another look itself (Modmee, Protagonist Swap): the two would take each other's kits
-// off, so playing as a character through this mod rests while one is loaded (2026-12-18 and 12-19). The test
-// switch play_as_beside_modmee lets it run beside Modmee only; beside Protagonist Swap it always rests (12-19:
-// the two crashed the game in a clothes shop).
 bool other_swap_mod_loaded()
 {
-    if (g_other_mod >= 0)
-        return g_other_mod == 1;
-    g_other_mod = 0;
-    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
-    if (snap == INVALID_HANDLE_VALUE)
-        return false;
-    MODULEENTRY32W entry{};
-    entry.dwSize = sizeof entry;
-    for (BOOL more = Module32FirstW(snap, &entry); more && g_other_mod == 0; more = Module32NextW(snap, &entry))
-        if (const std::string mod = swap_mod_of(entry);
-            !mod.empty() && !(mod == "Modmee" && g_options.play_as_beside_modmee)) {
-            g_other_mod = 1;
-            g_swap_mod_name = mod;
-        }
-    CloseHandle(snap);
-    if (g_other_mod == 1)
+    const char* mod = other_swap_mod();
+    static std::atomic<bool> told{false};
+    if (*mod && !told.exchange(true))
         log("play as: %s is loaded, which gives the leads their look itself: playing as a character through this mod "
             "rests",
-            g_swap_mod_name.c_str());
-    return g_other_mod == 1;
+            mod);
+    return *mod != 0;
 }
 
 Played* played(uint32_t model)
@@ -1042,7 +1017,7 @@ bool play_as_stop(uint32_t model)
 
 bool play_as_rests() { return other_swap_mod_loaded(); }
 
-std::string play_as_resting_for() { return other_swap_mod_loaded() ? g_swap_mod_name : std::string(); }
+std::string play_as_resting_for() { return other_swap_mod(); }
 
 std::string play_as_name(uint32_t model)
 {
@@ -1121,12 +1096,18 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     EntityHandle& given = g_shop_ped_with_body;
     static bool is_lead_copy = false, complete = false;
     static uint64_t given_at_dressing = 0;
-    const EntityHandle shop = shop_ped();
-    const uint64_t dressed = g_other_ped_ms.load(std::memory_order_relaxed);
+    // a shop can serve the lead standing by: its ped then gets the body of the character that lead is played as
+    const EntityHandle shop = shown_shop_ped();
+    const bool serves_other = served_leads_model() && shop == served_leads_ped();
+    if (serves_other)
+        model = served_leads_model();
+    const uint64_t dressed =
+        serves_other ? served_leads_ped_dressed_ms() : g_other_ped_ms.load(std::memory_order_relaxed);
     if (shop == given && (complete || dressed == given_at_dressing))
         return;
     const Played* p = played(model);
-    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
+    if (!p || p->leaving || !g_options.play_as_body || (!g_look_drawn && !serves_other) || p->controls.empty() ||
+        !shop.valid())
         return;
     if (!(shop == checked)) {
         const uint32_t theirs = entity_model(host, shop);
@@ -1148,7 +1129,8 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
-    copy_other_controls_of_player(shop, *p);
+    if (!serves_other)
+        copy_other_controls_of_player(shop, *p);
     const bool now_complete = size_t(written) >= p->controls.size();
     if (!(shop == given) || now_complete)
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
@@ -1197,7 +1179,8 @@ void keep_body_after_look(uint32_t model)
     const EntityHandle shop = shop_ped();
     for (const EntityHandle ped : {current_player_ped(), shop}) {
         // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
-        if (ped == shop && !(ped == current_player_ped()) && !(ped == g_shop_ped_with_body))
+        if (ped == shop && !(ped == current_player_ped()) &&
+            (!(ped == g_shop_ped_with_body) || ped == served_leads_ped()))
             continue;
         const int back = controls_set_back(ped, *p);
         if (!back)
@@ -1259,7 +1242,7 @@ void settle_companion()
 // lead's (game/body_control_hook.cpp). keep_body_after_look stays for what does not go through the setter.
 void name_kept_bodies(uint32_t model, bool loading)
 {
-    const EntityHandle player = current_player_ped(), shop = shop_ped();
+    const EntityHandle player = current_player_ped(), shop = shown_shop_ped();
     const auto keep = [&](size_t place, EntityHandle ped, const Played* p) {
         const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
         static const std::vector<BodyControl> kNone;
@@ -1268,7 +1251,8 @@ void name_kept_bodies(uint32_t model, bool loading)
     const Played* mine = g_look_drawn ? played(model) : nullptr;
     keep(0, player, mine);
     // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
-    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? mine : nullptr);
+    const uint32_t served = shop == served_leads_ped() ? served_leads_model() : 0;
+    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
     const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
     keep(2, g_companion, theirs && !theirs->pairs.empty() && !(g_companion == player) ? theirs : nullptr);
 }

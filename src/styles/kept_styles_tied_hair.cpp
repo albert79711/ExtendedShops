@@ -92,6 +92,19 @@ bool is_hair_kit(uint32_t kit)
     return g_hair_kit_set.count(kit) != 0;
 }
 
+bool is_known_hair_kit(uint32_t kit)
+{
+    if (const uint32_t game_kit = copies_made_kit_original(kit))
+        kit = game_kit;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_hair_kit_set_made)
+            return g_hair_kit_set.count(kit) != 0;
+    }
+    AppearanceItem a{};
+    return describe(kit, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
+}
+
 // 0.32.154 (17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
 std::atomic<int> g_tie_hair_switch{-1};
 
@@ -1290,6 +1303,8 @@ void own_hair_into_preview(uint32_t coll, uint32_t model)
 // After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 {
+    if (kept_styles_parts::shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
+        return; // the lead standing by is served: the tied hair is chosen for the player
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (!tie_zone_open() || !tied_hair_item(model)) {
         untie_hair(coll, filled, model);
@@ -1461,7 +1476,7 @@ void note_look_use(uint32_t coll, bool dressing, int tie)
 // look whose kits the game reads to dress a ped now gets the wanted hair first, like the previews.
 void tie_hair_in_look(uint32_t coll, bool dressing)
 {
-    if (!coll)
+    if (!coll || kept_styles_parts::shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
         return;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     const int tie = tie_state_for_look(model);

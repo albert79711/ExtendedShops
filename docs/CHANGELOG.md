@@ -143,7 +143,7 @@ Restart needed: yes
   </details>
 - <details><summary>Mod API: other mods can read bought and worn styles</summary>
   <sub><i>Other mods can ask for style names and kinds, the styles bought and worn, whether two items take the same
-  spot and whether anything changed, and can take over a spot the player cleared in their menu
+  spot, which kit a fitted piece stands for and whether anything changed, and can take over a spot the player cleared in their menu
   (guide: Mod API).</i></sub>
   </details>
 - <details><summary>Clothing other mods add through VISE works beside ExtendedShops</summary>
@@ -311,6 +311,7 @@ Restart needed: yes
   - Fixed the other character's grillz and piercings sitting off close up
 - **Hair**
   - Fixed a moustache color or a beard color being gone after the next load when both were worn
+  - Fixed the other character leaving a salon with your character's styles when it served them
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
   - Fixed Delete fitted files leaving the files for other faces, other bodies and copies behind

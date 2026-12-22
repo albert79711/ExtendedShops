@@ -7,6 +7,7 @@
 // ExtendedShops - what the mod API answers in the running mod.
 #include "plugin/mod_api_styles.hpp"
 
+#include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
@@ -104,6 +105,7 @@ ModApiSource mod_api_source(const char* version)
     source.same_slot = &styles_share_slot;
     source.changes = &kept_styles_change_count;
     source.release = &kept_styles_release_slot;
+    source.original_kit = &copies_made_kit_original;
     return source;
 }
 

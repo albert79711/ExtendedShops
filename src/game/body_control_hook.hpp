@@ -20,7 +20,7 @@ namespace extshops {
 void hook_body_controls(uintptr_t image_base, std::string& details);
 // The body at `place` (KeptBodyControls) keeps these controls; nullptr: none.
 void keep_body_controls_of(size_t place, const void* body, const std::vector<BodyControl>& controls);
-// A look goes on a ped now: the setter's calls are looked at for `ms` from here on.
+// Developer research: a look goes on a ped now, the setter's calls are written down for `ms` from here on.
 void body_controls_expect_look(uint32_t ms);
 // Script thread, once a tick: what the setter did, one line per caller and body (developer=1).
 void body_control_hook_tick();

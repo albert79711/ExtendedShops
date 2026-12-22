@@ -50,6 +50,7 @@
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/pause_row_name.hpp"
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
@@ -313,6 +314,41 @@ void own_range_survives_the_ini()
     save_switches(ini, s);
     CHECK(count_range(load_settings(ini, none), {}).is_none());
     DeleteFileW(ini.c_str());
+}
+
+void other_mods_are_told_by_their_modules()
+{
+    const auto mod_of = [](const wchar_t* name, bool swap_files = false) { return other_mod_of({name, swap_files}); };
+    CHECK(mod_of(L"modmee.asi") == OtherMod::Modmee);
+    CHECK(mod_of(L"Modmee.3.4711.asi") == OtherMod::Modmee); // VISE's hot copy
+    CHECK(mod_of(L"lucia_mandy.asi") == OtherMod::Modmee);
+    CHECK(mod_of(L"protagonist-swap.dll") == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"Protagonist-Swap (1).dll") == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"winmm.dll", true) == OtherMod::ProtagonistSwap);
+    CHECK(mod_of(L"winmm.dll") == OtherMod::None);
+    CHECK(mod_of(L"WardrobeStudio.asi") == OtherMod::WardrobeStudio);
+    CHECK(mod_of(L"WardrobeStudio.0.4711.asi") == OtherMod::WardrobeStudio);
+    CHECK(mod_of(L"0-WardrobeStudioRow.asi") == OtherMod::None);
+    CHECK(mod_of(L"WardrobeStudioArchives.dll") == OtherMod::None);
+    CHECK(mod_of(L"ExtendedShops.asi") == OtherMod::None);
+    // In this process there is none of them until Wardrobe Studio's mark appears
+    look_for_other_mods();
+    CHECK(!other_mod_loaded(OtherMod::Modmee));
+    CHECK(!other_mod_loaded(OtherMod::ProtagonistSwap));
+    CHECK(!other_mod_loaded(OtherMod::WardrobeStudio));
+}
+
+// Last of all tests: a mod found stays found.
+void wardrobe_studio_is_told_by_its_mark()
+{
+    set_garment_settings({true, true, {}});
+    CHECK(npc_clothing_on());
+    const std::wstring name = L"Local\\WardrobeStudio-running-" + std::to_wstring(GetCurrentProcessId());
+    const HANDLE mark = CreateMutexW(nullptr, FALSE, name.c_str());
+    CHECK(find_wardrobe_studio());
+    CloseHandle(mark);
+    CHECK(!npc_clothing_on());
+    CHECK(other_mod_folder(OtherMod::WardrobeStudio).empty());
 }
 
 void npc_garments_follow_the_range_of_their_rack()
@@ -1444,6 +1480,8 @@ uint32_t newer_version(char* text, uint32_t size)
     return 4;
 }
 uint32_t newer_changes() { return 9; }
+uint32_t original_kit(uint32_t kit) { return kit == 0x11u ? 0x10u : 0; } // 11: the mod's own kit for 10
+uint32_t newer_original_kit(uint32_t) { return 0x77u; }
 
 } // namespace mod_api_test
 
@@ -1465,6 +1503,7 @@ void mod_api_answers_and_hands_over_after_a_reload()
     source.same_slot = &same_slot;
     source.changes = &changes;
     source.release = &release;
+    source.original_kit = &original_kit;
     mod_api_publish(source);
     const ES_Api* api = es_api_get();
     CHECK(api == mod_api_table());
@@ -1487,7 +1526,7 @@ void mod_api_answers_and_hands_over_after_a_reload()
     CHECK(api->bought_styles(kJasonModel, kits, 2) == 3 && kits[0] == 0x10u && kits[1] == 0x20u);
     CHECK(api->bought_styles(kLuciaModel, nullptr, 0) == 0 && api->is_shop_open() == 1);
     // Version 1.1
-    CHECK(api->version_minor == 1 && api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
+    CHECK(api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
     CHECK(api->active_styles(kJasonModel, kits, 2) == 1 && kits[0] == 0x10u);
     CHECK(api->style_state(kJasonModel, 0x10u) == (ES_STATE_BOUGHT | ES_STATE_ACTIVE) &&
           api->style_state(kJasonModel, 0x30u) == 0);
@@ -1495,21 +1534,30 @@ void mod_api_answers_and_hands_over_after_a_reload()
     g_changes = 7;
     CHECK(api->change_count() == 7);
     CHECK(api->release_slot(kJasonModel, 0x10u) == 1 && api->release_slot(kJasonModel, 0x30u) == 0);
+    // Version 1.2
+    CHECK(api->version_minor == 2 && api->size == ES_API_SIZE_1_2 && ES_API_SIZE_1_1 < ES_API_SIZE_1_2);
+    CHECK(api->original_kit(0x11u) == 0x10u && api->original_kit(0x30u) == 0x30u); // any other kit stays itself
 
     // Shut down with no copy after it: every call answers "not ready", the variable is gone.
     mod_api_retire();
     CHECK(es_api_get() == nullptr);
     CHECK(api->is_ready() == 0 && api->style_count() == 0 && api->find_style(0x10u, nullptr) == 0 &&
-          api->is_shop_open() == 0);
+          api->is_shop_open() == 0 && api->original_kit(0x11u) == 0x11u);
     // A newer copy published its table: the old one hands the call on.
     ES_Api newer = *api;
     newer.mod_version = &newer_version;
     newer.change_count = &newer_changes;
+    newer.original_kit = &newer_original_kit;
     char text[32];
     std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&newer)));
     SetEnvironmentVariableA(ES_API_ENV, text);
     CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
     CHECK(api->change_count() == 9); // handed on to the newer table
+    CHECK(api->original_kit(0x11u) == 0x77u);
+    // One of version 1.1 has no original_kit: the kit stays itself
+    newer.size = ES_API_SIZE_1_1;
+    newer.original_kit = nullptr;
+    CHECK(api->original_kit(0x11u) == 0x11u && api->change_count() == 9);
     // A newer copy of version 1.0 (an older build loaded after this one) has no 1.1 functions: never called
     newer.size = ES_API_SIZE_1_0;
     newer.change_count = nullptr;
@@ -2215,6 +2263,8 @@ int main()
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
     a_face_read_too_early_is_not_used();
+    other_mods_are_told_by_their_modules();
+    wardrobe_studio_is_told_by_its_mark();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

@@ -85,30 +85,42 @@ namespace kept_styles_parts {
 
 // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
 // character standing by, a companion): its look is not the mod's.
+namespace {
+
+// The other character (standing by, called over): the game dresses them from their inventory like the player after a
+// load, without the NPC styles. Their own kept styles are put on after every such dressing: the same ped is dressed
+// anew too (other clothes at home), and Lucia stood there bald (2026-12-22 17:21). A new ped gets a second try, its
+// first look may still be loading.
+void note_companion_dressed(EntityHandle ped, uint32_t model)
+{
+    static EntityHandle dressed{};
+    const bool new_ped = !(ped == dressed);
+    dressed = ped;
+    g_companion = ped;
+    g_companion_model = model;
+    g_companion_due = GetTickCount64() + 3000;
+    g_companion_tries = new_ped ? 2 : std::max(g_companion_tries, 1);
+    g_companion_new_clothes = !new_ped;
+    char v[64];
+    std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)ped.lo, (unsigned long long)ped.hi, model);
+    SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // Known again after a hot reload
+}
+
+} // namespace
+
 void note_other_characters_ped(const vise::Host& host, uint32_t model)
 {
+    uint32_t left_model = 0;
+    if (const EntityHandle left = served_lead_left_over(host, left_model); left.valid() && left_model != model)
+        note_companion_dressed(left, left_model);
     if (const EntityHandle other = shop_ped(); other.valid() && model) {
         const uint32_t theirs = entity_model(host, other);
         if (theirs && theirs != model) {
             g_other_ped_ms.store(0, std::memory_order_relaxed);
-            // The other character (standing by, called over): the game dresses them from their inventory like the
-            // player after a load, without the NPC styles. Their own kept styles are put on after every such dressing:
-            // the same ped is dressed anew too (other clothes at home), and Lucia stood there bald (2026-12-22 17:21).
-            // A new ped gets a second try, its first look may still be loading.
-            static EntityHandle dressed{};
-            if (g_options.companion_look && is_lead_model(theirs)) {
-                const bool new_ped = !(other == dressed);
-                dressed = other;
-                g_companion = other;
-                g_companion_model = theirs;
-                g_companion_due = GetTickCount64() + 3000;
-                g_companion_tries = new_ped ? 2 : std::max(g_companion_tries, 1);
-                g_companion_new_clothes = !new_ped;
-                char v[64];
-                std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi,
-                              theirs);
-                SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // Known again after a hot reload
-            }
+            if (note_shops_copy_of_other_lead(host, other, theirs))
+                return;
+            if (g_options.companion_look && is_lead_model(theirs))
+                note_companion_dressed(other, theirs);
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone",
                 theirs, model);
@@ -118,6 +130,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
 
 void take_off_replaced_styles(EntityHandle ped, uint32_t model)
 {
+    purchase_was_for_lead_standing_by(g_use_up_model, ped, model);
     std::vector<uint32_t> old_ones;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -399,6 +412,7 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
 // of the kind are marked not worn, then, once none of them is, the one bought last is marked worn.
 void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
 {
+    purchase_was_for_lead_standing_by(g_mark_model, ped, model);
     uint32_t mark = 0;
     int pass = 0;
     bool mark_only = false;

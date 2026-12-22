@@ -21,6 +21,7 @@
 #include "dev/test_state.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/play_stats.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
@@ -47,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4277";
+constexpr const char* kVersion = "1.2.2-dev.4278";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -757,6 +758,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere, s.own_range});
     extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
     extshops::item_marks_research(s.developer, &log_shop);
+    extshops::other_mods_tick();
     extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");

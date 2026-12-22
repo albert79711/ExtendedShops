@@ -17,6 +17,7 @@
 #include "game/log.hpp"
 #include "generated/own_faces.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/played_body.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -531,7 +532,7 @@ std::string name_from_other_mod(uint32_t character)
     return name;
 }
 
-// Protagonist Swap names the character a lead plays as in protagonist-swap.log beside the game's exe: "<lead> now
+// Protagonist Swap names the character a lead plays as in protagonist-swap.log beside its own file: "<lead> now
 // plays as <name>, look <n>" at a pick, and at a game start only "<lead> wears: peds of ... are dressed as <name> in
 // [" (12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
 // the lead names the face.
@@ -555,13 +556,10 @@ std::string swap_mod_name_in(const char* line, const std::string& lead)
 
 std::string name_from_swap_mod(int rig)
 {
-    wchar_t exe[MAX_PATH];
-    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring path(exe, n);
-    const size_t cut = path.find_last_of(L'\\');
-    if (!n || cut == std::wstring::npos)
+    const std::wstring folder = other_mod_folder(OtherMod::ProtagonistSwap);
+    if (folder.empty())
         return {};
-    path = path.substr(0, cut + 1) + L"protagonist-swap.log";
+    const std::wstring path = folder + L"protagonist-swap.log";
     FILE* f = _wfopen(path.c_str(), L"rb");
     if (!f)
         return {};

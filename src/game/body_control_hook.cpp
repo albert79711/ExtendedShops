@@ -82,10 +82,10 @@ uintptr_t rva_of(const void* caller) { return reinterpret_cast<uintptr_t>(caller
 uint64_t detour_set_control(void* body, uint32_t hash, float value, uint64_t fourth)
 {
     const GameCallMark mark("game", "body control set");
-    if (!a_look_goes_on())
-        return g_orig_set_control(body, hash, value, fourth);
+    // Whenever it comes: a colour whose model is still loading goes on seconds after the rack asked for it, and the
+    // lead's body showed after going through many colours (2026-12-22, looked at for 3 s after a look only).
     const float wanted = g_kept.value_for(body, hash, value);
-    if (dev_triggers()) {
+    if (dev_triggers() && (wanted != value || a_look_goes_on())) {
         const int place = g_kept.place_of(body);
         const bool watched = hash == kWatchedControls[0] || hash == kWatchedControls[1];
         if (place >= 0 || watched)

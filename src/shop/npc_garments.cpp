@@ -7,6 +7,7 @@
 // ExtendedShops - NPC clothing on the clothing store racks (see npc_garments.hpp).
 #include "shop/npc_garments.hpp"
 
+#include "game/other_mods.hpp"
 #include "game/safe_lock.hpp"
 #include "generated/garment_copies.hpp"
 #include "generated/garment_groups.hpp"
@@ -34,11 +35,9 @@ constexpr uint32_t kWardrobeJason = 0x584369CBu;
 constexpr uint32_t kWardrobeLucia = 0xD1F7F979u;
 // Spread over the stores: of the garments whose style a store has, this share (per cent) is sold there.
 constexpr uint32_t kSpreadShare = 50;
-constexpr ULONGLONG kStudioCheckMs = 5000;
 
 std::atomic<bool> g_on{true};
 std::array<std::atomic<bool>, std::size(kGarmentKindNames)> g_every_store{}; // per garment kind
-std::atomic<bool> g_studio{false};
 
 const NpcGarment* find_garment(uint32_t key)
 {
@@ -201,9 +200,9 @@ void set_garment_settings(const GarmentSettings& s)
     }
 }
 
-bool npc_clothing_on() { return g_on.load(std::memory_order_relaxed) && !g_studio.load(std::memory_order_relaxed); }
+bool npc_clothing_on() { return g_on.load(std::memory_order_relaxed) && !wardrobe_studio_loaded(); }
 
-bool wardrobe_studio_loaded() { return g_studio.load(std::memory_order_relaxed); }
+bool wardrobe_studio_loaded() { return other_mod_loaded(OtherMod::WardrobeStudio); }
 
 int npc_garment_body(uint32_t key)
 {
@@ -410,26 +409,19 @@ bool is_clothing_stock_list(uint32_t list) { return find_stock_list(list) != nul
 
 bool find_wardrobe_studio()
 {
-    if (!g_studio.load(std::memory_order_relaxed) && GetModuleHandleW(L"WardrobeStudio.asi"))
-        g_studio.store(true, std::memory_order_relaxed);
-    return g_studio.load(std::memory_order_relaxed);
+    if (!wardrobe_studio_loaded())
+        look_for_other_mods();
+    return wardrobe_studio_loaded();
 }
 
 void garments_tick(void (*log)(const std::string&))
 {
-    static ULONGLONG checked = 0;
     static bool told = false;
-    if (told)
-        return;
-    const ULONGLONG now = GetTickCount64();
-    if (!g_studio.load(std::memory_order_relaxed) && checked && now - checked < kStudioCheckMs)
-        return;
-    checked = now;
-    if (!find_wardrobe_studio())
+    if (told || !wardrobe_studio_loaded())
         return;
     told = true;
     if (log)
-        log("Wardrobe Studio is loaded: the stores sell no NPC clothing of ExtendedShops (bought pieces stay)");
+        log("Wardrobe Studio is loaded: the stores sell no NPC clothing of ExtendedShops");
 }
 
 bool is_tank_top(uint32_t kit)
