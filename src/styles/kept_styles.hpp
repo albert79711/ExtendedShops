@@ -114,11 +114,11 @@ struct RandomLookOptions {
     bool beard = false;        // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;       // 0..tattoos_max tattoos
     int piercings_max = 4;     // 0..piercings_max piercings
-    int loop_seconds = 3;      // the loop's interval (0.32.65: 3 s, Nico)
+    int loop_seconds = 3;      // the loop's interval (0.32.65: 3 s)
     int makeup_chance = 80;    // percent: one make-up
     int npc_weight = 150;      // an NPC style's weight against a game style's 100
     uint32_t lucia_beard = 0;  // Lucia's own beard / beard colour tags (bits 0, 1), default off
-    uint32_t male_makeup = 0;  // the make-up tag of a male body played (bit 0), default off (Nico 2026-12-20)
+    uint32_t male_makeup = 0;  // the make-up tag of a male body played (bit 0), default off (2026-12-20)
     int hair_length = 0;       // 0 any, 1 short, 2 medium, 3 long
     int dreads = 0;            // 0 any, 1 no dreads, 2 only dreads
     int hair_colour = 0;       // 0 any, else colour family (hair_colour_families.hpp)
@@ -146,7 +146,7 @@ struct RandomLookOptions {
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
     int key_mod = 3; // Ctrl + R
     int key_vk = 'R';
-    // dev.2001 (Nico 2026-12-18): the combos that open the mod menu, anywhere in the game: menu_key_mod as key_mod
+    // dev.2001 (2026-12-18): the combos that open the mod menu, anywhere in the game: menu_key_mod as key_mod
     // (5 off) with menu_key_vk, and pad_hold + pad_menu (0 off)
     int menu_key_mod = 3; // Ctrl + M
     int menu_key_vk = 'M';
@@ -161,7 +161,7 @@ struct RandomLookOptions {
     float face_distance = 0.75f; // metres in front of the face
     float face_height = 0.62f;   // head height above the ped's origin
     int face_fov = 40;
-    // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
+    // 0.32.67 (tags): what "Everything" rolls; a kind switched off stays as it is
     bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true,
          inc_grillz = true;
     bool grill_mouth = true;      // Mouth open while grillz are rolled (ini [Random] grill_mouth)
@@ -184,13 +184,13 @@ void kept_styles_random_loop(
 void kept_styles_random_mode(bool on);
 // The menu window's "Open the random look panel": random mode on (if off) and its panel shown.
 void kept_styles_open_panel();
-// The menu window's Sort & check page (1.1.0-dev.150, Nico 2026-12-15: both tools in the main menu for every
+// The menu window's Sort & check page (1.1.0-dev.150, 2026-12-15: both tools in the main menu for every
 // player): random mode on and its panel shown, then, once the window is closed and the first roll is on, "Sort
 // styles" (`sort`, the copy check's sort mode) or "Find copies" starts. Leaving it then ends random mode too: the
 // look before comes back.
 void kept_styles_start_check(bool sort);
 // Called (script thread) when a check started from the mod window is closed with B / Esc, after random mode went
-// off: the plugin takes the player back to the window (dev.172, Nico: "wieder im Pausenmenue sowie unserem Menue").
+// off: the plugin takes the player back to the window (dev.172: "wieder im Pausenmenue sowie unserem Menue").
 void kept_styles_on_menu_check_closed(void (*fn)());
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
@@ -318,7 +318,7 @@ uint32_t kept_styles_change_count();
 uint32_t kept_styles_release_slot(uint32_t model, uint32_t kit);
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped
 // that wore it meanwhile shows nothing for it until its look is loaded again: the other character standing by is
-// dressed again (Nico 2026-12-13: Lucia bald beside Jason after a game start until he switched to her).
+// dressed again (2026-12-13: Lucia bald beside Jason after a game start until he switched to her).
 void kept_style_kit_back(uint32_t kit);
 // Research: an NPC make-up or NPC nails were bought within the last seconds.
 bool makeup_bought_just_now();

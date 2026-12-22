@@ -1486,7 +1486,7 @@ WornPart worn_in_way(const std::vector<WornPart>& chain, uint32_t way)
 
 // Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
 // up) and takes the rest from its base. The stores and the mod put a garment on the lead the plain way ("base"), whose
-// hidden zones are cut for long sleeves: the lead stood there without forearms (Nico 2026-12-22, 07B7F0D7). Such a
+// hidden zones are cut for long sleeves: the lead stood there without forearms (2026-12-22, 07B7F0D7). Such a
 // garment is drawn in its own way when both ways show the same model and its own hides less of the body (there are
 // ways made for under a jacket that hide nearly all of it). 0: worn as asked.
 uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
@@ -1611,7 +1611,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
 // the lead from the inventory.
 // Only there: every other copy of the look is worn at once (a barber's or studio's tiles, the mod's dressings), and
 // with the game's kits in it the lead's own body and head showed until the look was built again (Jason's body at
-// each tile as Cal, Nico 2026-12-19), and the game crashed a moment after the barber more than once.
+// each tile as Cal, 2026-12-19), and the game crashed a moment after the barber more than once.
 constexpr NativeSite kCopyToStoredSite{"MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT", 0xFE3B247C095DE5E5ull,
                                        0x03E83650u};
 Handler g_orig_copy_to_stored = nullptr;

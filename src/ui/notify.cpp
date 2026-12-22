@@ -123,7 +123,7 @@ void clear_busy(const char* key) { overlay_busy_clear(key); }
 namespace {
 
 // Returns true while a notice to confirm is up or came up this tick (the small messages wait).
-// 1.0.29 (Nico: the game's alert had a white background with grey text and went away on any key): the mod's own
+// 1.0.29 (the game's alert had a white background with grey text and went away on any key): the mod's own
 // centered window, which only Enter / Space / pad A closes (mod_gui holds the input meanwhile). The game's alert
 // only when the own window is switched off (shop_notices=0).
 bool alert_tick(const vise::Host& host, double dt, bool in_shop)

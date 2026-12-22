@@ -11,7 +11,7 @@
 // reads the focused tile's item from there for the preview, the name and the purchase (1.2.2-dev.4055: a colour
 // written there is previewed, named and bought). So a cut is one tile (rack_overview.hpp) and a key writes its next
 // colour into the copies of that tile, puts it on the preview ped itself and relabels the tile's texts; the focus
-// stays (never a hop off and back: Nico 2026-12-20).
+// stays (never a hop off and back: 2026-12-20).
 // The copies are found by a walk over the script's memory, a little per tick (2 ms): when a rack opens for its first
 // tile with colours (so the regions are known), and for a tile its first step, the known regions first. A copy is an
 // entry with the tile's item and the same fields as in our list (with look tabs some copies are filtered, so places

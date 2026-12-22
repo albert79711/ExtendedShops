@@ -18,7 +18,7 @@
 #include <cstring>
 #include <string>
 
-// copies_loop.request (Nico 2026-12-16 07:09 local: several styles at once on both characters and the NPCs in the
+// copies_loop.request (2026-12-16 07:09 local: several styles at once on both characters and the NPCs in the
 // shop, round after round): first line "<seconds per round> <rounds>", then one line per kind "<kind> <kit> <kit>
 // ...". Round r puts the r-th kit of every line (wrapping) on the player, the other character and up to three NPCs
 // nearby, one ped after another through a copy of its look, waits, then writes per ped which kits are worn. At the
@@ -98,7 +98,7 @@ bool read_loop_request(LoopTest& t)
 void choose_loop_npcs(const vise::Host& host, EntityHandle player, LoopTest& t)
 {
     t.peds.erase(std::remove_if(t.peds.begin(), t.peds.end(), [](const LoopPed& p) { return p.npc; }), t.peds.end());
-    // the NPCs the test spawned in front of the player first (Nico 2026-12-16 10:40 local: he must see them)
+    // the NPCs the test spawned in front of the player first (2026-12-16 10:40 local: he must see them)
     std::vector<EntityHandle> around = test_peds(host);
     const size_t spawned = around.size();
     if (spawned < 3)

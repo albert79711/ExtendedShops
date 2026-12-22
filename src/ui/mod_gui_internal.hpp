@@ -49,7 +49,7 @@ struct State {
     int info_scroll = 0;
     GuiInfoButtons info_buttons;
     int info_button = 0;
-    // The changelog full screen (Nico 2026-12-15: like GitHub's release page)
+    // The changelog full screen (2026-12-15: like GitHub's release page)
     bool notes_open = false;
     std::string notes_title;
     std::vector<MarkdownBlock> notes;
@@ -59,11 +59,11 @@ struct State {
     bool editing = false;           // a Choice row is being changed: left / right change its value (dev.2001)
     bool capturing = false;         // a Keys row waits for the new combo
     std::string want_row;           // gui_go_to_row: the row the cursor goes to once a content has it
-    bool in_bar = false;            // the cursor is in the page bar: up / down change the page (Nico 2026-12-18)
+    bool in_bar = false;            // the cursor is in the page bar: up / down change the page (2026-12-18)
     int bar_cursor = 0;             // the page the cursor is on in the bar; Select opens it (dev.3092, hover != active)
     bool see_through = false;       // the middle shows the game (not when opened over the pause menu)
     bool hidden = false;            // hidden for a screenshot, the camera stays on the character (dev.2781)
-    bool opening = false; // hidden while the pause menu under it closes: a loading ring in the middle (Nico 2026-12-19)
+    bool opening = false; // hidden while the pause menu under it closes: a loading ring in the middle (2026-12-19)
     int spin = 0;         // the ring's step
     std::string busy;     // gui_set_busy: the line under a loading ring in the middle, "" none
     int shade = 1;        // how dark the sides are: 0 light, 1 normal, 2 dark (Settings > Menu shade)
@@ -98,7 +98,7 @@ bool game_in_front();
 // The row of the other column nearest to the cursor's height (dev.2001: left / right), -1 when it has none
 int row_in_other_column(const State& s, int to_column);
 // The update popup and the setup's last step draw their buttons side by side: left / right moves between them, up /
-// down does nothing there (1.1.3-dev.465, Nico 2026-12-16)
+// down does nothing there (1.1.3-dev.465, 2026-12-16)
 bool has_button_row(const State& s, int page);
 
 // ---- mod_gui_draw.cpp (UI thread) ----

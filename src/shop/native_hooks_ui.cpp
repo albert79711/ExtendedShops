@@ -40,7 +40,7 @@ constexpr uint32_t kRemoveMakeupLabel = 0xF8C0D865u; // "Remove Makeup"
 
 constexpr uint32_t kRemovePolishLabel = 0xEF364213u; // "Remove Polish"
 
-// Developer research (Nico 2026-12-20: the colour keys with the game's own key symbol): the words of the game's
+// Developer research (2026-12-20: the colour keys with the game's own key symbol): the words of the game's
 // texts that carry markup (the racks' wear prompt "SHOW TANK TOP (1/2)" gets its key symbol from an argument), each
 // label once, so the symbol's syntax can be read from the log.
 void note_marked_up_text(uint32_t label, const TextEntry* e)
@@ -447,7 +447,7 @@ void tell_and_fix_tile_size(void* panel, float width, int columns)
     }
 }
 
-// Developer research (barber, Nico 2026-12-20): up / down do nothing in the second category opened in one visit, the
+// Developer research (barber, 2026-12-20): up / down do nothing in the second category opened in one visit, the
 // one whose panel counted 0 columns at first. Its members +0x100..+0x240 are written when that happens, once it has
 // measured again, and 3 s later, and those of a panel that never counted 0 once, to find what stays wrong.
 void dump_wrap_panel(const void* panel, const char* when)
@@ -513,7 +513,7 @@ uint64_t detour_wrap_panel_columns(void* panel)
     return answer;
 }
 
-// ---- up / down in the grid from the second opening of a category on (Nico 2026-12-20) -----------------------------
+// ---- up / down in the grid from the second opening of a category on (2026-12-20) -----------------------------
 // The shop menu's vertical adjust hotkey (vertAdjButton, class vtable 61B99F0: how the original cycles a tile's
 // variants with up / down, on only with ShowVertAdjustableButton) binds up / down at every register (+0x2332FF0) and
 // hands its Enabled on afterwards. At the first opening of a category it registers on and is switched off at once; from

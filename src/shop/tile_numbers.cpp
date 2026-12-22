@@ -29,10 +29,10 @@ namespace {
 constexpr uint32_t kNumberTextureName = 0xE57D5B01u;
 // Pictures made per tick at most (a texture is made for each).
 constexpr uint32_t kMadePerTick = 8;
-// Where the number stands on the tile: its top left corner (Nico's pick "B").
+// Where the number stands on the tile: its top left corner (the maintainer's pick "B").
 constexpr uint32_t kNumberLeft = 5, kNumberTop = 3;
 constexpr uint8_t kOutlineShade[3] = {15, 16, 22};
-// A tile with colours to step (Page Up / Down) carries a colour wheel at its top right (Nico 2026-12-20 14:05: such
+// A tile with colours to step (Page Up / Down) carries a colour wheel at its top right (2026-12-20 14:05: such
 // tiles must show that there is a choice). Its pictures have this bit in the number's half of the key.
 constexpr uint32_t kWheelBit = 0x80000000u;
 constexpr float kWheelRadius = 15.0f, kWheelHole = 5.0f, kWheelRim = 2.5f;
@@ -138,7 +138,7 @@ std::vector<uint8_t> numbered_logo(uint32_t number, bool wheel)
             const TileDigit& d = kTileDigits[c - '0'];
             lay_mask(picture, fill ? d.fill : d.outline, d.width, d.height, left, kNumberTop,
                      fill ? kWhite : kOutlineShade);
-            left += static_cast<uint32_t>(d.width) - 4; // the outlines overlap, as in the sample Nico picked
+            left += static_cast<uint32_t>(d.width) - 4; // the outlines overlap, as in the sample the maintainer picked
         }
     }
     if (mod_picture_swaps_red_blue())

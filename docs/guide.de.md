@@ -40,7 +40,8 @@ der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 > [!IMPORTANT]
 > **Download:** [**neuestes Release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Nimm `ExtendedShops-Setup-<version>.exe` (empfohlen, installiert
-> alles für dich). Die `ExtendedShops-<version>.zip` ist nur für die Installation von Hand.
+> alles für dich). Die `ExtendedShops-<version>.zip` ist für die Installation von Hand;
+> das Setup liegt auch darin.
 
 > [!WARNING]
 > **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup macht
@@ -131,7 +132,8 @@ vielleicht ein paar Sekunden, bis er voll ist.
 > Du kannst es selbst prüfen: Der [Quellcode](../tools/installer) liegt hier,
 > [GitHub Actions](../.github/workflows/release.yml) baut daraus die Release-Dateien, die Release-Seite zeigt zu jeder
 > Datei ihre SHA-256, und die Release-Notes verlinken die VirusTotal-Ergebnisse. Willst du das Setup lieber nicht starten,
-> installier die Zip von Hand; darin sind dieselben Dateien.
+> installier den Mod von Hand aus der Zip: Darin sind dieselben Dateien, und das Setup darin kannst du einfach liegen
+> lassen.
 
 ### Aktualisieren
 

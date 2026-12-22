@@ -206,7 +206,7 @@ void trail_tick()
             note_press(b.name);
         }
     pad_was = now;
-    // 0.32.221 (Nico: alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
+    // 0.32.221 (alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
     // the click that brings the window back is caught too (bit 0 = pressed since the last call, between frames).
     static int fg_was = -1;
     const int fg = game_is_foreground() ? 1 : 0;
@@ -421,7 +421,7 @@ void input_device_ignore_keys(unsigned ms)
 
 std::string input_device_unasked_confirm()
 {
-    // 1.1.0-dev.127 (Nico 2026-12-15: tiles bought by themselves while he stayed on them; logs 14:57:08, 14:57:16,
+    // 1.1.0-dev.127 (2026-12-15: tiles bought by themselves while he stayed on them; logs 14:57:08, 14:57:16,
     // 15:24:26): the game's menu took a confirm ~1-2 s after the mod's own arrow-key hop (the redraw after a hot
     // reload or a refit) or after the click that brought the window back, with no press of the player at all.
     constexpr unsigned long long kAfterModKeyMs = 5000, kAfterFocusClickMs = 3000, kPlayerConfirmMs = 1500;

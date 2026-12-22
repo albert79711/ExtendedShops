@@ -36,7 +36,7 @@ namespace {
 std::wstring g_file;
 void (*g_log)(const std::string&) = nullptr;
 std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item whose camera it borrows
-// Studio << 32 | zone (its first candidate) -> camera picked last; saved (Nico 15:59: his picks
+// Studio << 32 | zone (its first candidate) -> camera picked last; saved (15:59: his picks
 // become the release defaults)
 std::map<uint64_t, uint32_t> g_zone_pick;
 bool g_was_down[2] = {};
@@ -281,7 +281,7 @@ void step(const vise::Host& host, int direction)
     }
     const uint32_t pick = candidates[static_cast<size_t>(index)];
     {
-        // The list once per zone, to find more cameras that look the same (Nico 14:37).
+        // The list once per zone, to find more cameras that look the same (14:37).
         static std::string logged;
         std::string list;
         char one[16];
@@ -324,7 +324,7 @@ void step(const vise::Host& host, int direction)
         name = tr_later("zone view");
         break;
     }
-    // No message for a camera change that shows at once (Nico 2026-12-14 13:30: not needed); only where the view
+    // No message for a camera change that shows at once (2026-12-14 13:30: not needed); only where the view
     // does not follow by itself the player is told what to do.
     if (!g_refresh) {
         const std::string body =
@@ -332,7 +332,7 @@ void step(const vise::Host& host, int direction)
                {{"number", std::to_string(index + 1)}, {"all", std::to_string(n)}, {"view", tr(name)}});
         show_shop_hint(host, g_title, body.c_str(), 2.0f);
     }
-    // The blackboard write alone moved no camera (Nico 15:36, log: key written, view unchanged): the
+    // The blackboard write alone moved no camera (15:36, log: key written, view unchanged): the
     // anim script reads the key only when the studio focuses a tile. Mode 1 now writes the key AND hops the tile,
     // mode 3 = blackboard only (research).
     if (g_refresh && game_is_foreground()) {
@@ -393,7 +393,7 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
 
 namespace {
 
-// 0.32.177 (Nico 18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
+// 0.32.177 (18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
 // blackboard key names the focused zone row, inside a tab it names the focused tile's item.
 bool is_tile_key(uint32_t key)
 {
@@ -408,7 +408,7 @@ std::atomic<uint64_t> g_tile_focus_ms{0}; // when a studio tile last had the foc
 
 } // namespace
 
-// 0.32.97 (Nico 2026-12-12 13:45): a panel that stays while an NPC tattoo tile of a studio zone has the focus (the
+// 0.32.97 (2026-12-12 13:45): a panel that stays while an NPC tattoo tile of a studio zone has the focus (the
 // random look's side panel, left middle; random mode has it while on, the camera keys only work with it off): the
 // current camera and the keys. A tile has the focus from the moment the studio reads its kit properties until it
 // reads another kit's (debounced, the shop also reads worn kits now and then).
@@ -418,8 +418,8 @@ void panel_tick()
     const uint64_t now = GetTickCount64();
     const uint32_t kit = g_focus_kit;
     const uint32_t studio = current_studio();
-    // 0.32.120 (Nico 14:52: only on the mod's items): the camera part exactly while the blackboard key names an NPC
-    // tattoo. 0.32.154 (Nico 17:13): the hair part wherever the studio ties the hair back (Head & Neck, Back,
+    // 0.32.120 (14:52: only on the mod's items): the camera part exactly while the blackboard key names an NPC
+    // tattoo. 0.32.154 (17:13): the hair part wherever the studio ties the hair back (Head & Neck, Back,
     // Piercings), to switch between the tied-back hair and the own hairstyle.
     const bool pad = last_input_device() == InputDevice::Controller;
     const bool on_tile = is_tile_key(g_focus_key);
@@ -433,7 +433,7 @@ void panel_tick()
             g_log(line);
         }
     }
-    // 0.32.186 (Nico 18:21): the hair switch only on the mod's own tattoos and piercings, not on the game's items
+    // 0.32.186 (18:21): the hair switch only on the mod's own tattoos and piercings, not on the game's items
     g_focus_own = kit != 0 || virtual_style_index(g_focus_key) != SIZE_MAX;
     const bool hair = studio && on_tile && g_focus_own && !shop_closed_since_preview() && !random_look_on() &&
                       studio_head_neck_open() && tie_hair_possible();
@@ -455,7 +455,7 @@ void panel_tick()
             const int frac =
                 it == candidates.end() ? 0 : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
             head += "~+" + count + "\n%" + std::to_string(frac) + "\n";
-            // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
+            // 0.32.130 (15:36): no "like a game tattoo" name, a short line on what the panel does
             body += tr("Chooses how the studio shows this NPC tattoo.\nYour choice is kept for this tattoo.") + "\n";
             keys += ">" + (pad ? tr("D-pad \xE2\x86\x91") : tr("Page Up")) + "|" + tr("Next camera") + "\n";
             keys += ">" + (pad ? tr("D-pad \xE2\x86\x93") : tr("Page Down")) + "|" + tr("Previous camera") + "\n";
@@ -500,7 +500,7 @@ void panel_tick()
 }
 
 // Whether a tile of the studio has the focus (not a zone row): the hair is tied back only from the first tile on
-// (Nico 2026-12-15 17:13). Half a second of grace: the key reads 0 for a moment while the focus moves.
+// (2026-12-15 17:13). Half a second of grace: the key reads 0 for a moment while the focus moves.
 bool studio_tile_focused()
 {
     const uint64_t at = g_tile_focus_ms.load(std::memory_order_relaxed);
@@ -553,7 +553,7 @@ void tattoo_camera_tick(const vise::Host& host)
         }
     }
     panel_tick();
-    // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85, Nico: like the random look): hold R3 +
+    // Keyboard: Page Up = next, Page Down = previous. Controller (0.32.85: like the random look): hold R3 +
     // D-pad right = next, left = previous; the pad thread in kept_styles.cpp hides the combo from the game.
     const int keys[2] = {VK_PRIOR, VK_NEXT};
     const uint32_t pad = take_tattoo_camera_pad();
@@ -577,7 +577,7 @@ void tattoo_camera_tick(const vise::Host& host)
         // No tile move any more, the hair tick puts the wanted hair straight on the ped
     }
     t_was = t;
-    // 0.32.138 (Nico 16:08): no sticky zone camera and no H / X reset any more; each NPC tattoo keeps its own pick.
+    // 0.32.138 (16:08): no sticky zone camera and no H / X reset any more; each NPC tattoo keeps its own pick.
 }
 
 } // namespace extshops

@@ -106,7 +106,7 @@ BodyFitCrash read_body_fit_crash(const std::string& marker_text)
     const bool soon_after_a_switch =
         crash.ms_since_converted_file >= 0 &&
         static_cast<uint64_t>(crash.ms_since_converted_file) <= kConvertedFileCrashWindowMs;
-    // Nico 2026-12-18: a crash in the copies' way switches nothing off, it is only logged (the hooks are made not to
+    // 2026-12-18: a crash in the copies' way switches nothing off, it is only logged (the hooks are made not to
     // crash); a crash right after a converted file went on still pauses them
     crash.end = crashed_in_a_fit_hook(crash.last_call) ? BodyFitEnd::InCopies
                 : soon_after_a_switch                  ? BodyFitEnd::ConvertedFile

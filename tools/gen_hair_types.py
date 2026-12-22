@@ -7,7 +7,7 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """Hair length and dreads of every hair 3D model, for the random look's hair preferences (0.32.253, 0.32.279).
 
-0.32.279 (Nico: "the hair length setting is not always followed", audit of every setting): the length now comes
+0.32.279 ("the hair length setting is not always followed", audit of every setting): the length now comes
 from the MEASURED hair, docs/styles/hair_lengths.txt (esconvert --hairlen on the game files: every strand point of
 every hair model, female points moved into male head space). The length is how far the lowest strands (1 % of the
 points, z1) hang down:
@@ -128,7 +128,7 @@ for line in open(os.path.join(repo, "docs/styles/hair_lengths.txt")):
 
 
 def main_model_type(t, name, z1):
-    """A kit by its main hair model (1.1.0-dev.190, the barber's tabs; checked against Nico's own sorting: 73 of
+    """A kit by its main hair model (1.1.0-dev.190, the barber's tabs; checked against the maintainer's own sorting: 73 of
     his 80 fixes come out the same): the game's length code l01-l03 short, l04-l07 medium, l08-l09 long (bobs,
     pixies, flows at l04 are medium to him, the measure called them short); a short cut stays short; hair that
     measures past the shoulders (z1 < 0.50) is long."""

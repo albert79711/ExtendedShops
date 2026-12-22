@@ -112,11 +112,11 @@ constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
 // A grill tile has two lines: the set ("Full Grill Set") and what it is made of ("Gold & Diamond Bejeweled"). A grill
-// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
+// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (2026-12-18: the
 // line must fit the grill). The second line shows only texts of the game's own (a name of the mod's stayed empty
 // there, round 24): a grill of the mod has its name on top and its set below. An own colour takes the set of the
 // game grill it is made from; an NPC grill whose model is a full set (docs/styles/style_rigs.csv, "..._full") takes
-// "Full Grill Set" (Nico 2026-12-19: a fitting line instead of none), one whose model is not known has no line.
+// "Full Grill Set" (2026-12-19: a fitting line instead of none), one whose model is not known has no line.
 constexpr uint32_t kFullSetNpcGrills[] = {0x0CB5BAEBu, 0x11E6C54Du, 0x24F6E337u, 0x3B367C8Fu, 0x5E8B3D38u,
                                           0x8BD687E8u, 0x9CB0EAB2u, 0xC9C7686Du, 0xD1ED592Eu, 0xEAD5F724u}; // sorted
 constexpr uint32_t kFullSetGameGrills[] = {0x3FC7A60Fu, 0xE267091Fu, 0x14A3ED98u, 0x27DAF62Eu};
@@ -507,7 +507,7 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
               " in style categories without item or NPC entry (ExtendedShops_kits.txt)");
 }
 
-// 0.32.149 (Nico 2026-12-12: long grey dreads seen on a street NPC, not in the mod): hairstyle kits (category
+// 0.32.149 (2026-12-12: long grey dreads seen on a street NPC, not in the mod): hairstyle kits (category
 // 864B03AE) in the game's kit store 0 that neither the game sells nor the mod lists. The store holds the kits of the
 // peds streamed around the player, so a hairstyle from a pack the mod's scan never read shows up here while such
 // an NPC is near. Script thread; one memory query per region.
@@ -1342,7 +1342,7 @@ void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
     g_log(line);
 }
 
-// 0.32.224 research (Nico 2026-12-13: "do exactly what the game does"; the game's own purchase does not un-wear the
+// 0.32.224 research (2026-12-13: "do exactly what the game does"; the game's own purchase does not un-wear the
 // old NPC make-up nor wear the new one, a game make-up's does): every table entry of the make-up template, of game
 // make-ups and of NPC make-ups as hex, to see which fields the copies share with the template.
 void dump_entry(size_t k, uint32_t key, const char* what)
@@ -1369,7 +1369,7 @@ void dump_entry(size_t k, uint32_t key, const char* what)
     g_log(line);
 }
 
-// 0.32.226 (Nico 07:06: record everything in one go): per kind of style (group and page), up to 3 game items of
+// 0.32.226 (07:06: record everything in one go): per kind of style (group and page), up to 3 game items of
 // that page, the templates the NPC styles of the page use (up to 3) and 3 NPC styles, in all four tables.
 void dump_makeup_entries()
 {

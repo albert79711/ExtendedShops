@@ -369,7 +369,7 @@ impl Field {
             .unwrap_or(f64::MAX)
     }
     /// 0.32.260: share of points more than `depth` INSIDE the source head (hair never lies inside its own head;
-    /// a female part tested against the male base head lies inside his skull, Nico's broken NPC braids 12-13).
+    /// a female part tested against the male base head lies inside his skull, the maintainer's broken NPC braids 12-13).
     pub fn src_inside(&self, pts: &[V3], depth: f64) -> f64 {
         inside(&self.grid, &self.src, &self.snorm, pts, depth)
     }
@@ -380,7 +380,7 @@ impl Field {
     }
     /// 0.32.335: a point that ended up deeper inside the target head than `depth` is moved out along the normal to
     /// that depth (a strand moved as a whole with its root sank into Lucia's skull at the back of the head; those
-    /// parts were left unconverted by 0.32.260's safety net and floated 9 cm high, Nico 12-13 NPC Hairstyle 559).
+    /// parts were left unconverted by 0.32.260's safety net and floated 9 cm high, 12-13 NPC Hairstyle 559).
     pub fn push_out(&self, q: &V3, depth: f64) -> V3 {
         let Some(&(j, _)) = knn(&self.dgrid, &self.dst, q, 1).first() else {
             return *q;
@@ -463,7 +463,7 @@ fn inside(g: &Grid, v: &[V3], n: &[V3], pts: &[V3], depth: f64) -> f64 {
 /// was turned away from the middle of the head: on the throat and under the jaw, which lie far below that middle,
 /// this turned about 850 of the 8983 normals INTO the head. The push-out then pushed beard points into the neck
 /// instead of out of it and took points inside as lying outside: the throat part of full beards lay up to 2.5 cm
-/// inside Lucia's neck (bearddutch_mr1_002 beard 10%, beardfull_mr1_015 beard 14% of their points; Nico 12-15:
+/// inside Lucia's neck (bearddutch_mr1_002 beard 10%, beardfull_mr1_015 beard 14% of their points; 12-15:
 /// chin beards and moustaches clipped into the face).
 fn normals(g: &Grid, v: &[V3]) -> Vec<V3> {
     let mut cen = [0.0; 3];

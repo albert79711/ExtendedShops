@@ -231,7 +231,7 @@ extern bool g_check_updates;
 extern int g_update_check_minutes;
 extern int g_pad_symbols;
 extern double g_gui_build_wait;
-// 0.32.144 (Nico 2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
+// 0.32.144 (2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
 struct GuiPreset {
     const char* name;
     const char* help;
@@ -241,7 +241,7 @@ struct GuiPreset {
 };
 constexpr int kPresetCount = 3;
 constexpr int kRecommendedPreset =
-    1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
+    1; // 0.32.355 (2026-12-13 23:53): Complete is the recommended one, no longer Immersive
 extern bool g_fresh_ini;
 struct GuiHelpKind {
     const char* id;

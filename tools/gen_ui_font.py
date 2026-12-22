@@ -84,10 +84,10 @@ def with_symbols(name):
     font.setGlyphOrder(font["glyf"].glyphOrder)
     # Each file gets a family name of its own ("ES Roboto", "ES Roboto Medium", "ES Roboto Bold"), all as plain
     # regular fonts. Under the original names Windows may pick a Roboto the player has installed (which has no
-    # symbols: empty boxes in the random look panel, Nico 0.32.395) or has to work out the weight itself.
+    # symbols: empty boxes in the random look panel, 0.32.395) or has to work out the weight itself.
     renamed(font, FACES[name])
     # Roboto's files come without hinting. Windows' text drawing (GDI) then sets small sizes on uneven stems and the
-    # thin weights look pixelated (Nico, 0.32.392). ttfautohint adds the hinting, so stems land on whole pixels the
+    # thin weights look pixelated (0.32.392). ttfautohint adds the hinting, so stems land on whole pixels the
     # way they do for the system fonts.
     return hinted(font)
 
@@ -120,7 +120,7 @@ def with_symbols(name):
     font.setGlyphOrder(font["glyf"].glyphOrder)
     # Each file gets a family name of its own ("ES Roboto", "ES Roboto Medium", "ES Roboto Bold"), all as plain
     # regular fonts. Under the original names Windows may pick a Roboto the player has installed (which has no
-    # symbols: empty boxes in the random look panel, Nico 0.32.395) or has to work out the weight itself.
+    # symbols: empty boxes in the random look panel, 0.32.395) or has to work out the weight itself.
     family = FACES[name]
     for rec in list(font["name"].names):
         if rec.nameID in (16, 17, 21, 22):
@@ -140,7 +140,7 @@ def with_symbols(name):
     buf = io.BytesIO()
     font.save(buf)
     # Roboto's files come without hinting. Windows' text drawing (GDI) then sets small sizes on uneven stems and the
-    # thin weights look pixelated (Nico, 0.32.392). ttfautohint adds the hinting, so stems land on whole pixels the
+    # thin weights look pixelated (0.32.392). ttfautohint adds the hinting, so stems land on whole pixels the
     # way they do for the system fonts.
     return ttfautohint(in_buffer=buf.getvalue(), hinting_range_min=8, hinting_range_max=60, no_info=True)
 

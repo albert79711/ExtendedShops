@@ -9,7 +9,7 @@
 // Every list the mod puts together reports the NPC styles it took. shop_coverage.txt beside the ini then says, per
 // kind, how many styles the mod knows, how many a list held, which ones none held and why, and for every list how
 // many NPC styles it held each time it was put together: a list that holds a different number on another opening
-// was not the same every time (Nico 2026-12-15: every style in the shops, whenever the shop is opened).
+// was not the same every time (2026-12-15: every style in the shops, whenever the shop is opened).
 #pragma once
 
 #include <cstddef>
