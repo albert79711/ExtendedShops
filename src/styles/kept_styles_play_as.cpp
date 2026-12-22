@@ -1060,9 +1060,10 @@ namespace {
 // 2026-12-19).
 // The character's controls and the ped's own four height places, without a line. The stance places are left alone:
 // behind a shop's ped they are the lead's, and the lead's follow at settle_look.
+EntityHandle g_shop_ped_at_own_height{}; // shop_ped_sits_at_own_height: later writes leave its height alone
 size_t write_height_quietly(EntityHandle ped, const Played& p)
 {
-    if (!p.has_size)
+    if (!p.has_size || (ped.valid() && ped == g_shop_ped_at_own_height))
         return 0;
     const std::vector<float*> places = size_places(ped);
     for (float* at : places)
@@ -1302,6 +1303,23 @@ void name_kept_bodies(uint32_t model, bool loading)
 }
 
 } // namespace
+
+// A ped's middle stays as high as the lead's own height puts it, and the body grows from there: in the salon's chair
+// Lucia as a character 9 % taller had her feet 9 cm in the floor (2026-12-22). A sitting ped cannot be raised (it leaves
+// the chair), so it gets the height the chair is made for. True when that changed something.
+bool shop_ped_sits_at_own_height(const vise::Host& host, EntityHandle ped)
+{
+    const Played* p = played(entity_model(host, ped));
+    if (!p || !p->has_size || !(ped == g_shop_ped_with_body) || ped == g_shop_ped_at_own_height)
+        return false;
+    size_t written = 0;
+    for (float* at : size_places(ped))
+        written += write_game_memory(at, &p->own_size, 4) ? 1 : 0;
+    g_shop_ped_at_own_height = ped;
+    log("play as: the shop's ped sits: the lead's own height factor %.3f written to %zu places (the character's %.3f)",
+        p->own_size + 1.0f, written, p->size + 1.0f);
+    return written > 0;
+}
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
 {
