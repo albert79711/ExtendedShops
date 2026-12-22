@@ -8,6 +8,7 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "shop/item_marks.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/rack_colours.hpp"
@@ -1650,8 +1651,10 @@ bool is_own_code(const void* address)
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }
-    if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
+    if (I == g_apply_item_collection && c->arg_count >= 1 && c->result) {
         on_purchase_applied(c->result[0] != 0);
+        note_tiles_bound_anew();
+    }
     // IS_META_PED_USING_COMPONENT(ped, kit): the studio reads "Applied" from it. A style drawn from its per-character
     // copy is worn under the copy's own kit, so the game's kit read as not worn and the tile said "Owned" (round 13,
     // 2026-12-18 12:18:43, grill EAD5F724 on Lucia): asked again with the own kits.

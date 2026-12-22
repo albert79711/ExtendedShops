@@ -1076,7 +1076,8 @@ void note_list_places(NativeCallContext* c)
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
     const uint32_t node = arg_u32(c, 1);
-    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(node), rack_of_tab(arg_u32(c, 0), node));
+    note_tile_places(span->entries, span->count, sizeof(SetEntry), is_look_tab(node), rack_of_tab(arg_u32(c, 0), node),
+                     !is_wardrobe_type(arg_u32(c, 0)));
 }
 
 } // namespace

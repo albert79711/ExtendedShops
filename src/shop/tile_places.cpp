@@ -20,7 +20,8 @@ int TilePlaces::View::find(uint32_t item) const
     return it == index.end() ? -1 : static_cast<int>(it->second);
 }
 
-uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack)
+uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack,
+                               bool whole)
 {
     // Menus ask for the same lists again and again: a known list is only marked as asked.
     auto known = std::find_if(views_.begin(), views_.end(),
@@ -34,6 +35,7 @@ uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t strid
         v.count = count;
         v.rack = rack;
         v.look_tab = look_tab;
+        v.whole = whole;
         v.keys.resize(count);
         v.state.resize(count);
         const auto* at = static_cast<const uint8_t*>(entries);
@@ -49,6 +51,8 @@ uint32_t TilePlaces::note_list(const void* entries, uint32_t count, size_t strid
     known->asked = ++asks_;
     if (!look_tab)
         current_ = static_cast<size_t>(known - views_.begin());
+    if (!whole)
+        return 0;
     uint32_t mods = 0;
     for (uint8_t s : known->state)
         mods += s == kMod ? 1 : 0;
@@ -92,14 +96,14 @@ TilePlaces::View* TilePlaces::holding(uint32_t item, int* index)
 uint32_t TilePlaces::place_in(View& v, uint32_t item)
 {
     const int i = v.find(item);
-    if (i < 0)
+    if (i < 0 || !v.whole)
         return 0;
     if (!v.places_valid || v.stock_seen != stock_changes_)
         count_places(v);
     return v.places[i];
 }
 
-void TilePlaces::follow_tab(uint32_t item)
+void TilePlaces::follow_tab(uint32_t item, bool same_tab)
 {
     if (item == last_bound_)
         return;
@@ -133,13 +137,24 @@ void TilePlaces::follow_tab(uint32_t item)
     const uint32_t place = place_in(views_[all], item);
     const uint32_t before = !same_rack || views_[current_].look_tab ? 0 : place_in(views_[all], last_bound_);
     const bool scrolled = before && (before + 1 == place || place + 1 == before);
-    current_ = tab < views_.size() && place != 1 && !scrolled ? tab : all;
+    current_ = tab < views_.size() && place != 1 && !scrolled && !same_tab ? tab : all;
 }
 
-void TilePlaces::note_bound(uint32_t item)
+// A colour stepped in a rack tile stands on its tile's place. The colour itself can stand in another list the menu got
+// (the wardrobe lists every colour): Shirts' tile 5 read 728 once its colour was stepped, and so did the tiles after it.
+uint32_t TilePlaces::item_on_screen(uint32_t item) const
 {
+    const uint32_t tile = tile_of_ ? tile_of_(item) : item;
+    if (tile == item || !in_views_.count(tile) || (current_ < views_.size() && views_[current_].find(item) >= 0))
+        return item;
+    return tile;
+}
+
+void TilePlaces::note_bound(uint32_t bound, bool same_tab)
+{
+    const uint32_t item = item_on_screen(bound);
     if (in_views_.count(item)) {
-        follow_tab(item);
+        follow_tab(item, same_tab);
         last_bound_ = item;
     }
     int i = -1;
@@ -188,9 +203,7 @@ void TilePlaces::count_places(View& v)
 uint32_t TilePlaces::place(uint32_t item)
 {
     int i = -1;
-    View* v = holding(item, &i);
-    if (!v && tile_of_)
-        v = holding(tile_of_(item), &i);
+    View* v = holding(item_on_screen(item), &i);
     if (!v)
         return 0;
     return place_in(*v, v->keys[i]);
@@ -200,10 +213,8 @@ std::vector<uint32_t> TilePlaces::neighbours(uint32_t item, size_t ahead)
 {
     std::vector<uint32_t> out;
     int at = -1;
-    View* v = holding(item, &at);
-    if (!v && tile_of_)
-        v = holding(tile_of_(item), &at);
-    if (!v)
+    View* v = holding(item_on_screen(item), &at);
+    if (!v || !v->whole)
         return out;
     place_in(*v, v->keys[at]); // the places are counted
     for (size_t i = static_cast<size_t>(at) + 1; i < v->count && out.size() < ahead; ++i)

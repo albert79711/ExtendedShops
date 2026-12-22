@@ -297,12 +297,13 @@ uint8_t hair_colour_family_listed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
-bool other_look_mod_seen();             // another mod put a look on the player in this session (shown in the menu)
-bool shop_menu_open_for_guard();        // Shop ped still there since the last preview (15 min)
-uint32_t focused_tile_this_tick();      // the shop tile the menu's focus was on in this tick (0: none known)
-bool shop_menu_open();                  // a style shop's menu is open (its own ped is there)
-bool in_style_shop();                   // the shop's item list within minutes while its ped is there
-uint32_t kept_makeup_of_page(int page); // the NPC make-up of that category worn (kept, held), 0: none
+bool other_look_mod_seen();              // another mod put a look on the player in this session (shown in the menu)
+bool shop_menu_open_for_guard();         // Shop ped still there since the last preview (15 min)
+bool focus_just_moved_to(uint32_t tile); // the menu's focus came to this tile within the last ticks
+uint32_t focused_tile_this_tick();       // the shop tile the menu's focus was on in this tick (0: none known)
+bool shop_menu_open();                   // a style shop's menu is open (its own ped is there)
+bool in_style_shop();                    // the shop's item list within minutes while its ped is there
+uint32_t kept_makeup_of_page(int page);  // the NPC make-up of that category worn (kept, held), 0: none
 bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
 bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 

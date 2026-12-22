@@ -1465,6 +1465,21 @@ void tile_places_count_per_view()
     CHECK(places.place(1001) == 7);
     CHECK(places.place(1003) == 9);
     CHECK(places.place(5000) == 7); // a colour stepped in tile 1001
+    // The stepped colour stands in the wardrobe's list as well: the rack's tile and the ones after it keep their places.
+    std::vector<Entry> wardrobe = {{2500, {}}, {2501, {}}, {5000, {}}, {1002, {}}};
+    places.note_list(wardrobe.data(), uint32_t(wardrobe.size()), sizeof(Entry), false, 0);
+    CHECK(places.place(5000) == 3); // a list with every colour as a tile of its own is shown
+    std::vector<Entry> owned = {{2600, {}}, {5000, {}}, {1003, {}}};
+    CHECK(places.note_list(owned.data(), uint32_t(owned.size()), sizeof(Entry), false, 0, false) == 0);
+    places.note_bound(5000);
+    CHECK(places.place(5000) == 0); // the wardrobe shows only a part of its list: no number
+    CHECK(places.place(1003) == 0);
+    CHECK(places.neighbours(1003, 2).empty());
+    for (uint32_t i = 1; i <= 6; ++i)
+        places.note_bound(i);
+    places.note_bound(5000);
+    CHECK(places.place(5000) == 7);
+    CHECK(places.place(1002) == 8);
     // A list asked again (same span) is the view again; bound values of no list change nothing.
     places.note_list(b.data(), uint32_t(b.size()), sizeof(Entry), false, 0);
     places.note_bound(0xDEADBEEF);
@@ -1538,6 +1553,12 @@ void tile_places_count_per_view()
     CHECK(places.place(1900) == 2);
     bind(1938, 1939); // one step left from its first tile: the last ones
     CHECK(places.place(1939) == 41);
+    // A tab's first garment bound out of turn in "All": a page that starts with it, a purchase.
+    places.note_bound(50);
+    places.note_bound(1920, true);
+    CHECK(places.place(1920) == 22);
+    places.note_bound(1921);
+    CHECK(places.place(1921) == 23);
     // The store asks for the lists of its other racks as well: this rack's stay known.
     std::vector<std::vector<Entry>> others(300, std::vector<Entry>{{60, {}}, {3000, {}}});
     for (const auto& other : others)

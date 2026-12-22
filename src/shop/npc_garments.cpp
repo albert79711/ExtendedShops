@@ -30,6 +30,8 @@ namespace {
 
 constexpr uint32_t kClothingFemale = 0x9D28EA9Cu; // st_clothing_female
 constexpr uint32_t kClothingMale = 0x39C5D33Fu;   // st_clothing_male
+constexpr uint32_t kWardrobeJason = 0x584369CBu;
+constexpr uint32_t kWardrobeLucia = 0xD1F7F979u;
 // Spread over the stores: of the garments whose style a store has, this share (per cent) is sold there.
 constexpr uint32_t kSpreadShare = 50;
 constexpr ULONGLONG kStudioCheckMs = 5000;
@@ -251,6 +253,8 @@ uint64_t garment_holder_model(uint32_t key)
 }
 
 bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || type == kClothingMale; }
+
+bool is_wardrobe_type(uint32_t type) { return type == kWardrobeJason || type == kWardrobeLucia; }
 
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count)
 {

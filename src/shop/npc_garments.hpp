@@ -55,6 +55,7 @@ const std::vector<GarmentPair>& garment_pairs();
 uint64_t garment_holder_model(uint32_t key);
 
 bool is_clothing_shop_type(uint32_t type);
+bool is_wardrobe_type(uint32_t type); // a lead's wardrobe: its lists hold everything, it shows what is owned
 // The NPC garments for a rack: those of the kinds of the rack's game items (`items`, `count`) and of the shop type's
 // body, in the order of the table. Empty when the rack holds no garment or the switch is off.
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
