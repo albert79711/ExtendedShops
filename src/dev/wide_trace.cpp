@@ -6,7 +6,6 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "dev/wide_trace.hpp"
-#include "dev/anim_probe.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/shop_trigger_probe.hpp"
 #include "dev/recorder.hpp"
@@ -207,7 +206,7 @@ bool watched(size_t i)
     return g_probe_site[i] || g_box_on.load(std::memory_order_relaxed) ||
            g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
-           recorder_on() || anim_probe_on() || item_lookup_watch_running();
+           recorder_on() || item_lookup_watch_running();
 }
 
 // While lookup_callers.request watches (round 4171: the wardrobe drops a bought NPC garment it read from the
@@ -292,8 +291,6 @@ void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
     recorder_call(i, kWideSites[i].name, a, n, true, result);
     if (g_probe_site[i])
         shop_trigger_probe_note(kWideSites[i].name, a, n, result, g_game_lo, g_game_hi);
-    if (anim_probe_on())
-        anim_probe_note(kWideSites[i].name, a, n);
     const bool focus = g_focus_armed.load(std::memory_order_relaxed);
     const bool phase_on = g_phase.load(std::memory_order_relaxed) != kOff;
     if (g_box_on.load(std::memory_order_relaxed) && !focus && !phase_on) {

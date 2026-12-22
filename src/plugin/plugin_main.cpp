@@ -36,7 +36,6 @@
 #include "shop/item_marks.hpp"
 #include "shop/vise_clothing.hpp"
 #include "shop/wardrobe_shelves.hpp"
-#include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
 #include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
@@ -773,7 +772,6 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
     extshops::recorder_tick(vise::Host(g_host), dt);
-    extshops::anim_probe_tick();
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
@@ -1038,14 +1036,9 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
-    // Research probe of the game's expressions and animations (dev/anim_probe.hpp), through the wide trace's hooks
-    extshops::anim_probe_configure(g_rules.settings().developer &&
-                                       GetPrivateProfileIntW(L"Developer", L"anim_probe", 0, g_ini.c_str()) != 0,
-                                   extshops::mod_file(extshops::ModPlace::Dev, L"anim_seen.tsv"), &log_shots);
     // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on() ||
-                             extshops::anim_probe_on());
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
@@ -1431,13 +1424,6 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
                  "; the lines above name the hook, another mod on the same game code is the usual cause");
 }
 
-// "Show a sample message" of the developer screenshot panel: the message a hot reload shows, for its picture
-void show_shot_sample_message()
-{
-    extshops::notify(extshops::Notice::Action, "shot_sample",
-                     tr("Reloaded: version {version} is ready", {{"version", kVersion}}));
-}
-
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
@@ -1500,7 +1486,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
-    extshops::kept_styles_set_shot_sample(&show_shot_sample_message);
     extshops::kept_styles_configure(kept_options(s), extshops::mod_file(extshops::ModPlace::Data, L"KeptStyles.txt"),
                                     &log_styles);
     load_random_options(s);

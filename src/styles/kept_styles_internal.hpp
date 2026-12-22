@@ -327,10 +327,7 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
 bool has_no_inventory_place(uint32_t inventory, uint32_t item);
 void book_kept_styles_of(uint32_t model); // kept_styles.cpp: as a kept random look, what the inventory lacks
 void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
-bool shot_mouth_wanted(); // kept_styles_shots.cpp: the Screenshots page holds the mouth open
-void shot_scenes_tick(const vise::Host& host, EntityHandle player,
-                      uint32_t model); // developer=1, kept_styles_shots.cpp
-// kept_styles_test_dressing.cpp: the dressing the developer tests share (copies loop, screenshot scenes).
+// kept_styles_test_dressing.cpp: the dressing the developer tests use (copies loop, skin probe, look-as probe).
 // One ped's look built, loaded and put on over several ticks.
 struct LookLoad {
     uint32_t coll = 0;   // the look, loading
@@ -954,13 +951,6 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 void restore_verify_tick(EntityHandle ped);
 void random_pad_tick(const vise::Host& host);
 std::string pad_name(uint16_t buttons); // "R3 + ←", PlayStation names on a PlayStation pad
-// kept_styles_shots_panel.cpp: the developer screenshot panel (developer=1), opened with R3 + left or Ctrl+Shift+P
-bool shot_panel_open();                  // any thread
-void shot_panel_toggle();                // pad thread
-void shot_panel_press(uint16_t pressed); // pad thread: buttons that went down while the panel shows
-// Pad thread, game window in front: `toggle` is the open / close combo; true while the panel takes the keys.
-bool shot_panel_keyboard(bool toggle, bool (*down)(int vk));
-void shot_panel_tick(const vise::Host& host); // script thread
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 // One dressing of an NPC (kept_styles_npc_dressing.cpp): a copy of its look with put_on in and take_off out
 struct NpcDressJob {
