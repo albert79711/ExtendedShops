@@ -864,6 +864,10 @@ std::atomic<bool> g_tile_row_dump{false};
 // kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
 // kGridDownScroll, kGridRealizeMore (or-ed, 1023 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
+// The wardrobe keeps the game's one row: Up and Down are its wear styles there, so they cannot move between rows of
+// tiles (Nico 2026-12-22). It asks for its lists before its menu is read, and so does every shop.
+std::atomic<bool> g_menu_is_wardrobe{false};
+int grid_parts() { return g_menu_is_wardrobe.load() ? 0 : g_tile_grid_test.load(); }
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
@@ -1293,6 +1297,8 @@ int tile_grid_columns(float width)
     return std::max(1, static_cast<int>(width / kGridTileStep));
 }
 
+void tile_row_menu_is_wardrobe(bool wardrobe) { g_menu_is_wardrobe.store(wardrobe, std::memory_order_relaxed); }
+
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
 {
     g_read_grid_sizes = read_sizes;
@@ -1400,21 +1406,21 @@ void tile_row_note_outer_call(void* parser, void* destination)
     c.destination = destination;
     c.told = false;
     // before any element of this menu is read, so the counter and the row take the same sizes
-    if (g_tile_grid_test.load())
+    if (grid_parts())
         read_grid_sizes();
 }
 
 void tile_row_before_parse(void* element)
 {
-    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
+    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || grid_parts()))
         return;
     if (g_tile_row_dump.load(std::memory_order_relaxed)) {
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
-    if (g_tile_grid_test.load())
+    if (grid_parts())
         tell_game_grid(element);
-    if (g_tile_grid_test.load() & kGridCounter)
+    if (grid_parts() & kGridCounter)
         narrow_counter_container(element, g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
@@ -1439,7 +1445,9 @@ void tile_row_before_parse(void* element)
         }
     }
     std::string line = "dev: tile row found";
-    if (const int parts = g_tile_grid_test.load()) {
+    if (g_menu_is_wardrobe.load())
+        line += ", the wardrobe's: it stays one row";
+    if (const int parts = grid_parts()) {
         // the scroll viewer: a wrap panel in a sideways scroll viewer has no width to wrap at
         const void* const scroll_params = child_called(scroll, "SpecializedLayoutParams");
         const void* const bar = child_called(scroll_params, "hScrollBarVisibility");

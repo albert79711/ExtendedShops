@@ -1084,6 +1084,16 @@ void note_list_places(NativeCallContext* c)
 
 uint32_t current_shop_place() { return shop_location(); }
 
+// Shops and wardrobes ask for their lists before their menu's layout is read.
+void tell_layout_which_menu_opens(uint32_t type)
+{
+    if (is_wardrobe_type(type))
+        tile_row_menu_is_wardrobe(true);
+    else if (is_clothing_shop_type(type) ||
+             std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
+        tile_row_menu_is_wardrobe(false);
+}
+
 void detour_set_entries(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", "detour_set_entries");
@@ -1100,6 +1110,7 @@ void detour_set_entries(NativeCallContext* c)
         std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes) &&
         !is_sold_everywhere(s, range_tab_of_node(type, tab_of_list(node))))
         spread_over_shops(c, type, node);
+    tell_layout_which_menu_opens(type);
     note_list_places(c);
 }
 
