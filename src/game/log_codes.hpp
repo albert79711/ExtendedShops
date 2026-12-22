@@ -169,6 +169,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"FIT-W06", "the last session crashed inside a per-character copies hook: nothing is switched off",
      "a crash of the game while it registered or drew a copy of a fitted style: send the logs",
      "plugin/plugin_main.cpp"},
+    {"FIT-W07", "the game's store of hair strand files is full: hair not shown yet this session keeps the game's shape",
+     "a long session with very many different hairstyles: start the game again", "fit/copies.cpp"},
     {"UI-W01", "the game's alert could not be shown: the message went to another place", "a menu was open",
      "ui/notify.cpp"},
     {"UI-W02", "the banner picture could not be decoded: the window shows without it", "damaged mod file",

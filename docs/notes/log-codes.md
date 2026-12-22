@@ -66,6 +66,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `FIT-W04` | the last session crashed or ended unseen, not while a converted file was loading: converted styles stay on | a crash elsewhere in the game or the mod, or the game was ended from outside (the second such unseen end in a row gives FIT-W01) | `src/plugin/plugin_main.cpp` |
 | `FIT-W05` | no longer written (up to 1.2.2-dev.1892: per-character copies were paused after a crash in them) | - | `src/plugin/plugin_main.cpp` |
 | `FIT-W06` | the last session crashed inside a per-character copies hook: nothing is switched off | a crash of the game while it registered or drew a copy of a fitted style (send the logs) | `src/plugin/plugin_main.cpp` |
+| `FIT-W07` | the game's store of hair strand files is full: hair not shown yet this session keeps the game's shape | a long session with very many different hairstyles (45000 places, some 40000 used by the game, none given back): start the game again | `src/fit/copies.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UI-W03` | the mod's row could not be put into the pause menu beside the rows of another mod | another mod or runner (LarpCity) changed the pause list in a way not known, or a game update | `src/dev/ui_research.cpp` |

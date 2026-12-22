@@ -66,6 +66,8 @@ uint32_t body_fit_str_index(uint64_t hash, uint32_t type); // type 4 models, 88 
 // the name of its file, a hair strand file (88) under the hash. A slot that is there already (a hot reload) is kept.
 // The streaming index, 0xFFFFFFFF when the game did not take the file. Game thread.
 uint32_t body_fit_register_copy_file(const std::string& relative_path, uint64_t hash, uint32_t type);
+// Whether the game's store of hair strand files has no place left for a copy (until the game is started again)
+bool body_fit_strand_store_full();
 // Part models a kit draws (variants through their base kit), -1 while it is not in the kit store; cached
 int body_fit_kit_model_count(uint32_t kit);
 // First value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,

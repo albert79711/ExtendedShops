@@ -326,6 +326,10 @@ Restart needed: yes
     </details>
   - Fixed crashes in shops on runners such as CNF
   - Fixed a rare crash while the game shows a menu or list, also outside shops
+  - <details><summary>Fixed a crash after very many different hairstyles in one session</summary>
+    <sub><i>For example an hour of Random Look. In such a session the hairstyles shown last can keep the game's own
+    shape until the next start.</i></sub>
+    </details>
   - <details><summary>Fixed Jason or Lucia staying invisible in a save</summary>
     <sub><i>A missing head, eyes and body go back on a few seconds after a load. By hand: "Repair invisible
     character" on the menu page Help. Save afterwards. A look without a head is no longer written into the save.</i></sub>
