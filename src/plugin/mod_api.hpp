@@ -44,6 +44,7 @@ struct ModApiSource {
     bool (*same_slot)(uint32_t a, uint32_t b) = nullptr;
     uint32_t (*changes)() = nullptr;
     uint32_t (*release)(uint32_t model, uint32_t kit) = nullptr;
+    uint32_t (*original_kit)(uint32_t kit) = nullptr; // 1.2; 0: not a kit of the mod's own
 };
 
 // Puts this copy's table into the environment (plugin init).

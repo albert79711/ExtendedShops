@@ -92,6 +92,19 @@ bool is_hair_kit(uint32_t kit)
     return g_hair_kit_set.count(kit) != 0;
 }
 
+bool is_known_hair_kit(uint32_t kit)
+{
+    if (const uint32_t game_kit = copies_made_kit_original(kit))
+        kit = game_kit;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_hair_kit_set_made)
+            return g_hair_kit_set.count(kit) != 0;
+    }
+    AppearanceItem a{};
+    return describe(kit, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
+}
+
 // 0.32.154 (Nico 17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
 std::atomic<int> g_tie_hair_switch{-1};
 

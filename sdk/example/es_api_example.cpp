@@ -80,3 +80,11 @@ void player_chose_slot(uint32_t model, uint32_t kit)
     if (api && api->size >= ES_API_SIZE_1_1)
         api->release_slot(model, kit);
 }
+
+// API 1.2: a kit read off a ped or a look, as the kit to look up, compare and save (a piece ExtendedShops fitted to the
+// lead's body is worn under a hash of its own).
+uint32_t kit_to_save(uint32_t worn_kit)
+{
+    const ES_Api* api = es_api_get();
+    return api && api->size >= ES_API_SIZE_1_2 ? api->original_kit(worn_kit) : worn_kit;
+}

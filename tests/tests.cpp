@@ -1408,6 +1408,8 @@ uint32_t newer_version(char* text, uint32_t size)
     return 4;
 }
 uint32_t newer_changes() { return 9; }
+uint32_t original_kit(uint32_t kit) { return kit == 0x11u ? 0x10u : 0; } // 11: the mod's own kit for 10
+uint32_t newer_original_kit(uint32_t) { return 0x77u; }
 
 } // namespace mod_api_test
 
@@ -1429,6 +1431,7 @@ void mod_api_answers_and_hands_over_after_a_reload()
     source.same_slot = &same_slot;
     source.changes = &changes;
     source.release = &release;
+    source.original_kit = &original_kit;
     mod_api_publish(source);
     const ES_Api* api = es_api_get();
     CHECK(api == mod_api_table());
@@ -1451,7 +1454,7 @@ void mod_api_answers_and_hands_over_after_a_reload()
     CHECK(api->bought_styles(kJasonModel, kits, 2) == 3 && kits[0] == 0x10u && kits[1] == 0x20u);
     CHECK(api->bought_styles(kLuciaModel, nullptr, 0) == 0 && api->is_shop_open() == 1);
     // Version 1.1
-    CHECK(api->version_minor == 1 && api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
+    CHECK(api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
     CHECK(api->active_styles(kJasonModel, kits, 2) == 1 && kits[0] == 0x10u);
     CHECK(api->style_state(kJasonModel, 0x10u) == (ES_STATE_BOUGHT | ES_STATE_ACTIVE) &&
           api->style_state(kJasonModel, 0x30u) == 0);
@@ -1459,21 +1462,30 @@ void mod_api_answers_and_hands_over_after_a_reload()
     g_changes = 7;
     CHECK(api->change_count() == 7);
     CHECK(api->release_slot(kJasonModel, 0x10u) == 1 && api->release_slot(kJasonModel, 0x30u) == 0);
+    // Version 1.2
+    CHECK(api->version_minor == 2 && api->size == ES_API_SIZE_1_2 && ES_API_SIZE_1_1 < ES_API_SIZE_1_2);
+    CHECK(api->original_kit(0x11u) == 0x10u && api->original_kit(0x30u) == 0x30u); // any other kit stays itself
 
     // Shut down with no copy after it: every call answers "not ready", the variable is gone.
     mod_api_retire();
     CHECK(es_api_get() == nullptr);
     CHECK(api->is_ready() == 0 && api->style_count() == 0 && api->find_style(0x10u, nullptr) == 0 &&
-          api->is_shop_open() == 0);
+          api->is_shop_open() == 0 && api->original_kit(0x11u) == 0x11u);
     // A newer copy published its table: the old one hands the call on.
     ES_Api newer = *api;
     newer.mod_version = &newer_version;
     newer.change_count = &newer_changes;
+    newer.original_kit = &newer_original_kit;
     char text[32];
     std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&newer)));
     SetEnvironmentVariableA(ES_API_ENV, text);
     CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
     CHECK(api->change_count() == 9); // handed on to the newer table
+    CHECK(api->original_kit(0x11u) == 0x77u);
+    // One of version 1.1 has no original_kit: the kit stays itself
+    newer.size = ES_API_SIZE_1_1;
+    newer.original_kit = nullptr;
+    CHECK(api->original_kit(0x11u) == 0x11u && api->change_count() == 9);
     // A newer copy of version 1.0 (an older build loaded after this one) has no 1.1 functions: never called
     newer.size = ES_API_SIZE_1_0;
     newer.change_count = nullptr;

@@ -1594,6 +1594,7 @@ bought style on instead of putting its own piece over it.
 | Do two kits take the same place on the body? | `same_slot` (1.1) |
 | Has any of that changed since I last asked? | `change_count` (1.1) |
 | The player emptied or replaced a bought style's slot in my menu: give it to my mod | `release_slot` (1.1) |
+| Which kit is this piece I read off the player really? | `original_kit` (1.2) |
 
 ### Getting the files
 
@@ -1668,21 +1669,24 @@ All functions are members of the table (`api->find_style(...)`).
 | `int32_t style_at(uint32_t index, ES_StyleInfo* out)` | The style at `index` (0 to count - 1, sorted by kit): 1 and `out` filled, 0 when there is none. |
 | `int32_t find_style(uint32_t kit, ES_StyleInfo* out)` | 1 when `kit` is one of ExtendedShops' styles (and `out` filled, when it is not `NULL`), else 0. Pass `NULL` to only ask whether a kit is ours. |
 | `uint32_t bought_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` | The styles bought in the shops for a player model. Writes up to `capacity` kits into `kits` (may be `NULL`) and returns how many there are: call it once with `NULL, 0` for the count, then with a buffer that big. |
-| `int32_t is_shop_open(void)` | 1 while a style shop's menu is open (a barber, a tattoo studio, a nail salon). A look editor can wait until it is closed before it dresses the player. |
+| `int32_t is_shop_open(void)` | 1 while a shop's menu shows its styles (a barber, a tattoo studio, a nail salon): it showed one in the last 8 seconds and is not closed. It can say 0 while the player stays on one tile for longer, so a look editor better waits until it has said 0 for a while before it dresses the player. |
 | `uint32_t active_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` (1.1) | The bought styles ExtendedShops puts on this model in the save loaded now: `bought_styles` without the ones this save does not hold and without the ones whose slot another mod's look took. **These are the styles to leave alone.** Same arguments as `bought_styles`. |
 | `uint32_t style_state(uint32_t model, uint32_t kit)` (1.1) | Flags: `ES_STATE_BOUGHT` (in `bought_styles`), `ES_STATE_ACTIVE` (in `active_styles`), `ES_STATE_OTHER_MODS_SLOT` (bought, but another mod's look filled its slot: the slot is that mod's). 0: ExtendedShops has nothing to do with this kit on this model. |
 | `int32_t same_slot(uint32_t a, uint32_t b)` (1.1) | 1 when one kit replaces the other on the body: any two hairstyles, or two styles of the same kind and page (two beards, two lip make-ups). Works for the game's own kits too. Tattoos and piercings stack: always 0. |
 | `uint32_t change_count(void)` (1.1) | Goes up whenever the three answers above may have changed: a purchase, a removal, a slot given to or taken back from another mod, a loaded save, a character switch. Read it at your own events and read the lists again only when it changed. |
 | `uint32_t release_slot(uint32_t model, uint32_t kit)` (1.1) | **Only when the player, in your mod's menu, removed or replaced a bought style on purpose.** The bought styles of `model` in the slot of `kit` (the bought style itself, or any kit of that slot, also one of the game's) go to your mod: ExtendedShops takes them off at its next tick and leaves the slot to your mod, also after loading, until the player chooses a style for it in a shop again. They stay owned. Returns how many bought styles that are (0: none there). |
+| `uint32_t original_kit(uint32_t kit)` (1.2) | A piece fitted to the lead's body is worn under a hash of ExtendedShops' own, which exists only while it runs. Gives the game's kit that hash stands for, and `kit` itself for every other kit. **Pass every kit you read off a ped or a look through it** before you call `find_style` or `same_slot`, compare it or save it. |
 
-The 1.1 functions are there only when `api->size >= ES_API_SIZE_1_1`; check that before calling them.
+The 1.1 functions are there only when `api->size >= ES_API_SIZE_1_1`, `original_kit` only when
+`api->size >= ES_API_SIZE_1_2`; check that before calling them.
 
 `style_at` and `find_style` only write into an `ES_StyleInfo` whose `size` is at least the size they know; set
 `info.size = sizeof info` before each call.
 
 `model` is the model hash as `ENTITY::GET_ENTITY_MODEL` gives it: Jason `0x1545B75D`, Lucia `0x3F959856`. A mod that
 puts another model on a lead (for example "Body: theirs" in a character editor) gets that model's own list, which is
-empty until something was bought with that model.
+empty until something was bought with that model. With ExtendedShops' own [Play as](#play-as) a lead keeps their model
+and their list; the API does not tell who they play as.
 
 ### A style (`ES_StyleInfo`)
 
@@ -1695,7 +1699,7 @@ empty until something was bought with that model.
 | `flags` | What else is true of the style, below. |
 | `same_as` | Another kit, see the flags; 0 = none. |
 | `name` | The name the shops show, UTF-8, at most 95 bytes: `Wavy Lob`, `Curly Goatee 3`, `White Panels`, `ExtendedShops Logo`. |
-| `kind_name` | The kind as a word, UTF-8: `NPC Hairstyle`, `NPC Hair Color`, `NPC Beard`, `NPC Moustache`, `NPC Beard Color`, `NPC Brows`, `NPC Makeup`, `NPC Nails`, `NPC Face Tattoo`, `NPC Tattoo`, `NPC Grillz`, `NPC Piercing`. |
+| `kind_name` | The kind as a word, UTF-8: `NPC Hairstyle`, `NPC Hair Color`, `NPC Beard`, `NPC Moustache`, `NPC Beard Color`, `NPC Brows`, `NPC Lashes`, `NPC Makeup`, `NPC Nails`, `NPC Face Tattoo`, `NPC Tattoo`, `NPC Grillz`, `NPC Piercing`. |
 
 **Kinds** (`enum ES_Kind`):
 
@@ -1711,8 +1715,8 @@ empty until something was bought with that model.
 | 7 | `ES_KIND_PIERCING` | Piercings |
 
 **Pages**: 0 hairstyles, 1 hair colours, 3 beards, 4 beard colours, 5 moustaches, 6 moustache colours, 7 brows,
-8 brow colours, 9 lashes, 10 brow extras, 11-17 make-up layers (11 face, 12 eyes, 13 lips, 14 cheeks, 15-17 other
-layers), 18 nails, 19 nail extras, 20 face tattoos, 21-23 head tattoos by part, 24 tattoos below the head, 45 grillz;
+8 brow colours, 9 lashes, 10 brow extras, 11-17 make-up layers (11 face, 12 eyes, 13 lips, 14 cheeks, 15 brows, 16 lashes,
+17 other), 18 nails, 19 nail extras, 20 face tattoos, 21-23 head tattoos by part, 24 tattoos below the head, 45 grillz;
 piercings are page 0.
 
 **Flags**:
@@ -1724,9 +1728,9 @@ piercings are page 0.
 | `ES_STYLE_VARIANT` | A hairstyle with variants on one shop tile; `same_as` is the tile's kit (for a copy, `same_as` stays the original). |
 | `ES_STYLE_MOD_MADE` | A kit ExtendedShops makes itself (the grill colours). It exists only while ExtendedShops runs: a mod that saves it should save it by kit and expect it to be missing without ExtendedShops. |
 
-**Names** are numbered per kind and keep their number from one version to the next; a style taken out leaves its
-number unused. Hairstyles of one 3D model share a number; a variant adds `· Variant N`. The name does not follow the
-player's `mod_name` setting, so the same style has the same name for every player.
+**Names** say what a style is and often who wears it; styles with the same name get a number. Hairstyles of one 3D model
+share a name; a variant adds `· Variant N`. Names are English in every language of the menu (only the word "Variant"
+follows the player's language and the ini) and can change with a new version: save the kit, never the name.
 
 ### Examples
 
@@ -1811,7 +1815,8 @@ saver) should do so that both mods work side by side.
    for a removal: ExtendedShops takes the bought style off and leaves the slot to your mod (without the call it would
    see a replacement only when your look is applied, and an emptied slot not at all: it puts the style back). A piece
    your mod only remembered, rolled or carried over from another character is not such a pick.
-6. Leave styles that were not bought out of the looks your mod saves, or save them by kit and expect them to be
+6. Save the game's kit, never the hash you read off the player: pass it through `original_kit` first (1.2).
+   Leave styles that were not bought out of the looks your mod saves, or save them by kit and expect them to be
    missing when ExtendedShops is not there (`ES_STYLE_MOD_MADE`).
 7. Do not book ExtendedShops' kits into the inventory yourself. Buying is the shops' job.
 8. Wait with your own dressing while `is_shop_open()` says 1: the shop shows its previews on the player.
@@ -1827,15 +1832,18 @@ saver) should do so that both mods work side by side.
 | --- | --- | --- |
 | 1.0 | 1.3.0 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
 | 1.1 | 1.3.0 | `active_styles`, `style_state`, `same_slot`, `change_count`, `release_slot` |
+| 1.2 | 1.3.0 | `original_kit` |
 
 ### Questions
 
 - **My mod loads before ExtendedShops; the table is `NULL`.** Ask again later; see "How your mod finds ExtendedShops".
 - **`find_style` says 0 for a kit an NPC wears.** Then the game sells it in a shop of its own (a game item, not an NPC
-  style), or ExtendedShops does not offer it (outfits and clothes are not styles).
+  style), or it is clothing: the NPC clothing ExtendedShops sells is not part of the
+  API, neither its names nor what was bought. Or the kit is one ExtendedShops fitted to the body: ask `original_kit` first.
 - **Can my mod buy or put on styles through the API?** No. It can only give a bought style's slot to your mod
   (`release_slot`). To dress the player use the game's
   own natives with the kit; ExtendedShops sees it like any other look change.
+- **Can a Luau script of VISE use it?** Not directly: it needs a native plugin that reads the table.
 - **Can I see the shops' pictures of a style?** Not through the API; the shops draw them from the game at runtime.
 - **Something is missing.** Open an issue on GitHub with what your mod needs; new functions come at the end of the
   table without breaking anything.

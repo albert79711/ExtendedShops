@@ -54,6 +54,9 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
+// The same without asking the game (the mod API, from other mods' threads): only own kits this copy of the mod made;
+// one a copy before a hot reload made is known once the lead is dressed again.
+uint32_t copies_made_kit_original(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which

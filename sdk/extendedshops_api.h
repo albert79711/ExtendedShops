@@ -33,7 +33,7 @@ extern "C" {
 
 #define ES_API_MAGIC 0x49504553u /* "SEPI" */
 #define ES_API_MAJOR 1
-#define ES_API_MINOR 1
+#define ES_API_MINOR 2
 #define ES_API_ENV "EXTENDEDSHOPS_API"
 
 /* The kind of a style (the shops' kind of tab). */
@@ -53,7 +53,7 @@ enum ES_Kind {
 #define ES_STYLE_COPY 0x2u     /* looks the same as `same_as`, which the shops list instead */
 #define ES_STYLE_VARIANT 0x4u  /* a hairstyle with variants on one tile; `same_as` is the tile's kit */
 #define ES_STYLE_MOD_MADE                                                                                              \
-    0x8u /* a kit ExtendedShops makes itself (grill colours, special hairstyles): it exists only \
+    0x8u /* a kit ExtendedShops makes itself (grill colours): it exists only \
                                   while ExtendedShops runs */
 
 /* style_state() (1.1). Leave a style with ES_STATE_ACTIVE alone: ExtendedShops puts it on at its events, and a look
@@ -97,7 +97,8 @@ typedef struct ES_Api {
      * ENTITY::GET_ENTITY_MODEL gives it: Jason 0x1545B75D, Lucia 0x3F959856). Writes up to `capacity` kits into
      * `kits` (may be NULL) and returns how many there are. */
     uint32_t (*bought_styles)(uint32_t model, uint32_t* kits, uint32_t capacity);
-    /* 1 while a style shop's menu is open (a barber, a tattoo studio, ...). */
+    /* 1 while a shop's menu shows its styles (a barber, a tattoo studio, ...): it showed one in the last 8 seconds and
+     * is not closed. It can say 0 while the player stays on one tile for longer. */
     int32_t (*is_shop_open)(void);
 
     /* Version 1.1: check api->size >= ES_API_SIZE_1_1 before calling these. */
@@ -123,12 +124,21 @@ typedef struct ES_Api {
      * after loading) until the player chooses a style for it in a shop again; they stay owned. Returns how many bought
      * styles that are. The only call that changes anything; it calls the game later, on the game's script thread. */
     uint32_t (*release_slot)(uint32_t model, uint32_t kit);
+
+    /* Version 1.2: check api->size >= ES_API_SIZE_1_2 before calling it. */
+
+    /* A piece fitted to the lead's body is worn under a hash of ExtendedShops' own, which exists only while it runs.
+     * Gives the game's kit that hash stands for, or `kit` itself for every other kit. Pass each kit you read off a
+     * ped or a look through it before you ask about it, compare it or save it. */
+    uint32_t (*original_kit)(uint32_t kit);
 } ES_Api;
 
 /* The size of version 1.0's table: functions past it are there only when api->size is larger. */
 #define ES_API_SIZE_1_0 ((uint32_t)(offsetof(ES_Api, active_styles)))
 /* The size of version 1.1's table. */
 #define ES_API_SIZE_1_1 ((uint32_t)(offsetof(ES_Api, release_slot) + sizeof(void*)))
+/* The size of version 1.2's table. */
+#define ES_API_SIZE_1_2 ((uint32_t)(offsetof(ES_Api, original_kit) + sizeof(void*)))
 
 #ifdef _WIN32
 /* The running ExtendedShops' table, or NULL. Cheap enough to call each time. */
