@@ -63,6 +63,8 @@ anything else you own. You can also play as one of over 100 story characters.
 - **Brows and lashes** of all NPCs, and 32 two-tone grillz
 - **Menu in English, German or French**, and you can add your own language
 - **Styles are fitted when you need them**, in a few seconds, instead of all at once
+- **Jason or Lucia invisible after a load?** The mod brings them back by itself, or with **Repair invisible character** on
+  the menu page **Help**
 
 The full list is in the [changelog](docs/CHANGELOG.md).
 
@@ -177,6 +179,7 @@ Most mods run next to ExtendedShops without any setup. A look another mod gives 
   character, then save and load once. With **Body: theirs** the shops don't work. [More](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap)
 - **Modmee Character Editor:** not fully supported yet. Styles you buy can come off again while Modmee dresses you; that
   needs a change in Modmee. [More](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)
+- **Switched off by itself:** Play as while Protagonist Swap or Modmee is loaded, NPC clothing while Wardrobe Studio is.
 - **Trainers, wardrobe mods and the rest:** [Other mods in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
 
 <a name="known-issues"></a>
@@ -190,15 +193,6 @@ Most mods run next to ExtendedShops without any setup. A look another mod gives 
   find, best as a list: collect a few pieces with their names and send them in one report, not one report per piece.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod swaps it for clothes of the game you own. Where
   you own none, the NPC piece stays on. Put on something from the game there and save before you uninstall.
-- **Play as and NPC clothing switch off next to some mods:** Play as while Protagonist Swap or Modmee is loaded, NPC
-  clothing while Wardrobe Studio is loaded. Both come back once the other mod is gone.
-- **Some saves from 1.2.1 show no character or don't load.** We don't know the cause yet. If Jason or Lucia has no head,
-  the mod puts head, eyes and body back a few seconds after loading. You can also do it by hand: menu page **Help** →
-  **Repair invisible character**. Save afterwards. If a save doesn't load at all, keep the setup's save backup and send
-  a [bug report](#found-a-bug) with the logs.
-- **Protagonist Swap has two problems of its own.** Picking characters quickly in its F5 menu can crash the game, so
-  wait about a second after each pick. And with some characters (Raul, for example) the previews in the tattoo studio
-  show the plain look, without bought styles or grillz.
 
 <a name="upcoming"></a>
 

@@ -65,6 +65,8 @@ eine von über 100 Story-Figuren.
 - **Brauen und Wimpern** aller NPCs und 32 zweifarbige Grillz
 - **Menü auf Englisch, Deutsch oder Französisch**, eigene Sprachen kannst du ergänzen
 - **Styles werden angepasst, wenn du sie brauchst**, in wenigen Sekunden, statt alle auf einmal
+- **Jason oder Lucia nach dem Laden unsichtbar?** Der Mod holt sie von selbst zurück, oder du nimmst **Repair invisible
+  character** auf der Menüseite **Help**
 
 Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 
@@ -181,6 +183,8 @@ Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer M
   einstellen, dann einmal speichern und laden. Mit **Body: theirs** gehen die Shops nicht. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)
 - **Modmee Character Editor:** noch nicht ganz unterstützt. Gekaufte Styles können wieder abgehen, solange Modmee dich
   anzieht; dafür muss sich in Modmee etwas ändern. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)
+- **Schaltet sich von selbst ab:** Play as, solange Protagonist Swap oder Modmee geladen ist, und NPC-Kleidung, solange
+  Wardrobe Studio geladen ist.
 - **Trainer, Kleider-Mods und alles andere:** [Andere Mods im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
 
 <a name="bekannte-probleme"></a>
@@ -197,15 +201,6 @@ Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer M
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod tauscht sie gegen Kleidung des Spiels, die
   du besitzt. Hast du dafür nichts, bleibt das NPC-Teil an. Zieh dort etwas vom Spiel an und speichere, bevor du den Mod
   deinstallierst.
-- **Play as und NPC-Kleidung schalten sich neben manchen Mods ab:** Play as, solange Protagonist Swap oder Modmee geladen
-  ist, NPC-Kleidung, solange Wardrobe Studio geladen ist. Ist der andere Mod weg, kommt beides wieder.
-- **Manche Spielstände von 1.2.1 zeigen keine Figur oder laden nicht.** Die Ursache kennen wir noch nicht. Fehlt Jason
-  oder Lucia der Kopf, setzt der Mod Kopf, Augen und Körper ein paar Sekunden nach dem Laden wieder ein. Von Hand geht es
-  auch: Menüseite **Help** → **Repair invisible character**. Danach speichern. Lädt ein Spielstand gar nicht, behalte die
-  Sicherung des Setups und schick einen [Fehlerbericht](#fehler-gefunden) mit den Logs.
-- **Protagonist Swap hat zwei eigene Probleme.** Wählst du in seinem F5-Menü schnell hintereinander Figuren, kann das
-  Spiel abstürzen; warte nach jeder Wahl etwa eine Sekunde. Und bei manchen Figuren (zum Beispiel Raul) zeigen die
-  Vorschauen im Tattoostudio nur den Grundlook, ohne gekaufte Styles und Grillz.
 
 <a name="geplant"></a>
 
