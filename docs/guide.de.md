@@ -201,7 +201,8 @@ Installation ist **Complete** vorgewählt:
 | **Gesperrte Styles** (Magazine, Kapitel, Editionen, Packs) | freigeschaltet | freigeschaltet | freigeschaltet |
 | **NPC-Styles** | in den Shops | in den Shops | in den Shops |
 | **Styles der anderen Figur** | nicht in deinen Shops | in deinen Shops, in einem eigenen Tab | in deinen Shops, in einem eigenen Tab |
-| **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt | wie Immersive | NPC-Styles sind kostenlos |
+| **NPC-Frisuren** | nur die für den gespielten Körper | für beide Körper | für beide Körper |
+| **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt, NPC-Kleidung so viel wie die Teile ihrer Art in den Läden | wie Immersive | NPC-Styles und NPC-Kleidung sind kostenlos |
 | **Verteilung auf die Shops** | wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil; es lohnt sich also, andere Shops zu besuchen | jeder Shop verkauft alles | jeder Shop verkauft alles |
 | **Passend für deinen Körper** | ja, aus deinen Spieldateien, sobald du einen Style trägst oder ansiehst | wie Immersive | nicht angepasst: kein zusätzlicher Speicherplatz, dafür schweben mehr Frisuren, Piercings und Grillz oder sitzen falsch |
 | **Play as** | nur Figuren, die du getroffen hast | jede Figur | jede Figur |
@@ -387,6 +388,8 @@ und die Meldung sagt, wo er passiert ist.
   Kleiderschrank hat jede Gruppe dafür ein eigenes Fach „ExtendedShops“, zum Beispiel unter Tops > Shirts
 - **Was ein Laden verkauft,** passt zu seinem Stil (Uniformen und Arbeitskleidung in den Secondhandläden); die Menüseite
   **Shops** kann jedes Teil in jeden Laden bringen. Der Schalter NPC clothing nimmt sie aus den Läden
+- **Preise** reichen vom billigsten bis zum teuersten Teil, das die Läden von derselben Art verkaufen: Arbeitskleidung
+  und andere Teile für Secondhandläden am unteren Ende, Designerkleidung am oberen. Ohne Preise (Lite) ist sie kostenlos
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
@@ -947,7 +950,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `clothing_colours_in_tile` | 1 | Ein Schnitt der NPC-Kleidung ist eine Kachel am Ständer; V (Controller: View) schaltet seine Farben und Muster durch (Bild auf / Bild ab vor und zurück) |
 | `clothing_look_tabs` | 0 | Die Ständer mit der meisten NPC-Kleidung bekommen Tabs: All (die Teile des Ladens, dann jeder Schnitt), dann Casual, Sport, Swim, Going Out, Work, Street und Story, nach den NPCs, die die Teile tragen. Wirkt nach einem Neustart des Spiels |
 | `npc_tab` | 1 | NPC-Frisuren (Friseur: Short, Medium, Long, Dreads) und NPC-Nägel (Nagelstudio) bekommen eigene Tabs; `0` packt sie unter *Special* bzw. in die Tabs des Nagelstudios |
-| `hair_own_body` | 0 | `1`: die Friseure führen nur die NPC-Frisuren, die für den gespielten Körper gemacht sind: Männerfrisuren bei Jason, Frauenfrisuren bei Lucia. Gilt ab dem nächsten Friseurbesuch (Shops > Only hair for this body) |
+| `hair_own_body` | 0 (1 mit Immersive) | `1`: die Friseure führen nur die NPC-Frisuren, die für den gespielten Körper gemacht sind: Männerfrisuren bei Jason, Frauenfrisuren bei Lucia. Gilt ab dem nächsten Friseurbesuch (Shops > Only hair for this body) |
 | `hair_variant_tiles` | 1 | NPC-Frisuren mit demselben 3D-Modell sind eine Kachel; V (Controller: View) wechselt zwischen ihren Varianten (in der Ansicht Eine Reihe Steuerkreuz hoch / runter). `0`: jede Frisur eine eigene Kachel. Braucht einen Neustart |
 | `hair_variant_native` | 1 | Mit `hair_variant_tiles`: die Varianten-Kacheln nutzen die Varianten-Gruppen des Spiels, wie im Tattoostudio |
 | `hair_variants_tab` | 1 | NPC-Frisuren, die das 3D-Modell einer Frisur des Spiels nutzen, kommen in einen Tab **Variants** hinter dem NPC-Tab. Braucht `npc_tab` und einen Neustart |
@@ -959,7 +962,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
 | `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten vorne in ihrem Tab nebeneinander, jede Kachel mit ihrer Gruppe benannt (`· D12`). Braucht einen Neustart |
-| `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
+| `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt, NPC-Kleidung so viel wie die Teile ihrer Art in den Läden, vom billigsten bis zum teuersten. 0: beides ist kostenlos. Die Artikel des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |
 | `face_tattoos` | 1 | Hält die Outfits von neun NPC-Modellen geladen, in denen die Gang-Gesichtstattoos stecken |

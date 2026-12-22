@@ -79,7 +79,9 @@ Restart needed: yes
   pieces are real clothes: wardrobe, saves and changing room as with the game's own. In the
   wardrobe they lie on a shelf "ExtendedShops" of their own in each group (Tops > Shirts > ExtendedShops). Each store
   sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
-  all of them in every store. Setting "NPC clothing"; off by itself while Wardrobe Studio is loaded. On a
+  all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind, work
+  clothes cheap, designer clothes dear; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
+  off by itself while Wardrobe Studio is loaded. On a
   rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
   one replaces it.</i></sub>
@@ -101,7 +103,8 @@ Restart needed: yes
   </details>
 - <details><summary>NPC hairstyles for your character's body only, if you like</summary>
   <sub><i>New setting "Only hair for this body" on the menu page Shops: the barber lists only the NPC hairstyles made
-  for men (Jason) or women (Lucia). Off by default.</i></sub>
+  for men (Jason) or women (Lucia). On in the preset Immersive, also after an update if you play with it; off in the
+  others.</i></sub>
   </details>
 - <details><summary>Added 32 two-tone grillz</summary>
   <sub><i>Gold with coloured stones, and white with gold stones, in the studio.</i></sub>

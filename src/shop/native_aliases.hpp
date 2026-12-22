@@ -44,7 +44,7 @@ using ScriptCamFilter = bool (*)(const char* native, const uint64_t* args, int a
 void set_script_cam_filter(ScriptCamFilter filter);
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
-// NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
+// NPC styles and NPC clothing cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
 // range: an NPC style costs what one fixed game style of its kind costs (else: what the item it stands on costs).
 void set_npc_style_prices(bool on, bool range = false);
 // For `ms` the shop's question whether this item instance is equipped is answered with no.
@@ -61,6 +61,11 @@ bool npc_style_price_range_on();
 
 // The one cash price the shops show for an item, 0 when it has none or several.
 uint32_t shown_cash_price(uint32_t item);
+// An item with one cash price that asks for no unlock (magazine, edition ...). Script thread.
+bool has_open_cash_price(uint32_t item);
+// The item whose price an NPC garment has (`place` as in garment_pairs()): one of the stores' own garments, or one that
+// costs nothing with prices off. `tmpl`, the garment it copies, when there is none. Script thread.
+uint32_t garment_cost_item(size_t place, uint32_t tmpl);
 
 // The NPC tattoo whose kit properties (camera, pose) a studio read last, and when: the tile the player is on.
 uint32_t last_camera_tattoo(uint64_t* at_ms);

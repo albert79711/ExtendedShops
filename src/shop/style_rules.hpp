@@ -53,7 +53,7 @@ struct RuleSettings {
     bool logo = true;                     // tiles of NPC styles show logo.png from the mod's folder
     bool tile_numbers = true;             // tiles of the mod's styles show their place in the tab (bottom right)
     bool npc_tab = true;                  // NPC hairstyles in a tab of their own instead of the Special tab
-    bool hair_own_body = false;           // only the NPC hairstyles made for the body played (issue 614)
+    bool hair_own_body = false;           // only the NPC hairstyles made for the body played (preset Immersive)
     bool hair_variants_tab = true;        // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
     bool hair_variant_native = true;      // The game's own variant groups (menu tree) for those tiles
     bool hair_variant_tiles = true;       // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant

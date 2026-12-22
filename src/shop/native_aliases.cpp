@@ -8,6 +8,7 @@
 #include "game/language.hpp"
 #include "game/safe_lock.hpp"
 #include <unordered_set>
+#include "shop/garment_prices.hpp"
 #include "shop/native_aliases.hpp"
 #include "shop/item_marks.hpp"
 #include "shop/npc_garments.hpp"
@@ -1940,6 +1941,34 @@ void set_alias_developer_log(void (*log)(const std::string&))
     hook_times_detail(Timed::ItemNatives, &costliest_item_natives);
 }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
+
+bool has_open_cash_price(uint32_t item)
+{
+    uint64_t cells[4];
+    if (!cash_price_of(item) || !item_shop_cost(item, 0, cells))
+        return false;
+    // cell 3: the unlocks the shop script wants before it counts the price (shared.cs func_378B5E)
+    uint64_t unlocks[2] = {};
+    SIZE_T got = 0;
+    return cells[3] < 0x10000 ||
+           !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(cells[3]), unlocks, sizeof unlocks,
+                              &got) ||
+           low(unlocks[1]) == 0;
+}
+
+uint32_t garment_cost_item(size_t place, uint32_t tmpl)
+{
+    if (!npc_style_prices_on())
+        return kFreeItem;
+    static std::unordered_map<uint32_t, bool> known;
+    const uint32_t item = garment_price_item(place, [](uint32_t candidate) {
+        const auto [it, is_new] = known.try_emplace(candidate, false);
+        if (is_new)
+            it->second = has_open_cash_price(candidate);
+        return it->second;
+    });
+    return item ? item : tmpl;
+}
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
 bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }
 void set_npc_style_prices(bool on, bool range)

@@ -160,18 +160,18 @@ constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
 const GuiPreset kPresets[] = {
     {tr_later("Immersive"),
      tr_later("Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop "
-              "sells its own part of them, like in the game. No styles of the other character. Play as only characters "
-              "you have met."),
-     true, true, false, true, false, true, true},
+              "sells its own part of them, like in the game. No styles of the other character, NPC hairstyles only for "
+              "your body. Play as only characters you have met."),
+     true, true, false, true, false, true, true, true},
     {tr_later("Complete"),
      tr_later("Everything on, NPC styles fitted to your character as you need them. Every shop sells everything and "
               "the other character's styles are in the shops too. NPC styles cost money, as much as the game's own "
               "style they are based on."),
-     true, true, true, true, true, true, false},
+     true, true, true, true, true, true, false, false},
     {tr_later("Lite"),
      tr_later("Without fitting NPC styles (nothing is fitted, no extra disk space). Everything in every shop, free, "
               "the other character's styles included."),
-     true, true, true, false, true, false, false},
+     true, true, true, false, true, false, false, false},
 };
 
 } // namespace
@@ -202,7 +202,7 @@ int matching_preset()
         const GuiPreset& p = kPresets[i];
         if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
             s.prices == p.prices && (p.every ? sold.is_all() : sold.is_none()) && s.play_as_met_only == p.met_only &&
-            extshops::convert_fitting_on() == p.convert)
+            s.hair_own_body == p.own_body && extshops::convert_fitting_on() == p.convert)
             return i;
     }
     return -1;
@@ -900,6 +900,7 @@ void apply_preset(int i, bool keep_fitting = false)
     s.prices = p.prices;
     extshops::set_range(s, {}, p.every);
     s.play_as_met_only = p.met_only;
+    s.hair_own_body = p.own_body;
     apply_settings(s);
     if (!keep_fitting)
         extshops::convert_set_fitting(p.convert);

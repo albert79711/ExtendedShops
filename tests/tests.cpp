@@ -26,6 +26,8 @@
 #include "ui/markdown.hpp"
 #include "shop/hair_bodies.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/garment_prices.hpp"
+#include "generated/garment_prices.hpp"
 #include "generated/garment_groups.hpp"
 #include "generated/npc_garments.hpp"
 #include "generated/hair_bodies.hpp"
@@ -181,8 +183,8 @@ void ini_is_written_with_defaults_and_keeps_changes()
     DeleteFileW(ini.c_str());
 }
 
-// An ini from before play_as_met_only: the switch is on exactly when the other switches are the preset Immersive's.
-void play_as_met_only_follows_immersive_in_an_old_ini()
+// An ini from before play_as_met_only or hair_own_body: they are on exactly when the other switches are the preset Immersive's.
+void new_switches_follow_immersive_in_an_old_ini()
 {
     const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
     DeleteFileW(ini.c_str());
@@ -192,14 +194,22 @@ void play_as_met_only_follows_immersive_in_an_old_ini()
     s.prices = true;
     save_switches(ini, s);
     WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str());
     CHECK(load_settings(ini, none).play_as_met_only);
+    CHECK(load_settings(ini, none).hair_own_body);
     s.all_styles_everywhere = true; // Complete
     save_switches(ini, s);
     WritePrivateProfileStringW(L"ExtendedShops", L"play_as_met_only", nullptr, ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str());
     CHECK(!load_settings(ini, none).play_as_met_only);
+    CHECK(!load_settings(ini, none).hair_own_body);
     s.all_styles_everywhere = false; // Immersive's switches, but the player turned it off: stays off
-    s.play_as_met_only = false;
+    s.play_as_met_only = s.hair_own_body = false;
     save_switches(ini, s);
+    CHECK(!load_settings(ini, none).play_as_met_only);
+    CHECK(!load_settings(ini, none).hair_own_body);
+    WritePrivateProfileStringW(L"ExtendedShops", L"hair_own_body", nullptr, ini.c_str()); // only this one is new
+    CHECK(load_settings(ini, none).hair_own_body);
     CHECK(!load_settings(ini, none).play_as_met_only);
     DeleteFileW(ini.c_str());
 }
@@ -1580,6 +1590,41 @@ void item_names_are_sorted_and_unique()
     CHECK(named == std::size(kNpcGarments));
 }
 
+// Every NPC garment has the price of a game garment of its own kind, and a kind's prices reach from the cheapest to the
+// dearest; an item that cannot be used gives way to one of the same kind.
+void npc_garments_cost_what_their_kind_costs()
+{
+    using namespace extshops;
+    std::map<uint32_t, const GarmentPriceItem*> by_item;
+    std::map<uint16_t, std::pair<uint32_t, uint32_t>> range, seen; // per kind: lowest, highest price
+    const auto widen = [](auto& ranges, const GarmentPriceItem& p) {
+        auto& r = ranges.try_emplace(p.kind, p.price, p.price).first->second;
+        r = {std::min<uint32_t>(r.first, p.price), std::max<uint32_t>(r.second, p.price)};
+    };
+    for (const GarmentPriceItem& p : kGarmentPriceItems) {
+        by_item[p.item] = &p;
+        widen(range, p);
+    }
+    std::map<uint16_t, size_t> garments;
+    bool same_kind = true;
+    for (size_t i = 0; i < std::size(kNpcGarments); ++i) {
+        const auto it = by_item.find(garment_price_item(i, [](uint32_t) { return true; }));
+        same_kind = same_kind && it != by_item.end() && it->second->kind == kNpcGarments[i].kind;
+        if (it != by_item.end())
+            widen(seen, *it->second);
+        ++garments[kNpcGarments[i].kind];
+    }
+    CHECK(same_kind);
+    for (const auto& [kind, n] : garments)
+        CHECK(n < 2 || seen[kind] == range[kind]);
+    static uint32_t refused = 0;
+    refused = garment_price_item(0, [](uint32_t) { return true; });
+    const uint32_t other = garment_price_item(0, [](uint32_t item) { return item != refused; });
+    CHECK(other && other != refused && by_item[other]->kind == kNpcGarments[0].kind);
+    CHECK(garment_price_item(0, [](uint32_t) { return false; }) == 0);
+    CHECK(garment_price_item(std::size(kNpcGarments), [](uint32_t) { return true; }) == 0);
+}
+
 void npc_garments_go_to_the_stores_of_their_style()
 {
     using namespace extshops;
@@ -2019,7 +2064,7 @@ int main()
     game_folder_is_found_from_a_picked_folder();
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
-    play_as_met_only_follows_immersive_in_an_old_ini();
+    new_switches_follow_immersive_in_an_old_ini();
     npc_brows_come_on_once_in_an_old_ini();
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();
@@ -2057,6 +2102,7 @@ int main()
     played_body_comes_from_the_lead_or_the_ped();
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
+    npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
     item_names_are_sorted_and_unique();

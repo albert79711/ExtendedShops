@@ -1002,7 +1002,7 @@ msgid "Immersive"
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
-msgid "Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop sells its own part of them, like in the game. No styles of the other character. Play as only characters you have met."
+msgid "Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop sells its own part of them, like in the game. No styles of the other character, NPC hairstyles only for your body. Play as only characters you have met."
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
@@ -2076,7 +2076,7 @@ msgid "Only hair for this body"
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
-msgid "On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber."
+msgid "On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber. On in the preset Immersive."
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
@@ -2084,7 +2084,7 @@ msgid "NPC styles have prices"
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
-msgid "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always keep their prices."
+msgid "On: NPC styles and NPC clothing cost as much as similar shop items. Off: both are free. The game's own items always keep their prices."
 msgstr ""
 
 #: src/plugin/plugin_shops_page.cpp
