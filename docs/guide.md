@@ -361,12 +361,10 @@ switches them on as well. Any other crash leaves them on, and the message says w
 
 ### NPC clothing
 
-<table>
-  <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC clothing on a T-shirt rack, here with Jason playing as Karim"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Karim</sub></td>
-    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg" alt="NPC clothing on one of Lucia's racks"><br><sub>NPC clothing on one of Lucia's racks</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/npc-clothing.jpg" alt="NPC clothing on a T-shirt rack, here with Jason playing as Karim" width="100%"><br>
+  <sub>NPC clothing on a T-shirt rack, here with Jason playing as Karim</sub>
+</p>
 
 - **The clothes only NPCs wear, for sale:** over 27,800 different pieces, 14,005 for Jason and 13,859 for Lucia, all
   colours and prints counted, exact copies left out. They hang among the store's own pieces on the rack of their kind;
@@ -818,7 +816,7 @@ shops and gun stores and 247 have none.
     <td width="50%"><img src="screenshots/play-as.jpg" alt="The page Play as: Jason with the face and body of another character"><br><sub>The page Play as: Jason with the face and body of another character</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC hairstyles at the barber in the 3 x 3 grid"><br><sub>NPC hairstyles at the barber in the 3 x 3 grid</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC make-up in tabs of its own"><br><sub>NPC make-up in tabs of its own</sub></td>
     <td width="50%"><img src="screenshots/menu-shops.jpg" alt="The page Shops: everything in every shop, or each shop its own range"><br><sub>The page Shops: everything in every shop, or each shop its own range</sub></td>
   </tr>
   <tr>
@@ -836,10 +834,6 @@ shops and gun stores and 247 have none.
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
     <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="A two-tone grill"><br><sub>A two-tone grill</sub></td>
-    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC make-up in tabs of its own"><br><sub>NPC make-up in tabs of its own</sub></td>
   </tr>
 </table>
 
@@ -921,7 +915,7 @@ Changes in the ini are read at the next game start.
 | Key | Default | Meaning |
 |---|:---:|---|
 | `enabled` | 1 | `0` switches the whole mod off |
-| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one the game is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
+| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one the game is set to, `en`, `de`, `fr`, or the name of a file in `languages\` (`es` for `es.po`). On the menu's page Settings |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
@@ -1014,7 +1008,7 @@ Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few
 example to give the mod another name. A text you change here stays as you wrote it in every language.
 
 **Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
-messages, panels and shop tabs: Automatic (the default: the game's language), English or German. The names in the
+messages, panels and shop tabs: Automatic (the default: the game's language), English, German or French. The names in the
 shops change at the next game start; the names of NPC styles, the logs and the Setup stay English.
 
 **Your language is missing?** **Settings > Translate the mod yourself** makes a file with every text and opens its folder;
@@ -1141,11 +1135,6 @@ The panel is called **Sort styles**. It shows one tab of one list at a time: the
    <kbd>PgUp</kbd> <kbd>PgDn</kbd>. After the last tab of a list comes the next list.
 5. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it opens on the tab you left.
 
-<p align="center">
-  <img src="screenshots/sort-styles.jpg" alt="The Sort styles panel with a hairstyle on the character" width="100%"><br>
-  <sub>The Sort styles panel with a hairstyle on the character</sub>
-</p>
-
 Other buttons: left / right shows another style without moving anything; <kbd>Y</kbd> / <kbd>△</kbd> /
 <kbd>Space</kbd> plays through the tab by itself (again to pause). Moving a style back to the tab marked `mod's own`
 undoes your change.
@@ -1181,11 +1170,6 @@ the same data), **H** groups (a hairstyle of the game and the NPC hairstyles mad
    (**No, they differ**).
 3. Up / down goes to the next or previous group.
 4. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it goes on where you stopped.
-
-<p align="center">
-  <img src="screenshots/find-copies.jpg" alt="The Find copies panel with a group of hairstyles" width="100%"><br>
-  <sub>The Find copies panel with a group of hairstyles</sub>
-</p>
 
 In **U1** and **U2** each row is one colour: mark every colour that looks different from the rest with <kbd>X</kbd> /
 <kbd>□</kbd> / <kbd>Del</kbd> (**Outlier**, again to undo), then press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>
