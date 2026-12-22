@@ -933,7 +933,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
 | `enabled` | 1 | `0` schaltet den ganzen Mod ab |
-| `language` | en | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die von Windows, `en`, `de` oder der Name einer Datei in `languages\` (`fr` für `fr.po`). Auf der Menüseite Settings (Einstellungen) |
+| `language` | en | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die von Windows, `en`, `de`, `fr` oder der Name einer Datei in `languages\` (`es` für `es.po`). Auf der Menüseite Settings (Einstellungen) |
 | `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
 | `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
 | `all_styles_everywhere` | 1 | 1: jeder Laden verkauft alle Styles, die der Mod hinzufügt. 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment, einen festen Teil (rund 40 %), bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. Die Styles des Spiels bleiben unverändert |
