@@ -61,6 +61,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   it was tried together with ExtendedShops). The
   mod has `conflicts.ini` built in for its Install page (`.incbin` in `plugin/install_check_lists.cpp`; `build.sh`
   compiles a file again when a file it `.incbin`s changed): one list for both, never a copy.
+- The Setup and the converter window compile a few of the mod's units (`shared` in `tools/installer/build.sh`). After a
+  change to one of them run `tools/installer/build.sh` too: nothing on `dev` builds the Setup, so a broken one shows
+  only at the release.
 - The Setup and the uninstaller start no hidden shell to do a job Windows' API does (no `cmd ... del`, no
   `powershell -Command`; VISE's own installer runs in a minimized window, not a hidden one), carry no second .exe
   inside (the uninstaller is a copy of the Setup), stay unpacked and unobfuscated and keep their version info

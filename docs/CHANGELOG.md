@@ -13,15 +13,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - NPC clothing in the clothing stores: over 27,800 different pieces
 - Play as: over 100 characters of the story, with their face and body
-- New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
-- Everything in every shop: for all shops, one kind of shop, a category or a single tab
-- Shop tiles in a 3 x 3 grid, NPC styles with real names
-- Mod menu in English, German or French, open for translations by players
-- Fitting NPC styles: one switch and one choice, on demand by default
-- NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
-- Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
-- Less stutter in shop tabs, no bald first preview
-- Repair for a Jason or Lucia who is invisible after a load
+- New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
+- Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
+- NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
+- NPC styles fitted on demand, less stutter in shops, repair for an invisible Jason or Lucia
 
 Restart needed: yes
 
@@ -289,6 +284,8 @@ Restart needed: yes
     <sub><i>A crop T-shirt under another top showed through it; it now stays off while another top is worn. NPC
     clothing made for the other character's body no longer stays in a look either.</i></sub>
     </details>
+  - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
+  - Fixed remove tiles showing "Currently sold out"
 - **Tattoo studio**
   - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
     <sub><i>Own hair and beard popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the
@@ -310,6 +307,7 @@ Restart needed: yes
     </details>
   - Fixed piercing sets that showed nothing, and NPC piercings showing black
   - Fixed the other character's grillz and piercings sitting off close up
+  - Fixed a bought piercing coming off when buying clothes
 - **Hair**
   - Fixed a moustache color or a beard color being gone after the next load when both were worn
   - Fixed the other character leaving a salon with your character's styles when it served them
@@ -366,39 +364,7 @@ Restart needed: yes
   - Fixed worn lash make-up being gone after only looking at a remove tile
   - Fixed a worn grill or lash make-up being gone after a game start
   - Fixed a bought tattoo going off again when a character has bought very many styles
-  - Fixed a worn piece of NPC clothing being swapped for another after a game start
-  - Fixed the upper body or legs being bare for a moment when moving to another piece of NPC clothing
-  - Fixed NPC shirts not being on after "Buy & Wear" or "Wear" over some other tops
-  - Fixed missing forearms, bellies or chests with some NPC clothing
-  - NPC clothing that never showed up on the body is no longer sold
   - Fixed make-ups lost after a game start when the game was saved during a random look
-- **Mod menu and play as**
-  - Fixed the game freezing and crashing when playing as Vicki
-  - Fixed the stance not following when playing as a character of another height whose factor is exactly 1 (Vicki)
-  - Fixed watches and other jewellery lying on the floor when playing as a character with a bigger body
-  - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
-  - Fixed wrong numbers on clothing rack tiles, also in the look tabs
-  - Fixed clothes on a rack disappearing for a moment while playing as another character
-  - Fixed a crash after looking at many NPC clothes
-  - Fixed a bought piercing coming off when buying clothes
-  - Fixed the body showing for a moment at the first look at some NPC clothes
-  - Fixed a store's own clothes missing on racks with tabs
-  - Fixed Down skipping tiles in long shop lists
-  - The wardrobe shows the game's own row of tiles again, so Up and Down change the wear style there
-  - Fixed racks showing the worn clothes instead of the selected NPC clothes after loading a save
-  - Fixed wrong tile numbers after changing a color or buying clothes, and in the wardrobe
-  - Fixed racks showing NPC clothes twice, every color as a tile of its own beside the tile with all colors
-  - Fixed remove tiles showing "Currently sold out"
-  - Fixed seven women, such as Zaria, being offered to Jason instead of Lucia under Play as
-  - Fixed clothes not fitting some characters under Play as when switching from another character
-  - Fixed Ctrl+M also opening the game's map
-  - <details><summary>Fixed a character's face staying on after playing as them</summary>
-    <sub><i>The lead could keep a face part of a character played before; styles then sat wrong on it (lashes too
-    big, grillz at the neck). The lead's own part comes back at the next load or switch. This also goes for the other
-    lead: Jason no longer comes out of a switch with the face, brows or top Lucia played as, and Lucia no longer
-    gets Jason's head, eyes or body back after playing as someone. NPC styles the other lead bought and this one
-    does not own (Lucia's grillz under Jason's chin) come off.</i></sub>
-    </details>
 
 ## [1.2.1] - 2026-12-16
 
