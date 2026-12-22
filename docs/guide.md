@@ -383,7 +383,8 @@ switches them on as well. Any other crash leaves them on, and the message says w
   is cheap. Colours of one cut can cost different prices when different NPCs wear them. With prices off (preset Lite) they are free
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
-- While Wardrobe Studio is loaded, NPC clothing is off by itself
+- While Wardrobe Studio is loaded, NPC clothing is off by itself, and pieces you already bought
+  [can disappear from your save](#other-mods)
 - **Something looks wrong?** With this many pieces we couldn't look at every one. [Report](#found-a-bug) what you find,
   best as a list: several pieces with their names in one report
 
@@ -1273,7 +1274,9 @@ known to get in the way.
   - Where the other mod's look leaves a spot empty, your bought style stays on.
   - Where it puts something of its own, that spot belongs to the other mod from then on, also after loading.
   - You still own the style. Put it on or buy it in a shop again and ExtendedShops looks after the spot again.
-- **Wardrobe Studio:** [NPC clothing](#npc-clothing) is off while it is loaded.
+- **Wardrobe Studio:** [NPC clothing](#npc-clothing) is off while it is loaded; hair, beards, tattoos and all other
+  styles work as usual. NPC clothing you bought before can disappear from your save if Wardrobe Studio doesn't have the
+  same piece. Keep an older save if you want to go back.
 - **Protagonist Swap** and **Modmee** have chapters of their own: [Protagonist Swap](#protagonist-swap),
   [Modmee](#modmee).
 - **Mods that hook the same game functions**, such as the text lookup, are chained, not replaced.
