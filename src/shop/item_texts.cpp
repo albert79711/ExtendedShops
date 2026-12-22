@@ -160,7 +160,8 @@ const std::string kColourWord = "Color ";
 const std::string kBeforeKeys = "  \xC2\xB7  ";
 // Behind the key symbol in a hairstyle's name: the menu leaves a symbol out when it measures the line and drew it over
 // the tile counter ("16 / 91", Nico 2026-12-22). No-break spaces, about as wide as the symbol.
-const std::string kSymbolRoom = "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
+const std::string kSymbolRoom =
+    "\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0\xC2\xA0";
 
 // The text of variant `k` of a hairstyle tile after a step showed it (hair_variants.cpp puts its label in).
 std::string variant_text(const std::string& base, const std::string& word, uint32_t k, uint32_t count)

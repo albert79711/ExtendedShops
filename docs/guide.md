@@ -3,25 +3,28 @@
 
 <p><a href="../README.md">← Back to the short README</a> · <b>English</b> · <a href="guide.de.md">Deutsch</a></p>
 
-Everything about ExtendedShops in one place: installing, every feature, every setting, other mods, known issues and
-how it works inside. For the short version, see the [README](../README.md).
+Everything about ExtendedShops in one place: installing, features, settings, other mods, help with problems and how it
+works inside. The [README](../README.md) is the short version. The
+[wiki](https://github.com/iMex6K/ExtendedShops/wiki) has the same text, one page per chapter.
 
 <details open>
 <summary><b>Contents</b></summary>
 
 - [Installation](#installation): [Requirements](#requirements) · [Install](#install) · [Updating](#updating) · [Uninstalling](#uninstalling)
 - [Your choice](#your-choice): the four presets
-- [Screenshots](#screenshots)
 - [Features](#features): [In the shops](#in-the-shops) · [NPC styles](#npc-styles) · [Fitted to your body](#fitted-to-your-body) · [NPC clothing](#npc-clothing) · [Play as](#play-as) · [Random look](#random-look) · [Removing the mod's styles](#removing-the-mods-styles-again)
 - [Where to find NPC clothing](#npc-clothing-racks)
+- [Screenshots](#screenshots)
 - [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
-- [Protagonist Swap](#protagonist-swap)
+- [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
+- [Protagonist Swap](#protagonist-swap): [Set it up](#set-it-up) · [Limits](#limits)
 - [Modmee](#modmee)
 - [Other mods](#other-mods)
+- [Troubleshooting](#troubleshooting): [The mod doesn't start](#the-mod-doesnt-start) · [Shops and styles](#shops-and-styles) · [Your character](#your-character) · [Get a save back](#get-a-save-back)
 - [Known issues](#known-issues)
-- [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Found a bug?](#found-a-bug)
 - [For modders](#for-modders): [How it works](#how-it-works) · [Notes for other modders](#notes-for-other-modders) · [All styles at a glance](#all-styles-at-a-glance) · [Building](#building)
+- [Mod API](#mod-api)
 - [Credits, license and copyright](#credits-and-license)
 
 </details>
@@ -46,50 +49,49 @@ how it works inside. For the short version, see the [README](../README.md).
 
 | | |
 |---|---|
-| **Game** | GTA VI, Xbox Series build **1.0.2.1**. Only this build: the mod checks every address it touches and switches the affected feature off when the code does not match, so on other builds it does nothing useful |
+| **Game** | GTA VI, Xbox Series build **1.0.2.1**. The mod checks the game's code before it touches it and stays off where it doesn't match, so on other builds it does nothing useful. Single player only |
 | **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
 | **[VISE](https://github.com/letilav0/VISE)** | **0.7.1** or newer. An older VISE still loads the mod, but its install check asks you at every start to update. The setup program installs or updates VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
-| **Disk space** | For fitting NPC styles: room for the fitted copies (the menu shows the size per kind before you start) |
+| **Disk space** | Some room for the fitted copies of NPC styles. On demand (the default) that is only the styles you wear or look at; **All in advance** needs much more |
 
 ### Install
 
-> [!TIP]
-> **Easiest way:** run `ExtendedShops-Setup-<version>.exe` from the [latest release](https://github.com/iMex6K/ExtendedShops/releases/latest). It finds your runner folders by
-> itself (or lets you pick one), shows an overview first (every other mod in the folder and whether it works with
-> ExtendedShops, the game still running, missing rights or space, a newer VISE), backs up your saves, installs VISE if
-> you want, copies the files, adds an uninstaller and then checks the folder (VISE, the mod's files, other mods known
-> to get in the way). See
-> [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
->
-> Saves go to
-> `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
-> opens the folder). If the setup finds no saves, it asks for their folder when you press Install: type or paste it,
-> or pick it with **Browse** (the `data` folder, the number folder in it or `saves` itself), or install without a
-> backup. **Set save folder** on a runner's row does the same at any time, and **Change save folder** shows the folder
-> the setup found and lets you pick another; the setup remembers the folder for the next install. Runner missing? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
-> runner or a folder to search, save, then **Search again**. [How runners.ini reads](../tools/installer/README.md#finding-runners-runnersini)
+1. Download `ExtendedShops-Setup-<version>.exe` from the [latest release](https://github.com/iMex6K/ExtendedShops/releases/latest) and start it.
+2. Pick your runner. The setup finds the usual folders by itself; for any other, use **Add folder**. On Vodka that is the
+   folder with `vodka.exe`.
+3. Look at the overview: other mods in the folder and whether they work with ExtendedShops, and anything in the way (the
+   game still running, missing rights, too little space, an old VISE).
+4. Press **Install**. The setup backs up your saves, installs or updates VISE if you want, copies the files and adds an
+   uninstaller. At the end it checks the folder.
 
-> [!NOTE]
-> **Virus scanner warnings on the setup program.** A few scanners flag `ExtendedShops-Setup-<version>.exe` and the
-> uninstaller. When we last checked, these were Microsoft Defender (a machine-learning hit, the name ends in `!ml`),
-> SecureAge and Skyhigh. All of them were heuristic hits: the scanner judges how the program behaves, it has not
-> recognised a known piece of malware. The setup does things such scanners are wary of: it carries other programs
-> inside it, writes them into your runner folder, can download VISE from GitHub, and the uninstaller deletes itself
-> when it is done. It is also not code-signed, so Windows SmartScreen may ask before it starts.
->
-> You don't have to take our word for it. The source is in this repository
-> ([tools/installer](../tools/installer)), the release files are built from it by
-> [GitHub Actions](../.github/workflows/release.yml), the release page shows each file's SHA-256 to compare your
-> download against, and the release notes link the VirusTotal results. If you would rather not run the setup, take the
-> zip and install by hand with the steps below: you get the same files.
+<details>
+<summary><b>Where the save backups go, and what to do when no saves are found</b></summary>
+
+- The backups are in `%LOCALAPPDATA%\ExtendedShops\Save backups`; the newest three per save folder stay. **Save
+  backups** on the setup's last page opens the folder.
+- If the setup finds no saves, it asks for their folder when you press Install. Type it, paste it or pick it with
+  **Browse** (the `data` folder, the number folder in it or `saves` itself). You can also install without a backup.
+- **Set save folder** or **Change save folder** in a runner's row does the same at any time. The setup remembers the
+  folder.
+
+</details>
+
+<details>
+<summary><b>Your runner isn't in the list</b></summary>
+
+Use **Add folder** for a single folder. To have the setup find it every time, open **Runner settings (runners.ini)** on
+the Runner folders page, add the runner or a folder to search, save, and press **Search again**.
+[How runners.ini works](../tools/installer/README.md#finding-runners-runnersini)
+
+</details>
 
 <details>
 <summary><b>Install by hand</b></summary>
 
 1. Download the latest [release](https://github.com/iMex6K/ExtendedShops/releases/latest) (or build it yourself,
    see [Building](#building)).
-2. Copy the contents of the `bin` folder into your emulator's `bin` folder, the folder with `vise.ini` (on Vodka the
+2. Copy the contents of the `bin` folder into your runner's `bin` folder, the folder with `vise.ini` (on Vodka the
    folder with `vodka.exe`, where VISE goes too):
 
    ```
@@ -107,17 +109,23 @@ how it works inside. For the short version, see the [README](../README.md).
 
 </details>
 
-**First start:** the mod's setup opens and asks how you want to play (see [Your choice](#your-choice)),
-`bin\plugins\ExtendedShops\ExtendedShops.log` starts with the version number, and the mod writes a commented
-`ExtendedShops.ini` into the same folder. If neither the setup nor the log appears, check `bin\vise.log`: it lists the
-plugins VISE loaded, so you can see whether `ExtendedShops.asi` was among them.
-
-Then visit a barber, hair salon, nail salon, tattoo studio or clothing store. NPC styles are loaded as the shop shows them, so a new tab
-can take a few seconds to fill; if a list looks short, leave the menu and open it again.
+**First start:** the mod asks how you want to play (see [Your choice](#your-choice)) and writes its settings into
+`bin\plugins\ExtendedShops\ExtendedShops.ini`. Then visit a barber, hair salon, nail salon, tattoo studio or clothing
+store. NPC styles load when the shop shows them, so a new tab can take a few seconds to fill.
 
 > [!TIP]
-> Something not working? `ExtendedShops.log` says what the mod did and why. See [Found a bug?](#found-a-bug) for what
-> to send.
+> The mod doesn't show up in the game? See [Troubleshooting](#troubleshooting).
+
+> [!NOTE]
+> **Virus scanner warnings.** A few scanners flag `ExtendedShops-Setup-<version>.exe` and the uninstaller. At our last
+> check these were Microsoft Defender (a machine-learning hit, the name ends in `!ml`), SecureAge and Skyhigh. All of them
+> were heuristic: the scanner judges how a program behaves, it hasn't recognised known malware. The setup carries other
+> programs inside it, writes them into your runner folder and can download VISE from GitHub, and the uninstaller deletes
+> itself at the end. It also isn't code-signed, so Windows SmartScreen may ask before it starts.
+>
+> You can check it yourself: the [source](../tools/installer) is here, [GitHub Actions](../.github/workflows/release.yml)
+> builds the release files from it, the release page shows each file's SHA-256, and the release notes link the VirusTotal
+> results. If you'd rather not run the setup, install the zip by hand; it has the same files.
 
 ### Updating
 
@@ -126,32 +134,44 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
   <sub>The mod's update window at game start</sub>
 </p>
 
-Run the setup program; it keeps your settings and asks before it would install an older version over a newer
-one. At its start the setup asks GitHub for a newer setup and offers to update itself first (**Update** / **Cancel**;
-the download is checked against GitHub's SHA-256 and size). By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. The
-new copy takes over the shop visit of the old one: make-up you just bought keeps its
-tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
-badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
+**In the game:** when a newer release is out, the mod asks at game start.
 
-**Updates in game:** when a newer release is out, a window of the mod asks at game start:
-**Start update**, **Later** (asks again at the next start) or **Open changelog** (full screen as on GitHub; X / square or Tab opens the release page). **Start update** downloads the
-setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
-`plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
-game if the release needs a restart or VISE's plugin watch is off. After the game has closed, a small sign at the top
-of the screen says when the update is in; start the game again when it is gone (started earlier, the update waits
-until the game closes again). If the install fails, your old files are put back.
-**Settings** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
-`auto_update` (see [Switches](#switches)). Nothing is installed without your pick.
+| Button | What it does |
+|---|---|
+| **Start update** | Downloads the setup from GitHub, checks its SHA-256, backs up your files to `plugins\ExtendedShops\update\backup-<version>\` and installs |
+| **Later** | Asks again at the next start |
+| **Open changelog** | Shows what's new, full screen. <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> opens the release page |
 
-**Version numbers** follow [Semantic Versioning](https://semver.org): a release is `MAJOR.MINOR.PATCH` (1.1.0); the
-middle number goes up for new features, the last one for fixes only, the first one when something old stops working.
-A test build between two releases carries the coming release's number and a build number, such as `1.1.0-dev.51`, and
-counts as older than that release. The update check and the setup only ever offer releases, never test builds.
+- Some updates go in right away. If the release needs a restart, or VISE's plugin watch is off, it is installed when you
+  close the game. A small sign at the top of the screen shows while that runs. Start the game again when the sign is
+  gone; if you start it earlier, the update waits until the game closes again.
+- If the install fails, your old files are put back.
+- The same buttons are on the menu page **Settings** under Updates. The [switches](#switches) are `check_updates`,
+  `update_check_minutes` and `auto_update`. Nothing is installed unless you pick it.
+
+**With the setup:** run it again. It keeps your settings, offers to update itself first and asks before it puts an older
+version over a newer one.
+
+**By hand:** close the game and copy the release's `bin` folder over the old files.
 
 > [!IMPORTANT]
-> The game's item tables are only extended once per session, so new styles and new menu entries from an update need a
-> game restart either way.
+> New styles and new menu entries always need a game restart, because the game's item tables can only be extended once per
+> session.
+
+<details>
+<summary><b>Swapping the mod while the game runs, and version numbers</b></summary>
+
+With `enable_plugin_watch = true` in `vise.ini` you can replace `ExtendedShops.asi` while the game runs, and VISE loads
+the new version. It takes over your shop visit: make-up you just bought keeps its tick and **Remove Makeup**, previews you
+didn't buy still come off, and the other character's styles keep their names and badges. An open shop menu doesn't redraw
+by itself, so leave the shop and enter it again.
+
+Version numbers follow [Semantic Versioning](https://semver.org), `MAJOR.MINOR.PATCH`: the last number goes up for fixes,
+the middle one for new features, the first one when something old stops working. A test build carries the number of the
+coming release and a build number, such as `1.1.0-dev.51`, and counts as older than that release. The update check and the
+setup only offer releases, never test builds.
+
+</details>
 
 ### Uninstalling
 
@@ -189,44 +209,6 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
   <img src="screenshots/menu.jpg?v=4" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
-
-<a name="screenshots"></a>
-
-<img src="images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
-
-<table>
-  <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC clothing on a T-shirt rack, here with Jason playing as Karim"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Karim</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg" alt="The page Play as: Jason with the face and body of another character"><br><sub>The page Play as: Jason with the face and body of another character</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC hairstyles at the barber in the 3 x 3 grid"><br><sub>NPC hairstyles at the barber in the 3 x 3 grid</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="The page Shops: everything in every shop, or each shop its own range"><br><sub>The page Shops: everything in every shop, or each shop its own range</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="One tile, several variants: V (controller: View) switches between them"><br><sub>One tile, several variants: V (controller: View) switches between them</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
-    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="A two-tone grill"><br><sub>A two-tone grill</sub></td>
-    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC make-up in tabs of its own"><br><sub>NPC make-up in tabs of its own</sub></td>
-  </tr>
-</table>
-
-<sub>The pictures with one row of tiles were taken before the 3 x 3 grid; the setting Shop tiles brings the row back.
-Some names on them have changed since.</sub>
 
 <a name="features"></a>
 
@@ -268,14 +250,19 @@ like the game's own.
 
 - **5,171 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
-- **NPC tabs for each kind:** the barber's NPC hairstyles are in **Short**, **Medium**, **Long**, **Braids**,
-  **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk**, NPC beards and moustaches (and their colours) have a
-  tab each, NPC hair colours one per colour family (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
-  **Red & Fantasy**, **Other Colors**), NPC make-up one tab per kind, one of each kind worn at once (**Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**,
-  **Brows**, **Lashes**, **Other Makeup**; Brows and Lashes also hold the brows and lashes of all NPCs). The nail salon has **Fingernails** and **Toenails**, both worn at once, the tattoo
-  studio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** and **Other Piercings**, and every tattoo zone an
-  **NPCs** tab. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
-  own items and one for the NPC styles
+- **Tabs for each kind,** so you don't have to scroll through everything:
+
+  | Where | Tabs with NPC styles |
+  |---|---|
+  | Barber, hairstyles | **Short**, **Medium**, **Long**, **Braids**, **Buns**, **Ponytails**, **Dreads**, **Afro**, **Mohawk**, **Variants** |
+  | Barber, hair colours | **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors** |
+  | Barber, beards | One tab each for beards and moustaches, and for their colours |
+  | Barber, make-up | **Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**, **Brows**, **Lashes**, **Other Makeup**. You can wear one of each at once. Brows and Lashes also hold the brows and lashes of all NPCs |
+  | Nail salon | **Fingernails**, **Toenails**. You can wear both at once |
+  | Tattoo studio, tattoos | **NPCs** in every zone |
+  | Tattoo studio, piercings | **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings**, **Other Piercings** |
+  | Tattoo studio, grillz | One tab for the game's own and one for the NPC grillz |
+
 - **Grillz in more colours:** every grill design of the game (Panels, Bejeweled, Window Frame, Canine Panels, Gem
   Bejeweled, for Jason and Lucia) in White, Gunmetal, Orange, Pink, Cyan, Lime, Red and Beige, 80 grillz, and 32
   two-tone ones (gold with coloured stones, white with gold stones) in the tattoo studio's NPC grillz tab
@@ -326,40 +313,49 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   <sub>Jason and Lucia in the same NPC hairstyle, each fitted to their own body</sub>
 </p>
 
-- **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can
-  wear the same hairstyle, beard, brows or lashes at the same time, and each shows the version made for their body.
-  With "When to fit: All in advance", an update that brings new copies fits them once more in the background
-- **Fit NPC styles:** many NPC hairstyles, beards, piercings and grillz are made for one head only and would float or
-  sit in the wrong place on the other character. The mod reshapes them from your own game files to Jason's and
-  Lucia's heads. Clothes are not part of this: when you play as another character, your clothes are fitted to that
-  body by themselves
-- **Two settings:** mod menu > Fit NPC styles has a switch **Fit NPC styles** (on or off) and one choice, **When
-  to fit**: On demand or All in advance. Everything else (which kinds, faces from other mods, the game's
-  own model for your body, the game folder) the mod takes care of by itself. **Fit all again** (with All in advance)
-  and **Delete fitted files** (everything fitted, also for other faces and bodies; the files go at the next game start)
-  are the only buttons
-- **On demand (recommended, default):** a style your character wears and the style you look at in a shop are fitted
-  then, in a few seconds. The shop tile says "Being fitted to Jason" (or Lucia) and shows the fitted style by itself
-  once it is ready
-- **All in advance:** every style is fitted once, in the background at low priority; it picks up where it stopped
-  after a restart and runs once more after an update that improves the fitting. While you are in a shop the fitting
-  waits, so the shop runs smoothly; it goes on when you leave
-- **Faces from other mods:** when another mod gives Jason or Lucia another face, the styles are fitted to that face
-  too, by themselves: on demand the styles worn or looked at, with All in advance all of them
-- **Fitting before you play:** on a slower PC fitting every style can take a long while and costs the game frames.
-  The Setup's last page has "Fit NPC styles" with the same two settings; with All in advance it can fit every style
-  there (optional). Later, `ExtendedShops Converter.exe` in `plugins\ExtendedShops\converter\`
-  (or a double click on `esconvert.exe` there) opens the same page. It shows the progress and the time left. You can
-  close it at any time, and if you start the game during the fitting, the game takes it over where it stopped. The
-  game folder comes from the mod (it notes it in `game_folder.txt` when the game runs), from `[Convert] game_folder=`
-  or the usual install places; "Game folder" on the page picks it by hand. Faces another mod gave Jason or Lucia
-  are listed below the runner once the game has seen them and are fitted with it
-- **Report a wrong style:** a style that still looks wrong can be reported in the shop (<kbd>R3</kbd> + D-pad down,
-  or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>); it is fitted again with more care
-- **After a crash:** if the game crashed while it was loading a fitted style, the next start switches fitted
-  styles off for this version of the mod and says so in the small window. Switch them on again in the mod window
-  under Fit NPC styles, "Use fitted styles again" (shown only then); the next mod version also switches them on
-  again. A crash anywhere else leaves them on, and the window says where it happened
+Many NPC hairstyles, beards, piercings and grillz are made for one head only. On someone else they would float or sit in the
+wrong place. The mod reshapes them to Jason's and Lucia's heads, using your own game files. Jason, Lucia and NPCs can wear
+the same style at the same time, each in the version for their body.
+
+The menu page **Fit NPC styles** has one switch, **Fit NPC styles**, and one choice, **When to fit**:
+
+| When to fit | What happens |
+|---|---|
+| **On demand** (default, recommended) | A style is fitted when you wear it or look at it in a shop. That takes a few seconds; the tile says "Being fitted to Jason" (or Lucia) and then shows the fitted style by itself |
+| **All in advance** | Every style is fitted once in the background. It pauses while you are in a shop, goes on after a restart where it stopped, and runs again after an update that improves the fitting |
+
+- **Faces from other mods:** if another mod gives Jason or Lucia a new face, the styles are fitted to that face too
+- **Clothes** aren't part of this. When you [play as](#play-as) someone else, your clothes are fitted to that body by
+  themselves
+- **Fit all again** (with All in advance) starts over. **Delete fitted files** removes everything fitted, also for other
+  faces and bodies; the files go at the next game start
+- **A style still sits wrong?** Report it in the shop with <kbd>R3</kbd> + D-pad down or <kbd>Ctrl</kbd> +
+  <kbd>Shift</kbd> + <kbd>C</kbd>, and it is fitted again with more care
+
+<details>
+<summary><b>Fitting every style before you play</b></summary>
+
+On a slower PC, fitting everything takes a long while and costs frames in the game. You can do it without the game: the
+setup's last page has **Fit NPC styles** with the same two settings. Later, `ExtendedShops Converter.exe` in
+`plugins\ExtendedShops\converter\` opens the same page (so does a double click on `esconvert.exe` there).
+
+- It shows the progress and the time left, and you can close it at any time. If you start the game meanwhile, the game
+  goes on where it stopped.
+- It gets the game folder from the mod (`game_folder.txt`, written while the game runs), from `[Convert] game_folder=` or
+  from the usual install places. **Game folder** on the page picks it by hand.
+- Faces from other mods are listed below the runner once the game has seen them, and are fitted too.
+
+</details>
+
+<details>
+<summary><b>Fitted styles are off after a crash</b></summary>
+
+If the game crashes while it loads a fitted style, the next start switches fitted styles off for this version of the mod
+and tells you. The same happens after two sessions in a row that ended without the mod seeing why. To switch them on
+again, use **Use fitted styles again** on the page **Fit NPC styles** (it shows only then). The next version of the mod
+switches them on as well. Any other crash leaves them on, and the message says where it happened.
+
+</details>
 
 ### NPC clothing
 
@@ -414,8 +410,7 @@ Play as one of more than 100 characters of the story: the men for Jason, the wom
 - **Move** with the D-pad or the arrow keys, change a value with left / right, confirm with <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots
 - **The hold button stays the game's:** <kbd>R3</kbd> (or whichever hold button you set) only belongs to the mod
-  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual (fixed in
-  1.1.0)
+  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual
 
 <details>
 <summary><b>Every row of the panel</b></summary>
@@ -808,6 +803,44 @@ shops and gun stores and 247 have none.
 | WHS | Downtown ×2, Little Cuba, Ocean Beach, Port Gellhorn |
 <!-- npc-racks:end -->
 
+<a name="screenshots"></a>
+
+<img src="images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC clothing on a T-shirt rack, here with Jason playing as Karim"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Karim</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg" alt="The page Play as: Jason with the face and body of another character"><br><sub>The page Play as: Jason with the face and body of another character</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC hairstyles at the barber in the 3 x 3 grid"><br><sub>NPC hairstyles at the barber in the 3 x 3 grid</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="The page Shops: everything in every shop, or each shop its own range"><br><sub>The page Shops: everything in every shop, or each shop its own range</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="One tile, several variants: V (controller: View) switches between them"><br><sub>One tile, several variants: V (controller: View) switches between them</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
+    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="A two-tone grill"><br><sub>A two-tone grill</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC make-up in tabs of its own"><br><sub>NPC make-up in tabs of its own</sub></td>
+  </tr>
+</table>
+
+<sub>The pictures with one row of tiles were taken before the 3 x 3 grid; the setting Shop tiles brings the row back.
+Some names on them have changed since.</sub>
+
 <a name="settings"></a>
 
 <img src="images/readme/section-settings.jpg" alt="Settings" width="100%">
@@ -1054,98 +1087,6 @@ update the first start also removes log files of earlier versions that nothing w
 the page **Help**. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (with
 `developer=1`: `all` or a list such as `styles,convert`), `archive_days`, `archive_mb`.
 
-<a name="protagonist-swap"></a>
-
-<img src="images/readme/section-protagonist-swap.jpg" alt="Protagonist Swap" width="100%">
-
-ExtendedShops can do this by itself with its page [Play as](#play-as), which rests while Protagonist Swap is loaded.
-
-**Protagonist Swap** (play as another story character in place of Lucia or Jason): works with these settings in
-its F5 menu, under the character:
-- **Body: Lucia's own** (or Jason's own): their body in the character's look. With **Body: theirs** Protagonist Swap does not
-  use the game's wardrobe, barber and shops at all, so nothing can be bought or previewed there.
-- **Wardrobe: On**. With Off, Protagonist Swap keeps its menu's outfit on and the shops' previews don't show.
-- After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
-  autosave). Only then do the wardrobe and the shops work for the new character.
-- Pick one character at a time and wait about a second until the change is done: picking several quickly can crash
-  the game inside Protagonist Swap ([Known issues](#known-issues)).
-
-Bought styles, the mod's and the game's, go onto the picked character and stay on through saving and loading: they
-belong to Jason or Lucia, whoever you play. The barber's remove tiles give the played character their own
-hairstyle, beard and make-up back. When the
-character has a face of their own, ExtendedShops fits the styles to that face by itself: the styles worn or looked at
-(On demand), or all of them (All in advance, page **Fit NPC styles** of the mod's menu).
-
-<p align="center">
-  <img src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" width="49%">
-  <img src="images/shots/other-mods-vicki.jpg" alt="Vicki from Protagonist Swap with an NPC hairstyle" width="49%"><br>
-  <sub>Raul and Vicki from Protagonist Swap with styles bought in ExtendedShops</sub>
-</p>
-
-**Limits of Protagonist Swap** (they don't come from ExtendedShops):
-
-- Not every character works everywhere, for example in the tattoo studio: with some of Jason's characters (e.g.
-  Raul) the studio's previews show the character's plain look, without bought styles or grillz.
-- Switching characters quickly in its F5 menu can crash the game. Wait about a second after each pick.
-
-<a name="modmee"></a>
-
-<img src="images/readme/section-modmee.jpg" alt="Modmee" width="100%">
-
-**Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own
-saved look back on, so a style bought while it dresses you can come off again. ExtendedShops offers the
-[mod API](#mod-api) for this; once Modmee reads the bought styles from it, they stay on.
-
-When the barber shows no hairstyle previews with a Modmee character on Lucia, add the line `dress_gate=0` to
-Modmee's `modmee.ini`: otherwise Modmee replaces every outfit the game puts on the shop's preview copy. When the
-character has a face of its own, ExtendedShops fits the styles to that face by itself: the styles worn or looked at
-(On demand), or all of them (All in advance, page **Fit NPC styles** of the mod's menu).
-
-<a name="other-mods"></a>
-
-<img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
-
-- **Character editors and trainers**: work side by side. ExtendedShops
-  puts its styles on only at fixed moments (loading a save, switching characters, buying one) and never checks on a
-  timer whether they are still on. When another mod or the game changes your look afterwards, that look stays: the
-  NPC styles it takes off simply stay off. When another mod puts a look on you (a wardrobe or inventory menu, for
-  example to put on glasses), your bought styles stay on wherever its look leaves the spot empty. A spot another mod
-  fills with something of its own belongs to that mod from then on, also after loading the save: ExtendedShops no
-  longer puts its style there and keeps looking after all other spots. The style stays yours; put it on or buy it in a
-  shop again and the spot is ExtendedShops' again.
-- **Protagonist Swap** and **Modmee** each have their own chapter: [Protagonist Swap](#protagonist-swap),
-  [Modmee](#modmee).
-- **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
-  get in each other's way either.
-- **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.
-- **vise-menu** is optional: with VISE 0.7.1 the mod's menu opens from the pause menu.
-
-<a name="known-issues"></a>
-
-<img src="images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
-
-- **Single styles still look wrong.** The mod fits the NPC styles and the other character's styles to Jason and Lucia,
-  and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in the wrong
-  place.
-- **Single pieces of NPC clothing can look wrong.** There are thousands of them and not each one was looked at: a piece
-  can hide a part of the body or not show at all. Take it off again in the changing room or the wardrobe and
-  [report it](#found-a-bug) with its name.
-- **"Remove all styles of the mod" can leave NPC clothing on.** It puts clothes of the game you own in its place; where
-  you own none, the NPC piece stays. Put something of the game on there before you uninstall the mod, then save.
-- **Play as, NPC clothing and other mods:** Play as is off while Protagonist Swap or Modmee is loaded, and NPC clothing
-  is off while Wardrobe Studio is loaded. Both come back once the other mod is gone.
-- **Saves of 1.2.1 that show no character or don't load.** A few players reported this and the cause is not found yet.
-  A Jason or Lucia without a head is given head, eyes and body again a few seconds after a load; **Repair invisible
-  character** on the menu page **Help** does it by hand, on the other lead too once you switch to them. Save the game afterwards. For a save that doesn't load, keep the
-  setup's save backup and send a [bug report](#found-a-bug) with the logs.
-- **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
-  Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
-  about a second, until the character has changed, before you pick the next one.
-- **Protagonist Swap is unfinished: not every character works everywhere, for example in the tattoo studio.** With
-  some of Jason's characters (e.g. Raul) the studio's previews show the character's plain look, without bought styles
-  or grillz, and switching tiles looks odd. Protagonist Swap puts its own look over the studio's previews there; this
-  has nothing to do with ExtendedShops.
-
 <a name="help-sorting"></a>
 
 <img src="images/readme/section-sorting.jpg" alt="Help sort the styles" width="100%">
@@ -1252,30 +1193,183 @@ shows how far you got ("12 of 485 groups checked").
 
 The mod sends nothing by itself. All buttons and details of both tools: [copy-check.md](copy-check.md).
 
+<a name="protagonist-swap"></a>
+
+<img src="images/readme/section-protagonist-swap.jpg" alt="Protagonist Swap" width="100%">
+
+The page [Play as](#play-as) lets you play as someone else without another mod. If you prefer **Protagonist Swap**, both
+work together with the settings below. Play as rests while it is loaded.
+
+### Set it up
+
+In Protagonist Swap's F5 menu, under the character:
+
+1. Set **Body** to **Lucia's own** (or Jason's own). With **Body: theirs**, Protagonist Swap skips the game's wardrobe,
+   barber and shops, so you can't buy or preview anything there.
+2. Set **Wardrobe** to **On**. With Off it keeps its own outfit on and the shops' previews don't show.
+3. Save, then load that save under **Load Game** (Continue would load the autosave). The wardrobe and the shops work for
+   the new character only after that. Do this whenever you pick another character or change Body.
+
+### What happens to your styles
+
+Bought styles belong to Jason or Lucia, whoever you play: they go onto the character you pick and stay on through saving
+and loading. The barber's remove tiles give the character their own hairstyle, beard and make-up back. If the character
+has a face of their own, ExtendedShops [fits the styles](#fitted-to-your-body) to it.
+
+<p align="center">
+  <img src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" width="49%">
+  <img src="images/shots/other-mods-vicki.jpg" alt="Vicki from Protagonist Swap with an NPC hairstyle" width="49%"><br>
+  <sub>Raul and Vicki from Protagonist Swap with styles bought in ExtendedShops</sub>
+</p>
+
+### Limits
+
+These come from Protagonist Swap, not from ExtendedShops:
+
+- Picking characters quickly in the F5 menu can crash the game. Wait about a second after each pick.
+- Not every character works everywhere. With some (Raul, for example) the tattoo studio's previews show the plain look,
+  without bought styles or grillz.
+
+<a name="modmee"></a>
+
+<img src="images/readme/section-modmee.jpg" alt="Modmee" width="100%">
+
+**Modmee Character Editor** isn't fully supported yet. Modmee keeps putting its own saved look back on, so a style you buy
+while it dresses you can come off again. ExtendedShops has a [mod API](#mod-api) for this: once Modmee reads the bought
+styles from it, they stay on. That is up to Modmee's developer.
+
+- **No hairstyle previews at the barber** with a Modmee character on Lucia? Add the line `dress_gate=0` to Modmee's
+  `modmee.ini`. Without it, Modmee replaces every outfit the game puts on the shop's preview copy.
+- **Characters with a face of their own:** ExtendedShops [fits the styles](#fitted-to-your-body) to that face.
+- **[Play as](#play-as)** rests while Modmee is loaded.
+
+<a name="other-mods"></a>
+
+<img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
+
+Most mods run next to ExtendedShops without any setup. The setup's overview and the menu page **Help** name mods that are
+known to get in the way.
+
+- **Character editors, trainers and wardrobe mods:** a look another mod gives you stays. ExtendedShops puts its styles on
+  only at fixed moments (after loading a save, after a character switch, when you buy one) and doesn't check in between.
+  - Where the other mod's look leaves a spot empty, your bought style stays on.
+  - Where it puts something of its own, that spot belongs to the other mod from then on, also after loading.
+  - You still own the style. Put it on or buy it in a shop again and ExtendedShops looks after the spot again.
+- **Wardrobe Studio:** [NPC clothing](#npc-clothing) is off while it is loaded.
+- **Protagonist Swap** and **Modmee** have chapters of their own: [Protagonist Swap](#protagonist-swap),
+  [Modmee](#modmee).
+- **Mods that hook the same game functions**, such as the text lookup, are chained, not replaced.
+- **vise-menu** is optional. Its <kbd>F4</kbd> menu has an entry for the mod's menu too.
+
+<a name="troubleshooting"></a>
+
+<img src="images/readme/section-troubleshooting.jpg" alt="Troubleshooting" width="100%">
+
+### The mod doesn't start
+
+1. Open `vise.log` in the runner's `bin` folder (on Vodka, next to `vodka.exe`). It lists the plugins VISE loaded.
+2. **No `vise.log`?** VISE isn't installed in this runner. Run the setup again and let it install VISE.
+3. **`ExtendedShops.asi` isn't in the list?** The mod is in another folder. It belongs in `plugins` next to `vise.ini`.
+4. **It is in the list, but nothing happens?** Check the game build. The mod only works on 1.0.2.1.
+
+### The setup doesn't find your runner
+
+Press **Add folder** and pick the folder with the runner's program, on Vodka the one with `vodka.exe`. AmericasLauncher
+keeps its runners in `%LOCALAPPDATA%\AmericasLauncher\sources\`; a Vodka it built itself is further down, in
+`target\release`.
+
+### ExtendedShops is missing from the pause menu
+
+Open the menu with <kbd>Ctrl</kbd> + <kbd>M</kbd> or <kbd>R3</kbd> + D-pad right. The pause menu row needs VISE 0.7.1 or
+newer.
+
+### Shops and styles
+
+| What you see | What to do |
+|---|---|
+| A tab is empty or short | Give it a few seconds: NPC styles load when the shop shows them. Then close the menu and open it again |
+| No NPC clothing in a store | The pieces hang among the store's own, on the [rack of their kind](#npc-clothing-racks). Check that **NPC clothing** is on (menu page **Shops**) and that Wardrobe Studio isn't loaded |
+| A shop has only some of the styles | Each shop has its own range in the preset Immersive. Turn on **Everything in every shop** on the page **Shops** |
+| A style floats or sits wrong | Check that **Fit NPC styles** is on; the preset Lite turns it off. If it still sits wrong, report it in the shop with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> or <kbd>R3</kbd> + D-pad down. It is then fitted again with more care |
+
+### Your character
+
+| What you see | What to do |
+|---|---|
+| A bought style is gone | Another mod probably put something in its place, and that spot now belongs to the other mod. You still own the style: put it on in a shop again |
+| Fitted styles are off after a crash | The game crashed while loading one. Menu page **Fit NPC styles** → **Use fitted styles again** |
+| Jason or Lucia is invisible or has no head | Wait a few seconds after loading. If nothing changes, use **Repair invisible character** on the menu page **Help**, then save |
+| Styles are missing after you removed the mod | The game can't show NPC styles without it. Install the mod again, or see [Uninstalling](#uninstalling) for the right order |
+
+### Get a save back
+
+1. Close the game and open `%LOCALAPPDATA%\ExtendedShops\Save backups`.
+2. Pick the folder of your runner's saves, then the one with the date you want. `from.txt` in it says where the saves came
+   from.
+3. Copy the saves back to that place. Keep a copy of what is there now.
+
+Still stuck? Look at the [known issues](#known-issues), then [report it](#found-a-bug).
+
+<a name="known-issues"></a>
+
+<img src="images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
+
+- **A few styles still sit wrong.** Hair can float or clip, or a grill is off its place. Nearly all NPC styles and
+  styles of the other character fit Jason and Lucia by now; please [report](#found-a-bug) the ones that don't.
+- **Some NPC clothing looks wrong.** There are thousands of pieces and we haven't looked at every one: a piece can hide
+  part of the body or not show at all. Take it off in the changing room or at the wardrobe and
+  [report it](#found-a-bug) with its name.
+- **"Remove all styles of the mod" can leave NPC clothing on.** The mod swaps it for clothes of the game you own. Where
+  you own none, the NPC piece stays on. Put on something from the game there and save before you uninstall.
+- **Play as and NPC clothing switch off next to some mods:** Play as while Protagonist Swap or Modmee is loaded, NPC
+  clothing while Wardrobe Studio is loaded. Both come back once the other mod is gone.
+- **Some saves from 1.2.1 show no character or don't load.** We don't know the cause yet. If Jason or Lucia has no head,
+  the mod puts head, eyes and body back a few seconds after loading. You can also do it by hand: menu page **Help** →
+  **Repair invisible character**. Save afterwards. If a save doesn't load at all, keep the setup's save backup and send
+  a [bug report](#found-a-bug) with the logs.
+- **Protagonist Swap has two problems of its own.** Picking characters quickly in its F5 menu can crash the game, so
+  wait about a second after each pick. And with some characters (Raul, for example) the previews in the tattoo studio
+  show the plain look, without bought styles or grillz.
+
 <a name="found-a-bug"></a>
 
 <img src="images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 > [!TIP]
-> Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
+> Look at [Troubleshooting](#troubleshooting) and the [known issues](#known-issues) first.
+
+### From the mod's menu
 
 <p align="center">
   <img src="screenshots/menu-help.jpg" alt="The page Help with Report a problem on GitHub" width="100%"><br>
   <sub>The page Help with Report a problem on GitHub</sub>
 </p>
 
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **Help** →
-**Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
-runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
-`logs\*.log`, `summary.txt`, the `.previous` files, the parts of this session that rotation moved to `logs\archive\`,
-`install_check.txt`; older archived sessions stay home). Your Windows user name in paths and the
-computer name are replaced by `<user>` and `<pc>`. Then the bug report form opens in your browser (version, runner and
-start already filled in), the folder opens with the zip marked, and the zip is on the clipboard. The mod sends nothing:
-drag the zip into the form (or paste it with Ctrl+V), write what happened and submit. A web address cannot carry a file,
-and GitHub takes attachments only from your signed-in browser. Without the menu, add by hand:
+1. Open the menu page **Help** and press **Report a problem on GitHub**. The mod packs a zip, opens its folder and opens
+   the bug report form in your browser, with version, runner and start filled in.
+2. Drag the zip into the form, or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
+3. Write what you did, what happened and what you expected. Add a screenshot if it is about something you see. Submit.
 
-1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
-   `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.
+The mod sends nothing by itself, and you need a GitHub account.
+
+<details>
+<summary><b>What is in the zip</b></summary>
+
+The file is `plugins\ExtendedShops\reports\ExtendedShops_report_<time>.zip`. It holds:
+
+- `report.txt`: version, runner, settings, worn styles and the end of `vise.log`
+- the logs of this and the last session, `summary.txt` and `install_check.txt`; older sessions are left out
+
+Your Windows user name in paths and the computer name are replaced by `<user>` and `<pc>`.
+
+</details>
+
+### By hand
+
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) and add:
+
+1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\`, and `bin\vise.log`. After a crash also
+   the `.previous.log` files, because the next start begins new logs.
 2. The mod's version (first line of the log) and the other mods and scripts you use.
 3. What you did, what you expected, and a screenshot if it is about something you see.
 
@@ -1396,8 +1490,9 @@ Everything we learned on the way, with the exact hashes and offsets, is in
 every NPC style and the styles a character bought, through a small C header: [Mod API](#mod-api).
 
 **Style and item list:** [`docs/styles`](styles) has every style item of the game
-([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC
-style ([`npc_styles.csv`](styles/npc_styles.csv): kind, shop and the NPC models that wear them), generated from
+([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and
+1,630 NPC styles ([`npc_styles.csv`](styles/npc_styles.csv): kind, shop and the NPC models that wear them; an older list, without
+the styles and names added since), generated from
 the game files by `tools/gen_style_list.py`, plus [`style_check.md`](styles/style_check.md) /
 [`style_check.csv`](styles/style_check.csv) (every NPC style compared with the game's styles by model and textures,
 `tools/gen_style_check.py`).
@@ -1427,9 +1522,9 @@ The short version:
 
 ### All styles at a glance
 
-[`docs/styles`](styles) lists everything the mod offers, generated from the game's files: the game's own style
+[`docs/styles`](styles) lists the styles the mod offers, generated from the game's files: the game's own style
 items (with the shops that sell them and the shops the mod adds them to), the NPC styles (kind, shop and which NPC
-models wear them), the [style check](styles/style_check.md) of all NPC styles (unique, variant or not comparable)
+models wear them), the [style check](styles/style_check.md) of 4,768 NPC styles (unique, variant or not comparable)
 and the [hairstyle groups](styles/hair_duplicates.md) by 3D model and the [styles with identical kit data](styles/identical_styles.md). GitHub shows the CSV files as searchable
 tables.
 
@@ -1464,7 +1559,7 @@ bought style on instead of putting its own piece over it.
 
 - **Reads.** The API calls nothing of the game and hooks nothing. The one thing it changes is a slot the player
   emptied or replaced in your mod's menu (`release_slot`). It costs nothing while no mod asks.
-- **No hard dependency.** Without ExtendedShops (or with a version before 1.2.2) your mod simply gets no table and
+- **No hard dependency.** Without ExtendedShops (or with a version before 1.3.0) your mod simply gets no table and
   goes on as before.
 - **Any language that can call C.** One header, no library to link, no export to look up.
 - **Stable.** Version 1.0 keeps working in every later ExtendedShops; new things only ever come at the end.
@@ -1520,7 +1615,7 @@ When ExtendedShops loads, it writes the address of its function table into the p
 `EXTENDEDSHOPS_API`, as a hex number. `es_api_get()` from the header reads the variable, checks the table's magic
 number (`ES_API_MAGIC`), its major version and its size, and gives you the table or `NULL`.
 
-- **`NULL`** means ExtendedShops is not installed, is older than 1.2.2, or has not loaded yet. Plugins load in no
+- **`NULL`** means ExtendedShops is not installed, is older than 1.3.0, or has not loaded yet. Plugins load in no
   fixed order, so do not ask only once at your own start: ask when you need an answer (when your menu opens, at your
   first tick, when you save a look). Calling `es_api_get()` each time is cheap.
 - **Keeping the pointer is fine.** The table stays valid until the game closes, also over a hot reload of
@@ -1552,7 +1647,7 @@ All functions are members of the table (`api->find_style(...)`).
 
 | Function | Answer |
 | --- | --- |
-| `uint32_t mod_version(char* text, uint32_t size)` | ExtendedShops' version (`1.2.2`, or `1.2.2-dev.1481` for a test build), cut to `size` bytes and always 0-terminated. Returns the full length, so a too small buffer can be told. |
+| `uint32_t mod_version(char* text, uint32_t size)` | ExtendedShops' version (`1.3.0`, or `1.3.0-dev.1481` for a test build), cut to `size` bytes and always 0-terminated. Returns the full length, so a too small buffer can be told. |
 | `int32_t is_ready(void)` | 1 once the names are there, 0 before and after ExtendedShops shut down. |
 | `uint32_t style_count(void)` | How many styles there are. |
 | `int32_t style_at(uint32_t index, ES_StyleInfo* out)` | The style at `index` (0 to count - 1, sorted by kit): 1 and `out` filled, 0 when there is none. |
@@ -1715,8 +1810,8 @@ saver) should do so that both mods work side by side.
 
 | API | ExtendedShops | What came |
 | --- | --- | --- |
-| 1.0 | 1.2.2 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
-| 1.1 | 1.2.2 | `active_styles`, `style_state`, `same_slot`, `change_count`, `release_slot` |
+| 1.0 | 1.3.0 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
+| 1.1 | 1.3.0 | `active_styles`, `style_state`, `same_slot`, `change_count`, `release_slot` |
 
 ### Questions
 

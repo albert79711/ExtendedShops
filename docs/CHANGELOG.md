@@ -20,6 +20,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
 - Less stutter in shop tabs, no bald first preview
+- Repair for a Jason or Lucia who is invisible after a load
 
 Restart needed: yes
 
@@ -53,8 +54,9 @@ Restart needed: yes
 - <details><summary>Fitted styles come only from each character's copy</summary>
   <sub><i>NPCs nearby keep their styles while you shop.</i></sub>
   </details>
-- <details><summary>A crash no longer switches fitted styles off</summary>
-  <sub><i>Fitted styles are no longer switched off; the log notes it.</i></sub>
+- <details><summary>Fewer crashes switch fitted styles off</summary>
+  <sub><i>Only a crash while a fitted style loads, or two sessions in a row that end without a visible reason, still
+  switch them off. The mod says so and the page Fit NPC styles switches them on again.</i></sub>
   </details>
 
 ### Shops
@@ -222,6 +224,8 @@ Restart needed: yes
   NPC styles. Its entry in Windows' Installed apps goes only once everything is removed.</i></sub>
   </details>
 - Setup knows Protagonist Swap and Wardrobe Studio
+- Setup finds runners installed by AmericasLauncher
+- Install check no longer calls ViceHook a clash: it runs beside VISE from the mods folder
 - Converter checks for free disk space before it starts
 - <details><summary>Auto-update shows when it is done</summary>
   <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
