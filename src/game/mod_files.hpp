@@ -8,14 +8,14 @@
 // subfolders. At the top only the ini, ExtendedShops.log, the Setup's files (installed.txt, the uninstaller, the
 // pictures) and the developer's *.request files; data\ what the player made, converter\ the converter with its
 // files, cache\ what the mod learned from the game (made again when deleted), reports\ reports to read or send,
-// dev\ developer dumps, logs\ and update\ as before. plugin/folder_migration.hpp moves the files of earlier versions.
+// languages\ the player's own translations, dev\ developer dumps, logs\ and update\ as before. plugin/folder_migration.hpp moves the files of earlier versions.
 #pragma once
 
 #include <string>
 
 namespace extshops {
 
-enum class ModPlace { Top, Data, Converter, Cache, Reports, Dev };
+enum class ModPlace { Top, Data, Converter, Cache, Reports, Dev, Languages };
 
 // plugins\ExtendedShops\ with the backslash; set once at the start, before any other unit asks.
 void mod_files_set_folder(const std::wstring& folder);

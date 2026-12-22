@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The look before random mode: which style a kit is, the backup file, taking and restoring the backup.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/grill_colours.hpp"
 #include "game/mod_files.hpp"
@@ -671,7 +672,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_no_store = g_underwear_on;
     if (g_restore_after_reload) {
         g_restore_after_reload = false;
-        notify(Notice::Action, "random-reload", "Random look ended by the mod's reload: your look is back");
+        notify(Notice::Action, "random-reload", tr("Random look ended by the mod's reload: your look is back"));
     }
     log_random(
         "random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "

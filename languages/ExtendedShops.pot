@@ -1,0 +1,4251 @@
+# ExtendedShops: every text of the mod that can be translated. How to: docs/translating.md
+# Written by tools/update_languages.py, not by hand.
+msgid ""
+msgstr ""
+"Project-Id-Version: ExtendedShops\n"
+"Language: \n"
+"X-Language-Name: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/fit/body_fit_crash.cpp
+msgid "while the mod was in its game call \"{call}\""
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "in {module}"
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "To switch them on again: mod window > Fit NPC styles > \"Use fitted styles again\". They are used again at once; the next version of the mod also switches them on again."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time while it was loading a converted style."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time while it was loading a converted style ({place})."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "So that it does not crash again, converted styles are off for this version of the mod: styles made for the other body show the game's own model for now."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time, not while loading a converted style."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time {place}, not while loading a converted style."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "Converted styles stay on. ExtendedShops.log names the place."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time while it set up a fitted style for the other character."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The game crashed last time while it set up a fitted style for the other character ({place})."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The last game session did not close normally (ended from outside?) and the mod saw no crash. Converted styles stay on; if the next session ends the same way, they go off to be safe."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "The last two game sessions did not close normally while converted styles were on, and the mod could not see why. To be safe, converted styles are off for this version of the mod."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "Converted styles are still off: an earlier start of this version found two game sessions in a row that did not close normally."
+msgstr ""
+
+#: src/fit/body_fit_crash.cpp
+msgid "Converted styles are still off: an earlier start of this version found that the game had crashed while loading one."
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles is already running"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles: no kind chosen (hair, piercings, grillz, make-up)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles could not start (see the log)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitted styles switched off: the game's own models are used again"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitted styles deleted: converting everything anew in the background"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitted styles deleted: the game's own models are used; the files go at the next game start"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Report a style: look at the style in the shop first (no style found)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Style {style} reported: it is fitted to {face} again now. It changes in a moment"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Style {style} reported: it is fitted again now (several ways, the best one is kept). It changes in a moment"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "The fitted styles are off for now: their folder \"converted\" is not there yet, the last fitting was cut off when the game closed. The mod fits them again in the background; they come on by themselves when that is done."
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for now and the game's own models are used. The mod fits them again in the background; they come back on their own when that is done."
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit NPC styles, When to fit: All in advance"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting all NPC styles goes on where it stopped (in the background)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Refreshing fitted NPC styles: improved fit (once, in the background)"
+msgstr ""
+
+#: src/fit/convert.cpp src/plugin/plugin_menu.cpp
+msgid "reading the game files"
+msgstr ""
+
+#: src/fit/convert.cpp src/plugin/plugin_menu.cpp
+msgid "{done} of {total} models, {size}"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting the reported style"
+msgstr ""
+
+#: src/fit/convert.cpp src/fit/copies_body.cpp src/fit/face_sets.cpp
+msgid "You can keep playing"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Styles you wear or look at in a shop come first"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles for Jason and Lucia"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles stood still and was stopped (see the log)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Reported style fitted"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "It takes the new shape in a moment"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles finished"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "{count} models fitted ({size})"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "A few could not be converted (convert_errors.txt)"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Worn styles take the fitted shape in a moment, no restart needed"
+msgstr ""
+
+#: src/fit/convert.cpp
+msgid "Fitting NPC styles stopped with an error (convert_errors.txt)"
+msgstr ""
+
+#: src/fit/convert_files.cpp
+msgid "Less than a minute left"
+msgstr ""
+
+#: src/fit/convert_files.cpp
+msgid "About 1 minute left"
+msgstr ""
+
+#: src/fit/convert_files.cpp
+msgid "About {minutes} minutes left"
+msgstr ""
+
+#: src/fit/convert_files.cpp
+msgid "About {hours} h {minutes} min left"
+msgstr ""
+
+#: src/fit/copies_body.cpp
+msgid "Clothes fitted for {name}"
+msgstr ""
+
+#: src/fit/copies_body.cpp
+msgid "1 piece"
+msgstr ""
+
+#: src/fit/copies_body.cpp
+msgid "{count} pieces"
+msgstr ""
+
+#: src/fit/copies_body.cpp
+msgid "Fitting clothes for {name}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Fitting the reported style for {face}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Fitting NPC styles for {face}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "You can keep playing, the styles change when it is done"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Reported style fitted to {face}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "NPC styles fitted to {face}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Worn styles take the new shape in a moment"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "the face for {lead}"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Fitting NPC styles to this face"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "Stopped: another face is worn now"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "this face"
+msgstr ""
+
+#: src/fit/face_sets.cpp
+msgid "{name}'s face"
+msgstr ""
+
+#: src/game/play_stats.cpp src/plugin/plugin_shops_page.cpp
+msgid "Barber"
+msgstr ""
+
+#: src/game/play_stats.cpp src/plugin/plugin_shops_page.cpp
+msgid "Tattoo studio"
+msgstr ""
+
+#: src/game/play_stats.cpp src/plugin/plugin_shops_page.cpp
+msgid "Nail salon"
+msgstr ""
+
+#: src/game/play_stats.cpp
+msgid "{hours} h {minutes} m"
+msgstr ""
+
+#: src/game/play_stats.cpp
+msgid "{minutes} m"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the file could not be written in plugins\\ExtendedShops\\update"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the download did not finish (offline or GitHub busy): try again later"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the downloaded file did not match GitHub's SHA-256 and was deleted"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update {version} was not downloaded: see logs\\update.log"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Version {version} is downloaded and checked. Install it: pause menu > ExtendedShops > Settings"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the release's Setup is not on this mod's GitHub page"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "GitHub lists no SHA-256 for the release's Setup, so it is not downloaded"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the release's Setup has an unexpected size"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the downloaded file changed on disk and was deleted: download it again"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update not installed: the file changed on disk. Download it again."
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the present files could not be backed up, nothing was changed"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update not installed: the present files could not be backed up"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Updated to version {version}: no restart needed"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Updated to version {version}"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update {version} was not installed: see plugins\\ExtendedShops\\update\\install.log"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "No newer version known: use \"Check for updates now\" first"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update not downloaded: {reason}"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the download could not start"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Downloading version {version} ..."
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "The release notes were not loaded in this session: \"Check for updates now\" on the Settings page loads them."
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Downloading ... the update installs when you close the game"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "the Setup could not be started"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update not installed: the Setup could not be started"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Version {version} installs when you close the game. Backup: plugins\\ExtendedShops\\update"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Installing version {version} ... the mod reloads by itself"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update {version} failed: your old version was put back"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Version {version} is installed: restart the game to use it"
+msgstr ""
+
+#: src/plugin/auto_update.cpp
+msgid "Update cancelled: version {version} stays downloaded"
+msgstr ""
+
+#: src/plugin/install_check.cpp
+msgid ""
+"ExtendedShops found mods that get in its way:{mods}\n"
+"\n"
+"The mod window's Help page lists them (pause menu > ExtendedShops)."
+msgstr ""
+
+#: src/plugin/install_check.cpp
+msgid "VISE {version} is too old: ExtendedShops needs VISE {needed} or newer. Run the ExtendedShops setup again (it updates VISE) or get VISE from github.com/letilav0/VISE."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Ctrl"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp src/ui/mod_gui_draw.cpp
+msgid "Shift"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Alt"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "View / Share"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "D-pad up"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "D-pad down"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "D-pad left"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "D-pad right"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Y / triangle"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "X / square"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Open this menu"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Opens this menu anywhere in the game."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp src/plugin/plugin_menu.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Opens and closes Random look."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Report a style"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "In a shop, on a style that looks wrong: it is fitted again, several ways, and noted in reported_styles.txt."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Panel keys"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Hair variants"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Up / down or D-pad up / down"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Steps through the variants on an NPC hairstyle tile."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Tattoo camera"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Page Up / Down or D-pad up / down"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Moves the camera on an NPC tattoo tile in the tattoo studio."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Tied-back hair"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "T or L3"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Ties long hair back in the tattoo studio, or lets it down."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Move / change"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Arrow keys or D-pad"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Up and down move through the panel, left and right change a value."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Select"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Enter or A / cross"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Presses the button under the cursor or opens a group."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Take a kind off"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Delete or X / square"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Takes the kind under the cursor off."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Hide the panel"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "H or {hold} + D-pad down"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Hides the panel for screenshots; the same again shows it."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "End Random look"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Esc, Backspace or B / circle"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Closes the panel and puts your own look back on."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Next style"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "{hold} + LB"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Switches to the next Random look style."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp src/styles/kept_styles_random_panel.cpp
+msgid "Underwear only"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "{hold} + RB"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Switches underwear only on or off."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Off: these keys do nothing for the mod."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "All {all} keys on"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "{count} of {all} keys on"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Hold Ctrl, Alt or Shift + Ctrl / Alt and press a letter or F1 to F12"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "{keys} is taken already: {what}"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "{what} takes one of these: {names}"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid ""
+"Keyboard\n"
+"Move: Arrow keys\n"
+"Select, on / off: Enter\n"
+"Back: Esc or Backspace\n"
+"Next / previous shop on the page Shops: Tab / Shift + Tab\n"
+"Reset the open shop: R\n"
+"Turn the view: Z / C\n"
+"Nearer / further: Q / E\n"
+"Hide the menu for a screenshot: H\n"
+"Controller\n"
+"Move: D-pad\n"
+"Select, on / off: A / cross\n"
+"Back: B / circle\n"
+"Next / previous shop on the page Shops: RB / LB\n"
+"Reset the open shop: X / square\n"
+"Turn the view: Right stick left / right\n"
+"Nearer / further: Right stick up / down\n"
+"Hide the menu for a screenshot: Y / triangle\n"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "a key combo set on the page Controls"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Controls"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Select a line, then press the new keys."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "A combo that is already taken is refused with a message."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Hold on the controller"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "For all combos"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "The button to hold for every controller combo below. Press R3, L3 or View / Share."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Keyboard"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Select, then hold Ctrl, Alt or two of Ctrl, Alt and Shift and press a letter or F1 to F12. Delete: off."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Controller"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Select, then press the new button alone, without {button}. Menu / Options: off."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "In the shops"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp src/plugin/plugin_menu.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "More"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Random look panel"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "The keys inside the Random look panel, each with its own switch."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Keys in this menu"
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "The fixed keys of this menu, also for turning the view."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "The keys inside the Random look panel, each with its switch."
+msgstr ""
+
+#: src/plugin/plugin_controls_page.cpp
+msgid "Keys"
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Install check"
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Check again"
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Open as text file"
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Whether the mod is installed so that it runs. Opens a window with each check, the mods known to clash with this one and the other mods in the game."
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "checking ..."
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Runs"
+msgstr ""
+
+#: src/plugin/plugin_install_page.cpp
+msgid "Problem: {reason}"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "{count} translated texts stay English: their {names} differ from the English text (ExtendedShops.log lists them)"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "Automatic ({language})"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "Language"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "The language of the mod's menu, messages and panels. Automatic: the one Windows is set to. The names in the shops change at the next game start. NPC styles keep their English names."
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "Translate the mod yourself"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "Puts a file with every text into plugins\\ExtendedShops\\languages and opens that folder. Named like the language (fr.po) it stands in the choice above; saved changes show at once. The guide says how, and how to send it in."
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "The files to translate could not be written"
+msgstr ""
+
+#: src/plugin/plugin_language.cpp
+msgid "The files to translate are in plugins\\ExtendedShops\\languages"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Problems in the log"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "{errors} errors, {warnings} warnings"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Errors and warnings of this game session; each has a code (docs/logging.md on GitHub says what it means). logs\\summary.txt counts them per part of the mod."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "What runs now"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Opens a window over this menu with each part of the mod (shops, NPC style loader, kept styles, random look, conversion, updates ...) and whether it runs."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Logs"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Newest log lines"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Opens the newest 60 lines of every part of the mod in a window over this menu."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Log files"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Lists every log file of the mod with its size and age in a window over this menu. There the logs of earlier sessions can be removed."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Open the log folder"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Opens the folder logs in Windows Explorer, with every part's own log. ExtendedShops.log is one folder up."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Clear all logs"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Empties this session's logs and deletes all older ones. Do it before you try something again for a bug report: the log then shows only that."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Remove old logs"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "Old logs removed, {size} freed"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "All logs cleared, {size} freed"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's logo was dropped by the game. If the game gets unstable, save and restart."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Hairstyles"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "OK"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "The mod's styles were taken off this character."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Styles"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Tattoos"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Piercings"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Grillz"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Nails"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Clean Shaven"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Beards"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove Mod Make-up"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove All Tattoos"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Remove All Piercings"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "All {count} NPC styles are ready"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "NPCs"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Variant"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp src/shop/shop_ranges.cpp
+msgid "Variants"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Standard"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Converted styles are off: this game version is not the one ExtendedShops knows. Styles made for the other body sit at that body's height."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "{count} of {all} hooks failed, another mod may be in the way."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Some features are off (see ExtendedShops.log)."
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Not working: {features} (see ExtendedShops.log)"
+msgstr ""
+
+#: src/plugin/plugin_main.cpp
+msgid "Reloaded: version {version} is ready"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Version {version} loaded (hot reload)"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/plugin/plugin_play_as_page.cpp
+#: src/styles/kept_styles_random_panel.cpp src/ui/mod_gui_draw.cpp
+msgid "Off"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Problems only"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Problems and actions"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Top right"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Top left"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Bottom right"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Bottom left"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Automatic"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Quiet"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Normal"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Loud"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Light"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Dark"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Immersive"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop sells its own part of them, like in the game. No styles of the other character. Play as only characters you have met."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Complete"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Everything on, NPC styles fitted to your character as you need them. Every shop sells everything and the other character's styles are in the shops too. NPC styles cost money, as much as the game's own style they are based on."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Lite"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Without fitting NPC styles (nothing is fitted, no extra disk space). Everything in every shop, free, the other character's styles included."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "size not measured yet"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "about {size} GB"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "about {size} MB"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/plugin/plugin_play_as_page.cpp
+#: src/styles/kept_styles_random_panel.cpp src/ui/mod_gui_draw.cpp
+msgid "On"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_copy_check.cpp src/styles/kept_styles_internal.hpp
+msgid "Hairstyle"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's hairstyle"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The NPC hairstyle (or the other character's) comes off; your own hair comes back."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/styles/kept_styles_internal.hpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Hair color"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's hair color"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The NPC hair color comes off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/category_fixes.cpp
+#: src/styles/kept_styles_copy_check.cpp src/styles/kept_styles_internal.hpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Beard"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's beard"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC beards and the other character's beards come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Eyebrows"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's eyebrows"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC eyebrows come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "Makeup"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's makeup"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC makeup comes off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "Tattoos"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's tattoos"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC tattoos (face tattoos too) and the other character's tattoos come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/category_fixes.cpp
+#: src/shop/shop_ranges.cpp src/styles/kept_styles_internal.hpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Piercings"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's piercings"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC piercings and the other character's piercings come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_copy_check.cpp src/styles/kept_styles_internal.hpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Grillz"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's grillz"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC grillz and the other character's grillz come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/styles/kept_styles_copy_check.cpp
+msgid "Nails"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove the mod's nails"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC nails come off."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Game folder"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fitting styles needs your game files."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Game folder not found"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "This is not the game folder"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "To fit NPC styles to your character, the mod reads them from your game files (packs.rpf) and could not find the folder they are in."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "There is no packs.rpf in {folder} or in the folders around it."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Pick the folder GTA VI is installed in: the one with packs.rpf or the folder \"game\" in it. It is kept, and fitting starts right after."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Pick the game folder"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Opens the Windows folder picker over the game. Use the mouse or the keyboard there."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Not now"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Nothing is fitted for now. The mod asks again when styles are to be fitted later."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Pick the GTA VI game folder (the one with packs.rpf)"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Game folder: {folder}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Open changelog"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "What is new in version {version}, full screen as on GitHub. There X / square or Tab opens the release page in your browser."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "{done} of {total} MB"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/ui/mod_gui_draw.cpp
+msgid "Update"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Version {version} of ExtendedShops is available (you have {installed})."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Restart needed"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "No restart needed"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Installs when the game closes"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/ui/mod_gui_draw.cpp
+msgid "Update available!"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The update installs while you play: the mod reloads by itself, no restart needed. Your settings, kept styles and saves stay; your present files are backed up first."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The update installs when you close the game: the Setup waits in the background. Your settings, kept styles and saves stay; your present files and saves are backed up first."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Downloading"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Installing"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "the mod reloads by itself in a moment"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Update started"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "installs when you close the game"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Cancel the update"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The waiting Setup is ended; nothing is changed."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Last try"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "did not work"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Why: {reason}. Details in logs\\update.log."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Start update"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Downloads the Setup from this mod's GitHub releases, checks it against GitHub's SHA-256 and installs it now: the mod reloads by itself, no restart needed. Your files are backed up first; if it fails they are put back."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Downloads the Setup from this mod's GitHub releases, checks it against GitHub's SHA-256 and installs it when you close the game (this release needs a restart, or VISE's plugin watch is off)."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Install when the game closes instead"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The Setup waits in the background and installs once you close the game."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Close"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Later"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Closes this window. Without \"Start update\" you are asked again at the next game start; the page Settings has the same buttons under Updates."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Tell me"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Download"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Updates"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "New versions"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Tell me: asks GitHub at game start and says so when there is a newer version. Download: also gets its Setup and checks it. Nothing is installed until you pick it. Off: never asks."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Update {version}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Download version {version}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Downloads the Setup of version {version} from this mod's GitHub releases into plugins\\ExtendedShops\\update and checks it against GitHub's SHA-256. Nothing is installed yet."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Downloading version {version}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Version {version}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "installing, the mod reloads by itself"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Install version {version} now"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Checks the downloaded Setup again, backs up the present files and installs while you play: the mod reloads by itself. If it fails, the old files are put back."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Install version {version} when the game closes"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Checks the downloaded Setup again, copies the present files to plugins\\ExtendedShops\\update\\backup-{version}, then the Setup waits in the background and installs as soon as you close the game. Settings, kept styles and saves stay; saves are backed up first."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "installs when the game closes"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The waiting Setup is ended; version {version} stays downloaded and can be installed later."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Check for updates now"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in the small window."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Messages"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Off: no messages. Problems only: when something did not work. Problems and actions: also what the mod did (styles put back, a style bought ...)."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Message corner"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Where the small messages show up on the screen."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "This menu"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Button symbols"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation symbols when a PlayStation controller is plugged in."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Menu sounds"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Short sounds when this menu opens and closes and when you move, switch tabs, pick or go back."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Menu shade"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "How dark this menu's sides are over the game. Light shows more of the game, dark makes the text stand out more."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fit NPC styles"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Many NPC styles are made for the other body and float or clip without fitting. Not for clothes."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "When to fit"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "On demand: when you wear or look at a style. All in advance: all at once, in the background."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "All in advance"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "On demand"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "NPC hair, beards, piercings and grillz, fitted to your character."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fitting"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Progress"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fitting in the background"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "starting"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Nothing to do now"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fitted files"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Use fitted styles again"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "They were switched off after a crash."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fit all again"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Deletes the fitted styles and fits them anew."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Delete fitted files"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Frees disk space. Styles are fitted again when needed."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Frees the disk space the fitted styles take."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Start"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Pick how you want to play. Up and down to look, select to use it."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The next pages show every setting."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "All NPC styles, fitted to your body. Each shop sells its own part, only your character's styles."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Everything on. Every shop sells everything, styles cost money, Jason's and Lucia's styles."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "No conversion, no extra disk space. NPC styles are free, every shop sells everything."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Every setting your way. The next pages explain each one."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/styles/kept_styles_random_panel.cpp
+msgid "Custom"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Recommended"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Many more hairstyles, piercings and grillz look broken (floating or in the wrong place)"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Set every option yourself: the next pages show each setting with an explanation."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The conversion starts when the setup is done."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The conversion starts at once if it has not run yet."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Reset everything on every page"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Every setting on every page goes back to its recommended value, the keys too. Your styles stay."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Settings"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The mod itself, its messages, this menu, and updates."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "What the shops sell is on the page Shops."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The mod"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "ExtendedShops is on"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The main switch. Off: the shops sell only what the game sells, and bought NPC styles are not put back on after loading a save."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Reset"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Styles"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Take the mod's styles off, and sort or check them."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove from this character"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Remove all styles of the mod"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Everything of the mod comes off the current character at once and stays off: NPC styles, the other character's styles and NPC clothing. Clothing of the game you own goes on in its place, and NPC clothing stays yours."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Or only one kind"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Start Random look"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Closes this menu, saves your look and puts on a random one, free, with its panel. Your own look comes back when you end it."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Help"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Something wrong? Report it, read the guide, or look at the logs."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Get help"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Report a problem on GitHub"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Repair invisible character"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the current character and loads the look again. Your styles stay. Save the game afterwards."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Open the guide"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Opens the mod's guide (the wiki on GitHub) in your browser: every setting, the shops, the conversion and what to do when something goes wrong."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Open the website"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Opens the mod's page in your browser."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Status"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Loaded version"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "{version} (hot reload)"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Mod info and settings"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Opens a window with the version, game, folder, loaded NPC styles and every ini switch (also written to ExtendedShops.log for bug reports)."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Worn styles panel"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "A panel at the right edge lists every style you wear (name, number, kind). Also written to reports\\ExtendedShops_worn_styles.txt for bug reports."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Open the mod folder"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Opens plugins\\ExtendedShops in Explorer: the settings (ExtendedShops.ini) and the main log at the top, your kept styles, sorting and cameras in data\\, the fitted styles in converter\\, what the mod learned from the game in cache\\ (made again when deleted), reports and exports in reports\\, the logs in logs\\."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Done"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "You can change all of this later: pause menu > ExtendedShops."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Save and start playing"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Keeps the settings as they are now and closes this window. It opens again any time from the pause menu > ExtendedShops, with {keys} or from the VISE menu (F4)."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Fitted styles are used again"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Leave the shop first, then start the update"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "What's new in version {version}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "The release page is open in your browser"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Leave the shop first, then install the update"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Checking for updates ..."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Repairing the character ..."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Taking all styles of the mod off ..."
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp src/ui/mod_gui_draw.cpp
+msgid "Mod menu"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "{time} played as {lead}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Play time"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Styles bought"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "As {lead}"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Random looks"
+msgstr ""
+
+#: src/plugin/plugin_menu.cpp
+msgid "Favourite shop"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your character"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "You play as {lead} now."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Back to {lead}'s own face and body. The look changes in a moment, right here."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "back to yourself"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Characters · {count} of {all} met"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Search"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Everyone"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Select it, then type a name on the keyboard (Backspace erases) or pick a first letter with left / right on the controller. Select or Back again ends the search."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "not met yet"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Meet this person in the game first: the list grows as you meet people."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Face, skin, brows and lashes become {name}'s, with Body shape on the body and height too. Clothes, hair, bought styles, weapons, money and save stay {lead}'s. The look changes in a moment, right here."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "getting ready ..."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "No one you met is called \"{name}\""
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Change the search, or clear it with Backspace or left / right."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "What changes"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Face and skin"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Always"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "The character's head, eyes and skin."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Brows and lashes"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "The character's own brows and lashes. A bought style with brows or lashes of its own keeps them."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Body shape and height"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: the character's body shape and height too, and your clothes are fitted to that body. Off: only face and skin."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Only characters you have met"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "On: only characters you have already met in this save can be played; more come as the story goes on. Off: every character. On in the preset Immersive."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "What stays"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Clothes, hair and styles"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "{name}'s"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Your inventory stays yours: clothes, hairstyle, every bought style."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Voice"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "The voice stays your character's."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as someone you have met. Your clothes, hair, styles, weapons, money and save stay yours."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as works for Jason and Lucia in the game."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Play as is off"
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Another mod gives your character its look ({mod}). While it is loaded, Play as rests: the two would take each other's face and body off. Remove it from the game to use Play as."
+msgstr ""
+
+#: src/plugin/plugin_play_as_page.cpp
+msgid "Select plays as this person."
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Underwear only: on"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Underwear only: off, clothes back"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "Random look loop: every {count} s"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look style: {style}"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "New random look"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "Random look changes on its own: on"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "Random look changes on its own: off"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "Random look: on (your look is saved)"
+msgstr ""
+
+#: src/plugin/plugin_random_settings.cpp
+msgid "Random look: off (your look comes back)"
+msgstr ""
+
+#: src/plugin/plugin_report.cpp
+msgid "The report could not be written to plugins\\ExtendedShops\\reports"
+msgstr ""
+
+#: src/plugin/plugin_report.cpp
+msgid "Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into the issue (or paste it with Ctrl+V), describe what happened and submit"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Hair, colors, beards, makeup"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Everything at every barber"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Barber. Flip the whole shop, a category, or a single tab."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Tattoos, piercings, grillz"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Everything at every studio"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Tattoo studio. Flip the whole shop, a category, or a single tab."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Fingernails, toenails"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Everything at every salon"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Nail salon. Flip the whole shop or one of its two tabs."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Clothing"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Clothing stores"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "NPC clothing"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Everything in every store"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Clothing stores. What they sell, and how the racks look."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Locked styles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "NPC styles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game show up as extra items in the shops."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "The other character's styles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off (see Fit NPC styles)."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Only hair for this body"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "NPC styles have prices"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always keep their prices."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Numbers on the tiles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: each tile of the mod's styles shows its place in the tab at its top left, so tiles with the same logo can be told apart."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Clothing that only NPCs wear shows up on the clothing stores' racks of its kind (thrift stores: uniforms and work clothes). Off by itself while Wardrobe Studio is loaded."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Racks with tabs"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "The racks with the most NPC clothing get tabs: All first, then Casual, Sport, Swim, Going Out, Work, Street and Story. Takes a game restart."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "One row"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "3 x 3 grid"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Shop tiles: {layout} from the next game start"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Lucia's styles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Jason's styles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp src/styles/kept_styles_random_panel.cpp
+#: src/ui/mod_gui_draw.cpp
+msgid "Everything"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp src/ui/mod_gui_draw.cpp
+msgid "Own range"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp src/styles/kept_styles_random_panel.cpp
+msgid "{count} of {all}"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "All shops"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Shops"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "One switch is enough. LB / RB or Tab opens a single shop if you want more."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "The pink line under a shop shows how much of it is on."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Reset page"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Everything in every shop"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: every shop sells all the mod adds. Off: like in the game, each shop has its own range. Sets all shops below at once."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "All four shop kinds"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: every shop of this kind sells everything the mod adds there. Off: each one has its own part of it, always the same. Single tabs: LB / RB or Tab."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "What the shops add"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Tiles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Shop tiles"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "How the tiles of the barbers, tattoo studios and clothing stores are laid out: a grid that scrolls down, or one row like in the game. Takes a game restart."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Colors of one cut"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "In one tile: V, Page Up / Down or View switches the colors of a cut on the rack. Side by side: each color has its own tile, next to the others of its cut."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "In one tile"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Side by side"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp src/shop/category_fixes.cpp
+msgid "Not sorted"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Sets everything under \"{name}\" below at once."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Pink: every shop of this kind sells all of this. Grey, own range: each one sells its own part of it, always the same."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Reset shop"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Only the clothes this mod adds. The stores keep their own."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "A half switch: some tabs differ. Select turns all of them on."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: every shop of this kind sells everything the mod adds there. Off: each one has its own range. Sets all categories below at once."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "{count} of {all} racks"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "{count} of {all} tabs"
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "On: every shop of this kind sells all of it. Off: each one sells its own part, always the same."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "{count} of {all} are sold in full in every shop of this kind. Select goes to them on the right, with one switch for all."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "Switched off, each shop sells its own part of the styles, always the same ones there. Another shop has other ones."
+msgstr ""
+
+#: src/plugin/plugin_shops_page.cpp
+msgid "How the racks look"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "{count} of {all} groups checked, {same} the same"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Nothing to export yet: sort styles or find copies first"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "The export file could not be written"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Saved in plugins\\ExtendedShops\\reports\\exports: send it to the mod's author to make it the default"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Sort & check"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Put NPC styles into the right tabs and find styles that look the same."
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Sort"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Sort styles into the right tabs"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Some of the thousands of NPC styles land in the wrong tab. Your character wears each one in turn, you pick the right tab. Saved at once, shown after a game restart. Your look comes back."
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Styles you moved"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships {count} styles sorted by players; a style you move yourself follows your choice."
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp src/styles/kept_styles_copy_check.cpp
+msgid "Find copies"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Find styles that look the same"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Styles whose game data is the same, one group at a time. Switch through them with left / right, then answer: the same, or different. Picks up where you stopped last time."
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Groups checked"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Not started yet"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Kept in plugins\\ExtendedShops\\copy_check.txt. Of styles you mark as the same, the shops show only one, in every tab, after a game restart."
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Share"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Export my sorting"
+msgstr ""
+
+#: src/plugin/plugin_style_tools_page.cpp
+msgid "Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that folder. Send it to the mod's author: your sorting can become the default for every player. Nothing is sent by the mod."
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Update check: GitHub could not be reached"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Update check: no release on GitHub yet"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Update check: GitHub did not answer, try again later"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Update check: the answer could not be read"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "ExtendedShops is up to date ({version})"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Version {version} is available (you have {installed}): pause menu > ExtendedShops > Settings"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Version {version} is available (you have {installed}): see Updates below"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "ExtendedShops is up to date ({version}, latest release {latest})"
+msgstr ""
+
+#: src/plugin/update_check.cpp
+msgid "Update check could not start"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Short"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Medium"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Long"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Braids"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Buns"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Ponytails"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Dreads"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Afro"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Mohawk"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Blonde"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Brown"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Black"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Platinum"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Bleach Blonde"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Red & Fantasy"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Other"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Moustache"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Set"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Earring"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/shop_ranges.cpp
+msgid "Nose"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/shop_ranges.cpp
+msgid "Lips"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Brows"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Above the ears"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Down to the chin or shoulders"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Past the shoulders"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Braided: cornrows, box braids, French braids, pigtails"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Tied up into a knot on the head (also half bun, top knot)"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Tied back into one tail"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Dreadlocks"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Big round natural curls (also afro puffs)"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "A strip of hair in the middle, the sides shaved or short"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Golden or yellow blonde"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Light to dark brown"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Very light, silver-white blonde"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Bleached: light, yellowish white"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Red, ginger and unnatural colours (blue, pink, green ...)"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Anything else: grey, mixed, two-tone"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Beard on chin and cheeks (also stubble, goatee)"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Hair above the upper lip only"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "None of the others"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Several piercings in one style"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "In the ear: lobe or upper ear"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "In the nose"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "In or around the lips"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "In the eyebrow"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Red"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Grey & White"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Green"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Blue"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Not given a colour yet"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Red and ginger"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Grey, silver and white"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Anything else: pink, purple, mixed"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Hairstyles"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Hair colours"
+msgstr ""
+
+#: src/shop/category_fixes.cpp src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Beards"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Moustache colours"
+msgstr ""
+
+#: src/shop/category_fixes.cpp
+msgid "Beard colours"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Lipstick"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Eyeshadow"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Eyeliner"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Blush"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+#: src/styles/kept_styles_internal.hpp
+msgid "Lashes"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Other Makeup"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Fingernails"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Toenails"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Piercing Sets"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Earrings"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Nose Piercings"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Lip Piercings"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Brow Piercings"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Other Piercings"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Other Colors"
+msgstr ""
+
+#: src/shop/item_texts.cpp src/shop/shop_ranges.cpp
+msgid "Moustaches"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Beard Colors"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Moustache Colors"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Hair Color"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Hairstyle"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Beard Color"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Moustache"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Beard"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Lashes"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Brows"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Makeup"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Nails"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Face Tattoo"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Tattoo"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Grillz"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Piercing"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "NPC Style"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Part of {mod}"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Free with {mod}"
+msgstr ""
+
+#: src/shop/item_texts.cpp
+msgid "Color {number}/{count}"
+msgstr ""
+
+#: src/shop/native_aliases.cpp
+msgid "Still loading: buy it in a moment."
+msgstr ""
+
+#: src/shop/native_hooks_lists.cpp
+msgid "This rack shows fewer pieces: the game's script memory is nearly full."
+msgstr ""
+
+#: src/shop/rack_colours.cpp
+msgid "This color is still loading: press again in a moment."
+msgstr ""
+
+#: src/shop/rack_colours.cpp
+msgid "Finding the colors of this cut..."
+msgstr ""
+
+#: src/shop/rack_colours.cpp
+msgid "Loading this color..."
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Casual"
+msgstr ""
+
+#: src/shop/rack_overview.cpp src/shop/shop_ranges.cpp
+msgid "Sport"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Swim"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Going Out"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Work"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Street"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "Story"
+msgstr ""
+
+#: src/shop/rack_overview.cpp
+msgid "All"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "All {all} tabs"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Hair Color"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Facial Hair Style"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Facial Hair Color"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Other character's styles"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "All {all} zones"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Tops"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "All {all} racks"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Jackets"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Trousers & Shorts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Dresses & Skirts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Underwear & Swimwear"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Shoes"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Hats & Masks"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Jewelry & Glasses"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Head & Neck"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Torso"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp src/styles/kept_styles_internal.hpp
+msgid "Back"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Left Arm"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Right Arm"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Front Legs"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Back Legs"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Left Leg"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Right Leg"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Left Leg Back"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Right Leg Back"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Sets"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "T-Shirts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Shirts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Tank Tops"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Sweatshirts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Hoodies"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Blazers & Suits"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Bombers & Bikers"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Denim & Work"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Cardigans & Vests"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Jeans"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Trousers"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Leggings & Track"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Shorts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Sport Shorts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Dresses"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Skirts"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Jumpsuits"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Bras"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp src/styles/kept_styles_random_panel.cpp
+msgid "Underwear"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Corsets"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Swimwear"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Boots"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Sneakers"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Smart Shoes"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Sandals & Slippers"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Hats"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Caps"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Bandanas"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Masks"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Necklaces"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Bracelets"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Rings"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Watches"
+msgstr ""
+
+#: src/shop/shop_ranges.cpp
+msgid "Glasses"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Game: {name}"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Fix categories"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Moustache colours, not sold"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Beard colours, not sold"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Hairstyle model"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Style"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Hair colour"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Beard colour"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Make-up"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Tattoo"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Piercing"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "This style is not known to the mod"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Loading…"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "All checked: send copy_check.txt"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Sort styles"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Done (your look comes back)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Back to the random look"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Style {number} of {all}: {name}"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Playing"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "filed here (fixed)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "filed here"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "mod's own"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+#: src/styles/kept_styles_random_panel.cpp src/ui/mod_gui_draw.cpp
+msgid "Enter"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Cross"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Right kind, next style"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Move to {kind}"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Pick the kind"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Other style"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "PgUp PgDn"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Open another kind"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Turn the camera (now: front)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Turn the camera (now: left)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Turn the camera (now: back)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Turn the camera (now: right)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp src/ui/mod_gui_draw.cpp
+msgid "Del"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Square"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Space"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Triangle"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Pause"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Play through"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp src/ui/mod_gui_draw.cpp
+msgid "Esc"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Circle"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "{count} corrections · shops show them after a restart"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Do these styles look the same? Switch through them, then answer."
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Not checked yet"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Same"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Different"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "{count} of {all} groups checked"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "{count} outliers"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "{count} more above"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "{count} more below"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "All others same"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Yes, the same"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Outlier (again: undo)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "No, they differ"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Switch style"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Other group"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Play through the group"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Move up / down (order moved)"
+msgstr ""
+
+#: src/styles/kept_styles_copy_check.cpp
+msgid "Move up / down"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "Beard color"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Head & neck tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Chest & stomach tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Back tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Left arm tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Right arm tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Front of legs tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Back of legs tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Left leg tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Right leg tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Left calf (back) tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Right calf (back) tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "Any"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Bleach blonde"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Red & fantasy"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Clean"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Natural"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Balanced"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Glam"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Bold"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Inked"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Punk"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Wild"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Gang"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Hip-hop"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Rockabilly"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Raver"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Biker"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Max ink"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "None"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Very few"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Few"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Some"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Many"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Lots"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Rare"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Full face"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Several"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Brow makeup"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Other makeup"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Free"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Auto (face for face styles)"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Face"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Upper body"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Full body"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Left side"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp
+msgid "Right side"
+msgstr ""
+
+#: src/styles/kept_styles_internal.hpp src/styles/kept_styles_random_panel.cpp
+msgid "Hair"
+msgstr ""
+
+#: src/styles/kept_styles_look_backup.cpp
+msgid "Random look ended by the mod's reload: your look is back"
+msgstr ""
+
+#: src/styles/kept_styles_met.cpp
+msgid "You met a new playable character: {name}"
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "Repair character"
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "Only for Jason and Lucia as themselves: end Play as or the other mod's look first."
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "The character's look could not be read. Try again in a moment."
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "Missing parts of the character are back. Save the game to keep them."
+msgstr ""
+
+#: src/styles/kept_styles_missing_body.cpp
+msgid "The missing parts could not be put back. Load an older save and report the problem on the page Help."
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "VISE is too old: update it to 0.7.1 or newer"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Playing as yourself"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "{name}'s look is off"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "The save is not ready yet: try again in a moment"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Not kept in the save"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Your next save does not hold this pick"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp src/styles/kept_styles_play_as_pick.cpp
+#: src/styles/kept_styles_purchase.cpp
+msgid "this character"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Cannot play as {name}"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Playing as {name}"
+msgstr ""
+
+#: src/styles/kept_styles_play_as.cpp
+msgid "Your clothes, hair and styles stay yours"
+msgstr ""
+
+#: src/styles/kept_styles_play_as_pick.cpp
+msgid "Try again in a moment"
+msgstr ""
+
+#: src/styles/kept_styles_play_as_pick.cpp
+msgid "Could not play as {name}"
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Loading hairstyle..."
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Loading style..."
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Fitted: it shows the next time you look at this style."
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Being fitted to {name}: it changes in a moment."
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Not fitted to {name} yet: this style may look broken."
+msgstr ""
+
+#: src/styles/kept_styles_purchase.cpp
+msgid "Not fitted to {name} yet: this style may sit a little off."
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Hair and hair color only, sometimes light makeup"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "A few tattoos (up to 2) and maybe one piercing, makeup half the time"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Up to 4 tattoos and 2 piercings, makeup as set in the ini"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Always makeup, 1 to 3 piercings, hardly any tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "2 to 7 tattoos, 1 to 3 piercings, mostly makeup"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Lots of tattoos (6 to 12), almost no piercings"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Many piercings (3 to 6), some tattoos, always makeup"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Over the top: 14 to 26 tattoos, head and face covered, grillz, gang hair and colors"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Mullet, bouffant, flattop or hightop, bold makeup, hoops, hardly any tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Cornrows, braids, dreads or afro, grillz, studs, a few tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Pompadour, quiff or finger waves, pin-up makeup, some arm tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Buns and pigtails, raver colors and makeup, several piercings"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Mullet or long hair, 4 to 10 tattoos, a hoop now and then"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "A tattoo on every place there is, head and face included"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "What a new look changes"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Every new look takes another style (now: {style})"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Set the time between looks, then start it with Randomize"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Delete"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "{key}: take these off now"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How many tattoos a new look gets"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Tattoos on head and face, put on before the others"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How many piercings a new look gets"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How often a new look gets makeup (the categories below say which)"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How often a look with makeup gets this kind (one of each kind at most)"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How often a new look gets other brows instead of the character's own"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "How often grillz come with Everything"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Styles of this theme are picked first (hair, makeup, tattoos ...)"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Which hair lengths new looks pick"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Dreadlocks allowed, left out, or only them"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Which hair colors new looks pick (the game's own color groups)"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "On: only the new styles ExtendedShops brings, none of the game's own"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "On: a style that was just worn sits out the next 10 to 20 looks"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Free is the game's camera; the others hold a fixed view for screenshots"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Off, a studio set or one of your own sets"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "every {count} s"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "more"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Randomize"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Stop loop"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "running"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Start loop"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Save this look"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Previous look"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Randomizes"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Face tattoos"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Theme"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Loop"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Hair length"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Allowed"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Only dreads"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Only ES styles"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Better randomness"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Camera"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Save worn bikini as my set"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Categories"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "no effect"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Loop on · next look in {count} s"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Loop off"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Randomizes: {what}"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Hide this panel"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look on"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Random look off: your look is back"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Look before ({count} of {all})"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "No look before this one"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Look kept: random look off, this look stays"
+msgstr ""
+
+#: src/styles/kept_styles_removal.cpp
+msgid "A style could not be removed. Try again or reload the save."
+msgstr ""
+
+#: src/styles/kept_styles_removal.cpp
+msgid "The mod's styles were taken off. The game's own styles you own stay."
+msgstr ""
+
+#: src/styles/kept_styles_removal.cpp
+msgid "The mod's styles and NPC clothing were taken off. The game's own styles you own stay."
+msgstr ""
+
+#: src/styles/kept_styles_removal.cpp
+msgid "The mod's styles were taken off. Some NPC clothing stays on: you own no clothing of the game for its place. Put some on from a store or the wardrobe."
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Studio"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Set {number}"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "My set {number}"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Underwear only ended by the mod's reload: your clothes are back"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Switch underwear only off first, then wear the bikini and remember it"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Nothing to remember: wear a bikini or underwear from the wardrobe first"
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Underwear set saved as \"{name}\""
+msgstr ""
+
+#: src/styles/kept_styles_underwear.cpp
+msgid "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns the underwear there"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "face, front right"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "face, left cheek"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "face, right cheek"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "face, mouth"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "face, nose"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "zone view"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Camera {number} of {all} ({view}). Move off the tile and back to see it."
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "{count} cameras"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Camera {number} of {all}"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid ""
+"Chooses how the studio shows this NPC tattoo.\n"
+"Your choice is kept for this tattoo."
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "D-pad ↑"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Page Up"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Next camera"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "D-pad ↓"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Page Down"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Previous camera"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Hair tied back"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Own hairstyle"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid ""
+"Ties the hair back in the previews so face,\n"
+"neck and ears can be seen."
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Show own hairstyle"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "Tie the hair back"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "tattoo camera"
+msgstr ""
+
+#: src/styles/tattoo_camera.cpp
+msgid "tattoo studio"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Tab"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Options"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Menu"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back when you close the panel."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. Nothing is bought."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Like a random look? \"Save this look\" in the panel keeps it as your own."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls page."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "A style looks wrong or will not go away? The Styles page takes the mod's styles off at once, no shop needed."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Every shop has tiles to remove the mod's styles of that kind again."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Something broken? Help > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug report form. Nothing is sent until you submit it."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "This menu opens anywhere with its own key combo and controller combo (see the Controls page), and from the pause menu."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Presets are only a start: every switch on the Shops and Settings pages can be changed at any time."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "One shop should sell everything and another not? On the Shops page LB / RB (or Tab) opens each kind of shop."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"All in advance\" on the page Fit NPC styles does every style at once."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Setup"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "SETUP · STEP {number} OF {all}"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Close the VISE menu to use this window"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Everything, in every shop"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Own range per shop"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Press the new keys ..."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Press the new button ..."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "ACTIVE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "BROKEN STYLES"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Right goes into it"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "active now"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Recommended: {value}"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "You changed this"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "A random look from every style in the game, free. Your own look comes back when you close it."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "RANDOM LOOK"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "KEYBOARD"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "CONTROLLER"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "YOUR STATS"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "SELECT"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "ON / OFF"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "OPEN"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "CHANGE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "SCROLL"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "GITHUB"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "BACK"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "DONE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "CANCEL"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "OFF"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "PAGE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "SHOP"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "TURN"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "HIDE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "MOVE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "TIP"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "A plate does something at once. An arrow opens something."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "YOU HAVE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "NEW"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "What's new"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "You're all set"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Your settings are ready. Select \"Save and start playing\" to close this window."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Random look opens anywhere with {keys} or {buttons}."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "Random look opens anywhere with {keys}."
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "{first} - {last} of {all}"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "CLOSE"
+msgstr ""
+
+#: src/ui/mod_gui_draw.cpp
+msgid "MENU HIDDEN · {button} SHOWS IT"
+msgstr ""
+
+#: src/ui/notify.cpp
+msgid "Press Enter or A to close"
+msgstr ""

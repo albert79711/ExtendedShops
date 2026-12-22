@@ -8,6 +8,7 @@
 // lost the base kits, and the game brings none back by itself. The lead's own base kits go into the look again, by
 // themselves once after a load, or when the player asks for it on the menu's Help page.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "dev/dev_triggers.hpp"
 #include "game/played_body.hpp"
@@ -51,7 +52,7 @@ bool look_is_busy()
            tied_hair_in_use() || g_skin_probe_holds_head.load() || !outfit_calls_ready();
 }
 
-void tell(const char* text, OverlayTone tone) { overlay_show("Repair character", text, 7.0f, kKey, tone); }
+void tell(const std::string& text, OverlayTone tone) { overlay_show(tr("Repair character"), text, 7.0f, kKey, tone); }
 
 } // namespace
 
@@ -78,14 +79,14 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
     // Playing as someone the dressing looks after the lead's kits itself; another mod's look is that mod's
     if (!is_lead_model(model) || play_as_rests() || !play_as_name(model).empty()) {
         if (at.asked)
-            tell("Only for Jason and Lucia as themselves: end Play as or the other mod's look first.",
+            tell(tr("Only for Jason and Lucia as themselves: end Play as or the other mod's look first."),
                  OverlayTone::Problem);
         return false;
     }
     std::vector<uint32_t> missing;
     if (!missing_on(ped, model, missing)) {
         if (at.asked)
-            tell("The character's look could not be read. Try again in a moment.", OverlayTone::Problem);
+            tell(tr("The character's look could not be read. Try again in a moment."), OverlayTone::Problem);
         return false;
     }
     const bool head = !missing.empty() && missing.front() == own_head_of(lead_of_model(model));
@@ -93,7 +94,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
         if (at.tries) {
             log("missing body: the lead of model %08X has its head and body again", model);
             store_look_soon(model);
-            tell("Missing parts of the character are back. Save the game to keep them.", OverlayTone::Info);
+            tell(tr("Missing parts of the character are back. Save the game to keep them."), OverlayTone::Info);
         }
         return false;
     }
@@ -103,7 +104,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
     }
     if (at.tries >= kMostTries) {
         warn(LogArea::Styles, "STYL-W18", "missing body: the lead's own base kits did not go on");
-        tell("The missing parts could not be put back. Load an older save and report the problem on the page Help.",
+        tell(tr("The missing parts could not be put back. Load an older save and report the problem on the page Help."),
              OverlayTone::Problem);
         return false;
     }

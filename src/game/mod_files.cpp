@@ -14,7 +14,7 @@ namespace extshops {
 
 namespace {
 
-constexpr int kPlaces = 6;
+constexpr int kPlaces = 7;
 std::wstring g_folder;
 std::atomic<bool> g_made[kPlaces];
 std::atomic<bool> g_at_top[kPlaces];
@@ -51,6 +51,8 @@ const wchar_t* mod_place_folder_name(ModPlace place)
         return L"reports\\";
     case ModPlace::Dev:
         return L"dev\\";
+    case ModPlace::Languages:
+        return L"languages\\";
     case ModPlace::Top:
         break;
     }

@@ -16,6 +16,7 @@ The rules are written down once, for people and tools alike:
   game: say in the pull request what you tried there.
 - Format: `tools/format.sh` (clang-format 18); the CI checks it.
 - Pull requests go to the `dev` branch; `main` gets only tested states of `dev`. Leave `kVersion` as it is.
+- Translations: one file per language in `languages/`, see [docs/translating.md](../docs/translating.md).
 - One topic per pull request, with what changed and how it was checked. Anything a player notices gets a line in
   `docs/CHANGELOG.md`. Releases are made by the maintainer only.
 

@@ -7,6 +7,7 @@
 // Faces another mod gives a lead: the face is read from the skeleton, the converter fits a set of the lead's styles
 // to it, the body fit uses that set while the face is worn.
 #include "fit/face_sets.hpp"
+#include "game/language.hpp"
 #include "dev/dev_triggers.hpp"
 
 #include "fit/body_fit.hpp"
@@ -375,14 +376,15 @@ void tell_progress(bool have, const ConvertProgress& p)
     if (g_run_demand)
         return; // styles worn or looked at: the shop's tile says it, no window (as for the lead's own face)
     if (g_run_only) {
-        overlay_busy(kProgressKey, "Fitting the reported style for " + face_title_name(g_run_head, g_run_rig),
-                     "You can keep playing");
+        overlay_busy(kProgressKey,
+                     tr("Fitting the reported style for {face}", {{"face", face_title_name(g_run_head, g_run_rig)}}),
+                     tr("You can keep playing"));
         return;
     }
-    const std::string title = "Fitting NPC styles for " + face_title_name(g_run_head, g_run_rig);
+    const std::string title = tr("Fitting NPC styles for {face}", {{"face", face_title_name(g_run_head, g_run_rig)}});
     overlay_busy(kProgressKey, title,
-                 fitting_progress_line(have, p, g_time_left) +
-                     "\x01You can keep playing, the styles change when it is done");
+                 fitting_progress_line(have, p, g_time_left) + "\x01" +
+                     tr("You can keep playing, the styles change when it is done"));
 }
 
 // The parts the run fitted since the last look go to body fit at once (as the run of all styles does)
@@ -457,9 +459,9 @@ void finish_run()
         mark_set_done(head, "esconvert ended well");
     log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
         narrow(hex(head)));
-    overlay_show(std::string(g_run_only ? "Reported style fitted to " : "NPC styles fitted to ") +
-                     face_title_name(head, g_run_rig),
-                 "Worn styles take the new shape in a moment", 8.0f, kProgressKey, OverlayTone::Done);
+    overlay_show(g_run_only ? tr("Reported style fitted to {face}", {{"face", face_title_name(head, g_run_rig)}})
+                            : tr("NPC styles fitted to {face}", {{"face", face_title_name(head, g_run_rig)}}),
+                 tr("Worn styles take the new shape in a moment"), 8.0f, kProgressKey, OverlayTone::Done);
     g_run_only = false;
 }
 
@@ -617,7 +619,7 @@ std::string face_title_name(uint32_t head, int rig)
     const auto it = g_names.find(head);
     if (it != g_names.end() && !it->second.empty())
         return it->second;
-    return std::string("the face for ") + (rig == 1 ? "Lucia" : "Jason");
+    return tr("the face for {lead}", {{"lead", rig == 1 ? "Lucia" : "Jason"}});
 }
 
 uint32_t g_worn_unfitted = 0; // the played lead's foreign face that has no set (0: none)
@@ -637,7 +639,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
-        overlay_show("Fitting NPC styles to this face", "Stopped: another face is worn now", 4.0f);
+        overlay_show(tr("Fitting NPC styles to this face"), tr("Stopped: another face is worn now"), 4.0f);
     }
     g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
@@ -745,7 +747,7 @@ int face_sets_worn_state(int rig)
 std::string face_sets_worn_name()
 {
     const std::string name = known_face_name(g_settled_head);
-    return name.empty() ? std::string("this face") : name + "'s face";
+    return name.empty() ? tr("this face") : tr("{name}'s face", {{"name", name}});
 }
 
 uint32_t face_sets_worn_head() { return g_settled_head.load(); }

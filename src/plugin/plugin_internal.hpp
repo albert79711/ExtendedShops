@@ -9,6 +9,7 @@
 #pragma once
 
 #include "shop/catalog_file.hpp"
+#include "game/language.hpp"
 #include "game/text.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
@@ -72,6 +73,9 @@
 #include <vector>
 
 namespace es_plugin {
+
+using extshops::tr;
+using extshops::tr_later;
 
 extern std::string g_mod_name, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
@@ -170,6 +174,15 @@ void VISE_CALL on_random_mode(void*, int32_t on);
 extern std::atomic<int> g_random_menu_state;
 void on_random_state(bool on, bool loop);
 // [ExtendedShops] tile_numbers: on with the mod and its logo; the numbers are drawn on logo.png (and symbol.png).
+// The language of the mod's texts (plugin_language.cpp)
+void load_language(); // before any text is asked for
+void language_tick(double dt);
+void add_language_rows(extshops::GuiPage& page);
+extshops::GuiRow translate_row();
+void choose_language(const std::string& code); // "auto", "en", "de" ...
+void step_language(int dir);
+void write_translation_files();
+
 void configure_tile_numbers(const extshops::RuleSettings& s);
 void apply_settings(const extshops::RuleSettings& s);
 template <bool extshops::RuleSettings::*Field>

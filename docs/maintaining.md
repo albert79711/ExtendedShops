@@ -92,6 +92,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   come from `tools/gen_github_art.py` (what goes where: `tools/github_art.json`) in the page's look: people and
   backgrounds are the page's scenes, so a new screenshot reaches page, README and wiki the same way. Change the json
   or the script, never a picture by hand; the social preview is uploaded in the repository's settings.
+- Languages: `languages/<code>.po`, one file each, built into the mod by `tools/update_languages.py`; the CI checks that
+  they match the code. How to translate and how to mark texts: [translating.md](translating.md).
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md`, `docs/notes/log-codes.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - `CLAUDE.md`, this file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
