@@ -1005,6 +1005,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             }
         if (players)
             clothes_anew = play_as_ask_clothes_anew(model, coll);
+        else if (other_char.on && ped == g_companion)
+            clothes_anew = play_as_ask_companion_anew(model, ped, coll);
         // A kit renewed in this load goes into the look anew (it is taken off the ped right before it is applied)
         std::erase_if(renew, [&](uint32_t kit) {
             if (std::find(kits.begin(), kits.end(), kit) != kits.end())
@@ -1252,6 +1254,10 @@ void poll_dressing(double dt)
         const bool player = g_dress_ped.lo == g_player_lo.load(std::memory_order_relaxed) &&
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
+        if (ok && !player) {
+            play_as_note_look_put_on();
+            portrait_refresh_redraw(1);
+        }
         if (ok && player) {
             g_look_event_ms = GetTickCount64();
             note_player_look_event("the mod's own dressing", "the mod");

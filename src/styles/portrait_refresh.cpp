@@ -199,8 +199,10 @@ EntityHandle portrait_partner_ped(const vise::Host& host)
 
 void portrait_refresh_redraw(int who)
 {
-    if (who == 0 || who == 1)
-        g_watch[who].drawn = 0;
+    if (who != 0 && who != 1)
+        return;
+    g_watch[who].drawn = 0;
+    g_watch[who].stable = 0.0; // the look asked for has a moment to come on
 }
 
 void portrait_refresh_tick(const vise::Host& host, double dt)

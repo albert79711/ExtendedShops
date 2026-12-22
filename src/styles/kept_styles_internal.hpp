@@ -394,6 +394,9 @@ PlayedFace play_as_face(uint32_t model);
 void play_as_note_dressed(EntityHandle ped);
 // The look `coll` (a copy of the player's) asks for its clothes anew when the body drawn changed or copies came.
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll);
+// The other lead standing by draws the character it plays as; false while that character's kits are not loaded yet.
+bool play_as_ready_for_companion(uint32_t model);
+size_t play_as_ask_companion_anew(uint32_t model, EntityHandle ped, uint32_t coll);
 // A clothing rack garment the lead looks at: fitted to the big body if the lead plays as such a character.
 void want_garment_fitted(uint32_t kit);
 // The lead's head changed through the mod's own dressing (no swap mod gave it another look). Asked once per change.

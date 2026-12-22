@@ -2180,12 +2180,12 @@ bool has_body_copy(uint32_t game, int body)
 
 } // namespace
 
-size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig)
+size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig, uint64_t ped_lo, uint64_t ped_hi)
 {
     const int body = g_lead_bodies[lead_index(lead_rig)].load(std::memory_order_relaxed);
-    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    const EntityHandle ped{ped_lo, ped_hi};
     std::vector<uint32_t> kits, parts;
-    if (!coll || !g_base || !player.valid() || !ped_drawn_kits(player, kits, parts))
+    if (!coll || !g_base || !ped.valid() || !ped_drawn_kits(ped, kits, parts))
         return 0;
     g_look_round.fetch_add(1, std::memory_order_relaxed);
     size_t anew = 0;
@@ -2207,7 +2207,7 @@ size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig)
         } else {
             continue;
         }
-        const uint32_t tag = worn_tag_of(player, drawn, game);
+        const uint32_t tag = worn_tag_of(ped, drawn, game);
         if (!remove_collection_item(coll, drawn))
             continue; // the look leaves it out
         if (!insert_kit_with_tag(coll, name, tag)) {

@@ -1165,8 +1165,19 @@ bool dress_companion_when_due(const vise::Host& host)
             }
             g_dress_why = "companion";
             g_companion_clothes_stay = std::exchange(g_companion_new_clothes, false);
+            // the kits of the character they play as come a few seconds later: dressed once more then
+            static EntityHandle waited_for{};
+            static int waits = 0;
+            if (!(waited_for == g_companion))
+                waits = 0;
+            waited_for = g_companion;
+            if (!play_as_ready_for_companion(g_companion_model) && ++waits <= 10) {
+                g_companion_due = GetTickCount64() + 3000;
+                g_companion_tries = std::max(g_companion_tries, 1);
+            }
             start_dressing(g_companion, g_companion_model, true);
-            portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
+            // same kit list as before: the wheel would not draw it again by itself. Again when the look is on.
+            portrait_refresh_redraw(1);
             return true;
         }
         log("the other character's ped (model %08X) is gone: nothing put on", g_companion_model);

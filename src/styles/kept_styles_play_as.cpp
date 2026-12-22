@@ -504,6 +504,8 @@ std::vector<std::pair<uint32_t, uint32_t>> alias_pairs(const Played& p, bool als
     return pairs;
 }
 
+void draw_character(uint32_t model, const Played& p);
+
 void mark_lead_body(uint32_t model, Played& p)
 {
     if (p.pairs.empty()) {
@@ -520,6 +522,12 @@ void mark_lead_body(uint32_t model, Played& p)
         copies_set_lead_body(lead_rig_of(model), 0, 0);
         return;
     }
+    draw_character(model, p);
+}
+
+// The looks of the lead of `model` draw the character from now on (on the way back: the lead's own kits).
+void draw_character(uint32_t model, const Played& p)
+{
     const std::vector<std::pair<uint32_t, uint32_t>> aliases = alias_pairs(p, p.leaving);
     uint32_t own_torso = 0;
     for (const auto& [own, theirs] : aliases)
@@ -856,9 +864,41 @@ PlayedFace play_as_face(uint32_t model)
     return face;
 }
 
+namespace {
+size_t ask_clothes_of(EntityHandle ped, uint32_t model, uint32_t coll)
+{
+    return copies_ask_clothes_anew(coll, lead_rig_of(model), ped.lo, ped.hi);
+}
+} // namespace
+
 size_t play_as_ask_clothes_anew(uint32_t model, uint32_t coll)
 {
-    return std::exchange(g_clothes_anew, false) ? copies_ask_clothes_anew(coll, lead_rig_of(model)) : 0;
+    return std::exchange(g_clothes_anew, false) ? ask_clothes_of(current_player_ped(), model, coll) : 0;
+}
+
+// The other lead, standing by, plays as a character too. Its kits are drawn only once the character's are in the kit
+// store, and until now that was seen to only when the lead was played: after a load with Jason, Lucia stood there and
+// on the switch wheel as herself (Nico 2026-12-22, seen by the skin). False: the kits are still on their way.
+bool play_as_ready_for_companion(uint32_t model)
+{
+    Played* p = played(model);
+    if (!p || p->leaving)
+        return true;
+    npc_outfit_hold_model(p->character);
+    const std::vector<uint32_t> kits = kits_of(*p);
+    if (!std::all_of(kits.begin(), kits.end(), [](uint32_t k) { return kit_in_store_now(k); }))
+        return false;
+    find_pairs(*p);
+    if (p->pairs.empty())
+        return false;
+    draw_character(model, *p);
+    return true;
+}
+
+size_t play_as_ask_companion_anew(uint32_t model, EntityHandle ped, uint32_t coll)
+{
+    const Played* p = played(model);
+    return p && !p->leaving && !p->pairs.empty() ? ask_clothes_of(ped, model, coll) : 0;
 }
 
 void play_as_note_dressed(EntityHandle ped)
@@ -1171,6 +1211,30 @@ void keep_body_after_look(uint32_t model)
     }
 }
 
+// The same for the other lead standing by. Not its height: the places its stance is taken from are found for the player
+// only, and a taller character would stand in the ground.
+void keep_companion_body_after_look()
+{
+    static uint64_t look = 0;
+    static int restores = 0;
+    const uint64_t put_on = g_look_put_on_ms.load(std::memory_order_relaxed);
+    if (!put_on || GetTickCount64() - put_on > kLookSettlesMs || !g_companion.valid() || !g_companion_model ||
+        g_companion == current_player_ped())
+        return;
+    if (std::exchange(look, put_on) != put_on)
+        restores = 0;
+    const Played* p = played(g_companion_model);
+    if (!p || p->leaving || !g_options.play_as_body || p->pairs.empty() || restores >= kMostRestores)
+        return;
+    const GameCallMark mark("styles", "play as: body of the lead standing by");
+    const int back = controls_set_back(g_companion, *p);
+    if (!back)
+        return;
+    ++restores;
+    set_ped_body_controls(g_companion, p->controls);
+    log("play as: %d body controls of %s written to the lead standing by", back, p->name.c_str());
+}
+
 } // namespace
 
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
@@ -1179,6 +1243,8 @@ void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading)
         give_shop_ped_the_body(host, model);
     if (!loading && is_lead_model(model))
         keep_body_after_look(model);
+    if (!loading && is_lead_model(model))
+        keep_companion_body_after_look();
 }
 
 void play_as_note_look_put_on() { g_look_put_on_ms.store(GetTickCount64(), std::memory_order_relaxed); }

@@ -100,7 +100,7 @@ bool copies_take_body_copy_waited();
 // The player's clothes drawn for another body, or before their copies were ready, are named anew in `coll` (a copy of
 // the player's look): the game keeps a kit's finished parts from look to look as long as its name stays the same.
 // How many. Game thread.
-size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig);
+size_t copies_ask_clothes_anew(uint32_t coll, int lead_rig, uint64_t ped_lo, uint64_t ped_hi);
 // Developer research (2026-12-22: a big body's feet stand bare and flat in heels after some dressings): the player's
 // body and clothes as drawn now, the name, the ped's list entry and the state of the copies. Goes once answered.
 void copies_tell_worn_kits();
