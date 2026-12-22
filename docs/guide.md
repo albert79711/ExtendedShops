@@ -1225,7 +1225,8 @@ In Protagonist Swap's F5 menu, under the character:
    barber and shops, so you can't buy or preview anything there.
 2. Set **Wardrobe** to **On**. With Off it keeps its own outfit on and the shops' previews don't show.
 3. Save, then load that save under **Load Game** (Continue would load the autosave). The wardrobe and the shops work for
-   the new character only after that. Do this whenever you pick another character or change Body.
+   the new character only after that. Do this whenever you pick another character or change Body. Since its version 3.0
+   Protagonist Swap says this is needed only after changing Body.
 
 ### What happens to your styles
 
