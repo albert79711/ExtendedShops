@@ -269,6 +269,7 @@ bool release_asked_slots(EntityHandle ped, uint32_t model)
 
 } // namespace kept_styles_parts
 
+// Other mods ask this from their own threads (mod API): is_known_hair_kit, never is_hair_kit, which may call the game.
 bool styles_share_slot(uint32_t a, uint32_t b)
 {
     if (!a || !b)
@@ -280,13 +281,10 @@ bool styles_share_slot(uint32_t a, uint32_t b)
     };
     if ((known_a && stacks(x)) || (known_b && stacks(y)))
         return false;
-    if (a == b)
-        return known_a || is_hair_kit(a);
-    if (known_a)
-        return fills_slot_of(a, x, b);
-    if (known_b)
-        return fills_slot_of(b, y, a);
-    return is_hair_kit(a) && is_hair_kit(b); // two hairstyles of the game's barbers
+    const bool hair_a = is_known_hair_kit(a), hair_b = is_known_hair_kit(b);
+    if (hair_a || hair_b)
+        return hair_a && hair_b;
+    return known_a && known_b && x.group == y.group && x.sub_page == y.sub_page;
 }
 
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)

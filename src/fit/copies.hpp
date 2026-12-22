@@ -57,6 +57,9 @@ uint32_t copies_game_kit_of(uint32_t kit);
 // Whether an own kit draws a character a lead plays as (its face, its body, a garment on a big body). In a worn look it
 // must keep its name: under the game's name the lead's own body showed at each tile (2026-12-19 and 12-22).
 bool copies_kit_draws_character(uint32_t kit);
+// The same without asking the game (the mod API, from other mods' threads): only own kits this copy of the mod made;
+// one a copy before a hot reload made is known once the lead is dressed again.
+uint32_t copies_made_kit_original(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (one per body). Any thread.
 int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits]);
 // The lead plays as a character of the big body type: a look that lists `marker_kit` (the character's head kit, which

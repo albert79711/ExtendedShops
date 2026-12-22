@@ -587,7 +587,9 @@ void check_garments_off(EntityHandle ped, uint32_t model); // a tick step
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
 // hairstyle a character wore last; when a remove tile takes the mod's hair off, that hair goes back into the look (or,
 // never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
-bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's
+bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's. Script thread: may ask the game once
+// The same for any thread (the mod API): never asks the game. Until is_hair_kit made its list, only the tables' kits.
+bool is_known_hair_kit(uint32_t kit);
 void remember_own_hairstyle(EntityHandle ped, uint32_t model);
 // A ped model other than Jason's and Lucia's: the kits that draw its own brows and lashes, read off the ped outside
 // the shops while no bought style brings any (g_own_face)
