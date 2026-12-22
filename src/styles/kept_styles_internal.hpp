@@ -280,12 +280,14 @@ void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits);
 void note_not_held_now(uint32_t model, uint32_t kit);
 void note_held_again(uint32_t model, uint32_t kit); // bought again: in the looks again
 extern uint64_t g_store_due;
+namespace kept_styles_parts {
 void store_look_soon(uint32_t model); // the player's look goes into the stored outfit in a second
 
 // kept_styles_missing_body.cpp
 bool lead_lacks_head(EntityHandle ped, uint32_t model); // the look was read and holds no head at all
 void look_for_missing_body_after_load();                // at a load or a new ped: looked at once it is quiet
 bool bring_back_missing_body(EntityHandle ped, uint32_t model);
+} // namespace kept_styles_parts
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
 // came back (freeze of 21:02 on 2026-12-11, right after a shop's menu closed).

@@ -9,7 +9,6 @@
 // themselves once after a load, or when the player asks for it on the menu's Help page.
 #include "styles/kept_styles_internal.hpp"
 
-#include "game/played_body.hpp"
 #include "dev/dev_triggers.hpp"
 #include "game/played_body.hpp"
 #include "ui/notify.hpp"
