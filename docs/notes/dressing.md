@@ -354,6 +354,9 @@ before that build.
 - A look whose garment has a kit record but no loaded models draws nothing in that place: bare body, or the lead's own
   top, until the mod puts the garment on (seen for about 330 ms in frames).
 - `_ADD_INVENTORY_ITEM_TO_PED` on the lead itself while a rack is open is "buy and wear" / "wear"; a plain buy has none.
+- With both leads out together a clothing store also opens its racks for the lead standing by (2026-12-22). Whose rack
+  it is comes from the ped the preview calls name, else from the model of the store's own ped (`rack_lead_model`, log
+  line "a clothing store's rack is open for the other lead"). Which of the two it names then is not seen in a log yet.
 - A garment kit that holds one part with a tag other than `base` is made for that way of wearing only (shirt
   `1D30FFF6`: `CEF342B1`, sleeves rolled up). Worn as `base` it gets the hidden zones of its base record, there for
   long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.

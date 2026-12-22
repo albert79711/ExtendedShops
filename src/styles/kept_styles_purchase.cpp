@@ -365,7 +365,8 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     g_shown_coll = coll;
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
-    if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
+    // "Buy and wear" dresses the lead itself, who can be the one standing by: that is not the store's own ped
+    if (!(g_shown_ped == current_player_ped()) && !(rack_kit_asked_for() && g_shown_ped == rack_leads_ped()))
         g_store_ped = g_shown_ped;
 }
 
@@ -415,7 +416,9 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         }
     }
     if (focused)
-        hold_garment_models(player, near_tiles);
+        hold_garment_models(rack_lead_model() == g_player_model.load(std::memory_order_relaxed) ? player
+                                                                                                : rack_leads_ped(),
+                            near_tiles);
     if (!focused || !is_npc_garment(focused)) {
         last = focused;
         return;

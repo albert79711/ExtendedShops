@@ -502,11 +502,11 @@ uint64_t g_use_up_ms = 0;
 // A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
 void kept_styles_note_garment_bought(uint32_t kit)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = kept_styles_parts::rack_lead_model();
     if (!kit || !model)
         return;
     std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_wear_mark.kit == kit)
+    if (g_wear_mark.kit == kit && g_wear_mark.model == model)
         return; // the purchase looks it up more than once
     g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
 }
@@ -928,6 +928,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");
     note_shops_new_ped(host);
+    note_whose_rack_is_open(host);
     play_as_pick_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_shop_ped_tick(host, g_player_model.load(), g_in_loading);
