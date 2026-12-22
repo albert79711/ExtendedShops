@@ -368,6 +368,7 @@ Restart needed: yes
     </details>
   - Fixed "Underwear only" sometimes not switching while a look was still loading
   - Fixed a saved random look getting the other character's hairstyle a moment later
+  - Fixed a saved random look losing its hair color after switching to the other character
   - Fixed bought tattoos and hairstyles being gone for good after a random look
   - Fixed another owned grill being on after a random look
   - Fixed other lashes being on after a random look

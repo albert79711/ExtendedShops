@@ -463,6 +463,7 @@ uint64_t g_store_due = 0;
 namespace {
 
 uint32_t g_store_model = 0;
+uint32_t g_store_refused_for = 0; // the lead whose look was not written because of underwear only or the random look
 
 void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 {
@@ -493,12 +494,29 @@ void store_look_soon(uint32_t model)
     g_store_due = GetTickCount64() + 1000;
 }
 
+void store_look_now(uint32_t model)
+{
+    g_store_model = model;
+    g_store_due = GetTickCount64();
+}
+
+// A look that could not be written while underwear only or the random look was on is written once they are over: the
+// same list of styles does not ask again (sync_stored_outfit). Another lead played meanwhile: theirs is written later.
+void store_look_refused_before()
+{
+    if (!g_store_refused_for || g_no_store.load() || g_store_due)
+        return;
+    if (std::exchange(g_store_refused_for, 0) == g_player_model.load(std::memory_order_relaxed))
+        store_look_soon(g_player_model.load(std::memory_order_relaxed));
+}
+
 void store_players_look(EntityHandle ped, uint32_t model)
 {
     if (tied_hair_blocks_store(ped, model))
         return;
     if (g_no_store.load()) {
         log("stored outfit: not written while underwear only or the random look is on");
+        g_store_refused_for = model;
         return;
     }
     // A look without a head (the player invisible, the body still loading) must not go into the save: the lead would

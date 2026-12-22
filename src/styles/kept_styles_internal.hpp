@@ -284,6 +284,8 @@ void note_held_again(uint32_t model, uint32_t kit); // bought again: in the look
 extern uint64_t g_store_due;
 namespace kept_styles_parts {
 void store_look_soon(uint32_t model); // the player's look goes into the stored outfit in a second
+void store_look_now(uint32_t model);  // at the next tick, once no dressing runs
+void store_look_refused_before();     // the look underwear only or the random look kept out, once they are over
 
 // kept_styles_missing_body.cpp
 bool lead_lacks_head(EntityHandle ped, uint32_t model); // the look was read and holds no head at all
