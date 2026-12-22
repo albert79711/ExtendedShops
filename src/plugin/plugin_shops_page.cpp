@@ -66,6 +66,10 @@ const ShopSwitch kAddSwitches[] = {
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
      "(see Fit NPC styles).",
      true},
+    {"hair_body", &RuleSettings::hair_own_body, "Only hair for this body",
+     "On: the barber lists only the NPC hairstyles made for the body you play: men's for Jason, women's for Lucia. "
+     "Off: those of both. Hairstyles you own stay yours. Counts from the next visit to a barber.",
+     false},
     {"prices", &RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
      "keep their prices.",
@@ -410,6 +414,7 @@ void reset_shop_settings()
     extshops::set_range(s, {}, true);
     set_recommended_racks(s);
     s.tile_numbers = s.play_as_body = true;
+    s.hair_own_body = false;
     set_grid_choice(1);
     apply_settings(s);
 }
