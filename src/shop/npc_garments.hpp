@@ -55,6 +55,10 @@ const std::vector<GarmentPair>& garment_pairs();
 // The NPC model whose outfit brings the garment (one that wears it, else one that wears its model), 0: none known.
 uint64_t garment_holder_model(uint32_t key);
 
+// An NPC garment a rack can sell: an NPC outfit brings it. The garment table also names piercings and other parts that
+// are none (styles of the mod, or without an outfit).
+bool is_sellable_garment(uint32_t key);
+
 bool is_clothing_shop_type(uint32_t type);
 int clothing_shop_body(uint32_t type); // 1 the stores' racks for a female body, 2 for a male one, 0 no clothing store
 bool is_wardrobe_type(uint32_t type);  // a lead's wardrobe: its lists hold everything, it shows what is owned

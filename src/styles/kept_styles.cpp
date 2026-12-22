@@ -988,6 +988,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     body_fit_note_tick_running();
     tick_step("worn garments");
     garment_scans_tick();
+    tick_step("mod API");
+    mod_api_tick();
     tick_step("copies");
     copies_tick();
     tick_step("kit templates");

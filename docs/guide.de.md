@@ -1529,6 +1529,9 @@ speichern statt eines unbekannten Kits, und einen gekauften Style anlassen, stat
 | Hat sich davon etwas geändert, seit ich zuletzt gefragt habe? | `change_count` (1.1) |
 | Der Spieler hat in meinem Menü den Platz eines gekauften Styles geleert oder ersetzt: an meine Mod geben | `release_slot` (1.1) |
 | Welches Kit ist dieses Teil, das ich an der Figur gelesen habe, wirklich? | `original_kit` (1.2) |
+| Welche NPC-Kleidung gibt es, und wie heißt sie? | `garment_count`, `garment_at`, `find_garment` (1.3) |
+| Welche NPC-Kleidung besitzt Jason (oder Lucia)? | `bought_garments` (1.3) |
+| Trägt die Hauptfigur ihren eigenen Look, oder läuft Random Look oder Play as? | `look_state`, `played_character` (1.3) |
 
 ### Die Dateien
 
@@ -1606,16 +1609,20 @@ Alle Funktionen sind Einträge der Tabelle (`api->find_style(...)`).
 | `int32_t style_at(uint32_t index, ES_StyleInfo* out)` | Der Style an `index` (0 bis Anzahl - 1, nach Kit sortiert): 1 und `out` gefüllt, 0 wenn es keinen gibt. |
 | `int32_t find_style(uint32_t kit, ES_StyleInfo* out)` | 1, wenn `kit` ein Style von ExtendedShops ist (und `out` gefüllt, wenn es nicht `NULL` ist), sonst 0. Mit `NULL` fragst du nur, ob ein Kit unseres ist. |
 | `uint32_t bought_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` | Die in den Shops gekauften Styles eines Spielermodells. Schreibt bis zu `capacity` Kits nach `kits` (darf `NULL` sein) und gibt zurück, wie viele es sind: einmal mit `NULL, 0` für die Anzahl aufrufen, dann mit einem so großen Puffer. |
-| `int32_t is_shop_open(void)` | 1, solange das Menü eines Shops Styles zeigt (Friseur, Tattoostudio, Nagelstudio): in den letzten 8 Sekunden wurde einer gezeigt, und das Menü ist nicht zu. Bleibt der Spieler länger auf einer Kachel, kann es 0 sagen; ein Look-Editor wartet also besser, bis es eine Weile 0 gesagt hat, bevor er die Figur anzieht. |
+| `int32_t is_shop_open(void)` | 1, solange das Menü eines Shops offen ist (Friseur, Tattoostudio, Nagelstudio, Kleiderständer), ab der ersten gezeigten Kachel. Ein Look-Editor kann warten, bis es zu ist, bevor er die Figur anzieht. |
 | `uint32_t active_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` (1.1) | Die gekauften Styles, die ExtendedShops diesem Modell im geladenen Spielstand anzieht: `bought_styles` ohne die, die dieser Spielstand nicht hat, und ohne die, deren Platz der Look eines anderen Mods genommen hat. **Diese Styles in Ruhe lassen.** Gleiche Argumente wie `bought_styles`. |
 | `uint32_t style_state(uint32_t model, uint32_t kit)` (1.1) | Flags: `ES_STATE_BOUGHT` (in `bought_styles`), `ES_STATE_ACTIVE` (in `active_styles`), `ES_STATE_OTHER_MODS_SLOT` (gekauft, aber der Look eines anderen Mods hat seinen Platz gefüllt: der Platz gehört dieser Mod). 0: ExtendedShops hat mit diesem Kit an diesem Modell nichts zu tun. |
 | `int32_t same_slot(uint32_t a, uint32_t b)` (1.1) | 1, wenn ein Kit das andere am Körper ersetzt: zwei beliebige Frisuren oder zwei Styles derselben Art und Seite (zwei Bärte, zwei Lippen-Make-ups). Geht auch mit den Kits des Spiels. Tattoos und Piercings stapeln sich: immer 0. |
 | `uint32_t change_count(void)` (1.1) | Steigt, sobald sich die drei Antworten darüber geändert haben können: ein Kauf, ein Entfernen, ein Platz, der an eine andere Mod geht oder zurückkommt, ein geladener Spielstand, ein Figurenwechsel. Bei deinen eigenen Ereignissen lesen und die Listen nur neu holen, wenn er sich geändert hat. |
 | `uint32_t release_slot(uint32_t model, uint32_t kit)` (1.1) | **Nur wenn der Spieler im Menü deines Mods einen gekauften Style bewusst entfernt oder ersetzt hat.** Die gekauften Styles von `model` auf dem Platz von `kit` (der gekaufte Style selbst oder ein beliebiges Kit dieses Platzes, auch eines des Spiels) gehen an deinen Mod: ExtendedShops nimmt sie beim nächsten Tick ab und überlässt den Platz deinem Mod, auch nach dem Laden, bis der Spieler in einem Shop wieder einen Style dafür wählt. Sie bleiben gekauft. Gibt zurück, wie viele gekaufte Styles das sind (0: keiner da). |
 | `uint32_t original_kit(uint32_t kit)` (1.2) | Ein an den Körper der Hauptfigur angepasstes Teil wird unter einem eigenen Hash von ExtendedShops getragen, den es nur gibt, solange es läuft. Gibt das Kit des Spiels, für das dieser Hash steht, und bei jedem anderen Kit `kit` selbst. **Jedes Kit, das du an einer Figur oder aus einem Look liest, hier durchgeben**, bevor du `find_style` oder `same_slot` fragst, es vergleichst oder speicherst. |
+| `uint32_t garment_count(void)`, `int32_t garment_at(uint32_t index, ES_GarmentInfo* out)`, `int32_t find_garment(uint32_t kit, ES_GarmentInfo* out)` (1.3) | Die NPC-Kleidung, so wie `style_count`, `style_at` und `find_style` für die Styles. In den Style-Funktionen kommt Kleidung nicht vor. Sie antworten auch, wenn der Spieler NPC-Kleidung ausgeschaltet hat, denn ein gekauftes Teil bleibt ein Item. |
+| `uint32_t bought_garments(uint32_t model, uint32_t* kits, uint32_t capacity)` (1.3) | Die NPC-Kleidung, die die Hauptfigur im geladenen Spielstand besitzt, getragen oder nicht. Argumente wie bei `bought_styles`. `ES_NOT_KNOWN`, bis sie gelesen ist: Der erste Aufruf stößt das an, es dauert einige Sekunden Spielzeit; neu fragen, wenn sich `change_count` geändert hat. Nach dem Laden und nach dem Schließen eines Shops wird neu gelesen. |
+| `uint32_t look_state(uint32_t model)` (1.3) | `ES_LOOK_RANDOM`: Random Look läuft, was die Figur trägt, ist also nicht ihr eigener Look; nicht speichern. `ES_LOOK_PLAY_AS`: Die Hauptfigur wird als jemand anderes gespielt. 0: ihr eigener Look. |
+| `uint64_t played_character(uint32_t model, char* name, uint32_t size)` (1.3) | Als wen die Hauptfigur gespielt wird: der 64-Bit-Modell-Hash der Figur, 0 für sie selbst; der Name kommt nach `name` (darf `NULL` sein). |
 
 Die Funktionen von 1.1 gibt es nur, wenn `api->size >= ES_API_SIZE_1_1`, `original_kit` nur, wenn
-`api->size >= ES_API_SIZE_1_2`; das vor dem Aufruf prüfen.
+`api->size >= ES_API_SIZE_1_2`, die von 1.3 nur, wenn `api->size >= ES_API_SIZE_1_3`; das vor dem Aufruf prüfen.
 
 `style_at` und `find_style` schreiben nur in ein `ES_StyleInfo`, dessen `size` mindestens die ihnen bekannte Größe
 hat; setze `info.size = sizeof info` vor jedem Aufruf.
@@ -1623,7 +1630,7 @@ hat; setze `info.size = sizeof info` vor jedem Aufruf.
 `model` ist der Modell-Hash, wie `ENTITY::GET_ENTITY_MODEL` ihn liefert: Jason `0x1545B75D`, Lucia `0x3F959856`. Eine
 Mod, die einer Hauptfigur ein anderes Modell gibt (zum Beispiel "Body: theirs" in einem Charakter-Editor), bekommt
 die eigene Liste dieses Modells; sie ist leer, bis mit diesem Modell etwas gekauft wurde. Bei "Play as" von
-ExtendedShops selbst behält die Hauptfigur ihr Modell und ihre Liste; als wen sie gespielt wird, sagt die API nicht.
+ExtendedShops selbst behält die Hauptfigur ihr Modell und ihre Liste; als wen sie gespielt wird, sagt `played_character` (1.3).
 
 ### Ein Style (`ES_StyleInfo`)
 
@@ -1669,6 +1676,17 @@ unterhalb des Kopfes, 45 Grillz; Piercings haben Seite 0.
 mit demselben 3D-Modell teilen sich einen Namen; eine Variante bekommt `· Variant N` dazu. Die Namen sind in jeder
 Menüsprache englisch (nur das Wort "Variant" folgt der Sprache des Spielers und der Ini) und können sich mit einer neuen
 Version ändern: speichere das Kit, nie den Namen.
+
+### Ein Teil NPC-Kleidung (`ES_GarmentInfo`, 1.3)
+
+| Feld | Bedeutung |
+| --- | --- |
+| `size` | Von dir gesetzt: `sizeof(ES_GarmentInfo)`. |
+| `kit` | Der Kit-Hash, auch der Item-Schlüssel in den Shops und im Spielstand. |
+| `body` | Für wessen Körper es gemacht ist: `ES_BODY_FEMALE` (Lucia) oder `ES_BODY_MALE` (Jason). |
+| `flags` | `ES_GARMENT_IN_SHOPS`: Ein Kleiderständer kann es führen. Ohne das Flag zeigt ein anderes Teil seinen Look, oder das Spiel kann es nicht zeichnen. |
+| `game_item` | Das Kleidungsstück des Spiels, wie das es verkauft und einsortiert wird (ein Hemd bei einem Hemd). |
+| `name` | Der Name, den die Shops zeigen, UTF-8: `Office Loafers`. |
 
 ### Beispiele
 
@@ -1759,6 +1777,8 @@ ein Outfit-Speicher), tun sollte, damit beide Mods nebeneinander funktionieren.
    dass sie ohne ExtendedShops fehlen (`ES_STYLE_MOD_MADE`).
 7. Keine Kits von ExtendedShops selbst ins Inventar buchen. Kaufen ist Sache der Shops.
 8. Mit dem eigenen Anziehen warten, solange `is_shop_open()` 1 sagt: der Shop zeigt seine Vorschauen an der Figur.
+9. Den Look nicht speichern, solange `look_state` `ES_LOOK_RANDOM` sagt (1.3): Er verschwindet, wenn Random Look endet.
+10. NPC-Kleidung (`find_garment`) behandeln wie Kleidung des Spiels: anlassen, solange der Spieler nichts anderes wählt.
 
 ### Versionen der API
 
@@ -1772,14 +1792,14 @@ ein Outfit-Speicher), tun sollte, damit beide Mods nebeneinander funktionieren.
 | 1.0 | 1.3.0 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
 | 1.1 | 1.3.0 | `active_styles`, `style_state`, `same_slot`, `change_count`, `release_slot` |
 | 1.2 | 1.3.0 | `original_kit` |
+| 1.3 | 1.3.0 | `garment_count`, `garment_at`, `find_garment`, `bought_garments`, `look_state`, `played_character` |
 
 ### Fragen
 
 - **Mein Mod lädt vor ExtendedShops, die Tabelle ist `NULL`.** Später noch einmal fragen, siehe "Wie dein Mod
   ExtendedShops findet".
 - **`find_style` sagt 0 für ein Kit, das ein NPC trägt.** Dann verkauft das Spiel es in einem eigenen Shop (ein
-  Spiel-Item, kein NPC-Style), oder es ist Kleidung: Die NPC-Kleidung, die ExtendedShops verkauft, gehört nicht zur
-  API, weder ihre Namen noch was gekauft wurde. Oder ExtendedShops hat das Kit an den Körper angepasst: erst
+  Spiel-Item, kein NPC-Style), oder es ist Kleidung: `find_garment` fragen (1.3). Oder ExtendedShops hat das Kit an den Körper angepasst: erst
   `original_kit` fragen.
 - **Kann meine Mod über die API Styles kaufen oder anziehen?** Nein. Sie kann nur den Platz eines gekauften Styles
   an deinen Mod geben (`release_slot`). Zum Anziehen die Natives

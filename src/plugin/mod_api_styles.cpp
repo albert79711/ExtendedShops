@@ -13,6 +13,7 @@
 #include "generated/virtual_styles.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/mod_actions.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/hair_variants.hpp"
 #include "styles/kept_styles.hpp"
@@ -90,6 +91,20 @@ const std::vector<ModApiStyle>* styles()
     return &g_styles;
 }
 
+// NPC clothing a rack can bring: the garment table also names piercings and other parts no outfit holds
+const std::vector<ModApiGarment>* garments()
+{
+    static const std::vector<ModApiGarment> list = [] {
+        std::vector<ModApiGarment> all;
+        for (const GarmentPair& p : garment_pairs())
+            if (is_sellable_garment(p.key))
+                all.push_back({p.key, static_cast<uint32_t>(npc_garment_body(p.key)),
+                               is_left_out_of_racks(p.key) ? 0u : ES_GARMENT_IN_SHOPS, p.tmpl});
+        return all;
+    }();
+    return &list;
+}
+
 } // namespace
 
 ModApiSource mod_api_source(const char* version)
@@ -99,13 +114,18 @@ ModApiSource mod_api_source(const char* version)
     source.ready = &styles_ready;
     source.styles = &styles;
     source.bought = &kept_styles_of_model;
-    source.shop_open = &shop_menu_open;
+    source.shop_open = &shop_menu_open_for_mods;
     source.active = &kept_styles_active_of_model;
     source.state = &kept_style_state;
     source.same_slot = &styles_share_slot;
     source.changes = &kept_styles_change_count;
     source.release = &kept_styles_release_slot;
     source.original_kit = &copies_made_kit_original;
+    source.garments = &garments;
+    source.garment_name = &style_name_of;
+    source.bought_garments = &owned_garments_of_model;
+    source.look_state = &look_state_of_model;
+    source.played_character = &played_character_of_model;
     return source;
 }
 

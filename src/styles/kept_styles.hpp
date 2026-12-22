@@ -330,6 +330,13 @@ std::vector<uint32_t> kept_styles_active_of_model(uint32_t model);
 uint32_t kept_style_state(uint32_t model, uint32_t kit);
 bool styles_share_slot(uint32_t a, uint32_t b);
 uint32_t kept_styles_change_count();
+// Version 1.3 (any thread, no game calls; what the script thread last read, mod_api_tick): the NPC garments the lead of
+// `model` owns in this save, false while not read yet (the first question asks for it); ES_LOOK_* of the lead; who it
+// plays as (0: itself). Whether a shop's menu is open, also while the player stays on one tile.
+bool owned_garments_of_model(uint32_t model, std::vector<uint32_t>& out);
+uint32_t look_state_of_model(uint32_t model);
+uint64_t played_character_of_model(uint32_t model, std::string& name);
+bool shop_menu_open_for_mods();
 // Another mod says the player emptied or replaced the slot of `kit` in its menu: the bought styles there go to it at
 // the next tick (release_asked_slots). Returns how many.
 uint32_t kept_styles_release_slot(uint32_t model, uint32_t kit);
@@ -379,6 +386,7 @@ bool random_look_on();
 // Playing as another character (kept_styles_play_as.cpp). Script thread.
 // The name of the character the lead of `model` plays as; "" when it plays as itself.
 std::string play_as_name(uint32_t model);
+uint64_t play_as_character(uint32_t model); // the character's 64-bit model hash, 0 when it plays as itself
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
 // Another mod gives the leads their look itself (Modmee, Protagonist Swap): playing as a character through this mod

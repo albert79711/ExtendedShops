@@ -1482,6 +1482,26 @@ uint32_t newer_version(char* text, uint32_t size)
 uint32_t newer_changes() { return 9; }
 uint32_t original_kit(uint32_t kit) { return kit == 0x11u ? 0x10u : 0; } // 11: the mod's own kit for 10
 uint32_t newer_original_kit(uint32_t) { return 0x77u; }
+const std::vector<extshops::ModApiGarment>* garments()
+{
+    static const std::vector<extshops::ModApiGarment> list = {{0x40u, ES_BODY_FEMALE, ES_GARMENT_IN_SHOPS, 0x41u},
+                                                              {0x50u, ES_BODY_MALE, 0, 0x51u}};
+    return &list;
+}
+std::string garment_name(uint32_t kit) { return kit == 0x40u ? "Office Loafers" : "Cap"; }
+bool bought_garments(uint32_t model, std::vector<uint32_t>& out)
+{
+    out = {0x40u};
+    return model == extshops::kLuciaModel; // the other lead's are not read yet
+}
+uint32_t look_state(uint32_t model) { return model == extshops::kLuciaModel ? ES_LOOK_PLAY_AS : 0; }
+uint64_t played_character(uint32_t model, std::string& name)
+{
+    if (model != extshops::kLuciaModel)
+        return 0;
+    name = "Raina";
+    return 0x123456789ABCDEFull;
+}
 
 } // namespace mod_api_test
 
@@ -1504,6 +1524,11 @@ void mod_api_answers_and_hands_over_after_a_reload()
     source.changes = &changes;
     source.release = &release;
     source.original_kit = &original_kit;
+    source.garments = &mod_api_test::garments;
+    source.garment_name = &garment_name;
+    source.bought_garments = &bought_garments;
+    source.look_state = &look_state;
+    source.played_character = &played_character;
     mod_api_publish(source);
     const ES_Api* api = es_api_get();
     CHECK(api == mod_api_table());
@@ -1535,14 +1560,31 @@ void mod_api_answers_and_hands_over_after_a_reload()
     CHECK(api->change_count() == 7);
     CHECK(api->release_slot(kJasonModel, 0x10u) == 1 && api->release_slot(kJasonModel, 0x30u) == 0);
     // Version 1.2
-    CHECK(api->version_minor == 2 && api->size == ES_API_SIZE_1_2 && ES_API_SIZE_1_1 < ES_API_SIZE_1_2);
+    CHECK(api->size >= ES_API_SIZE_1_2 && ES_API_SIZE_1_1 < ES_API_SIZE_1_2);
     CHECK(api->original_kit(0x11u) == 0x10u && api->original_kit(0x30u) == 0x30u); // any other kit stays itself
+    // Version 1.3
+    CHECK(api->version_minor == 3 && api->size == ES_API_SIZE_1_3 && ES_API_SIZE_1_2 < ES_API_SIZE_1_3);
+    ES_GarmentInfo garment{};
+    CHECK(api->garment_count() == 2 && api->find_garment(0x40u, &garment) == 0); // size not set: nothing written
+    garment.size = sizeof garment;
+    CHECK(api->find_garment(0x40u, &garment) == 1 && garment.body == ES_BODY_FEMALE && garment.game_item == 0x41u &&
+          garment.flags == ES_GARMENT_IN_SHOPS && std::string(garment.name) == "Office Loafers");
+    CHECK(api->garment_at(1, &garment) == 1 && garment.kit == 0x50u && api->garment_at(2, &garment) == 0);
+    CHECK(api->find_garment(0x10u, nullptr) == 0 && api->find_style(0x40u, nullptr) == 0);
+    CHECK(api->bought_garments(kLuciaModel, kits, 2) == 1 && kits[0] == 0x40u);
+    CHECK(api->bought_garments(kJasonModel, kits, 2) == ES_NOT_KNOWN);
+    CHECK(api->look_state(kLuciaModel) == ES_LOOK_PLAY_AS && api->look_state(kJasonModel) == 0);
+    char who[4];
+    CHECK(api->played_character(kLuciaModel, who, sizeof who) == 0x123456789ABCDEFull && std::string(who) == "Rai");
+    CHECK(api->played_character(kJasonModel, who, sizeof who) == 0 && who[0] == 0);
 
     // Shut down with no copy after it: every call answers "not ready", the variable is gone.
     mod_api_retire();
     CHECK(es_api_get() == nullptr);
     CHECK(api->is_ready() == 0 && api->style_count() == 0 && api->find_style(0x10u, nullptr) == 0 &&
           api->is_shop_open() == 0 && api->original_kit(0x11u) == 0x11u);
+    CHECK(api->garment_count() == 0 && api->bought_garments(kLuciaModel, nullptr, 0) == ES_NOT_KNOWN &&
+          api->look_state(kLuciaModel) == 0);
     // A newer copy published its table: the old one hands the call on.
     ES_Api newer = *api;
     newer.mod_version = &newer_version;
@@ -1554,6 +1596,11 @@ void mod_api_answers_and_hands_over_after_a_reload()
     CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
     CHECK(api->change_count() == 9); // handed on to the newer table
     CHECK(api->original_kit(0x11u) == 0x77u);
+    // One of version 1.2 knows no clothing
+    newer.size = ES_API_SIZE_1_2;
+    newer.garment_count = nullptr;
+    newer.bought_garments = nullptr;
+    CHECK(api->garment_count() == 0 && api->bought_garments(kLuciaModel, nullptr, 0) == ES_NOT_KNOWN);
     // One of version 1.1 has no original_kit: the kit stays itself
     newer.size = ES_API_SIZE_1_1;
     newer.original_kit = nullptr;
