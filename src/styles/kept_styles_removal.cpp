@@ -36,7 +36,7 @@ void watch_shop_ped()
     const uint64_t quiet = ms_since_last_preview();
     if (quiet >= 15 * 60 * 1000 || (quiet >= kShopQuietMs && !g_shop_ped_alive_ms.load(std::memory_order_relaxed)))
         return;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = kept_styles_parts::shown_shop_ped();
     if (!other.valid())
         return;
     std::vector<uint32_t> on, parts;

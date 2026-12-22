@@ -1096,12 +1096,18 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     EntityHandle& given = g_shop_ped_with_body;
     static bool is_lead_copy = false, complete = false;
     static uint64_t given_at_dressing = 0;
-    const EntityHandle shop = shop_ped();
-    const uint64_t dressed = g_other_ped_ms.load(std::memory_order_relaxed);
+    // a shop can serve the lead standing by: its ped then gets the body of the character that lead is played as
+    const EntityHandle shop = shown_shop_ped();
+    const bool serves_other = served_leads_model() && shop == served_leads_ped();
+    if (serves_other)
+        model = served_leads_model();
+    const uint64_t dressed =
+        serves_other ? served_leads_ped_dressed_ms() : g_other_ped_ms.load(std::memory_order_relaxed);
     if (shop == given && (complete || dressed == given_at_dressing))
         return;
     const Played* p = played(model);
-    if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
+    if (!p || p->leaving || !g_options.play_as_body || (!g_look_drawn && !serves_other) || p->controls.empty() ||
+        !shop.valid())
         return;
     if (!(shop == checked)) {
         const uint32_t theirs = entity_model(host, shop);
@@ -1123,7 +1129,8 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
-    copy_other_controls_of_player(shop, *p);
+    if (!serves_other)
+        copy_other_controls_of_player(shop, *p);
     const bool now_complete = size_t(written) >= p->controls.size();
     if (!(shop == given) || now_complete)
         log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
@@ -1172,7 +1179,8 @@ void keep_body_after_look(uint32_t model)
     const EntityHandle shop = shop_ped();
     for (const EntityHandle ped : {current_player_ped(), shop}) {
         // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
-        if (ped == shop && !(ped == current_player_ped()) && !(ped == g_shop_ped_with_body))
+        if (ped == shop && !(ped == current_player_ped()) &&
+            (!(ped == g_shop_ped_with_body) || ped == served_leads_ped()))
             continue;
         const int back = controls_set_back(ped, *p);
         if (!back)
@@ -1234,7 +1242,7 @@ void settle_companion()
 // lead's (game/body_control_hook.cpp). keep_body_after_look stays for what does not go through the setter.
 void name_kept_bodies(uint32_t model, bool loading)
 {
-    const EntityHandle player = current_player_ped(), shop = shop_ped();
+    const EntityHandle player = current_player_ped(), shop = shown_shop_ped();
     const auto keep = [&](size_t place, EntityHandle ped, const Played* p) {
         const bool drawn = !loading && ped.valid() && p && !p->leaving && g_options.play_as_body;
         static const std::vector<BodyControl> kNone;
@@ -1243,7 +1251,8 @@ void name_kept_bodies(uint32_t model, bool loading)
     const Played* mine = g_look_drawn ? played(model) : nullptr;
     keep(0, player, mine);
     // the shop's ped only once it has the character's body (give_shop_ped_the_body checks whose ped it is)
-    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? mine : nullptr);
+    const uint32_t served = shop == served_leads_ped() ? served_leads_model() : 0;
+    keep(1, shop, shop == g_shop_ped_with_body && !(shop == player) ? (served ? played(served) : mine) : nullptr);
     const Played* theirs = g_companion_model ? played(g_companion_model) : nullptr;
     keep(2, g_companion, theirs && !theirs->pairs.empty() && !(g_companion == player) ? theirs : nullptr);
 }

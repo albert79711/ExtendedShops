@@ -248,7 +248,7 @@ bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::
 
 EntityHandle ped_of_preview(EntityHandle player)
 {
-    const EntityHandle own = shop_ped();
+    const EntityHandle own = kept_styles_parts::shown_shop_ped();
     const uint64_t alive = g_shop_ped_alive_ms.load(std::memory_order_relaxed);
     return own.valid() && alive && GetTickCount64() - alive < kShopPedFreshMs ? own : player;
 }

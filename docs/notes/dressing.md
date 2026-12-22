@@ -367,7 +367,8 @@ before that build.
 - Every look that goes on a ped sets 35 of its 165 body controls back (23 to the lead's own value, 12 to 1.0), some ticks
   after the call. While a character is played they are written again right then (`keep_body_after_look`), 31 to 94 ms
   after it, which showed as a flash of the lead's body at every shop tile. So the setter `0x4F95310` is hooked and
-  writes the character's values itself for the 3 s after a look goes on (`game/body_control_hook.cpp`). That the look
+  writes the character's values itself, whenever it is called (`game/body_control_hook.cpp`; until 1.2.2-dev.4277 only
+  for 3 s after a look, too short for a colour still loading). That the look
   goes through this setter is an inference from the code (16 callers, best candidate `0x556CB00`), not seen in the
   game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
 - Seen in the game (1.2.2-dev.4274): at a shop tile the look sets 49 controls from `+0x1184325` (35 kept at the

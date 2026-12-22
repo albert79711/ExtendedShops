@@ -926,6 +926,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     skin_probe_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     look_as_probe_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     tick_step("play as");
+    note_shops_new_ped(host);
     play_as_pick_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_shop_ped_tick(host, g_player_model.load(), g_in_loading);
@@ -972,9 +973,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
-    take_off_tattoo_the_game_took_out(current_player_ped(), purchase_model());
+    take_off_tattoo_the_game_took_out(ped_of_lead(purchase_model()), purchase_model());
     if (g_clean_in.load(std::memory_order_relaxed))
-        clean_kind_leftovers(current_player_ped(), purchase_model());
+        clean_kind_leftovers(ped_of_lead(purchase_model()), purchase_model());
     watch_out_item_tick();
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
