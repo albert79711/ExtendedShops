@@ -81,10 +81,10 @@ struct RuleSettings {
     bool partner_tab = true;                // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = true;               // the shops' menu entries that take the mod's styles off again
     bool remove_nails_entry =
-        true; // the same in the nail salon (confirmed by the maintainer 2026-12-13 10:20; on by default since 0.32.263)
-    bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
-    bool random_beard = false;         // the menu's random look also gives a beard with a random colour
-    bool developer = false;            // menu action that writes the data the generators in tools/ read
+        true;                  // the same in the nail salon (confirmed 2026-12-13 10:20; on by default since 0.32.263)
+    bool remove_alert = false; // its message is the game's alert screen (in test), else a message card
+    bool random_beard = false; // the menu's random look also gives a beard with a random colour
+    bool developer = false;    // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
     // With all_styles_everywhere: the tabs that keep a range per shop all the same (shop/shop_ranges.hpp)
     std::bitset<kOwnRangeBits> own_range;

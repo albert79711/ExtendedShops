@@ -4378,7 +4378,7 @@ void finish_fit_run(DWORD code) {
     start_next_fit();
 }
 
-// The maintainer (1.2.2): a hanging converter must not hold the window forever. A run whose progress stood still for
+// 1.2.2: a hanging converter must not hold the window forever. A run whose progress stood still for
 // kStallSeconds is ended and started again (it goes on where it stopped), twice at most; then it stops with a note.
 void restart_stuck_fit(int i) {
     FitTarget& t = g_fit.targets[i];

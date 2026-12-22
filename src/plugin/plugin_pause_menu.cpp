@@ -258,7 +258,7 @@ void pause_entry_tick()
         const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
         log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
                  std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
-        // dev.711 (a player via the maintainer 2026-12-17, no log: the row was chosen, nothing opened, the window came only
+        // dev.711 (a player's report, 2026-12-17, no log: the row was chosen, nothing opened, the window came only
         // when the pause menu was left): the row's select comes on the game's UI thread, the window opens on the
         // mod's tick. A tick that does not run while the pause menu is open would give exactly that; this line says
         // so in a player's log.

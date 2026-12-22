@@ -481,7 +481,7 @@ namespace {
 // The real item whose pose and camera the NPC face tattoos borrow. The game picks a tattoo's camera by a position
 // value in its kit properties (DE05465F). "Wasted" 803DEA88 shows the head from the side: right at Lucia's studio,
 // but at Jason's the face is hidden, so there it is the right eyebrow piercing 1CFB2342 (whole face from the front,
-// The maintainer's pick). ini face_camera overrides it for both: 1 Wings, 2 Double Dollars, 3 L Script, 4 Wasted, 5 eyebrow.
+// the maintainer's pick). ini face_camera overrides it for both: 1 Wings, 2 Double Dollars, 3 L Script, 4 Wasted, 5 eyebrow.
 constexpr uint32_t kFacePoseItems[] = {0xF1E7BB75u, 0xCBB7F24Fu, 0xF36C145Du, 0x803DEA88u, 0x1CFB2342u};
 
 std::atomic<uint32_t> g_face_pose_item{0}; // 0: by studio

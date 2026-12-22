@@ -7,7 +7,7 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """Generates src/generated/garment_copies.hpp: NPC garments the racks leave out, copies and bare templates.
 
-the maintainer 2026-12-20: the racks must not offer the same piece twice. Two garments with the same data (every part with its
+2026-12-20: the racks must not offer the same piece twice. Two garments with the same data (every part with its
 model and textures, properties, tint, flags and the base kit, compared like tools/gen_identical_styles.py does for
 styles, kit_records.fingerprint) draw the same look: a garment's look is all in its parts, not picked by its name. In
 each group of identical garments the one kept is the game's own item when the group has one (it stays on its rack),

@@ -1482,7 +1482,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     // The template is an item hash of the game, the same in every game and for both characters: the barber's first
-    // hairstyle (Voluminous Curly Lob 89A8D826, in the maintainer's ini for days, both characters booked with it). Known from the
+    // hairstyle (Voluminous Curly Lob 89A8D826, in one ini for days, both characters booked with it). Known from the
     // start, a fresh install books kept NPC hairstyles without a barber visit first (2026-12-14 12:48); a barber
     // still sets the one it lists.
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;

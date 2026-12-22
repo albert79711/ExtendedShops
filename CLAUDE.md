@@ -122,7 +122,8 @@ when the work touches one of them.
   `docs/notes/log-codes.md`.
   README and guide in both languages change together; never edit the wiki.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`) in `tools/esconvert/src/main.rs`.
-- No code or data under GPL/LGPL/AGPL or a licence that forbids reuse; no names of outside contributors.
+- No code or data under GPL/LGPL/AGPL or a licence that forbids reuse; no names of people
+  (also not in comments: the date and the reason are enough).
 
 ## Changing a lot at once
 - Moving code is its own commit with no other change. After a move compare old and new lines as a multiset: only

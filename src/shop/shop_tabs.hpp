@@ -95,7 +95,7 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
                     uint32_t kind);
 // Where the mod's tabs start in every row: behind the game's first tab (2026-12-11), or behind all of the game's
-// with the setting game_tabs_first (issue 616; an option since the maintainer 2026-12-22). Set before the first tab is placed.
+// with the setting game_tabs_first (issue 616; an option since 2026-12-22). Set before the first tab is placed.
 void set_games_tabs_first(bool on);
 bool games_tabs_first();
 // Adds the first of the mod's tabs to the row of `games_tab` (the row's first tab) at that place. The new tab is made
