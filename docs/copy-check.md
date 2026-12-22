@@ -1,7 +1,7 @@
 # Sort styles and Find copies
 
-Both tools start from the mod window's **Sort & check** page (since 1.1.0-dev.150, for every player; before that
-they were developer tools in the random look panel). The guide's [Sort & check](guide.md#help-sorting) says what they
+Both tools start from the mod menu's page **Styles** (since 1.1.0-dev.150, for every player; before that
+they were developer tools in the random look panel). The guide's [Help sort the styles](guide.md#help-sorting) says what they
 are for; this page lists what they compare and every button. Each tool runs inside random mode: the menu turns it on,
 and <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> ends the tool and random mode together, so the look of before comes
 back. **Export my sorting** writes `category_fixes.txt` and `copy_check.txt` into one file in
@@ -22,7 +22,7 @@ mod's default (`src/generated/default_category_fixes.hpp`).
   one, else the first.
 
 ## How to use it
-Sort & check -> **Find styles that look the same** (panel title "Find copies"). Each style of the group goes on the character through the
+Styles -> **Find styles that look the same** (panel title "Find copies"). Each style of the group goes on the character through the
 random look's own roll, so the look of before comes back when random mode ends and nothing is kept.
 
 | Pad | Keys | |
@@ -47,7 +47,7 @@ random look's own roll, so the look of before comes back when random mode ends a
   underwear (switched off again when the check leaves tattoos, unless it was on before).
 
 ## Sort styles
-Sort & check -> **Sort styles into the right tabs** (panel title "Sort styles").
+Styles -> **Sort styles into the right tabs** (panel title "Sort styles").
 The NPC styles are shown one kind at a time, as the shop tabs file them: **Hairstyles** (Short, Medium, Long,
 Braids, Buns, Ponytails, Dreads, Afro, Mohawk), **Hair colours** (the colour families), **Beards** (beard or
 moustache), **Piercings** (set, earring, nose, lips, brows, other), **Moustache colours** and **Beard colours**

@@ -9,7 +9,7 @@ body:
         Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first. An idea or a wish? Use
         **Feature request** instead.
 
-        **Quickest way:** in the mod's menu (pause menu → ExtendedShops), **About → Report a problem on GitHub**. It
+        **Quickest way:** in the mod's menu (pause menu → ExtendedShops), **Help → Report a problem on GitHub**. It
         packs the logs into a zip in `bin\plugins\ExtendedShops\reports\` (your Windows user name and computer name
         are taken out), opens this form with version, runner and start filled in, and puts the zip on the clipboard:
         drag the zip into the last field (or click
@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: ExtendedShops version
-      description: Filled in by "Report a problem on GitHub". Otherwise the About page of the mod's menu, or the first line of ExtendedShops.log.
+      description: Filled in by "Report a problem on GitHub". Otherwise the Help page of the mod's menu, or the first line of ExtendedShops.log.
       placeholder: "1.1.0"
     validations:
       required: true

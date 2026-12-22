@@ -181,7 +181,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   instead of a log of its own.
 - A developer tool that lives beside the feature it checks is switched off in `plugin/config.cpp` unless
   `developer=1`, is described in its own page under `docs/` and never in the player's guide or the changelog: it is
-  not part of a release. (The copy check started as one; since dev.150 it is the players' Sort & check page.)
+  not part of a release. (The copy check started as one; since dev.150 it is the players' page Styles.)
 - A style that looks exactly like another is offered once (`shop/style_copies.hpp`): proven copies leave the mod
   through `tools/gen_identical_styles.py` (`generated/proven_copies.hpp`, only where the data proves the look), groups
   marked "same" in `copy_check.txt` are cut to their first style, a game item always stays. Code that offers or rolls
