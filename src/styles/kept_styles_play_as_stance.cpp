@@ -33,7 +33,10 @@ namespace {
 
 constexpr uint32_t kBlockBytes = 0x400;
 constexpr int kDepth = 3;
-constexpr size_t kMostPlaces = 24;   // more: something else holds the value too, nothing is written
+// More: something else holds the value too, nothing is written. Set for the factor 1.0, which is not looked for any more
+// (is_common); Jason's own 1.027 stood in 5 to 15 places after one game start and in 43 to 59 after another
+// (1.2.2-dev.4272, dev.4275), and with the limit at 24 his stance was not written then.
+constexpr size_t kMostPlaces = 120;
 constexpr size_t kMostCounted = 200; // the log says how many there are
 constexpr float kSame = 5e-5f;
 
@@ -83,7 +86,7 @@ Stance& stance_of(EntityHandle ped)
 }
 
 // 1.0 is in far too many places near a ped to tell its height from them: a character of height 1.000 (Vicki) found
-// 25 places, more than kMostPlaces, so nothing was written going there or back (2026-12-21). Places that hold 1.0
+// 25 places, more than the limit then, so nothing was written going there or back (2026-12-21). Places that hold 1.0
 // because the mod wrote it are found again through `written`.
 bool is_common(float v) { return std::fabs(v - 1.0f) < kSame; }
 
