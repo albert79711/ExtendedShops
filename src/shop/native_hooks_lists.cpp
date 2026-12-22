@@ -1132,15 +1132,22 @@ void note_list_places(NativeCallContext* c)
 
 uint32_t current_shop_place() { return shop_location(); }
 
-// Shops and wardrobes ask for their lists before their menu's layout is read.
+// Shops and wardrobes ask for their lists before their menu's layout is read. Not every ask is a menu: after a change
+// of the inventory the game reads the wardrobe's lists in the background, so a store opened again just after a purchase
+// was taken for the wardrobe (one row, no colour keys, 2026-12-22).
 void tell_layout_which_menu_opens(uint32_t type)
 {
     if (is_wardrobe_type(type)) {
-        tile_row_menu_is_wardrobe(true);
-        item_texts_show_colour_keys(false);
+        static bool told = false; // once per walk through the wardrobe's lists (tree lock held)
+        if (tile_row_wardrobe_asked()) {
+            item_texts_show_colour_keys(false);
+            told = false;
+        } else if (!std::exchange(told, true) && g_log) {
+            g_log("the wardrobe's lists are read while a shop's menu is open: it stays the shop's");
+        }
     } else if (is_clothing_shop_type(type) ||
                std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes)) {
-        tile_row_menu_is_wardrobe(false);
+        tile_row_shop_asked();
         item_texts_show_colour_keys(true);
     }
 }

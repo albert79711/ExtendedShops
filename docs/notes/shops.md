@@ -180,6 +180,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   in its place (after 1.2.2-dev.4258: Suburban's shirts 0 of 4 own shown with tabs, 4 without).
 - The wardrobe shelves can be filled before the racks are prepared: the racks' lists then hold NPC garments already
   (the t-shirt rack 1384 items). Such a rack is prepared like the others.
+- About 2 s after the player's inventory changes (a purchase) the game walks the wardrobe's lists (`584369CB` /
+  `D1F7F979`) in the background to sort what is owned (shared.cs func_85F63A, timer 2000 ms, func_85F83A). So a
+  `GET_ITEM_SET_ENTRIES` for a wardrobe type does not mean that the wardrobe opens: up to 1.2.2-dev.4278 it turned a
+  store opened again into one row and stopped the colour keys. A shop that asked keeps the menu until it closes; the
+  script removes the focus key `CC31EF4A` then (func_0FF3C8).
+- The panel beside the preview holds, counted from its name label: price +0x34, price before a discount +0x38 (0 when
+  the same), show-price byte +0x30 (shared.cs func_2D1DD2, func_2D238A). It is filled when the focus comes to a tile.
 - A look the rack put on before the garment's models were in stays bare although a check of the kit's parts says
   "loaded" (39 of 165 tiles of one round, 24 of them loaded within 0.2 s). Whether it can be drawn tells only a look of
   the mod's own that holds the garment (`garment_models_ready`); 1.2.2-dev.4261 puts such a tile on again in place.

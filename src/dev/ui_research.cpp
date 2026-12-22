@@ -867,6 +867,9 @@ std::atomic<int> g_tile_grid_test{0};
 // The wardrobe keeps the game's one row: Up and Down are its wear styles there, so they cannot move between rows of
 // tiles (2026-12-22). It asks for its lists before its menu is read, and so does every shop.
 std::atomic<bool> g_menu_is_wardrobe{false};
+std::atomic<bool> g_shop_menu_holds{false}; // a shop asked for its lists and its menu has not closed since
+std::atomic<uint64_t> g_shop_asked_ms{0};
+constexpr uint64_t kMenuOpensWithinMs = 10000; // from a shop's first ask to its first focused tile
 int grid_parts() { return g_menu_is_wardrobe.load() ? 0 : g_tile_grid_test.load(); }
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -1298,7 +1301,39 @@ int tile_grid_columns(float width)
 }
 
 bool menu_is_wardrobe() { return g_menu_is_wardrobe.load(std::memory_order_relaxed); }
-void tile_row_menu_is_wardrobe(bool wardrobe) { g_menu_is_wardrobe.store(wardrobe, std::memory_order_relaxed); }
+
+void tile_row_shop_asked()
+{
+    g_shop_asked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_shop_menu_holds.store(true, std::memory_order_relaxed);
+    g_menu_is_wardrobe.store(false, std::memory_order_relaxed);
+}
+
+bool tile_row_wardrobe_asked()
+{
+    if (g_shop_menu_holds.load(std::memory_order_relaxed))
+        return false;
+    g_menu_is_wardrobe.store(true, std::memory_order_relaxed);
+    return true;
+}
+
+void tile_row_menu_closed() { g_shop_menu_holds.store(false, std::memory_order_relaxed); }
+
+void tile_row_no_menu()
+{
+    if (GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed) > kMenuOpensWithinMs)
+        tile_row_menu_closed();
+}
+
+std::vector<uint64_t> tile_row_menu_hand_over() { return {g_shop_menu_holds.load(), g_menu_is_wardrobe.load()}; }
+
+void tile_row_menu_take_over(const std::vector<uint64_t>& from)
+{
+    if (from.size() < 2)
+        return;
+    g_shop_menu_holds = from[0] != 0;
+    g_menu_is_wardrobe = from[1] != 0;
+}
 
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
 {

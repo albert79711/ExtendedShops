@@ -228,6 +228,7 @@ constexpr uint64_t kGiveUpMs = 60000; // a kit that never comes: the notice goes
 std::vector<TileWithoutKit> g_tiles_without_kit;
 uint32_t g_shown_coll = 0; // the look the game put on a ped last, and that ped
 EntityHandle g_shown_ped{};
+EntityHandle g_store_ped{}; // the last of them that was not the player
 // The look being put on again: asked for, applied once loaded
 struct Renewal {
     TileWithoutKit tile;
@@ -329,6 +330,12 @@ uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi)
     return g_shown_coll;
 }
 
+EntityHandle store_ped_shown()
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    return g_store_ped;
+}
+
 EntityHandle style_preview_ped()
 {
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
@@ -352,6 +359,8 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     g_shown_coll = coll;
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
+    if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
+        g_store_ped = g_shown_ped;
 }
 
 // A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
@@ -365,7 +374,6 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     if (!shop_menu_open() || !player.valid()) {
         if (last) {
             forget_held_garment_previews();
-            rack_colours_menu_closed();
             release_garment_models();
         }
         last = 0;

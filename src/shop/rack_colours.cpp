@@ -180,16 +180,68 @@ struct LabelField {
     uintptr_t field = 0;
     uint32_t label = 0;
 };
-constexpr size_t kLabelFieldsKept = 16;
+// A grid tells of a name for every tile it makes, after the focused garment's own texts: with 16 those were pushed out.
+constexpr size_t kLabelFieldsKept = 64;
+// The focused tile's name and the one beside the preview; an older field may belong to a tile the menu let go.
+constexpr size_t kFieldsPerLabel = 2;
 SafeMutex g_label_fields_mutex;
-LabelField g_label_fields[kLabelFieldsKept];
-size_t g_label_fields_next = 0;
+std::vector<LabelField> g_label_fields;
+
+// The price stands in the object that holds the name beside the preview (shared.cs func_2D238A): the price and the one
+// before a discount, counted from the name's label. A tile's own name has something else there.
+constexpr uintptr_t kPriceAfterName = 0x34;
+constexpr uintptr_t kFullPriceAfterName = 0x38;
+
+// The noted fields holding `from` get `to`; returns them (not told to the game yet).
+std::vector<uintptr_t> write_label(uint32_t from, uint32_t to)
+{
+    std::vector<uintptr_t> written;
+    std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+    for (auto f = g_label_fields.rbegin(); f != g_label_fields.rend() && written.size() < kFieldsPerLabel; ++f)
+        if (f->label == from && readable(reinterpret_cast<const void*>(f->field), 4, true) &&
+            *reinterpret_cast<const uint32_t*>(f->field) == from) {
+            *reinterpret_cast<uint32_t*>(f->field) = to;
+            f->label = to;
+            written.push_back(f->field);
+        }
+    return written;
+}
+
+// The menu reads the price only when the focus comes to a tile. Only a field that shows `from`'s price is changed (a
+// discount is left as it is). Returns whether `to`'s price stands there now.
+bool write_price(uintptr_t name_field, uint32_t from_price, uint32_t to_price)
+{
+    const uintptr_t at = name_field + kPriceAfterName;
+    if (!readable(reinterpret_cast<const void*>(at), 8, true))
+        return false;
+    uint32_t& price = *reinterpret_cast<uint32_t*>(at);
+    const uint32_t full = *reinterpret_cast<const uint32_t*>(name_field + kFullPriceAfterName);
+    if (price != from_price || full != 0)
+        return false;
+    price = to_price;
+    notify_ui_field_changed(at);
+    return true;
+}
 
 // The fields holding `from`'s name and colour line labels get `to`'s and are read again. Returns how many.
 int relabel_fields(uint32_t from, uint32_t to)
 {
-    return relabel_text_fields(colour_line_label(from), colour_line_label(to)) +
-           relabel_text_fields(name_label_of(from), name_label_of(to));
+    const int lines = relabel_text_fields(colour_line_label(from), colour_line_label(to));
+    const std::vector<uintptr_t> names = write_label(name_label_of(from), name_label_of(to));
+    const uint32_t from_price = shown_cash_price(from), to_price = shown_cash_price(to);
+    bool priced = false;
+    for (const uintptr_t field : names) {
+        notify_ui_field_changed(field);
+        if (from_price && to_price && from_price != to_price)
+            priced |= write_price(field, from_price, to_price);
+    }
+    if (from_price != to_price) {
+        char line[140];
+        std::snprintf(line, sizeof line, "rack colours: price %u of %08X instead of %u: %s", to_price, to, from_price,
+                      priced ? "shown" : "no field with the old price found");
+        log_text_line(LogArea::Shop, line);
+    }
+    return lines + static_cast<int>(names.size());
 }
 
 // What the ped lacks of the store's own look of the tile goes into the look `coll` copied from it: the tile before may
@@ -305,8 +357,7 @@ bool change_store_look(Dress& d)
 // list when the tile comes back, round 4128).
 bool copy_store_ped_look(Dress& d)
 {
-    EntityHandle shop;
-    store_look_shown(&shop.lo, &shop.hi);
+    const EntityHandle shop = store_ped_shown();
     if (!shop.valid() || shop == d.ped) {
         g_dress_refusal = "no store ped noted";
         return false;
@@ -577,6 +628,8 @@ bool scan(uintptr_t from, uintptr_t to, uint32_t value)
     return true;
 }
 
+void start_search(const Step& step);
+
 void finish_search()
 {
     Search& s = g_search;
@@ -586,6 +639,16 @@ void finish_search()
     std::snprintf(how, sizeof how, " (found in %llu ms, %llu MB searched, %zu regions known)",
                   static_cast<unsigned long long>(GetTickCount64() - s.started),
                   static_cast<unsigned long long>(s.scanned >> 20), g_copies.regions.size());
+    if (s.found.empty() && s.step.write && s.step.shown != s.step.bound && g_in_place.bound == s.step.bound) {
+        // The store made its copies anew (a purchase), so they name the item the tile was focused with again.
+        log_text_line(LogArea::Shop,
+                      "rack colours: no copy holds the shown colour any more, looking for the tile's own");
+        g_in_place = {};
+        Step again = s.step;
+        again.shown = again.bound;
+        start_search(again);
+        return;
+    }
     if (s.found.empty()) {
         if (s.step.write)
             log_warn(LogArea::Shop, "SHOP-W09",
@@ -677,6 +740,24 @@ void find_copies_of_opened_rack()
     }
 }
 
+// The script takes its focus key away when a menu closes (shared.cs func_0FF3C8). Not told by how long ago the last
+// preview was: after 8 s of looking at one tile its fields were forgotten and the next colours kept the old counter.
+// The fields belong to the menu: once it closed they can be anything else, and a colour step that found an old one with
+// the same label told the game of a change in memory it had let go (a guess at the crash of 2026-12-22 17:44: a colour
+// step, a purchase, the rack opened again, then a bad pointer in the menu's list of values).
+void note_menu_closed(uint32_t focused)
+{
+    static uint32_t last = 0;
+    if (last && !focused) {
+        tile_row_menu_closed();
+        std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+        g_label_fields.clear();
+    } else if (!focused) {
+        tile_row_no_menu();
+    }
+    last = focused;
+}
+
 // --- a key press ---
 
 void want_kit(uint32_t kit) { npc_garment_holder_wanted(garment_holder_model(kit), kit, false); }
@@ -712,8 +793,11 @@ void apply_step(const Step& s)
 
 void take_step(const vise::Host& host, int keys)
 {
-    if (menu_is_wardrobe())
-        return; // every colour the player owns has a tile of its own there; the step showed the ones not bought too
+    if (menu_is_wardrobe()) {
+        // every colour the player owns has a tile of its own there; the step showed the ones not bought too
+        log_text_line(LogArea::Shop, "rack colours: a colour key in the wardrobe, nothing to step through");
+        return;
+    }
     Step s;
     s.bound = focused_item(host);
     // A colour shown in place leaves the focus key on the item the tile was focused with.
@@ -724,8 +808,13 @@ void take_step(const vise::Host& host, int keys)
     size_t slot = 0;
     const std::vector<TabItem>* list = rack_list_holding(s.tile, &slot);
     const auto at = std::find(colours->begin(), colours->end(), s.shown);
-    if (!list || at == colours->end())
+    if (!list || at == colours->end()) {
+        char line[140];
+        std::snprintf(line, sizeof line, "rack colours: no step from %08X (tile %08X): %s", s.shown, s.tile,
+                      list ? "not among its colours" : "the rack's list does not hold the tile");
+        log_text_line(LogArea::Shop, line);
         return;
+    }
     s.entry = (*list)[slot];
     const auto n = static_cast<int>(colours->size());
     const int now = ((static_cast<int>(at - colours->begin()) + keys) % n + n) % n;
@@ -774,39 +863,18 @@ void rack_colours_field_notified(uint64_t field)
     if (!label || !is_own_text_label(label))
         return;
     std::lock_guard<SafeMutex> g(g_label_fields_mutex);
-    for (LabelField& f : g_label_fields)
-        if (f.field == field) {
-            f.label = label;
-            return;
-        }
-    g_label_fields[g_label_fields_next++ % kLabelFieldsKept] = {static_cast<uintptr_t>(field), label};
+    std::erase_if(g_label_fields, [field](const LabelField& f) { return f.field == field; });
+    if (g_label_fields.size() >= kLabelFieldsKept)
+        g_label_fields.erase(g_label_fields.begin());
+    g_label_fields.push_back({static_cast<uintptr_t>(field), label});
 }
 
 int relabel_text_fields(uint32_t from, uint32_t to)
 {
-    std::vector<uintptr_t> told;
-    {
-        std::lock_guard<SafeMutex> g(g_label_fields_mutex);
-        for (LabelField& f : g_label_fields)
-            if (f.field && f.label == from && readable(reinterpret_cast<const void*>(f.field), 4, true) &&
-                u32_at(f.field) == from) {
-                *reinterpret_cast<uint32_t*>(f.field) = to;
-                f.label = to;
-                told.push_back(f.field);
-            }
-    }
+    const std::vector<uintptr_t> told = write_label(from, to);
     for (uintptr_t field : told)
         notify_ui_field_changed(field);
     return static_cast<int>(told.size());
-}
-
-// The fields belong to the menu: once it closed they can be anything else, and a colour step that found an old one with
-// the same label told the game of a change in memory it had let go (a guess at the crash of 2026-12-22 17:44: a colour
-// step, a purchase, the rack opened again, then a bad pointer in the menu's list of values).
-void rack_colours_menu_closed()
-{
-    std::lock_guard<SafeMutex> g(g_label_fields_mutex);
-    std::fill(std::begin(g_label_fields), std::end(g_label_fields), LabelField{});
 }
 
 bool rack_show_in_place(uint32_t kit)
@@ -830,6 +898,7 @@ bool rack_show_in_place(uint32_t kit)
 void rack_colours_tick(const vise::Host& host)
 {
     const uint32_t focused = focused_item(host);
+    note_menu_closed(focused);
     if (g_dress.active && focused != g_dress.focus)
         drop_dress(); // the player moved on: the store previews the new tile itself
     dress_tick();

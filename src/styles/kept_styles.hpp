@@ -271,6 +271,9 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.
 uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi);
+// The ped other than the player a look went on last: at a rack the store's own. Buying and wearing puts a look on the
+// player, who would else be taken for it. Script thread.
+EntityHandle store_ped_shown();
 // The ped a style shop shows its previews on (not valid: none seen yet). Script thread.
 EntityHandle style_preview_ped();
 // A look of the mod's own for `who` (copied from it, the kits `off` out, `want` in), handed to the game to load; 0 when
