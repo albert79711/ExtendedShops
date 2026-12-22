@@ -932,7 +932,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
 | `enabled` | 1 | `0` schaltet den ganzen Mod ab |
-| `language` | auto | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die von Windows, `en`, `de` oder der Name einer Datei in `languages\` (`fr` für `fr.po`). Auf der Menüseite Settings (Einstellungen) |
+| `language` | en | Sprache von Menü, Meldungen und Shop-Namen des Mods: `auto` = die von Windows, `en`, `de` oder der Name einer Datei in `languages\` (`fr` für `fr.po`). Auf der Menüseite Settings (Einstellungen) |
 | `unlock_locked_styles` | 1 | Magazin-, Kapitel-, Editions- und Pack-Styles sind kaufbar |
 | `whole_shop_lists` | 1 | Jede Filiale bietet jeden Style ihrer Art |
 | `all_styles_everywhere` | 1 | 1: jeder Laden verkauft alle Styles, die der Mod hinzufügt. 0: wie im Spiel selbst hat jeder Laden sein eigenes Sortiment, einen festen Teil (rund 40 %), bestimmt durch den Ort des Ladens und in jeder Sitzung gleich. Die Styles des Spiels bleiben unverändert |
@@ -1027,7 +1027,7 @@ Abschnitt `[Texts]`. Die Namen der Tabs, Menüpunkte und Kacheln des Mods und ei
 ändern, zum Beispiel um dem Mod einen anderen Namen zu geben. Was du hier änderst, bleibt in jeder Sprache so.
 
 **Sprache:** Die Menüseite **Settings > Language** (**Einstellungen > Sprache**, in der ini `language`) stellt die Sprache
-von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: bisher Englisch und Deutsch. Die Namen in den Shops ändern sich
+von Menü, Meldungen, Panels und Shop-Tabs des Mods ein: Englisch (Standard), Deutsch oder Automatisch, die Sprache von Windows. Die Namen in den Shops ändern sich
 beim nächsten Spielstart; die Namen der NPC-Styles, die Logs und das Setup bleiben englisch. Dieses Handbuch nennt die
 englischen Namen der Menüseiten.
 

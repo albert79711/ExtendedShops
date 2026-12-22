@@ -915,7 +915,7 @@ Changes in the ini are read at the next game start.
 | Key | Default | Meaning |
 |---|:---:|---|
 | `enabled` | 1 | `0` switches the whole mod off |
-| `language` | auto | Language of the mod's menu, messages and shop names: `auto` = the one Windows is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
+| `language` | en | Language of the mod's menu, messages and shop names: `auto` = the one Windows is set to, `en`, `de`, or the name of a file in `languages\` (`fr` for `fr.po`). On the menu's page Settings |
 | `unlock_locked_styles` | 1 | Magazine, chapter, edition and pack styles can be bought |
 | `whole_shop_lists` | 1 | Every branch offers every style of its kind |
 | `all_styles_everywhere` | 1 | 1: every shop sells all the styles the mod adds. 0: like in the game itself, every shop has its own range, a fixed part (about 40 %) chosen by where the shop is, the same in every session. The game's own styles are not changed |
@@ -1006,9 +1006,9 @@ reports a wrong style in a shop, counted like `menu_key_mod` and `menu_key_vk` (
 Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few messages can be changed here, for
 example to give the mod another name. A text you change here stays as you wrote it in every language.
 
-**Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu, messages,
-panels and shop tabs: English and German so far. The names in the shops change at the next game start; the names of NPC
-styles, the logs and the Setup stay English.
+**Language:** the menu's page **Settings > Language** (`language` in the ini) sets the language of the mod's menu,
+messages, panels and shop tabs: English (the default), German, or Automatic, the language of Windows. The names in the
+shops change at the next game start; the names of NPC styles, the logs and the Setup stay English.
 
 **Your language is missing?** **Settings > Translate the mod yourself** makes a file with every text and opens its folder;
 what you translate shows in the game at once. How it works and how to send it in: [Translating](translating.md).

@@ -31,7 +31,7 @@ struct Language {
 };
 
 std::vector<Language> g_languages; // the built-in ones and the player's, by name; English is not in it
-std::string g_choice = kAutomatic; // [ExtendedShops] language
+std::string g_choice = kEnglish;   // [ExtendedShops] language
 std::string g_folder_state;        // names, sizes and times of the player's files when they were read
 std::string g_in_use = kEnglish;   // the code whose texts show now
 
@@ -183,10 +183,10 @@ void use_chosen_language(bool tell_problems)
                      "language");
 }
 
-// Automatic, English, then the others by name
+// English, automatic, then the others by name
 std::vector<std::string> choices()
 {
-    std::vector<std::string> out{kAutomatic, kEnglish};
+    std::vector<std::string> out{kEnglish, kAutomatic};
     for (const Language& l : g_languages)
         out.push_back(l.code);
     return out;
@@ -209,8 +209,8 @@ void load_language()
     wchar_t chosen[32] = {};
     GetPrivateProfileStringW(L"ExtendedShops", L"language", L"", chosen, 32, g_ini.c_str());
     if (!chosen[0])
-        ini_write(L"ExtendedShops", L"language", extshops::wide(kAutomatic));
-    g_choice = chosen[0] ? extshops::narrow(chosen) : kAutomatic;
+        ini_write(L"ExtendedShops", L"language", extshops::wide(kEnglish));
+    g_choice = chosen[0] ? extshops::narrow(chosen) : kEnglish;
     g_folder_state = folder_state();
     find_languages();
     use_chosen_language(false); // no message window yet
@@ -237,7 +237,7 @@ void add_language_rows(extshops::GuiPage& page)
                                    tr("The language of the mod's menu, messages and panels. Automatic: the one Windows "
                                       "is set to. The names in the "
                                       "shops change at the next game start. NPC styles keep their English names."),
-                                   g_choice == kAutomatic ? automatic : name_of(g_choice), automatic));
+                                   g_choice == kAutomatic ? automatic : name_of(g_choice), name_of(kEnglish)));
 }
 
 extshops::GuiRow translate_row()
