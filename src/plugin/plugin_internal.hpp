@@ -54,7 +54,6 @@
 #include "ui/mod_gui.hpp"
 #include "styles/worn_styles.hpp"
 #include "dev/model_probe.hpp"
-#include "dev/wheel_probe.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"
 #include "styles/portrait_refresh.hpp"
@@ -148,7 +147,6 @@ inline void log_ui(const std::string& t) { extshops::log_text_line(extshops::Log
 inline void log_update(const std::string& t) { extshops::log_text_line(extshops::LogArea::Update, t); }
 inline void log_reload(const std::string& t) { extshops::log_text_line(extshops::LogArea::Reload, t); }
 inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
-inline void log_shots(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shots, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
 void load_random_options(const extshops::RuleSettings& s);

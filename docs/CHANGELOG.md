@@ -85,6 +85,10 @@ Restart needed: yes
   sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
   one replaces it.</i></sub>
   </details>
+- <details><summary>Not every piece of NPC clothing is checked: please report what looks wrong, as a list</summary>
+  <sub><i>With over 27,800 pieces we couldn't look at every one. Collect a few pieces with their names and send them in
+  one report, not one report per piece.</i></sub>
+  </details>
 - <details><summary>NPC styles and clothes have real names</summary>
   <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly
   Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a number. NPC clothes

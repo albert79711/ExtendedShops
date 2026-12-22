@@ -382,6 +382,8 @@ switches them on as well. Any other crash leaves them on, and the message says w
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
+- **Something looks wrong?** With this many pieces we couldn't look at every one. [Report](#found-a-bug) what you find,
+  best as a list: several pieces with their names in one report
 
 ### Play as
 
@@ -945,7 +947,6 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
-| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`). Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs, NPC clothing what the stores' own pieces of its kind cost, from the cheapest to the dearest. 0: both are free. The game's own items keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
@@ -1330,9 +1331,9 @@ Still stuck? Look at the [known issues](#known-issues), then [report it](#found-
 
 - **A few styles still sit wrong.** Hair can float or clip, or a grill is off its place. Nearly all NPC styles and
   styles of the other character fit Jason and Lucia by now; please [report](#found-a-bug) the ones that don't.
-- **Some NPC clothing looks wrong.** There are thousands of pieces and we haven't looked at every one: a piece can hide
-  part of the body or not show at all. Take it off in the changing room or at the wardrobe and
-  [report it](#found-a-bug) with its name.
+- **Some NPC clothing looks wrong.** With over 27,800 pieces we couldn't look at every one: a piece can hide part of the
+  body or not show at all. Take it off in the changing room or at the wardrobe. Please [report](#found-a-bug) what you
+  find, best as a list: collect a few pieces with their names and send them in one report, not one report per piece.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod swaps it for clothes of the game you own. Where
   you own none, the NPC piece stays on. Put on something from the game there and save before you uninstall.
 - **Play as and NPC clothing switch off next to some mods:** Play as while Protagonist Swap or Modmee is loaded, NPC
@@ -1457,7 +1458,7 @@ scripts in `tools/`).
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
-| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_shots_panel.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_skin_probe.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the skin probe ([skin-probe.md](skin-probe.md)), the screenshot scenes and their panel ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
+| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_skin_probe.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the skin probe ([skin-probe.md](skin-probe.md)) and the dressing they share; what the `kept_styles*` units share |
 | `convert_files.cpp` | The converter's files as the game and the converter window both read them: game folder, progress, time left, the list of styles to fit first |
 | `convert.cpp`, `body_fit.cpp` (and its parts `body_fit_probe`, `_load`, `_kit_store`), `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `copies.cpp`, `copies_hooks.cpp`, `stand_ins.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it; a face piece made for the other body without a copy is drawn by the body's own one |
@@ -1483,7 +1484,6 @@ scripts in `tools/`).
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `model_probe.cpp` | Developer research probe (only with `developer=1`): what a mod that swaps the player's look, head or model changes on the played ped, in `dev\model_probe.txt` ([model-probe.md](model-probe.md)) |
-| `anim_probe.cpp` | Developer research probe (only with `developer=1` and `[Developer] anim_probe=1`): every different facial clip, mood, animation dictionary and scenario the game plays, in `dev\anim_seen.tsv` ([screenshot-scenes.md](screenshot-scenes.md)) |
 | `start_watch.cpp`, `hook_count.cpp` | Developer start watch (only with `developer=1`): every hook and game call of the mod from the game's start to the first loaded save, in `logs\start.log` ([start-watch.md](start-watch.md)) |
 | `recorder.cpp`, `recorder_scene.cpp`, `recorder_data.cpp`, `recorder_filter.cpp`, `recorder_internal.hpp`, `tools/logq.py` | Developer recorder (only with `developer=1`): the game's native calls with their triggers, scenes (<kbd>Ctrl</kbd>+<kbd>F9</kbd>), shop tile data in `dev\`; `logq.py` searches it |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `added_styles.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |

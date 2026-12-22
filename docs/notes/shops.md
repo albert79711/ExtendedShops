@@ -143,11 +143,7 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   script makes an array with one 64-byte entry per node (1342 entries, 85,928 bytes) and its allocator gave up
   (breakpoint at the game image +0x690555, called from +0x51A437C). About 254 entries are fine; where the limit lies
   is not known.
-- Research probe `rack_probe.request` (developer=1, `src/dev/rack_probe.cpp`): each file cycles how the racks' NPC
-  garments are answered (0 as always, 1 every second one left out, 2 the first two swapped), and every
-  `GET_ITEM_SET_ENTRIES` call of a clothing store is logged once a second per node (`dev: rack asked: ...`). It tells
-  whether a rack reads its list again while the store is open or at a reopen, and whether a tile takes another item.
-  Answer (dev.4051): a rack reads its list only when it opens; an open rack keeps its tiles and their items.
+- A rack reads its list only when it opens; an open rack keeps its tiles and their items (tried in dev.4051).
 - The shop script writes the focused tile's item into the player's blackboard key `CC31EF4A`
   (`PED::_SET_PED_BLACKBOARD_HASH`, seen at a rack too). `rack_colour.request` (developer=1) writes the next garment
   of the focused NPC garment's 3D model group into that key (`dev: rack colour: ...`), to see whether the preview and

@@ -57,8 +57,8 @@ bool read_same_group(const char* line, std::vector<uint32_t>& keys)
     return keys.size() > 1;
 }
 
-// NPC styles that are the kit a game shop item puts on, sorted by kit. Read in the game: kits_of_item, and the
-// dev probe "item_kits.request" (dev/item_kit_probe.hpp) for the whole list.
+// NPC styles that are the kit a game shop item puts on, sorted by kit. Found by asking the game for the
+// kits of every shop item (kits_of_item): these three are all.
 struct KitOfGameItem {
     uint32_t kit, item;
 };

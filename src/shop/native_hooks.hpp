@@ -103,8 +103,6 @@ void logo_research_tick();
 // Which item's camera the NPC face tattoos are shown with in both studios (1 to 5, see kFacePoseItems); 0: by studio.
 void set_face_camera(int choice);
 
-// Research ([Developer] wheel_trace=1): must be set before the hooks are installed.
-void set_wheel_trace(bool on);
 // Research ([Developer] wide_trace=1, see wide_trace.hpp): must be set before the hooks are installed.
 void set_wide_trace(bool on);
 // [Developer] logo_fallback=0: the logo's tiles only ever get the stand-in picture's asset entry.

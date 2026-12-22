@@ -56,11 +56,10 @@ enum class LogArea : unsigned char {
     Reload,
     Record,
     Install,
-    Start, // developer=1: the start watch (dev/start_watch.hpp)
-    Shots  // developer=1: the screenshot scenes (styles/kept_styles_shots.cpp)
+    Start // developer=1: the start watch (dev/start_watch.hpp)
 };
 
-constexpr int kLogAreaCount = 14;
+constexpr int kLogAreaCount = 13;
 
 constexpr int kLogLevelCount = 5;
 

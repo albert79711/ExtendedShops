@@ -6,7 +6,6 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "dev/wide_trace.hpp"
-#include "dev/anim_probe.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/shop_trigger_probe.hpp"
 #include "dev/recorder.hpp"
@@ -133,7 +132,7 @@ struct BoxEntry {
     uint64_t result;
     bool have_result;
 };
-constexpr size_t kBoxSize = 16384; // 15 s around a shop open
+constexpr size_t kBoxSize = 16384;
 BoxEntry g_box[kBoxSize];
 std::atomic<uint64_t> g_box_head{0};
 std::mutex g_box_mutex;
@@ -141,10 +140,9 @@ std::atomic<uint64_t> g_box_last_ms[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_res[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_args[kSites + kAliases] = {};
 std::atomic<int8_t> g_box_keeps_args[kSites + kAliases] = {}; // 0 not asked yet, 1 yes, -1 no
-constexpr uint64_t kShopOpenBoxMs = 15000;
 
 // Natives that start or hand over things (interactions, activities, script events, script starts): for these a call
-// with other arguments is an event too, so the shop open black box shows every one of them, not one per second.
+// with other arguments is an event too, so the black box shows every one of them, not one per second.
 bool keeps_every_argument(const char* name)
 {
     static const char* const kParts[] = {
@@ -208,7 +206,7 @@ bool watched(size_t i)
     return g_probe_site[i] || g_box_on.load(std::memory_order_relaxed) ||
            g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
-           recorder_on() || anim_probe_on() || item_lookup_watch_running();
+           recorder_on() || item_lookup_watch_running();
 }
 
 // While lookup_callers.request watches (round 4171: the wardrobe drops a bought NPC garment it read from the
@@ -293,8 +291,6 @@ void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
     recorder_call(i, kWideSites[i].name, a, n, true, result);
     if (g_probe_site[i])
         shop_trigger_probe_note(kWideSites[i].name, a, n, result, g_game_lo, g_game_hi);
-    if (anim_probe_on())
-        anim_probe_note(kWideSites[i].name, a, n);
     const bool focus = g_focus_armed.load(std::memory_order_relaxed);
     const bool phase_on = g_phase.load(std::memory_order_relaxed) != kOff;
     if (g_box_on.load(std::memory_order_relaxed) && !focus && !phase_on) {
@@ -603,13 +599,6 @@ void wide_trace_purchase_started(const std::string& why)
     if (dumps.fetch_add(1) >= 40)
         return;
     write_box("purchase black box", why, 5000, 800);
-}
-
-void wide_trace_shop_opened(const std::string& why)
-{
-    if (!g_box_on.load() || !g_log)
-        return;
-    write_box("shop open black box", why, kShopOpenBoxMs, 3000);
 }
 
 } // namespace extshops

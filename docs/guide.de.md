@@ -394,6 +394,8 @@ und die Meldung sagt, wo er passiert ist.
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
+- **Etwas sieht falsch aus?** Bei so vielen Teilen konnten wir nicht jedes ansehen. [Melde](#fehler-gefunden) Fehler
+  gerne, am besten gesammelt: mehrere Teile mit Namen in einem Bericht
 
 ### Play as
 
@@ -962,7 +964,6 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
-| `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten vorne in ihrem Tab nebeneinander, jede Kachel mit ihrer Gruppe benannt (`· D12`). Braucht einen Neustart |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt, NPC-Kleidung so viel wie die Teile ihrer Art in den Läden, vom billigsten bis zum teuersten. 0: beides ist kostenlos. Die Artikel des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |
@@ -1367,9 +1368,10 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 - **Ein paar Styles sitzen noch falsch.** Haare schweben oder ragen durch, oder ein Grill sitzt daneben. Fast alle
   NPC-Styles und Styles der anderen Figur passen Jason und Lucia inzwischen; [melde](#fehler-gefunden)
   bitte die, die es nicht tun.
-- **Manche NPC-Kleidung sieht falsch aus.** Es sind Tausende Teile, und wir haben nicht jedes angesehen: Ein Teil kann
-  eine Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank aus und
-  [melde es](#fehler-gefunden) mit seinem Namen.
+- **Manche NPC-Kleidung sieht falsch aus.** Bei über 27.800 Teilen konnten wir nicht jedes ansehen: Ein Teil kann eine
+  Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank aus.
+  [Melde](#fehler-gefunden) Fehler gerne, am besten gesammelt: mehrere Teile mit Namen in einem Bericht statt einem
+  Bericht pro Teil.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod tauscht sie gegen Kleidung des Spiels, die
   du besitzt. Hast du dafür nichts, bleibt das NPC-Teil an. Zieh dort etwas vom Spiel an und speichere, bevor du den Mod
   deinstallierst.

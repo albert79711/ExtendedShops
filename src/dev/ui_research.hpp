@@ -76,5 +76,4 @@ float tile_grid_tile_step(); // one tile with its padding, px // from the parser
 // parse that holds the tile row, ui.log gets once per shop open the outermost call's caller chain (game offsets), its
 // thread and the vtables of the parser and of what it fills.
 void tile_row_note_outer_call(void* parser, void* destination); // the parser detour's outermost call, before the game
-unsigned tile_row_builds(); // how often a menu with the tile row was built since the start
 } // namespace extshops

@@ -15,7 +15,6 @@
 #include <cstring>
 
 #include "game/hook_count.hpp"
-#include "dev/sound_probe.hpp"
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
@@ -667,10 +666,6 @@ namespace extshops {
 
 using namespace shop_hooks;
 
-bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
-
-void set_wheel_trace(bool on) { g_wheel_trace = on; }
-
 bool g_wide_trace = false; // [Developer] wide_trace=1: research trace of ~2900 natives, runs on a request file
 
 void set_wide_trace(bool on) { g_wide_trace = on; }
@@ -788,7 +783,6 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     hook_logo_pictures(image_base, rules, r);
     g_game_base = image_base;
     hook_layout_research(image_base, r);
-    r.count(hook_sound_probe(image_base, r.details)); // developer research, off unless enabled
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
     note_item_lookup_hook(reinterpret_cast<void*>(image_base + kItemDefLookupRva), kItemDefLookupCode,
                           sizeof kItemDefLookupCode, reinterpret_cast<void**>(&g_orig_item_def_lookup));
@@ -800,8 +794,6 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.count(copies_hook(image_base, r.details));
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
-    if (g_wheel_trace && g_log)
-        install_wheel_trace(image_base, g_log, r.details);
     if (g_wide_trace && g_log)
         install_wide_trace(image_base, g_log, r.details);
     hook_count_seal(); // developer=1: the start watch's counting stubs become code before the hooks are enabled
