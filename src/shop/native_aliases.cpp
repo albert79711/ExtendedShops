@@ -596,6 +596,27 @@ void log_rack_look_call(const char* what, const NativeCallContext* c)
     g_dev_log(line);
 }
 
+uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
+
+// The shop fills its looks with what the ped wears, and a kit the mod draws from a fitted copy can stand there under the
+// copy's own name. The look then held Piercing Set 7 twice, as the copy and as the kept style, and it came and went
+// from grill to grill (Nico 2026-12-22). The game's name goes in: it is drawn from the copy all the same.
+void name_kit_as_the_game_does(NativeCallContext* c)
+{
+    const uint32_t kit = low(c->args[1]);
+    const uint32_t game = copies_game_kit_of(kit);
+    if (!kit || !game || game == kit || !in_style_shop())
+        return;
+    c->args[1] = with_low(c->args[1], game);
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 20 && g_dev_log) {
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: shop look %08X: own kit %08X put in as the game's kit %08X",
+                      low(c->args[0]), kit, game);
+        g_dev_log(line);
+    }
+}
+
 void before_look_is_put_on(const NativeCallContext* c)
 {
     // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
@@ -634,7 +655,6 @@ bool refuse_purchase_nobody_asked_for(NativeCallContext* c)
                      "; presses: " + input_device_recent(3000) + ")");
     return true;
 }
-uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
 void call_as(size_t site, NativeCallContext* c, uint32_t key)
@@ -1304,6 +1324,8 @@ bool is_own_code(const void* address)
     }
     if (I == g_insert_outfit_item && !is_own_code(caller) && refuse_garment_of_other_body(c))
         return;
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller))
+        name_kit_as_the_game_does(c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
