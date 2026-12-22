@@ -34,12 +34,13 @@ uint32_t api_style_state(uint32_t model, uint32_t kit);
 int32_t api_same_slot(uint32_t a, uint32_t b);
 uint32_t api_change_count();
 uint32_t api_release_slot(uint32_t model, uint32_t kit);
+uint32_t api_original_kit(uint32_t kit);
 
 constexpr ES_Api kTable = {
     ES_API_MAGIC,       ES_API_MAJOR,      ES_API_MINOR,       sizeof(ES_Api),   0,
     &api_mod_version,   &api_is_ready,     &api_style_count,   &api_style_at,    &api_find_style,
     &api_bought_styles, &api_is_shop_open, &api_active_styles, &api_style_state, &api_same_slot,
-    &api_change_count,  &api_release_slot,
+    &api_change_count,  &api_release_slot, &api_original_kit,
 };
 
 // The table a shut-down copy hands its calls to: the one the environment names now, if it is another's.
@@ -51,12 +52,12 @@ const ES_Api* newer_table()
     return api && api != &kTable ? api : nullptr;
 }
 
-// The newer table, when it has the 1.1 functions (an older copy loaded after this one has not)
-const ES_Api* newer_table_1_1(bool& handed)
+// The newer table, when it reaches to `size` (an older copy loaded after this one lacks later functions)
+const ES_Api* newer_table_of_size(uint32_t size, bool& handed)
 {
     const ES_Api* next = newer_table();
     handed = next != nullptr;
-    return next && next->size >= ES_API_SIZE_1_1 ? next : nullptr;
+    return next && next->size >= size ? next : nullptr;
 }
 
 bool answers_itself() { return g_published.load(std::memory_order_acquire) && !g_retired.load(); }
@@ -167,7 +168,7 @@ int32_t api_is_shop_open()
 uint32_t api_active_styles(uint32_t model, uint32_t* kits, uint32_t capacity)
 {
     bool handed = false;
-    if (const ES_Api* next = newer_table_1_1(handed))
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_1, handed))
         return next->active_styles(model, kits, capacity);
     if (handed || !styles() || !g_source.active)
         return 0;
@@ -177,7 +178,7 @@ uint32_t api_active_styles(uint32_t model, uint32_t* kits, uint32_t capacity)
 uint32_t api_style_state(uint32_t model, uint32_t kit)
 {
     bool handed = false;
-    if (const ES_Api* next = newer_table_1_1(handed))
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_1, handed))
         return next->style_state(model, kit);
     if (handed || !styles() || !g_source.state)
         return 0;
@@ -187,7 +188,7 @@ uint32_t api_style_state(uint32_t model, uint32_t kit)
 int32_t api_same_slot(uint32_t a, uint32_t b)
 {
     bool handed = false;
-    if (const ES_Api* next = newer_table_1_1(handed))
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_1, handed))
         return next->same_slot(a, b);
     if (handed || !styles() || !g_source.same_slot)
         return 0;
@@ -197,7 +198,7 @@ int32_t api_same_slot(uint32_t a, uint32_t b)
 uint32_t api_change_count()
 {
     bool handed = false;
-    if (const ES_Api* next = newer_table_1_1(handed))
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_1, handed))
         return next->change_count();
     if (handed || !answers_itself() || !g_source.changes)
         return 0;
@@ -207,11 +208,22 @@ uint32_t api_change_count()
 uint32_t api_release_slot(uint32_t model, uint32_t kit)
 {
     bool handed = false;
-    if (const ES_Api* next = newer_table_1_1(handed))
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_1, handed))
         return next->release_slot(model, kit);
     if (handed || !styles() || !g_source.release)
         return 0;
     return g_source.release(model, kit);
+}
+
+uint32_t api_original_kit(uint32_t kit)
+{
+    bool handed = false;
+    if (const ES_Api* next = newer_table_of_size(ES_API_SIZE_1_2, handed))
+        return next->original_kit(kit);
+    if (handed || !answers_itself() || !g_source.original_kit)
+        return kit;
+    const uint32_t original = g_source.original_kit(kit);
+    return original ? original : kit;
 }
 
 } // namespace

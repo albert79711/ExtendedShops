@@ -142,7 +142,7 @@ Restart needed: yes
   </details>
 - <details><summary>Mod API: other mods can read bought and worn styles</summary>
   <sub><i>Other mods can ask for style names and kinds, the styles bought and worn, whether two items take the same
-  spot and whether anything changed, and can take over a spot the player cleared in their menu
+  spot, which kit a fitted piece stands for and whether anything changed, and can take over a spot the player cleared in their menu
   (guide: Mod API).</i></sub>
   </details>
 - <details><summary>Clothing other mods add through VISE works beside ExtendedShops</summary>

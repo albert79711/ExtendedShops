@@ -1900,13 +1900,17 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[kMostOwnKits])
     return n;
 }
 
+uint32_t copies_made_kit_original(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_own_mutex);
+    const auto it = g_own_names.find(kit);
+    return it != g_own_names.end() ? it->second : 0;
+}
+
 uint32_t copies_game_kit_of(uint32_t kit)
 {
-    {
-        std::lock_guard<SafeMutex> g(g_own_mutex);
-        if (const auto it = g_own_names.find(kit); it != g_own_names.end())
-            return it->second;
-    }
+    if (const uint32_t game = copies_made_kit_original(kit))
+        return game;
     // made by the copy of the mod before a hot reload: the game's kit is in the store and has copies or stand-ins for
     // the body. With converted styles off (no list) the lead's kits that drew a character are still read back.
     const CopyList* list = list_now();
