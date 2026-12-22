@@ -262,6 +262,7 @@ Restart needed: yes
     <sub><i>With both out together or right after a switch: the old make-up, beard or tattoo came off the wrong lead,
     and tiles read "Applied" for what the other one had bought.</i></sub>
     </details>
+  - Fixed clothes bought for the other lead at a clothing store counting for the one you play
   - Fixed stutter while a tab builds its previews
   - <details><summary>Fixed short freezes in shops, after loads and character switches</summary>
     <sub><i>The first shop menu of a session, the first look at a hairstyle, buying a piece of clothing, and the

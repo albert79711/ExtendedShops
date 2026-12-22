@@ -1084,7 +1084,11 @@ uint32_t lead_model_of_ped(EntityHandle ped); // the player's, the shop's or the
 EntityHandle ped_of_lead(uint32_t model);     // the player or the lead standing by
 // What follows a purchase is done on the lead it was for: changes `ped` and `model` to the one standing by.
 void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, uint32_t& model);
-uint32_t stored_outfit_of_lead(uint32_t model);     // the collection the character's look is stored in, 0: not known
+void note_whose_rack_is_open(const vise::Host& host); // every tick
+uint32_t rack_lead_model();                     // whose clothing rack is open, the played lead without one. Any thread.
+uint32_t take_lead_of_closed_rack();            // once after it closed: whose it was, 0: no rack was open
+EntityHandle rack_leads_ped();                  // the lead a rack named last, not the ped it shows its looks on
+uint32_t stored_outfit_of_lead(uint32_t model); // the collection the character's look is stored in, 0: not known
 uint32_t inventory_of_lead_or_last(uint32_t model); // a swap mod's model has none: the inventory checked last
 bool is_the_other_leads_ped(EntityHandle ped, uint32_t model);
 bool note_shops_copy_of_other_lead(const vise::Host& host, EntityHandle ped, uint32_t model);

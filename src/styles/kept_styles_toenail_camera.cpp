@@ -368,10 +368,17 @@ bool focus_just_moved_to(uint32_t tile)
 
 uint32_t focused_tile(const vise::Host& host, EntityHandle player)
 {
-    vise::NativeCall c;
-    c.push_handle({player.lo, player.hi});
-    c.push_u32(kTileKey);
-    return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+    const auto named_on = [&](EntityHandle ped) -> uint32_t {
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        c.push_u32(kTileKey);
+        return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+    };
+    if (const uint32_t tile = named_on(player))
+        return tile;
+    // A rack open for the lead standing by may name its tile on them
+    const EntityHandle lead = rack_kit_asked_for() ? kept_styles_parts::rack_leads_ped() : EntityHandle{};
+    return lead.valid() && !(lead == player) ? named_on(lead) : 0;
 }
 
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)

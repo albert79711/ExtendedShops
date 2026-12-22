@@ -584,7 +584,9 @@ struct GarmentRecheck {
     bool after_shop = false; // a shop or the wardrobe closed: what the lead wears now is the player's pick
     int waits = 0;           // looks taken while the garment's kit was not in the kit store
 };
-GarmentRecheck g_garment_recheck;
+GarmentRecheck g_garment_rechecks[2]; // Jason's and Lucia's: a rack can be opened for the lead standing by
+
+GarmentRecheck& garment_recheck_of(uint32_t model) { return g_garment_rechecks[is_lucia_model(model) ? 1 : 0]; }
 
 // An NPC garment the lead owned already and wears again (WEAR at a rack or in the wardrobe: no purchase, so no
 // worn mark was asked for; round 4143 lost it at the next load) becomes the one kept on, as a purchase does.
@@ -597,7 +599,7 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
     }
     // What the lead wears, not the kept list: an NPC garment is not kept there (round 4146 found 092A9973 missing).
     std::vector<uint32_t> on, parts;
-    if (!ped_worn_kits(current_player_ped(), on, parts))
+    if (!ped_worn_kits(ped_of_lead(model), on, parts))
         return;
     for (uint32_t kit : on) {
         // Only what a rack sells (an NPC outfit holds it): the garment table also lists piercings and other parts
@@ -712,7 +714,8 @@ void mark_newest_garment_after_own_dressing(uint32_t model)
     // dressing ended, gone 1.2 s later in 4139): looked at 1 s and 3 s after it. Also when none is kept: the dressing
     // follows a rack or the wardrobe, where an owned garment may have been put on again.
     const uint64_t now = GetTickCount64();
-    g_garment_recheck = {model, {now + 1000, now + 3000}, g_garment_recheck.after_shop};
+    GarmentRecheck& r = garment_recheck_of(model);
+    r = {model, {now + 1000, now + 3000}, r.after_shop};
 }
 
 // Round 4148: a shirt picked in the wardrobe over the kept garment brought no dressing of the mod, so the garment stayed
@@ -723,8 +726,10 @@ void recheck_garment_after_shop(uint32_t model)
     static bool was_closed = true;
     const bool closed = shop_closed_since_preview();
     if (closed && !was_closed) {
+        if (const uint32_t bought_for = take_lead_of_closed_rack())
+            model = bought_for;
         const uint64_t now = GetTickCount64();
-        g_garment_recheck = {model, {now + 3000, now + 6000}, true}; // the game dresses the lead anew first
+        garment_recheck_of(model) = {model, {now + 3000, now + 6000}, true}; // the game dresses the lead anew first
     }
     was_closed = closed;
 }
@@ -740,22 +745,27 @@ bool wait_for_newest_garment(uint32_t model, uint32_t kit, int waits)
             return false;
         log("NPC garment %08X bought last: its kit came after %d s, put on again", kit, waits);
         g_put_on_extra.push_back(kit);
-        start_dressing(current_player_ped(), model, true);
+        start_dressing(ped_of_lead(model), model, true);
         return true;
     }
     if (!waits)
         log("NPC garment %08X bought last is not on the lead, its kit is not loaded: its outfit is asked for", kit);
     npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
     if (waits < kMostWaits)
-        g_garment_recheck = {model, {0, GetTickCount64() + 1000}, false, waits + 1};
+        garment_recheck_of(model) = {model, {0, GetTickCount64() + 1000}, false, waits + 1};
     return true;
 }
 
 void recheck_newest_garment(uint32_t model)
 {
-    GarmentRecheck& r = g_garment_recheck;
+    GarmentRecheck& r = garment_recheck_of(model);
     if (r.model != model)
         return;
+    const EntityHandle ped = ped_of_lead(model);
+    if (!ped.valid()) {
+        r = {}; // gone meanwhile: nobody to look at
+        return;
+    }
     const uint64_t now = GetTickCount64();
     int which = -1;
     for (int i = 0; i < 2; ++i)
@@ -784,7 +794,7 @@ void recheck_newest_garment(uint32_t model)
     const bool marked = inventory_item_worn(inv, kit);
     if (marked && !after_shop)
         return; // still marked (after the mod's dressing a garment not drawn yet is not taken for one taken off)
-    if (!style_on_ped(current_player_ped(), kit)) {
+    if (!style_on_ped(ped, kit)) {
         if (after_shop && which == 0)
             return; // only the later look counts (the lead may still be dressed anew)
         if (!after_shop && wait_for_newest_garment(model, kit, waits))
@@ -867,7 +877,7 @@ void read_the_bought_look(uint32_t model)
     EntityHandle ped;
     store_look_shown(&ped.lo, &ped.hi);
     if (!ped.valid())
-        ped = current_player_ped();
+        ped = ped_of_lead(model);
     WornLook look;
     if (!ped_worn_kits(ped, look.kits, look.parts) || !look_wears(look, kit))
         return; // not shown (yet): read on a later tick
@@ -914,7 +924,8 @@ bool work_out_replaced_garments(uint32_t model)
 // The garment the focused rack tile shows: another colour of it may be shown in its place.
 uint32_t garment_on_focused_rack_tile()
 {
-    const uint32_t focused = focused_shop_tile(current_player_ped()), shown = last_rack_preview_kit();
+    const uint32_t on_player = focused_shop_tile(current_player_ped()), shown = last_rack_preview_kit();
+    const uint32_t focused = on_player ? on_player : focused_shop_tile(rack_leads_ped());
     if (const uint32_t in_place = rack_colour_in_place(focused))
         return in_place; // also while its look still loads: the preview seen last is the colour before then
     uint32_t tile = 0;
@@ -995,14 +1006,16 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
 
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
-    note_garment_the_rack_puts_on(model);
+    note_garment_the_rack_puts_on(rack_lead_model());
     // Until the dressing after a load is through, the lead wears what the game's stored look held: no pick of the
     // player's (round 4229: 0.5 s after the world was there the bought crop top was forgotten and lost its mark).
     if (g_after_load) {
-        g_garment_recheck = {};
+        g_garment_rechecks[0] = g_garment_rechecks[1] = {};
     } else {
         recheck_garment_after_shop(model);
         recheck_newest_garment(model);
+        if (g_companion_model != model)
+            recheck_newest_garment(g_companion_model);
     }
     EntityHandle ped = current_player_ped();
     purchase_was_for_lead_standing_by(g_wear_mark.model, ped, model);
@@ -1149,6 +1162,8 @@ void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model
 
 bool dress_companion_when_due(const vise::Host& host)
 {
+    if (rack_kit_asked_for())
+        return false; // a rack may be open for them: its own looks are not dressed over
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
