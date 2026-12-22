@@ -109,7 +109,7 @@ GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::
 // Asks Windows now whether Wardrobe Studio is loaded (for the item tables, made before the first tick).
 bool find_wardrobe_studio();
 
-// The garments' tick: every few seconds until it is found, whether Wardrobe Studio is loaded.
+// The garments' tick: says once in the log that Wardrobe Studio is loaded.
 void garments_tick(void (*log)(const std::string&));
 
 } // namespace extshops

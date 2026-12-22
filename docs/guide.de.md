@@ -1258,6 +1258,7 @@ Im F5-Menü von Protagonist Swap, unter der Figur:
 2. **Wardrobe** auf **On** stellen. Mit Off lässt er sein eigenes Outfit an, und die Vorschauen der Shops erscheinen nicht.
 3. Speichern und diesen Spielstand unter **Spiel laden** laden („Fortsetzen“ würde den Autosave laden). Erst danach gehen
    Kleiderschrank und Shops für die neue Figur. Mach das jedes Mal, wenn du eine andere Figur wählst oder Body änderst.
+   Ab seiner Version 3.0 ist das laut Protagonist Swap nur noch nach einer Änderung von Body nötig.
 
 ### Was mit deinen Styles passiert
 
