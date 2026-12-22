@@ -20,6 +20,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber, 32 new two-tone grillz
 - Less stutter in shop tabs, no bald first preview
+- Repair for a Jason or Lucia who is invisible after a load
 
 Restart needed: yes
 
