@@ -394,6 +394,8 @@ und die Meldung sagt, wo er passiert ist.
 - **Ausziehen:** etwas anderes anziehen. "Remove all styles of the mod" im Menü nimmt alle Teile ab und zieht Kleidung
   des Spiels an, die du besitzt; die NPC-Teile gehören dir weiter
 - Solange Wardrobe Studio geladen ist, ist die NPC-Kleidung von selbst aus
+- **Etwas sieht falsch aus?** Bei so vielen Teilen konnten wir nicht jedes ansehen. [Melde](#fehler-gefunden) Fehler
+  gerne, am besten gesammelt: mehrere Teile mit Namen in einem Bericht
 
 ### Play as
 
@@ -1366,9 +1368,10 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 - **Ein paar Styles sitzen noch falsch.** Haare schweben oder ragen durch, oder ein Grill sitzt daneben. Fast alle
   NPC-Styles und Styles der anderen Figur passen Jason und Lucia inzwischen; [melde](#fehler-gefunden)
   bitte die, die es nicht tun.
-- **Manche NPC-Kleidung sieht falsch aus.** Es sind Tausende Teile, und wir haben nicht jedes angesehen: Ein Teil kann
-  eine Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank aus und
-  [melde es](#fehler-gefunden) mit seinem Namen.
+- **Manche NPC-Kleidung sieht falsch aus.** Bei über 27.800 Teilen konnten wir nicht jedes ansehen: Ein Teil kann eine
+  Stelle des Körpers verdecken oder gar nicht zu sehen sein. Zieh es in der Umkleide oder am Kleiderschrank aus.
+  [Melde](#fehler-gefunden) Fehler gerne, am besten gesammelt: mehrere Teile mit Namen in einem Bericht statt einem
+  Bericht pro Teil.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod tauscht sie gegen Kleidung des Spiels, die
   du besitzt. Hast du dafür nichts, bleibt das NPC-Teil an. Zieh dort etwas vom Spiel an und speichere, bevor du den Mod
   deinstallierst.
