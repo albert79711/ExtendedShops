@@ -61,6 +61,7 @@ const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);
 // How often a rack of the mod asked for its list (a rack asks when it opens): the store script's copies of it may be
 // new from then on. Script thread.
 uint32_t rack_list_asks();
+uint32_t rack_type_asked_last(); // the shop type of the rack whose list the game asked for last, 0: none yet
 
 // The list a rack of the mod asked for last (nullptr: none yet), and whether an address lies in one of the mod's
 // answered lists. Script thread.

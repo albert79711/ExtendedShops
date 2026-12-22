@@ -12,6 +12,7 @@
 #include "shop/npc_garments.hpp"
 #include "shop/native_hooks.hpp"
 #include "shop/rack_colours.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -485,6 +486,29 @@ bool hold_garment_preview_without_kit(NativeCallContext* c)
     hold_garment_preview_again(kit);
     if (c->result)
         c->result[0] = 1;
+    return true;
+}
+
+// While a rack is open the store builds looks of the lead alone. Under a shirt or gown it lays a piece it picks itself,
+// and for Jason's hospital gowns that was the G-String Lucia wears (2026-12-22): a garment of the other body stays out.
+bool refuse_garment_of_other_body(const NativeCallContext* c)
+{
+    if (c->arg_count < 2 || !c->args || !rack_kit_asked_for())
+        return false;
+    const uint32_t kit = low(c->args[1]);
+    const int body = npc_garment_body(kit), lead = clothing_shop_body(rack_type_asked_last());
+    if (!body || !lead || body == lead)
+        return false;
+    if (c->result)
+        c->result[0] = 1;
+    static uint32_t told = 0; // the same piece comes with every look of a tile
+    if (told != kit) {
+        told = kit;
+        char line[140];
+        std::snprintf(line, sizeof line, "rack preview: garment %08X is made for the other body, left out of look %08X",
+                      kit, low(c->args[0]));
+        log_info(LogArea::Shop, line);
+    }
     return true;
 }
 
@@ -1234,6 +1258,8 @@ bool is_own_code(const void* address)
             g_dev_log(line);
         }
     }
+    if (I == g_insert_outfit_item && !is_own_code(caller) && refuse_garment_of_other_body(c))
+        return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
@@ -1928,13 +1954,14 @@ void last_rack_preview_ped(uint64_t* lo, uint64_t* hi)
     *hi = g_rack_ped_hi.load(std::memory_order_relaxed);
 }
 
-void note_rack_look_of_tile(uint32_t focused)
+bool note_rack_look_of_tile(uint32_t focused)
 {
     if (!focused || !g_rack_look_put_on.exchange(false, std::memory_order_relaxed))
-        return;
+        return false;
     // One that cannot be drawn is not on the ped: it counts once the mod puts it on in place.
     if (!is_npc_garment(focused) || (!garment_preview_is_held(focused) && copies_kit_models_loaded(focused)))
         g_rack_shown_kit.store(focused, std::memory_order_relaxed);
+    return true;
 }
 
 void forget_held_garment_previews()

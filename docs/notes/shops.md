@@ -181,6 +181,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   in its place (after 1.2.2-dev.4258: Suburban's shirts 0 of 4 own shown with tabs, 4 without).
 - The wardrobe shelves can be filled before the racks are prepared: the racks' lists then hold NPC garments already
   (the t-shirt rack 1384 items). Such a rack is prepared like the others.
+- A look the rack put on before the garment's models were in stays bare although a check of the kit's parts says
+  "loaded" (39 of 165 tiles of one round, 24 of them loaded within 0.2 s). Whether it can be drawn tells only a look of
+  the mod's own that holds the garment (`garment_models_ready`); 1.2.2-dev.4261 puts such a tile on again in place.
+- Under a shirt the store script lays a piece of its own (Jason: his t-shirt `028692F9`). For three hospital gowns it was
+  the G-String `41102F7B` that Lucia wears; since 1.2.2-dev.4261 garments of the other body stay out of a rack's look.
+- `garment_groups.hpp` and `item_names.hpp` are made from `npc_garments.hpp`: whenever that table changes, run
+  `tools/gen_garment_groups.py` and `tools/gen_item_names.py` too. Without it a new piece takes the name of the game's
+  piece it copies and has no tile of its own cut (760 pieces up to 1.2.2-dev.4260, `tests/run.sh` tells).
 
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new

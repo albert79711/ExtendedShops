@@ -764,6 +764,15 @@ void rack_colours_field_notified(uint64_t field)
     g_label_fields[g_label_fields_next++ % kLabelFieldsKept] = {static_cast<uintptr_t>(field), label};
 }
 
+// The fields belong to the menu: once it closed they can be anything else, and a colour step that found an old one with
+// the same label told the game of a change in memory it had let go (a guess at the crash of 2026-12-22 17:44: a colour
+// step, a purchase, the rack opened again, then a bad pointer in the menu's list of values).
+void rack_colours_menu_closed()
+{
+    std::lock_guard<SafeMutex> g(g_label_fields_mutex);
+    std::fill(std::begin(g_label_fields), std::end(g_label_fields), LabelField{});
+}
+
 bool rack_show_in_place(uint32_t kit)
 {
     // The tile's colour step is being put on: it is the newer one (round 4132: the tile's own colour put on again

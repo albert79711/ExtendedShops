@@ -88,7 +88,8 @@ void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
 // The rack menu closed: the held previews are dropped (their looks may be gone).
 void forget_held_garment_previews();
 // Every tick while a shop is open: which tile (`focused`) the look is for that the rack put on its ped last.
-void note_rack_look_of_tile(uint32_t focused);
+// True when it put one on since the last tick.
+bool note_rack_look_of_tile(uint32_t focused);
 // The garment the open rack's last preview call names (a held call too; the tiles beside the focused one are built
 // ahead, so it may be a neighbour's), 0 without an open rack. Any thread.
 uint32_t rack_kit_asked_for();

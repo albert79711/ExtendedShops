@@ -285,6 +285,8 @@ def garment_name(row, types, rules):
         plain = types.get(kind) or kind.capitalize()
         wearer = wearer or wearer2
     origin = wearer or origin_of_holders(row["holder_names"].split(","), rules)
+    if origin and plain.startswith(origin + " "):  # "Biker Boots" of a biker, not "Biker Biker Boots"
+        origin = None
     return joined(origin, plain)
 
 

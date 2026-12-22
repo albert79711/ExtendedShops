@@ -373,6 +373,8 @@ size_t show_items_put_on_rack(uint32_t type, uint32_t rack, const TabItem* items
     return added.size();
 }
 
+uint32_t rack_type_asked_last() { return static_cast<uint32_t>(g_last_asked >> 32); }
+
 uint32_t rack_list_asks() { return g_asks; }
 
 const std::vector<TabItem>* rack_list_asked_last()

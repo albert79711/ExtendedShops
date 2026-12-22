@@ -107,6 +107,8 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
     0x21F1B161u,                           // undrawn although its other colours draw, same night
     0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
     0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
+    0x640582EBu, 0xF88F4BC5u, 0x113F8B8Au,
+    0x21B43EDDu,                           // the hospital gowns: loaded but never drawn, 2026-12-22
     0x9B98DC25u, 0x43D76491u, 0xCD122B19u, // the game refuses the only outfit that brings their kits, 2026-12-22
 };
 
@@ -253,6 +255,8 @@ uint64_t garment_holder_model(uint32_t key)
 }
 
 bool is_clothing_shop_type(uint32_t type) { return type == kClothingFemale || type == kClothingMale; }
+
+int clothing_shop_body(uint32_t type) { return type == kClothingFemale ? 1 : type == kClothingMale ? 2 : 0; }
 
 bool is_wardrobe_type(uint32_t type) { return type == kWardrobeJason || type == kWardrobeLucia; }
 

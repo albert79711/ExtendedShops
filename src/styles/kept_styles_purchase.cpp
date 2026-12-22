@@ -352,6 +352,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     if (!shop_menu_open() || !player.valid()) {
         if (last) {
             forget_held_garment_previews();
+            rack_colours_menu_closed();
             release_garment_models();
         }
         last = 0;
@@ -362,7 +363,10 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
     // a second time: Tourist Shirt 8 "kit in the store", outfit "models NOT loaded", the store ped without a top).
     static bool undrawn = false;
     const uint32_t focused = focused_tile(host, player);
-    note_rack_look_of_tile(focused);
+    // A look put on before the garment's models are in stays without it, and the check of the kit's models can say
+    // "loaded" for one part of several: some shirts stood bare until a colour step put them on (Nico 2026-12-22).
+    const bool put_on_too_early =
+        note_rack_look_of_tile(focused) && is_npc_garment(focused) && !garment_models_ready(focused);
     // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
     static std::vector<uint32_t> near_tiles; // the focused garment first
     // Asked on every tick: at the rack's opening its list is made a moment after the first tile has the focus, and the
@@ -403,6 +407,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
                 there ? "in the store" : "not in the store yet",
                 garment_models_ready(focused) ? "loaded" : "not loaded yet");
     }
+    if (there && put_on_too_early)
+        undrawn = true;
     static uint32_t told_models = 0; // research: garments whose look never loads
     if (focused != last)
         told_models = 0;
@@ -424,8 +430,7 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
         const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || garment_models_ready(focused);
         const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
         if (undrawn && shown)
-            log("rack tile %08X: its kit was in the store without its models, it is put on the preview in place",
-                focused);
+            log("rack tile %08X: the rack put it on without its models, it is put on the preview in place", focused);
         if (shown)
             undrawn = false;
         if (held && !shown) // too early, or another garment is being put on: the next tick
