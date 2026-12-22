@@ -713,6 +713,60 @@ bool cost_inputs_unchanged(const CostInputs& now)
     return false;
 }
 
+// Gives an item entry the costs of another one; false when it has them already.
+bool take_over_costs(uint8_t* entry, const uint8_t* from)
+{
+    if (std::memcmp(entry + 0x18, from + 0x18, 16) == 0)
+        return false;
+    // Count 0 first: a reader in between finds no costs rather than a count that does not fit the array.
+    *reinterpret_cast<uint16_t*>(entry + 0x20) = 0;
+    std::memcpy(entry + 0x18, from + 0x18, sizeof(void*));
+    std::memcpy(entry + 0x20, from + 0x20, 8);
+    return true;
+}
+
+// The NPC garments' costs. About 30,000 entries: walked a little per tick, and again only when the prices were
+// switched or the game has a new table.
+constexpr std::chrono::microseconds kGarmentCostBudget{1000};
+
+void sync_garment_costs(const ExtrasArrays& extras, bool enabled)
+{
+    struct Inputs {
+        const uint8_t* table = nullptr;
+        bool enabled = false, prices = false;
+        bool operator==(const Inputs&) const = default;
+    };
+    static Inputs walked;
+    static size_t next = 0, changed = 0, missing = 0;
+    const std::vector<GarmentPair>& garments = garment_pairs();
+    if (const Inputs now{extras.arr[0], enabled, npc_style_prices_on()}; !(now == walked)) {
+        walked = now;
+        next = changed = missing = 0;
+    }
+    if (next >= garments.size())
+        return;
+    const auto until = std::chrono::steady_clock::now() + kGarmentCostBudget;
+    for (; next < garments.size(); ++next) {
+        if (next % 16 == 0 && std::chrono::steady_clock::now() >= until)
+            return;
+        const GarmentPair& g = garments[next];
+        auto* entry = const_cast<uint8_t*>(extras_entry(extras, g.key));
+        if (!entry)
+            continue; // left out of the item tables
+        const uint8_t* from = extras_entry(extras, enabled ? garment_cost_item(next, g.tmpl) : g.tmpl);
+        if (!from)
+            ++missing;
+        else if (take_over_costs(entry, from))
+            ++changed;
+    }
+    if (g_log)
+        g_log("prices: " + std::to_string(changed) + " NPC garments got new costs (" +
+              (!enabled        ? "those of the garment they copy"
+               : walked.prices ? "spread over the prices of the stores' own garments"
+                               : "free") +
+              "), " + std::to_string(missing) + " without a price item");
+}
+
 } // namespace
 
 bool npc_style_has_own_costs(uint32_t key)
@@ -740,10 +794,11 @@ size_t sync_npc_style_costs(bool enabled)
     auto* db = *reinterpret_cast<uint8_t**>(g_image_for_costs + kDbTables[1].global_rva);
     if (db != st.db || !readable(db, 0x58))
         return not_now("the game rebuilt its item database");
+    const ExtrasArrays extras = read_extras_arrays(db);
+    sync_garment_costs(extras, enabled);
     if (cost_inputs_unchanged(
             {db, enabled, npc_style_prices_on(), npc_style_price_range_on(), virtual_templates_generation()}))
         return 0;
-    const ExtrasArrays extras = read_extras_arrays(db);
     size_t changed = 0, missing = 0, entries = 0, same = 0;
     std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
@@ -768,10 +823,7 @@ size_t sync_npc_style_costs(bool enabled)
             ++missing;
             continue;
         }
-        // Count 0 first: a reader in between finds no costs rather than a count that does not fit the array.
-        *reinterpret_cast<uint16_t*>(e + 0x20) = 0;
-        std::memcpy(e + 0x18, src + 0x18, sizeof(void*));
-        std::memcpy(e + 0x20, src + 0x20, 8);
+        take_over_costs(e, src);
         if (enabled)
             g_cost_source[p.key] = from;
         else

@@ -197,7 +197,7 @@ install:
 | **NPC styles** | in the shops | in the shops | in the shops |
 | **The other character's styles** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
 | **NPC hairstyles** | only those made for the body you play | for both bodies | for both bodies |
-| **Prices** | an NPC style costs what the game's own style it is based on costs | like Immersive | NPC styles are free |
+| **Prices** | an NPC style costs what the game's own style it is based on costs, NPC clothing what the stores' own pieces of its kind cost | like Immersive | NPC styles and NPC clothing are free |
 | **Shop spread** | like in the original game, each shop sells its own fixed part, so it pays to visit other shops | every shop sells everything | every shop sells everything |
 | **Fitted to your body** | yes, from your game files, when you wear or look at a style | like Immersive | not fitted: no extra disk space, but more hairstyles, piercings and grillz float or sit in the wrong place |
 | **Play as** | only characters you have met | every character | every character |
@@ -375,6 +375,8 @@ switches them on as well. Any other crash leaves them on, and the message says w
 - **Real clothes:** they are in your wardrobe, your save and the changing room like the game's own
 - **What a store sells** fits its style (uniforms and work clothes at the thrift stores); the menu page **Shops** can put
   every piece in every store. The switch NPC clothing takes them out of the stores
+- **Prices** run from the cheapest to the dearest piece the stores sell of the same kind: work clothes and other thrift
+  store pieces at the cheap end, designer clothes at the dear end. With prices off (preset Lite) they are free
 - **Taking them off:** put on something else. The menu's "Remove all styles of the mod" takes all of them off and
   puts on clothes of the game you own; the NPC pieces stay yours
 - While Wardrobe Studio is loaded, NPC clothing is off by itself
@@ -942,7 +944,7 @@ Changes in the ini are read at the next game start.
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
 | `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`). Needs a game restart |
-| `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
+| `prices` | 1 | An NPC style costs what the shop item it is based on costs, NPC clothing what the stores' own pieces of its kind cost, from the cheapest to the dearest. 0: both are free. The game's own items keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
 | `face_tattoos` | 1 | Keeps the outfits of nine NPC models loaded that hold the gang face tattoos |

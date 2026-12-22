@@ -73,8 +73,8 @@ const ShopSwitch kAddSwitches[] = {
               "the preset Immersive."),
      false},
     {"prices", &RuleSettings::prices, tr_later("NPC styles have prices"),
-     tr_later("On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles "
-              "always keep their prices."),
+     tr_later("On: NPC styles and NPC clothing cost as much as similar shop items. Off: both are free. The game's own "
+              "items always keep their prices."),
      true},
 };
 const ShopSwitch kTileNumbers = {"numbers", &RuleSettings::tile_numbers, tr_later("Numbers on the tiles"),
