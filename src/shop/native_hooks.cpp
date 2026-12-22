@@ -14,6 +14,7 @@
 
 #include <cstring>
 
+#include "game/body_control_hook.hpp"
 #include "game/hook_count.hpp"
 #include "dev/sound_probe.hpp"
 #include "game/process_end.hpp"
@@ -790,6 +791,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.count(hook_process_end(r.details));
     // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
     r.count(copies_hook(image_base, r.details));
+    hook_body_controls(image_base, r.details); // a played character's body while a look goes on
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)
