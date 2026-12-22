@@ -207,6 +207,12 @@ Restart needed: yes
 - <details><summary>Auto-update also updates an old VISE</summary>
   <sub><i>When the game closes, the update installs VISE 0.7.1 or newer too if the runner has an older one.</i></sub>
   </details>
+- <details><summary>Auto-update shows when it is done</summary>
+  <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
+  before that and the update waits until it closes again.</i></sub>
+  </details>
+- A failed install puts all your old files back
+- Your own logo.png and symbol.png survive an update
 
 ### Bug Fixes
 

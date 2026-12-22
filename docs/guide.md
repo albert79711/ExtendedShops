@@ -138,7 +138,9 @@ badges. A shop menu that is open during the swap does not redraw by itself; leav
 **Start update**, **Later** (asks again at the next start) or **Open changelog** (full screen as on GitHub; X / square or Tab opens the release page). **Start update** downloads the
 setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
 `plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
-game if the release needs a restart or VISE's plugin watch is off. If the install fails, your old files are put back.
+game if the release needs a restart or VISE's plugin watch is off. After the game has closed, a small sign at the top
+of the screen says when the update is in; start the game again when it is gone (started earlier, the update waits
+until the game closes again). If the install fails, your old files are put back.
 **Settings** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
 `auto_update` (see [Switches](#switches)). Nothing is installed without your pick.
 
@@ -904,7 +906,8 @@ example to translate them or to give the mod another name. The mod's own menu an
 ### Logo and symbol
 
 `logo.png` and `symbol.png` in `bin\plugins\ExtendedShops\` can be replaced with your own pictures (PNG, square,
-transparent, at most 512 × 512). A changed file is used from the next game start. The logo's source and generator are
+transparent, at most 512 × 512). A changed file is used from the next game start, and updates leave your own
+picture alone (delete it to get the mod's back with the next install). The logo's source and generator are
 in [`assets/logo`](../assets/logo).
 
 ### Files

@@ -194,6 +194,26 @@ void play_as_met_only_follows_immersive_in_an_old_ini()
     DeleteFileW(ini.c_str());
 }
 
+// 1.2.1 wrote npc_brows=0 into every ini: an update turns the brows on once, a 0 set after that stays.
+void npc_brows_come_on_once_in_an_old_ini()
+{
+    const std::wstring ini = temp_folder() + L"ExtendedShops.ini", none = temp_folder() + L"no_such_AllStyles.ini";
+    DeleteFileW(ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"prices", L"0", ini.c_str());
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"0", ini.c_str());
+    RuleSettings s = load_settings(ini, none);
+    CHECK(s.npc_brows);
+    CHECK(!s.prices); // the player's own switches stay
+    s.npc_brows = false;
+    save_switches(ini, s);
+    CHECK(!load_settings(ini, none).npc_brows);
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"1", ini.c_str());
+    CHECK(load_settings(ini, none).npc_brows);
+    WritePrivateProfileStringW(L"ExtendedShops", L"npc_brows", L"0", ini.c_str()); // by hand, without the menu
+    CHECK(!load_settings(ini, none).npc_brows);
+    DeleteFileW(ini.c_str());
+}
+
 int range_tab_named(const std::string& key)
 {
     for (size_t i = 0; i < range_tab_count(); ++i)
@@ -1059,6 +1079,16 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(read_fit_status(dir).state == FitState::kNone);
     write_text(dir + L"converted.txt", "# converted models (esconvert fit 18)\nreplace 4 A 1 converted\\r1\\a.zdd\n");
     CHECK(read_fit_status(dir).state == FitState::kOlder);
+    CHECK(!older_list_lacks_close_up_copies(dir)); // no close-up model in it
+    const std::string close_up = "replace 4 1 converted\\r1\\a+hi.zdd\n";
+    write_text(dir + L"converted.txt",
+               ("# converted models (esconvert fit 19)\n" + close_up + "copy 4 5 1 copies\\b.zdd\n").c_str());
+    CHECK(older_list_lacks_close_up_copies(dir));
+    write_text(dir + L"converted.txt",
+               ("# converted models (esconvert fit 19)\n" + close_up + "copy 4 5 1 copies\\r1\\b+hi.zdd\n").c_str());
+    CHECK(!older_list_lacks_close_up_copies(dir));
+    write_text(dir + L"converted.txt", ("# converted models (esconvert fit 20)\n" + close_up).c_str());
+    CHECK(!older_list_lacks_close_up_copies(dir)); // this converter makes them itself
     write_text(dir + L"converted.txt",
                "# converted models (esconvert fit 20)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
     CHECK(read_fit_status(dir).state == FitState::kFitted);
@@ -1559,6 +1589,7 @@ int main()
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
     play_as_met_only_follows_immersive_in_an_old_ini();
+    npc_brows_come_on_once_in_an_old_ini();
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
