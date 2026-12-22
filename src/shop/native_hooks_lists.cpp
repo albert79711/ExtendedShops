@@ -17,6 +17,7 @@
 #include "game/log.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/look_layers.hpp"
+#include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/shop_ranges.hpp"
@@ -1087,11 +1088,14 @@ uint32_t current_shop_place() { return shop_location(); }
 // Shops and wardrobes ask for their lists before their menu's layout is read.
 void tell_layout_which_menu_opens(uint32_t type)
 {
-    if (is_wardrobe_type(type))
+    if (is_wardrobe_type(type)) {
         tile_row_menu_is_wardrobe(true);
-    else if (is_clothing_shop_type(type) ||
-             std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes))
+        item_texts_show_colour_keys(false);
+    } else if (is_clothing_shop_type(type) ||
+               std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes)) {
         tile_row_menu_is_wardrobe(false);
+        item_texts_show_colour_keys(true);
+    }
 }
 
 void detour_set_entries(NativeCallContext* c)

@@ -1297,6 +1297,7 @@ int tile_grid_columns(float width)
     return std::max(1, static_cast<int>(width / kGridTileStep));
 }
 
+bool menu_is_wardrobe() { return g_menu_is_wardrobe.load(std::memory_order_relaxed); }
 void tile_row_menu_is_wardrobe(bool wardrobe) { g_menu_is_wardrobe.store(wardrobe, std::memory_order_relaxed); }
 
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)

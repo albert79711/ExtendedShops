@@ -156,6 +156,9 @@ SafeMutex g_late_mutex;
 // Down lie on no action that has one. Set before item_texts_configure, on the script thread.
 std::string g_colour_keys = "~INPUT_FRONTEND_SOCIAL_CLUB~";
 
+const std::string kColourWord = "Color ";
+const std::string kBeforeKeys = "  \xC2\xB7  ";
+
 OwnText* late_text(uint32_t label)
 {
     const size_t n = g_late_count.load(std::memory_order_acquire);
@@ -311,7 +314,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         if (garment_colours && garment_colour_place(g.key, &index, &count))
             texts.push_back(
                 {colour_line_label(g.key),
-                 "Color " + std::to_string(index + 1) + "/" + std::to_string(count) + "  \xC2\xB7  " + g_colour_keys,
+                 kColourWord + std::to_string(index + 1) + "/" + std::to_string(count) + kBeforeKeys + g_colour_keys,
                  {}});
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
@@ -360,6 +363,21 @@ void item_texts_set_colour_keys(const std::string& keys)
 {
     if (!keys.empty() && !g_ready.load())
         g_colour_keys = keys;
+}
+
+void item_texts_show_colour_keys(bool show)
+{
+    static std::atomic<bool> shown{true};
+    if (!g_ready.load() || shown.exchange(show) == show)
+        return;
+    // Ended or opened in place: the game holds pointers to the words.
+    const std::string keys = kBeforeKeys.substr(1) + g_colour_keys;
+    for (OwnText& t : g_texts) {
+        if (t.words.size() <= keys.size() + kColourWord.size() || !t.words.starts_with(kColourWord) ||
+            !t.words.ends_with(keys))
+            continue;
+        t.words[t.words.size() - keys.size() - 1] = show ? kBeforeKeys[0] : '\0';
+    }
 }
 
 void item_texts_set_vtable(const void* plain_text_vtable) { g_vtable = plain_text_vtable; }

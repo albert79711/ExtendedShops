@@ -68,6 +68,7 @@ struct TileGridSizes {
 using TileGridSizesReader = TileGridSizes (*)();
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes);
 void tile_row_before_parse(void* element);
+bool menu_is_wardrobe();                       // the last list asked for was a wardrobe's
 void tile_row_menu_is_wardrobe(bool wardrobe); // whose lists were asked for last: the wardrobe keeps the row
 // The columns of the mod's grid for a wrap panel `width` px wide, 0 when that is not the grid's width (another panel).
 int tile_grid_columns(float width);

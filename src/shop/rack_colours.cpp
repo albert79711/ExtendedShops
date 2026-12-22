@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "shop/rack_colours.hpp"
 #include "shop/rack_looks.hpp"
+#include "dev/ui_research.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
@@ -723,6 +724,8 @@ void apply_step(const Step& s)
 
 void take_step(const vise::Host& host, int keys)
 {
+    if (menu_is_wardrobe())
+        return; // every colour the player owns has a tile of its own there; the step showed the ones not bought too
     Step s;
     s.bound = focused_item(host);
     // A colour shown in place leaves the focus key on the item the tile was focused with.
