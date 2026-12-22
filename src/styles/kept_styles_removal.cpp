@@ -919,7 +919,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         for (uint32_t kit : g_take_off)
             g_previewed_ms.erase(kit);
     }
-    if (const EntityHandle other = shown_shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
+    if (const EntityHandle other = kept_styles_parts::shown_shop_ped();
+        g_options.menu_look_fix && other.valid() && !(other == ped)) {
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
         // Taking kits off changes what the ped wears, not what it shows: tattoos stayed on the studio's ped until
@@ -932,7 +933,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     // is applied: the removed styles leave it too.
     if (g_options.menu_look_fix) {
         const uint32_t who = character_of_model(model);
-        if (const uint32_t stored = stored_outfit_of_lead(model)) {
+        if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model)) {
             size_t asked = 0;
             for (uint32_t kit : g_take_off) {
                 remove_collection_item(stored, kit);
@@ -977,7 +978,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     const std::vector<uint32_t> character =
         character_look_kits(ped, model, action->groups | (put_hair ? group_bit(StyleGroup::Hair) : 0u));
     if (!character.empty()) {
-        if (const uint32_t stored = stored_outfit_of_lead(model))
+        if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model))
             for (uint32_t k : character)
                 insert_kit(stored, k);
         g_put_on_extra.insert(g_put_on_extra.end(), character.begin(), character.end());
