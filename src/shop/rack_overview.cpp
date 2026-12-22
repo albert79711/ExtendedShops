@@ -39,6 +39,17 @@ std::atomic<bool> g_look_tabs{false};
 // The answers, by shop type << 32 | node key. Made once, read by the set-entries hook.
 std::unordered_map<uint64_t, std::vector<TabItem>> g_answers;
 
+// What another mod puts on a rack after its answer was made (VISE::_ITEM_SET_ADD_TO_NODE): the rack's items the mod has
+// seen, and the answer that shows them (the rack's own list, or its first tab).
+struct RackStock {
+    std::unordered_set<uint32_t> seen;
+    uint64_t shown_in = 0;
+    size_t own_items = 0; // how many of the answer's first tiles are the store's; the next one goes behind them
+};
+std::unordered_map<uint64_t, RackStock> g_stock; // by the rack's answer key
+std::unordered_map<uint64_t, uint32_t> g_rack_above_tab;
+std::vector<std::vector<TabItem>> g_replaced_answers; // the game may still read a list it was given
+
 // With the colours in one tile: the colours of the cut a rack shows as one tile (by its first colour, the tile's
 // item), and the tile of each colour.
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_cut_colours;
@@ -104,6 +115,27 @@ void keep_one_per_cut(std::vector<uint32_t>& kits)
     kits = std::move(tiles);
 }
 
+// A rack with tabs whose items an earlier load moved into the first tab stands twice when another mod has put an item
+// on the rack itself since: one rack, the tab's items first.
+void join_racks_of_one_key(std::vector<Rack>& racks)
+{
+    std::stable_sort(racks.begin(), racks.end(), [](const Rack& a, const Rack& b) {
+        return a.key != b.key ? a.key < b.key : a.items.size() > b.items.size();
+    });
+    std::vector<Rack> out;
+    for (Rack& r : racks) {
+        if (out.empty() || out.back().key != r.key) {
+            out.push_back(std::move(r));
+            continue;
+        }
+        std::vector<TabItem>& items = out.back().items;
+        for (const TabItem& t : r.items)
+            if (std::none_of(items.begin(), items.end(), [&](const TabItem& o) { return o.item == t.item; }))
+                items.push_back(t);
+    }
+    racks = std::move(out);
+}
+
 // The racks of a store type: nodes with items that are not the mod's, and the first tabs an earlier load made (their
 // rack is the node above).
 std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
@@ -123,9 +155,7 @@ std::vector<Rack> racks_of(uintptr_t image_base, uint32_t type)
         r.items = std::move(n.items);
         out.push_back(std::move(r));
     }
-    std::sort(out.begin(), out.end(), [](const Rack& a, const Rack& b) { return a.key < b.key; });
-    out.erase(std::unique(out.begin(), out.end(), [](const Rack& a, const Rack& b) { return a.key == b.key; }),
-              out.end());
+    join_racks_of_one_key(out);
     const bool tabs = g_look_tabs.load();
     for (size_t i = 0; i < out.size(); ++i) {
         Rack& r = out[i];
@@ -176,6 +206,15 @@ size_t tabs_needed(const Rack& r)
     return n;
 }
 
+void remember_stock(uint32_t type, const Rack& rack, uint32_t shown_in)
+{
+    RackStock& stock = g_stock[answer_key(type, rack.key)];
+    stock.shown_in = answer_key(type, shown_in);
+    stock.own_items = rack.items.size();
+    for (const TabItem& t : rack.items)
+        stock.seen.insert(t.item);
+}
+
 // One list: the rack's own items, then its garments look by look.
 void answer_in_one_list(uint32_t type, const Rack& rack)
 {
@@ -184,6 +223,7 @@ void answer_in_one_list(uint32_t type, const Rack& rack)
     for (const std::vector<uint32_t>& kits : rack.by_look)
         for (uint32_t kit : kits)
             answer.push_back(item_like(rack.items.front(), kit));
+    remember_stock(type, rack, rack.key);
 }
 
 // The first tab ("All") takes the rack's items (as the game's own rack with tabs, E03EC1CD: a category of kind 89BA4F9A
@@ -201,6 +241,8 @@ std::vector<NewNode> tabs_of(uint32_t type, const Rack& rack)
         for (uint32_t kit : kits)
             all.push_back(item_like(rack.items.front(), kit));
     nodes.push_back({own_key, kTabNodeKind, true, {}});
+    remember_stock(type, rack, own_key);
+    g_rack_above_tab[answer_key(type, own_key)] = rack.key;
     for (uint32_t look = 0; look < kGarmentLookCount; ++look) {
         if (rack.by_look[look].empty())
             continue;
@@ -303,6 +345,34 @@ const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node)
     return &it->second;
 }
 
+uint32_t rack_above_first_tab(uint32_t type, uint32_t node)
+{
+    const auto it = g_rack_above_tab.find(answer_key(type, node));
+    return it == g_rack_above_tab.end() ? 0 : it->second;
+}
+
+size_t show_items_put_on_rack(uint32_t type, uint32_t rack, const TabItem* items, size_t count)
+{
+    const auto known = g_stock.find(answer_key(type, rack));
+    if (known == g_stock.end())
+        return 0;
+    RackStock& stock = known->second;
+    std::vector<TabItem> added;
+    for (size_t i = 0; i < count; ++i)
+        if (items[i].item && !is_npc_garment(items[i].item) && stock.seen.insert(items[i].item).second)
+            added.push_back(items[i]);
+    if (added.empty())
+        return 0;
+    std::vector<TabItem>& answer = g_answers[stock.shown_in];
+    std::vector<TabItem> list = answer;
+    const size_t at = std::min(stock.own_items, list.size());
+    list.insert(list.begin() + static_cast<std::ptrdiff_t>(at), added.begin(), added.end());
+    stock.own_items = at + added.size();
+    g_replaced_answers.push_back(std::move(answer));
+    answer = std::move(list);
+    return added.size();
+}
+
 uint32_t rack_list_asks() { return g_asks; }
 
 const std::vector<TabItem>* rack_list_asked_last()
@@ -330,12 +400,12 @@ std::vector<uint32_t> rack_tab_first_items(size_t per_tab)
 
 bool is_rack_answer_memory(uintptr_t address)
 {
-    for (const auto& [key, list] : g_answers) {
+    const auto holds = [address](const std::vector<TabItem>& list) {
         const auto from = reinterpret_cast<uintptr_t>(list.data());
-        if (address >= from && address < from + list.size() * sizeof(TabItem))
-            return true;
-    }
-    return false;
+        return address >= from && address < from + list.size() * sizeof(TabItem);
+    };
+    return std::any_of(g_answers.begin(), g_answers.end(), [&](const auto& answer) { return holds(answer.second); }) ||
+           std::any_of(g_replaced_answers.begin(), g_replaced_answers.end(), holds);
 }
 
 const std::vector<uint32_t>* cut_colours(uint32_t kit, uint32_t* tile)

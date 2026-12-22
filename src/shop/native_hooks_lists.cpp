@@ -579,12 +579,37 @@ uint32_t fitting_rack_count(uint32_t node, uint32_t count)
     return fitting;
 }
 
+// The game's own list of a rack the mod answers can have grown since (another mod's clothing). A tab of the mod's is
+// asked for the rack above it, which holds what was added.
+void take_items_other_mods_put_on_rack(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
+    uint32_t rack = node;
+    if (const uint32_t above = rack_above_first_tab(type, node)) {
+        rack = above;
+        const uint64_t asked = c->args[1];
+        c->args[1] = above;
+        g_orig_set_entries(c);
+        c->args[1] = asked;
+    }
+    if (!span->entries || !span->count || span->stride != sizeof(SetEntry))
+        return;
+    const size_t added =
+        show_items_put_on_rack(type, rack, reinterpret_cast<const TabItem*>(span->entries), span->count);
+    if (added && g_log) {
+        char line[120];
+        std::snprintf(line, sizeof line, "clothing rack %08X of %08X: +%zu items of another mod", rack, type, added);
+        g_log(line);
+    }
+}
+
 // A clothing store's rack: the game's garments of the node, then the NPC garments of their kinds (npc_garments.hpp).
 // The store's stock list decides which of them this store sells. Made again when the game hands another list.
 void answer_clothing_rack(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     g_orig_set_entries(c);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    take_items_other_mods_put_on_rack(c, type, node);
     // A rack, look tab or colour group the mod made (rack_overview.hpp): its list is made once.
     if (const std::vector<TabItem>* mine = rack_answer(type, node)) {
         static_assert(sizeof(TabItem) == sizeof(SetEntry), "a tree item is a set entry");

@@ -48,6 +48,13 @@ std::string describe_clothing_trees(uintptr_t image_base);
 // mod unloads. Script thread, under the tree lock.
 const std::vector<TabItem>* rack_answer(uint32_t type, uint32_t node);
 
+// Other mods add items to the game's own list of a rack (VISE::_ITEM_SET_ADD_TO_NODE), often after the answer was made.
+// `items` is that list as it is now: what is new in it goes into the rack's answer, behind the store's own items.
+// Returns how many were new. Script thread, under the tree lock.
+size_t show_items_put_on_rack(uint32_t type, uint32_t rack, const TabItem* items, size_t count);
+// The rack whose first tab ("All") `node` is; 0 for any other node.
+uint32_t rack_above_first_tab(uint32_t type, uint32_t node);
+
 // The answered list that holds `item` as a tile and its place there, the rack asked for last first. nullptr: no
 // rack answer holds it. Script thread.
 const std::vector<TabItem>* rack_list_holding(uint32_t item, size_t* index);

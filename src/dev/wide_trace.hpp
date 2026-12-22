@@ -39,6 +39,9 @@ bool wide_trace_focus_armed();
 void wide_trace_focus(uint32_t key, bool npc_tattoo);
 // 0.32.221 purchase black box: ring of the game's native events, written out when a shop starts a purchase.
 void wide_trace_set_purchase_box(bool on);
+// Leaves the natives of a store's racks and prompts to VISE's own hooks (its store counter functions need the game's
+// untouched code there). Before install_wide_trace.
+void wide_trace_leave_rack_natives(bool leave);
 bool wide_trace_purchase_box();
 void wide_trace_purchase_started(const std::string& why);
 // The same ring's last 15 s written out when a style shop's menu was found open (dev/shop_open_probe.hpp): what the

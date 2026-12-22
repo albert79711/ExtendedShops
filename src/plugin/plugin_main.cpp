@@ -52,7 +52,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4257";
+constexpr const char* kVersion = "1.2.2-dev.4258";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1045,6 +1045,9 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
+    uint64_t racks_watch = 0;
+    extshops::wide_trace_leave_rack_natives(
+        vise::Host(g_host).resolve_native_name("VISE::_STORE_RACKS_WATCH", &racks_watch) == VISE_OK && racks_watch);
     // Research probe of the game's expressions and animations (dev/anim_probe.hpp), through the wide trace's hooks
     extshops::anim_probe_configure(g_rules.settings().developer &&
                                        GetPrivateProfileIntW(L"Developer", L"anim_probe", 0, g_ini.c_str()) != 0,

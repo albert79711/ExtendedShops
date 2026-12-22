@@ -15,10 +15,12 @@
 #include <windows.h>
 
 #include <MinHook.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <unordered_set>
@@ -329,6 +331,18 @@ void detour(NativeCallContext* c)
     trace_site(I, c, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
+// VISE 0.9.5 and newer hook these at the first call of its store counter functions, and only on the game's untouched
+// code: a trace on them would keep VISE's store menu for other mods' clothing shut.
+bool g_leave_rack_natives = false;
+
+bool is_rack_native(const char* name)
+{
+    static const char* const kNames[] = {"PLAYER::_REGISTER_INTERACTION_GROUP", "PLAYER::_UNREGISTER_INTERACTION_GROUP",
+                                         "PLAYER::_ADD_INTERACTION_OPTION", "PLAYER::_SET_PLAYER_ACTION_PROMPT_LABEL"};
+    return std::any_of(std::begin(kNames), std::end(kNames),
+                       [name](const char* n) { return std::strcmp(n, name) == 0; });
+}
+
 template <size_t... I>
 constexpr auto make_detours(std::index_sequence<I...>)
 {
@@ -336,6 +350,8 @@ constexpr auto make_detours(std::index_sequence<I...>)
 }
 
 } // namespace
+
+void wide_trace_leave_rack_natives(bool leave) { g_leave_rack_natives = leave; }
 
 int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::string& details)
 {
@@ -347,6 +363,8 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
     g_game_hi = base + nt->OptionalHeader.SizeOfImage;
     int hooked = 0;
     for (size_t i = 0; i < kSites; ++i) {
+        if (g_leave_rack_natives && is_rack_native(kWideSites[i].name))
+            continue;
         const uintptr_t target = base + kWideSites[i].rva;
         if (!is_native_handler(target, kWideSites[i].hash))
             continue;
