@@ -317,7 +317,7 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
     RuleSettings s;
     for (const Switch& sw : kSwitches)
         s.*sw.field = read_bool(ini_path, kSection, sw.key, s.*sw.field);
-    // A developer tool (2026-12-15: "nur fuer mich als DEV, in keinen Release"): only with developer=1.
+    // A developer tool (2026-12-15: in no release): only with developer=1.
     s.compare_identical = s.compare_identical && s.developer;
     wchar_t groups[512] = {};
     GetPrivateProfileStringW(kSection, L"groups", kAllGroups, groups, static_cast<DWORD>(std::size(groups)),
