@@ -15,3 +15,10 @@ What the game did when the mod menu put the character in its middle.
 
 - `SHAPETEST` line probe from the character to the camera (flags 1 | 16) finds glass doors and walls; the result's
   hit point comes back packed or padded, both are read.
+
+## Opened while running (2026-12-22)
+
+- Reported: opened while running, the character runs out of the picture. The camera was aimed once, at the place of
+  the opening. It now follows them as it follows a rolling car, and they are turned to the front again once they stand.
+- Not measured yet: how far they run on although the controls are blocked and `TASK_TURN_PED_TO_FACE_COORD` was given
+  (`mod menu stage: the character ran on N m` in `styles.log`).
