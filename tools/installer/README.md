@@ -104,7 +104,7 @@ fading to grey (GTA VI's pause menu). The update popup is a lit panel with the E
 [`make_look.py`](make_look.py) makes what this needs from the page's own files: `fonts/` (Roboto, Anton and
 Permanent Marker cut to Latin letters, with their licences), `images/logo.png`, `images/es_icon.png` and
 `images/hero.jpg` (the page's hero street with its person, on the welcome page) and `images/app_icon.png` (the .exe's icon). The fonts are read by GDI+ from the .exe
-itself; nothing is installed on the PC. The screenshots are made by [`make_images.py`](make_images.py) from the 1.2.0 screenshot set: 8 portrait
+itself; nothing is installed on the PC. The screenshots are made by [`make_images.py`](make_images.py) from the 1.3.0 screenshot set: 8 portrait
 crops (600x1104) for the picture column, in the order of `kSlides` in installer.cpp (title + text per picture), and 18
 shop shots for the welcome page (`kShopShots`). They are scaled once per size (object-fit: cover for the column, whole
 for the shop shots, never stretched) and fade into each other.
