@@ -69,9 +69,8 @@ void build_styles()
     for (uint32_t kit : kVirtualHairKits)
         list.push_back(style_of(kit, StyleGroup::Hair, 0));
     for (const AppearanceItem& v : kVirtualStyleKits) {
-        const GrillColour* colour = grill_colour_of(v.hash);
-        if (is_reset_item(v.hash) || (colour && colour->developer))
-            continue; // the shops' remove tiles and the developer's palette tests are no styles
+        if (is_reset_item(v.hash))
+            continue; // the shops' remove tiles are no styles
         list.push_back(style_of(v.hash, v.group, v.sub_page));
     }
     std::sort(list.begin(), list.end(), [](const ModApiStyle& a, const ModApiStyle& b) { return a.kit < b.kit; });

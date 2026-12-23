@@ -231,9 +231,9 @@ for k in sorted(shop):
         grill_looks.setdefault(look, k)
 for row in csv.reader((line for line in open(os.path.join(repo, "tools/grill_colours.tsv"), encoding="utf-8")
                        if line.strip() and not line.startswith("#")), delimiter="\t"):
-    number, source, tints, _name, developer = (x.strip() for x in row[:5])
+    number, source, tints, _name = (x.strip() for x in row)
     look = grill_look(int(source, 16))
-    if developer == "1" or len(row) > 5 or not look:
+    if not look:
         continue
     own = 0xE57D6000 + int(number)
     look = (look[0], look[1], GRILL_COLOUR_FIELD, bytes.fromhex(tints))

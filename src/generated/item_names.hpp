@@ -5028,7 +5028,7 @@ inline constexpr const char* kItemNameBases[5005] = {
 };
 
 // Sorted by kit.
-inline constexpr ItemName kItemNames[36171] = {
+inline constexpr ItemName kItemNames[36164] = {
     {0x00001AFCu, 3107, 1},
     {0x000190A3u, 3357, 1},
     {0x0003458Du, 2699, 1},
@@ -37419,13 +37419,6 @@ inline constexpr ItemName kItemNames[36171] = {
     {0xE57D606Eu, 2013, 120},
     {0xE57D606Fu, 2013, 121},
     {0xE57D6070u, 2013, 122},
-    {0xE57D6071u, 2013, 123},
-    {0xE57D6072u, 2013, 124},
-    {0xE57D6073u, 2013, 125},
-    {0xE57D6074u, 2013, 126},
-    {0xE57D6075u, 2013, 127},
-    {0xE57D6076u, 2013, 128},
-    {0xE57D6077u, 2013, 129},
     {0xE57E9CCFu, 4118, 10},
     {0xE57F1C76u, 4618, 52},
     {0xE57FC457u, 4598, 95},
@@ -38210,7 +38203,7 @@ inline constexpr ItemName kItemNames[36171] = {
     {0xEAD097F3u, 4147, 15},
     {0xEAD27B7Cu, 3812, 27},
     {0xEAD5CB18u, 1785, 9},
-    {0xEAD5F724u, 2013, 130},
+    {0xEAD5F724u, 2013, 123},
     {0xEAD71986u, 746, 170},
     {0xEAD8BF44u, 3118, 38},
     {0xEADB5834u, 3669, 42},
