@@ -2,18 +2,8 @@
   "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner figures left/right = [scene, height px, distance from the side px, bottom px].",
   "banner": {
     "background": "hero",
-    "left": [
-      "hero",
-      620,
-      60,
-      -90
-    ],
-    "right": [
-      "install",
-      620,
-      60,
-      -90
-    ],
+    "left": ["hero", 780, 60, -300],
+    "right": ["beach-day", 405, 40, 80],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
@@ -22,12 +12,7 @@
   },
   "social": {
     "background": "features",
-    "figure": [
-      "umbrellas",
-      690,
-      10,
-      -90
-    ],
+    "figure": ["hero", 790, 20, -245],
     "kicker": "GTA VI mod",
     "title": [
       "All of Leonida's styles",
@@ -37,18 +22,8 @@
   },
   "portwatch": {
     "background": "hero",
-    "left": [
-      "hero",
-      880,
-      60,
-      -60
-    ],
-    "right": [
-      "install",
-      900,
-      60,
-      -60
-    ],
+    "left": ["hero", 1120, 50, -330],
+    "right": ["beach-day", 630, -15, 145],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
@@ -255,8 +230,8 @@
         "shot": [
           "images/shots/person-cal",
           0.5,
-          0.12,
-          0.62
+          0.14,
+          0.5
         ]
       },
       {

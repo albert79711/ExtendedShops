@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=7" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=8" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 200 story characters. No trainer menu.</h3>
@@ -39,7 +39,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=17" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
+  <img src="docs/images/readme/features.jpg?v=18" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
 </p>
 
 **ExtendedShops** adds styles to the shops that only NPCs or the other lead wear in GTA VI, or that are tied to
