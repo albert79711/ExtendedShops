@@ -76,6 +76,13 @@ void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memor
 
 namespace {
 
+const ShopItemKind* shop_item_kind(uint32_t item)
+{
+    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), item,
+                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+    return k != std::end(kShopItemKinds) && k->item == item ? k : nullptr;
+}
+
 bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 {
     groups = 0;
@@ -92,9 +99,8 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     AppearanceItem known{};
     if (is_virtual_item(kit) || describe(kit, known))
         return false;
-    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
-                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
-    if (k == std::end(kShopItemKinds) || k->item != kit)
+    const ShopItemKind* const k = shop_item_kind(kit);
+    if (!k)
         return false;
     // The game's beard colours, which the price table files under hair: never hair here, their looks lost the kept NPC
     // hairstyle (08:22: bald in Facial Hair Color). Unknown, a worn NPC beard colour went into their looks and took
@@ -808,10 +814,14 @@ void bring_hairstyle_of_item(uint32_t coll, const std::vector<uint32_t>& kits, F
     std::erase_if(filled.kept_in, worn_hair);
 }
 
-// The item of a hairstyle with a headband or a tie: no list knows it and it has no kit category
+// The item of a hairstyle with a headband or a tie: no list knows it and it has no kit category. The game's beard
+// colours look the same but for the price table: one was taken for the item of the worn hairstyle, and buying it would
+// have dropped the kept one (2026-12-23, 0A583C2E and CCE8414E).
 bool is_unknown_item(uint32_t kit)
 {
     AppearanceItem known{};
+    if (const ShopItemKind* k = shop_item_kind(kit); k && (k->kind != PriceKind::Hairstyles || k->by_shop_name_only))
+        return false;
     return !is_virtual_item(kit) && !is_reset_item(kit) && !describe(kit, known) && !kit_category(kit);
 }
 
@@ -922,6 +932,20 @@ void forget_oldest_filled_look()
         g_filled.erase(oldest);
 }
 } // namespace
+
+// A loaded save gives the looks' numbers out anew: a look of Lucia's was taken for one filled for Jason before the load,
+// with what it had left out then, and a purchase half a minute after the load put his styles on her (2026-12-23).
+void forget_shop_looks()
+{
+    size_t looks = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        looks = g_filled.size();
+        g_filled.clear();
+    }
+    if (looks)
+        log("a save is loading: %zu shop looks of before are forgotten", looks);
+}
 
 bool brings_a_hairstyle(uint32_t item) { return !kits_of_hairstyle_item(item).empty(); }
 
