@@ -12,6 +12,10 @@
 // again can also come back with its first variant in place of the one stepped to, once that variant's kit left the kit
 // store. So the ped is read once, a moment after the game put a look on it: without the hairstyle its tile stands for,
 // that one goes on in place, over what the ped wears, as a step of the variant key does.
+//
+// The same check covers the game's hairstyles with a headband: an item without hair of its own that brings a hairstyle
+// and a garment. Two of them left the own hair of a character played on Jason on (2026-12-23), their looks held all
+// three kits.
 #include "styles/kept_styles_internal.hpp"
 
 #include "styles/hair_variants.hpp"
@@ -30,8 +34,9 @@ struct TileHair {
     EntityHandle ped{};
     uint32_t coll = 0; // the look the game put on; 0: nothing to check
     uint64_t since_ms = 0;
-    uint32_t kit = 0;  // the hairstyle found missing; 0: not looked at yet
-    uint32_t look = 0; // the mod's look with it
+    uint32_t kit = 0;           // the hairstyle found missing; 0: not looked at yet
+    std::vector<uint32_t> with; // what goes on with it: the garment and item of a hairstyle with a headband
+    uint32_t look = 0;          // the mod's look with it
     OutfitRequest request{};
 };
 TileHair g_tile_hair; // script thread
@@ -45,10 +50,22 @@ void end_check()
     g_tile_hair = {};
 }
 
-// The hairstyle the focused tile stands for, 0 where the look on the ped is not that tile's.
-uint32_t hairstyle_due(uint32_t coll)
+// The kits of the focused tile where it is a game's hairstyle with a headband and the look is its own, else none.
+std::vector<uint32_t> accessory_kits_due(uint32_t coll, uint32_t tile)
+{
+    std::lock_guard<SafeMutex> g(g_filled_mutex);
+    const auto it = g_filled.find(coll);
+    return it != g_filled.end() && it->second.first_kit == tile ? it->second.accessory_kits : std::vector<uint32_t>{};
+}
+
+// The hairstyle the focused tile stands for, 0 where the look on the ped is not that tile's. `with`: what belongs to it.
+uint32_t hairstyle_due(uint32_t coll, std::vector<uint32_t>& with)
 {
     const uint32_t tile = focused_tile_this_tick();
+    if (const std::vector<uint32_t> kits = accessory_kits_due(coll, tile); tile && !kits.empty()) {
+        with.assign(kits.begin() + 1, kits.end());
+        return kits[0];
+    }
     if (!tile || !is_virtual_item(tile) || is_reset_item(tile) || !is_hair_kit(tile))
         return 0;
     const uint32_t kit = hair_variant_chosen(hair_variant_tile(tile));
@@ -90,8 +107,11 @@ void make_tile_hair_look()
     }
     clear_busy(kTileHairNotice);
     std::vector<uint32_t> others;
-    if (lacks_hairstyle(t.ped, t.kit, others))
-        t.look = hair_look_of(t.ped, {t.kit}, others);
+    if (lacks_hairstyle(t.ped, t.kit, others)) {
+        std::vector<uint32_t> want{t.kit};
+        want.insert(want.end(), t.with.begin(), t.with.end());
+        t.look = hair_look_of(t.ped, want, others);
+    }
     if (!t.look) {
         end_check(); // on by now, or refused: the next look the shop puts on is checked anew
         return;
@@ -136,13 +156,15 @@ void check_tile_hair()
         t.since_ms = GetTickCount64();
     if (!t.kit && GetTickCount64() - t.since_ms < kSettleMs)
         return;
-    const uint32_t due = hairstyle_due(t.coll);
+    std::vector<uint32_t> with;
+    const uint32_t due = hairstyle_due(t.coll, with);
     std::vector<uint32_t> others;
     if (!due || (t.kit && due != t.kit) || (!t.kit && !lacks_hairstyle(t.ped, due, others))) {
         end_check();
         return;
     }
     t.kit = due;
+    t.with = std::move(with);
     if (t.look)
         put_tile_hair_on();
     else
@@ -162,8 +184,11 @@ void note_tile_hair_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     if (ped == current_player_ped() || ped == g_companion)
         return; // a purchase dresses the lead: its own steps see to that
     end_check();
-    if (coll && (in_style_shop() || shop_menu_open_for_guard()))
-        g_tile_hair = {ped, coll, GetTickCount64()};
+    if (coll && (in_style_shop() || shop_menu_open_for_guard())) {
+        g_tile_hair.ped = ped;
+        g_tile_hair.coll = coll;
+        g_tile_hair.since_ms = GetTickCount64();
+    }
 }
 
 } // namespace extshops

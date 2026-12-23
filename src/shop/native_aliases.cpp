@@ -201,9 +201,10 @@ const PriceLists& price_lists()
 // The item whose prices an NPC style shows: one of the game's own styles of its kind, picked by the style's key.
 uint32_t price_item(uint32_t key, uint32_t tmpl)
 {
-    // A remove tile the game does not book is done by the mod for nothing (self-test 2026-12-21: "Remove Mod
-    // Piercings" read the $1,260 of the game item it stands on and cost $0).
-    if (!g_npc_prices.load(std::memory_order_relaxed) || (is_reset_item(key) && !is_booked_reset_tile(key)))
+    // Taking the mod's styles off is free, whether the mod does it alone (self-test 2026-12-21: "Remove Mod Piercings"
+    // read the $1,260 of the game item it stands on and cost $0) or the game books the tile (2026-12-23: "Remove Mod
+    // Hairstyles" was charged like an NPC hairstyle, $79).
+    if (!g_npc_prices.load(std::memory_order_relaxed) || is_reset_item(key))
         return kFreeItem;
     if (t_building_price_lists)
         return tmpl; // asked from inside price_lists(): never wait for it on its own thread

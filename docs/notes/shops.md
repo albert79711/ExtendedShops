@@ -264,6 +264,10 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   2026-12-23: every neighbour's kit object was asked for, the tile's own only at the second visit): a bald preview. Which
   step of the shop loses it is not known. The ped is read 400 ms after each look the shop puts on it, and the focused
   tile's hairstyle goes on in place where it is missing (`kept_styles_tile_hair.cpp`).
+- The barbers' hairstyles with a headband (`29BD2A5F`, `866E9471` ...) are items without hair: the shop puts the worn look
+  in, then the hairstyle (`140A2F46`), a garment (`B807BD4D`) and the item again. Played as another character on Jason
+  two of them changed nothing (2026-12-23): the look was filled right and the hairstyle's kit was in the store, but the
+  fit never drew it. Why is not known; the same check on the ped puts all three on.
 
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 
@@ -300,4 +304,5 @@ but "Currently sold out" with BUY greyed, with the price modifiers of 8FFBF352 (
 those of the stand-in (result 1). The cause is the one found for NPC hair before: `ITEMDATABASE_FILLOUT_ITEM_BY_NAME`
 hands the menu a record with the costs in it, and it was still answered for the stand-in (cash) while the cost natives
 said free; the purchase check found no cost of the kind it asked for. These tiles now have the free item's costs in
-their own item entry and are asked by their own key, as every NPC style is when prices are off.
+their own item entry and are asked by their own key, as every NPC style is when prices are off. Since 2026-12-23 the two
+tiles the game does book (Remove Mod Hairstyles, Remove Mod Beards) are free the same way.

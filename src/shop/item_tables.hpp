@@ -62,7 +62,8 @@ void developer_find_shelf_table(uintptr_t image_base, uint32_t key, uint32_t gro
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);
-// The game's kit store lookup is the code the mod knows (the stores' layout and address hold).
+// The game's kit store lookup is the code the mod knows (the stores' layout and address hold). Read once: the first
+// call must come before the mod's hooks (install_hooks makes it).
 bool kit_store_code_matches(uintptr_t image_base);
 
 // NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
@@ -75,6 +76,9 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
 // A piercing is about to be seen (a shop preview, a kept style back in the kit store): the next tick gives the NPC
 // piercings their metal. Any thread.
 void npc_piercings_need_metal();
+// The same for one piercing whose preview look is built next: the walk of the next ticks comes too late for that look.
+// True: its record was changed. Script thread.
+bool give_npc_piercing_its_material(uint32_t kit);
 // Taken once by the tick: whether npc_piercings_need_metal() was called since.
 bool take_npc_piercings_metal_due();
 

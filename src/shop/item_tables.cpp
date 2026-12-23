@@ -16,6 +16,7 @@
 
 #include "generated/appearance_items.hpp"
 #include "generated/piercing_templates.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
@@ -345,8 +346,13 @@ constexpr uintptr_t kKitLookupRva = 0x65FB0;
 
 bool kit_store_code_matches(uintptr_t image_base)
 {
-    return image_base && std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
-                                     sizeof kKitLookupCheck) == 0;
+    if (!image_base)
+        return false;
+    // Read once, before the hooks: the mod's own jump (fit/copies_hooks.cpp) stands on these bytes afterwards, and
+    // every later check called the game an unknown one (2026-12-23: NPC piercings never got their metal).
+    static const bool matches = std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
+                                            sizeof kKitLookupCheck) == 0;
+    return matches;
 }
 
 namespace {
@@ -803,8 +809,8 @@ size_t sync_npc_style_costs(bool enabled)
     std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
         // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
-        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs like any
-        // NPC beard. The remove tiles the mod does itself get the costs of a free item (price_item).
+        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs here like
+        // any NPC beard. All remove tiles get the costs of a free item (price_item).
         auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
         if (!e)
             continue;
@@ -1479,7 +1485,39 @@ bool give_game_colouring(uint32_t hash, const uint8_t* rec, uint8_t* at)
         return false;
     return write_game_memory(at + 0x1C, wanted, sizeof wanted);
 }
+
+// The metal and the game's colouring for one record (`rec` its copy, `at` its place in the store). How many changes.
+size_t give_piercing_material(uint32_t hash, const uint8_t* rec, uint8_t* at, uint32_t material)
+{
+    size_t changes = give_game_colouring(hash, rec, at) ? 1 : 0;
+    uint32_t metal = 0;
+    std::memcpy(&metal, rec + 0x24, sizeof metal);
+    if (metal == 0 && write_game_memory(at + 0x24, &material, sizeof material))
+        ++changes;
+    return changes;
+}
+
+// What the tick last gave the piercings; 0 until then, and with piercing_metal=0 for good.
+std::atomic<uint32_t> g_piercing_material{0};
+std::atomic<uintptr_t> g_piercing_image{0};
 } // namespace
+
+bool give_npc_piercing_its_material(uint32_t kit)
+{
+    using KitLookup = uint8_t* (*)(uint32_t store, uint32_t kit);
+    const uint32_t material = g_piercing_material.load(std::memory_order_acquire);
+    const uintptr_t image_base = g_piercing_image.load(std::memory_order_relaxed);
+    if (!material || !kit_store_code_matches(image_base))
+        return false;
+    GameCallMark mark("shop", "kit record of a previewed piercing");
+    uint8_t* const at = reinterpret_cast<KitLookup>(image_base + kKitLookupRva)(0, kit);
+    uint8_t rec[0x58];
+    uint32_t name = 0;
+    if (!at || !copy_game_memory(at, rec, sizeof rec))
+        return false;
+    std::memcpy(&name, rec, sizeof name);
+    return name == kit && give_piercing_material(kit, rec, at, material) != 0;
+}
 
 void npc_piercings_need_metal() { g_piercing_metal_due.store(true, std::memory_order_relaxed); }
 
@@ -1494,6 +1532,8 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         changed = in_store = walk_changed = walk_found = 0;
         return true;
     }
+    g_piercing_image.store(image_base, std::memory_order_relaxed);
+    g_piercing_material.store(material, std::memory_order_release);
     static std::unordered_set<uint32_t> piercings;
     if (piercings.empty())
         for (const AppearanceItem& a : kVirtualStyleKits)
@@ -1503,12 +1543,7 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         if (!piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash)
             return; // not the record layout this was made for
         ++walk_found;
-        if (give_game_colouring(hash, rec, at))
-            ++walk_changed;
-        if (*reinterpret_cast<const uint32_t*>(rec + 0x24) != 0)
-            return;
-        if (write_game_memory(at + 0x24, &material, sizeof material))
-            ++walk_changed;
+        walk_changed += give_piercing_material(hash, rec, at, material);
     });
     if (!done)
         return false;

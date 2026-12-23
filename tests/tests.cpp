@@ -26,6 +26,7 @@
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "shop/hair_bodies.hpp"
+#include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/garment_prices.hpp"
 #include "generated/garment_prices.hpp"
@@ -428,6 +429,14 @@ void play_as_candidates_carry_their_model_hash()
         vicki = vicki || (c.model == 0x63073D1EE4A0783Aull && c.female);
     }
     CHECK(vicki);
+}
+
+void piercing_sets_and_lobe_piercings_share_a_place()
+{
+    CHECK(piercing_place(kEarLobeCategory) == piercing_place(kPiercingSetCategory));
+    CHECK(piercing_place(0xDF1E409Bu) == 0xDF1E409Bu); // every other category is a place of its own
+    CHECK(piercing_place(0xDF1E409Bu) != piercing_place(kPiercingSetCategory));
+    CHECK(piercing_place(0) == 0); // not known stays not known
 }
 
 void handover_reaches_the_next_copy()
@@ -2369,6 +2378,7 @@ int main()
     npc_garments_follow_the_range_of_their_rack();
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
+    piercing_sets_and_lobe_piercings_share_a_place();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
     log_repeats_are_counted_not_written();

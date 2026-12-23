@@ -126,6 +126,11 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   Parts the mod allocated itself (`VirtualAlloc`, 1.1.3-dev.492 to 1.2.2-dev.1832) crashed CNF there 2026-12-18
   00:32 while NPC outfits were given back in the Piercing Sets tab (freed pointer page-aligned, its parts in the
   piercing template material `D01C36CA...`). Never point a store record at memory the game did not allocate.
+- The game leaves a piercing off when a look holds a piercing set (`1B2AE76C`) and an ear lobe piercing (`CC2298F7`),
+  although their categories differ; upper ear, nose, brow and lip go with a set. With a lobe piercing worn all 62 set
+  tiles showed nothing (2026-12-23). The mod counts both as one place (`styles/piercing_places.hpp`).
+- `copies_hooks` detours the kit lookup `0x65FB0`: a check of its bytes after that sees the mod's own jump. NPC
+  piercings stayed black because the step that gives them their metal was switched off by such a check (2026-12-23).
 - NPC piercing sets have templates too (2026-12-18): 25 NPC piercings draw with the palette set `D2288F45` and a
   palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio. The kits made from them name
   `D01C36CA...` or `2E679672...` materials (per model), either on every part slot or only on the slots of their
@@ -152,6 +157,8 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   Gold & Pink Bejeweled `2D949F89` (which also draws its body slot in `6EB9DCFF`, the others in `DB74B933`). Lucia's
   own colours made from her other grills (+0x1C 0) all looked the same gold in game (1.2.2-dev.1741); the mod's own
   colours now carry `2071BB12` (unconfirmed in game whether the texture matters too).
+  Jason's Bejeweled drawn with Lucia's texture `DB74B933` stayed gold and white (2026-12-23), so the colours come from
+  the tints. The test tiles are gone; their numbers 113 to 119 stay unused.
 - A kit part's words at +0x10 are 64-bit texture names (diffuse, then normal and a third map) that override the
   drawable's shader parameters: the grill drawable names its five textures by such hashes only (shader parameters
   of type 6) and holds no texture data. Textures live in the `.ttpf` stores. A kit made from a base can override one

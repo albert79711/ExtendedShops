@@ -744,6 +744,31 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
             filled.first_kit);
     return true;
 }
+
+// A hairstyle with a headband is an item of its own without hair: the shop fills its look with the worn look, then the
+// item's three kits in one go, hairstyle, garment and the item again.
+void note_accessory_kits(uint32_t kit, FilledCollection& filled)
+{
+    auto& before = filled.last_two;
+    if (kit == filled.first_kit && !is_hair_kit(kit) && is_game_hairstyle(before[0]) && is_npc_garment(before[1]))
+        filled.accessory_kits = {before[0], before[1], kit};
+    before = {before[1], kit};
+}
+
+// The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
+std::vector<uint32_t> kept_styles_for_look(uint32_t model)
+{
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_options.redress_after_load)
+            return kits;
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    filter_by_last_check(model, kits);
+    return kits;
+}
 } // namespace
 
 namespace {
@@ -771,7 +796,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
         g_grill_previewed = true;
     } else if (g.group == StyleGroup::Piercings && is_virtual_item(kit)) {
-        npc_piercings_need_metal(); // an NPC piercing in the preview: silver, not black
+        give_npc_piercing_its_material(kit); // silver, not black, in the look built next
+        npc_piercings_need_metal();          // and the others its tab brought into the store
     } else if (kit && !is_virtual_item(kit)) {
         const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
                                          [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
@@ -806,6 +832,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     filled.filled_ms = GetTickCount64();
     if (!filled.model)
         filled.model = shop_lead_model();
+    note_accessory_kits(kit, filled);
     if (filled.npc_in.size() < 64 && is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
         filled.npc_in.push_back(kit);
     // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below
@@ -1048,16 +1075,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 out);
     }
     [&] {
-        std::vector<uint32_t> kits;
-        {
-            std::lock_guard<SafeMutex> g(g_mutex);
-            if (!g_options.redress_after_load)
-                return;
-            const auto it = g_kept.find(filled.model);
-            if (it != g_kept.end())
-                kits = it->second;
-        }
-        filter_by_last_check(filled.model, kits);
+        const std::vector<uint32_t> kits = kept_styles_for_look(filled.model);
         if (kits.empty())
             return;
         const uint64_t previewed = slot_of(kit);
@@ -2383,14 +2401,18 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     // 1.1.0-dev.122 (2026-12-15 16:14: the game lagged going from tile to tile): what the tile looked at before
     // took off the player and this one does not goes back through this look, which the shop puts on the player
     // anyway. Before, the whole player was dressed anew at every switch (a full look load each time).
+    // The kept styles of the other kinds go in too, as into every other tile's look: the game builds its look without
+    // an NPC hair colour, and Remove Mod Make-up showed the hair in its plain colour (2026-12-23).
     {
-        std::vector<uint32_t> back;
+        std::vector<uint32_t> back = kept_styles_for_look(model);
         {
             std::lock_guard<SafeMutex> g(g_preview_off_mutex);
             for (uint32_t kit : g_preview_off)
-                if (std::find(keep_out.begin(), keep_out.end(), kit) == keep_out.end())
+                if (std::find(back.begin(), back.end(), kit) == back.end())
                     back.push_back(kit);
         }
+        std::erase_if(back,
+                      [&](uint32_t kit) { return std::find(keep_out.begin(), keep_out.end(), kit) != keep_out.end(); });
         if (!back.empty())
             drop_removed(back, removed_styles_and_kits(model));
         for (uint32_t kit : back)
