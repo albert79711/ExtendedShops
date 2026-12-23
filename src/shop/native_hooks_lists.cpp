@@ -21,6 +21,7 @@
 #include "shop/look_layers.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/rack_memory.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/shop_ranges.hpp"
 #include "styles/kept_styles.hpp"
@@ -536,33 +537,20 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
 
 namespace {
 
-// The store script copies a rack's list into arrays of its own (2 to 8 were found, 1.2.2-dev.4055/4062) from the
-// game's script memory, and the game stops when that memory has no free page (int3 in its allocator, look tabs of
-// 4049/4054). A list is handed out only as long as those copies fit with room to spare: in the rare case the memory
-// is that full, the rack shows its first tiles and says so, instead of stopping the game.
-constexpr size_t kScriptCopiesOfAList = 8;
-constexpr size_t kScriptPagesToSpare = 8;    // 512 KB for everything else the scripts make meanwhile
-constexpr size_t kSmallScriptArray = 0xF800; // up to this an array comes from shared 1 KB pieces of a page
-
+// The tiles of a rack that are handed to the store script: all of them, but for a very long list while the game's script
+// memory has little room (rack_memory.hpp).
 uint32_t fitting_rack_count(uint32_t node, uint32_t count)
 {
+    static_assert(sizeof(SetEntry) == kRackTileBytes, "the script memory is counted in set entries");
     ScriptHeap heap;
     if (!read_script_heap(g_game_base, heap))
         return count; // another game build: no guard, as before
-    const auto pages_for = [](size_t entries) {
-        const size_t bytes = entries * sizeof(SetEntry) + 0x40;
-        return bytes <= kSmallScriptArray ? size_t{1} : (bytes + kScriptHeapPage - 1) / kScriptHeapPage;
-    };
-    const auto fits = [&](size_t entries) {
-        const size_t one = pages_for(entries);
-        return one <= heap.largest_free_run && one * kScriptCopiesOfAList + kScriptPagesToSpare <= heap.free_pages;
-    };
-    static ULONGLONG told = 0;
-    const bool tell = GetTickCount64() - told >= 1000;
-    if (fits(count)) {
-        if (tell && g_log) {
+    const uint32_t fitting = rack_tiles_that_fit(count, heap);
+    char line[200];
+    if (fitting == count) {
+        static ULONGLONG told = 0;
+        if (g_log && GetTickCount64() - told >= 1000) {
             told = GetTickCount64();
-            char line[160];
             std::snprintf(line, sizeof line,
                           "clothing rack %08X: %u tiles; script memory %zu of %zu pages free (largest run %zu)", node,
                           count, heap.free_pages, heap.pages, heap.largest_free_run);
@@ -570,10 +558,6 @@ uint32_t fitting_rack_count(uint32_t node, uint32_t count)
         }
         return count;
     }
-    uint32_t fitting = count;
-    while (fitting > 0 && !fits(fitting))
-        fitting = fitting > 64 ? fitting - fitting / 8 : fitting - 1;
-    char line[200];
     std::snprintf(line, sizeof line,
                   "clothing rack %08X: the game's script memory is nearly full (%zu of %zu pages free), %u of %u tiles "
                   "shown",
