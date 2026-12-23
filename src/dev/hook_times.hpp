@@ -34,6 +34,8 @@ enum class Timed {
     MenuBindingTile,       // inside MenuBindingMod: a tile's picture and its style's kit wish
     MenuBindingTileMemory, // inside MenuBindingTile: whether the tile's model may be written (region check)
     MenuBindingRound,      // inside MenuBindingMod: the 3 s round of tile counts and log lines
+    CopyFileOpen,          // inside PreviewKit and Tick: a copy's file opened before it gets a slot
+    CopyFileRegister,      // the same: the file registered with the game
     Count
 };
 

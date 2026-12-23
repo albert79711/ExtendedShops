@@ -77,8 +77,8 @@ void save_kept_list_if_changed()
         g_since_save = 0.0;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_dirty) {
-            g_dirty = false;
-            save_locked();
+            if (!save_locked())
+                g_since_save = -28.0; // the file cannot be written now: again in half a minute
             note_kept_lists_changed();
         }
     }
@@ -95,6 +95,8 @@ void note_loading_change(bool loading)
         note_item_record_type(0);
         g_use_type_search = TypeSearch{};
         forget_styles_left_off();
+        forget_shop_looks();
+        g_grill_check_since = 0;
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
@@ -130,6 +132,9 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
+        if (loading)
+            drop_garment_mark_before_load();
+        look_for_missing_body_after_load();
         g_last_ped = ped;
         g_retry_at = 0.0;
         g_refresh_at = 0.0;
@@ -163,7 +168,7 @@ LookSwapWatch g_look_swap;
 
 // A swap mod (Protagonist Swap's F5 menu) gives the lead another character's look while the game runs: the ped stays,
 // only the head and the look change, and the game does not dress from the inventory. That counts as the mod's own
-// event like a load (Nico 2026-12-17): the bought styles go on again once it is quiet.
+// event like a load (2026-12-17): the bought styles go on again once it is quiet.
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_look_swap.ped)) {
@@ -187,7 +192,7 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
     if (!before)
         return;
     // The lead keeps what they wore, as in the game: the styles their inventory wears go onto the new look too
-    // (Nico 12-17), the mod's bought styles come with the dressing as ever.
+    // (12-17), the mod's bought styles come with the dressing as ever.
     size_t game_kits = 0;
     for (uint32_t item : inventory_worn_styles(inventory_of_model(model), kRandomGroups))
         if (!is_virtual_item(item))
@@ -228,10 +233,15 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model)
 
 // Once per session, a while after the first load and outside shops: NPC make-ups and nails the character owns
 // but does not wear (and, for make-ups, does not keep) leave the inventory, as in the original only one of each is
-// kept (Nico 2026-12-12: 5 or 6
+// kept (2026-12-12: 5 or 6
 // older NPC nail pairs still showed the owned tick from before the fix). [Developer] tidy_old_styles=0 off.
 bool tidy_old_makeup_and_nails(uint32_t model)
 {
+    // Not while a random look is on or its backup still waits to be put back (after a game start the kept list is the
+    // rolled one until then): the make-ups of the look before it are not on that list and were used up for good
+    // (self-test 2026-12-21: Raina's two make-ups gone 34 s after the start that followed a save in random mode).
+    if (g_random_on.load() || g_restore_asked.load())
+        return false;
     if (g_start_refresh == 2 && g_options.tidy_old_styles && !g_tidied && g_state == Dress::Idle && !shop_menu_open() &&
         use_up_ready()) {
         g_tidy_wait += 0.5;
@@ -245,10 +255,23 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 if (const auto it = g_kept.find(model); it != g_kept.end())
                     kept = it->second;
             }
+            // the look before a random look counts as kept too while its backup is held
+            if (std::vector<uint32_t> before, off; backup_lists_of(model, before, off))
+                kept.insert(kept.end(), before.begin(), before.end());
             const auto is_kept = [&](uint32_t kit) { return std::find(kept.begin(), kept.end(), kit) != kept.end(); };
+            // A save of an older version can hold a copy the kept list reads as its original (count_in_save): used
+            // up, the bought style would leave the look at the next load.
+            const auto is_kept_copy = [&](uint32_t kit) {
+                const uint32_t original = original_of_copy(kit);
+                return original && is_kept(original);
+            };
             for (const AppearanceItem& v : kVirtualStyleKits) {
                 // NPC brows and lashes count as the brow / lash make-up they replace (shop/look_layers.hpp)
                 if (v.group != StyleGroup::Nails && look_layer_of(v).group != StyleGroup::Makeup)
+                    continue;
+                // The own brows and lashes are the character's face, worn or not: used up, they were gone from the
+                // stored outfit and off after the next clothing store (Jason's 5D08BCE5, 2026-12-22)
+                if (is_base_face_kit(v.hash))
                     continue;
                 const uint32_t count = inventory_item_count(inv, v.hash);
                 uint64_t guid[2];
@@ -276,7 +299,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 }
                 // Make-ups of the other categories (dev.100) and toenails beside fingernails (1.1.3) are worn beside
                 // the one the inventory marks worn: the kept list says which.
-                if (inventory_item_worn(inv, v.hash) || is_kept(v.hash)) {
+                if (inventory_item_worn(inv, v.hash) || is_kept(v.hash) || is_kept_copy(v.hash)) {
                     ++worn;
                     continue;
                 }
@@ -298,7 +321,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
 }
 
 // The game's start loads a save before the NPC outfits are in memory: the kept styles are in the ped's kit list,
-// but drawn without their models (Nico, 2026-12-11: a load later in the session shows them all). Once every NPC
+// but drawn without their models (2026-12-11: a load later in the session shows them all). Once every NPC
 // outfit has come, the kept styles are taken off and put on again, once per session.
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
@@ -371,10 +394,30 @@ bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model)
     return false;
 }
 
+namespace {
+
+// Copies asked for by the lead played before come in after a switch too: only what this one wears or keeps is put on.
+void drop_styles_of_the_other_lead(std::vector<uint32_t>& due, EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> on, parts;
+    if (due.empty() || !ped_worn_kits(ped, on, parts))
+        return;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto kept = g_kept.find(model);
+    std::erase_if(due, [&](uint32_t kit) {
+        return !wears(on, parts, kit) &&
+               (kept == g_kept.end() || std::find(kept->second.begin(), kept->second.end(), kit) == kept->second.end());
+    });
+}
+
+} // namespace
+
 // body fit: worn styles whose grill parts were fixed or whose copies came only now go off and on again
 bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 {
     static std::vector<uint32_t> due;
+    if (static uint32_t due_for = 0; std::exchange(due_for, model) != model)
+        due.clear(); // the lead played before wears them, not this one
     for (uint32_t kit : body_fit_tick(ped, model, dt))
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
@@ -383,6 +426,7 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
     tick_step("look: refit: dress again, park");
+    drop_styles_of_the_other_lead(due, ped, model);
     if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
         for (uint32_t kit : due)
             take_style_off_ped(ped, kit);
@@ -416,12 +460,16 @@ void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
                 inventory, asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
             break;
         }
-    if (const uint32_t stored = stored_outfit_of_player(); stored && model == g_player_model.load())
+    if (const uint32_t stored = stored_outfit_of_lead(model); stored && model == g_player_model.load()) {
+        const bool was =
+            g_dressing.exchange(true); // else the insert counts as a shop's preview (round 4227, in the street)
         for (uint32_t k : own)
             insert_kit(stored, k);
+        g_dressing = was;
+    }
 }
 
-// Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
+// 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
 // not in the save's inventory (count 0, left out) or still waited for its fitted files, and the character stood there
 // bald. The head is never left bare after the mod dressed the player: with no hairstyle at all (outside shops and the
 // random look), the own hairstyle goes on (a kept hairstyle that comes back replaces it like any hairstyle in the

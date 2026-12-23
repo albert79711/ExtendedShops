@@ -9,6 +9,7 @@
 #pragma once
 
 #include "shop/catalog_file.hpp"
+#include "game/language.hpp"
 #include "game/text.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
@@ -53,7 +54,6 @@
 #include "ui/mod_gui.hpp"
 #include "styles/worn_styles.hpp"
 #include "dev/model_probe.hpp"
-#include "dev/wheel_probe.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"
 #include "styles/portrait_refresh.hpp"
@@ -73,10 +73,11 @@
 
 namespace es_plugin {
 
+using extshops::tr;
+using extshops::tr_later;
+
 extern std::string g_mod_name, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
-// [ExtendedShops] style_pictures: on with the mod, the pictures in cache\pictures\.
-void configure_style_pictures(const extshops::RuleSettings& s);
 constexpr const char* kName = "ExtendedShops";
 extern const char* const kVersion; // plugin_main.cpp
 constexpr const char* kAuthor = "iMex6K";
@@ -90,22 +91,45 @@ extern int g_body_fit;
 extern bool g_body_fit_material;
 void log_line(const std::string& text); // area core (ExtendedShops.log)
 // Rows of the mod window (plugin_menu.cpp)
-extshops::GuiRow action_row(const char* id, const std::string& label, const std::string& help);
+// What a row does shows in its look (ui/mod_gui.hpp): a button acts at once, an open_row opens something in the menu.
+extshops::GuiRow toggle_row(const std::string& id, const std::string& label, const std::string& help, bool on, bool rec,
+                            const std::string& note = {});
+extshops::GuiRow choice_row(const std::string& id, const std::string& label, const std::string& help,
+                            const std::string& value, const std::string& rec);
+extshops::GuiRow action_row(const std::string& id, const std::string& label, const std::string& help);
+extshops::GuiRow half_button(const std::string& id, const std::string& label, const std::string& help);
+extshops::GuiRow open_row(const std::string& id, const std::string& label, const std::string& help,
+                          const std::string& value = {});
 extshops::GuiRow section_row(const std::string& label);
 extshops::GuiRow info_row(const std::string& label, const std::string& value);
+extshops::GuiRow focus_row(const std::string& label, const std::string& value,
+                           const std::string& help); // info with help
+void ini_write(const wchar_t* section, const wchar_t* key, const std::wstring& v);
+// The Shops page (plugin_shops_page.cpp): what is sold in every shop, for all shops down to a single tab
+extshops::GuiPage shops_page();
+bool shops_page_do(const extshops::GuiInput& in);
+void shops_page_tick(); // the right column follows the cursor on the left
+void reset_shop_settings();
+// The Controls page and the page of the Random look panel's keys it opens (plugin_controls_page.cpp)
+extshops::GuiPage controls_page();
+extshops::GuiPage random_panel_keys_page();
+bool controls_page_do(const extshops::GuiInput& in);
+void reset_controls();
+std::string random_key_text(); // "Ctrl + R", "" when off
+std::string random_pad_text();
+std::string menu_combo_text(); // "Ctrl + M", the controller's combo when the keyboard's is off
 // The state and the logs on the Help page (plugin_log_pages.cpp): its rows, and what they do (true = handled)
-void add_status_rows(extshops::GuiPage& page);
+void add_problem_row(extshops::GuiPage& page);
+void add_services_row(extshops::GuiPage& page);
 void add_log_rows(extshops::GuiPage& page);
 bool log_pages_do(const extshops::GuiInput& in);
-// The install check's rows, on the Help page (plugin_install_page.cpp)
-void add_install_rows(extshops::GuiPage& page);
+// The install check's row, on the Help page (plugin_install_page.cpp)
+void add_install_row(extshops::GuiPage& page);
 bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
 extshops::GuiPage style_tools_page();
 bool style_tools_page_do(const extshops::GuiInput& in);
-// The PLAY AS page (plugin_play_as_page.cpp): the characters to play as and what changes; shown only with
-// [Developer] play_as_page=1 until the feature is released
-bool play_as_page_shown();
+// The PLAY AS page (plugin_play_as_page.cpp): the characters to play as and what changes
 extshops::GuiPage play_as_page();
 bool play_as_page_do(const extshops::GuiInput& in);
 void play_as_page_tick(); // the loading ring while a look changes in the menu
@@ -123,10 +147,12 @@ inline void log_ui(const std::string& t) { extshops::log_text_line(extshops::Log
 inline void log_update(const std::string& t) { extshops::log_text_line(extshops::LogArea::Update, t); }
 inline void log_reload(const std::string& t) { extshops::log_text_line(extshops::LogArea::Reload, t); }
 inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
-inline void log_shots(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shots, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
+void hand_over_random_options(); // g_random to the random look, with the panel's choices kept
 void load_random_options(const extshops::RuleSettings& s);
+// The keys a combo of the mod can have: a letter or F1 to F12
+inline bool is_combo_key(int vk) { return (vk >= 'A' && vk <= 'Z') || (vk >= VK_F1 && vk <= VK_F12); }
 void write_keys_off(); // [Random] keys_off from g_random.keys_off
 void menu_message(const std::string& line, const std::string& key = {});
 // The end of a file, at most max_bytes, cut at a line start (plugin_menu.cpp)
@@ -146,6 +172,18 @@ void VISE_CALL on_random_loop(void*, int32_t on);
 void VISE_CALL on_random_mode(void*, int32_t on);
 extern std::atomic<int> g_random_menu_state;
 void on_random_state(bool on, bool loop);
+// [ExtendedShops] tile_numbers: on with the mod and its logo; the numbers are drawn on logo.png (and symbol.png).
+// The language of the mod's texts (plugin_language.cpp)
+void load_language();                           // before any text is asked for
+void ask_game_language(const vise::Host& host); // script thread
+void language_tick(const vise::Host& host, double dt);
+void add_language_rows(extshops::GuiPage& page);
+extshops::GuiRow translate_row();
+void choose_language(const std::string& code); // "auto", "en", "de" ...
+void step_language(int dir);
+void write_translation_files();
+
+void configure_tile_numbers(const extshops::RuleSettings& s);
 void apply_settings(const extshops::RuleSettings& s);
 template <bool extshops::RuleSettings::*Field>
 void VISE_CALL on_toggle(void* user, int32_t on)
@@ -194,27 +232,21 @@ extern bool g_check_updates;
 extern int g_update_check_minutes;
 extern int g_pad_symbols;
 extern double g_gui_build_wait;
-struct GuiSwitch {
-    const char* id;
-    bool extshops::RuleSettings::*field;
-    const char* label;
-    const char* help;
-    bool rec; // the recommended value (preset Complete)
-};
-
-// 0.32.144 (Nico 2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
+// 0.32.144 (2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
 struct GuiPreset {
     const char* name;
     const char* help;
     bool locked, npc, cross, prices, every, convert;
     bool met_only; // play as only characters already met
+    bool own_body; // only the NPC hairstyles made for the body played
 };
 constexpr int kPresetCount = 3;
 constexpr int kRecommendedPreset =
-    1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
+    1; // 0.32.355 (2026-12-13 23:53): Complete is the recommended one, no longer Immersive
 extern bool g_fresh_ini;
 struct GuiHelpKind {
     const char* id;
+    const char* button; // the kind alone, on its button
     const char* label;
     const char* help;
     uint32_t ask; // kept_styles_help_remove: StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only

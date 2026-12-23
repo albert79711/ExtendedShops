@@ -7,11 +7,18 @@
 // What a shop previews and what the player buys: the preview collection, the purchase records, booking a bought
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
+#include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
+#include "shop/garment_models.hpp"
+#include "shop/native_hooks.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/rack_colours.hpp"
+#include "shop/item_marks.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -20,6 +27,8 @@
 #include <vector>
 
 namespace extshops {
+
+using namespace kept_styles_parts;
 
 // The tile the player is on in a style shop = the first style kit of a new preview collection (the shop
 // builds a new collection per highlighted tile, the looked-at style first, the worn look after it; log 23:10).
@@ -50,11 +59,29 @@ void note_focus_kit(uint32_t coll, uint32_t kit)
 // beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
 std::atomic<uint32_t> g_beard_off_item{0};
 
+// The sub page of a kind that takes in both facial hair colours, the beard's (4) and the moustache's (6): the game's
+// own colour is one item in the one place the inventory has for them.
+constexpr int kBothFacialColours = 46;
+
+bool is_of_page(const AppearanceItem& style, int sub)
+{
+    if (sub == kBothFacialColours)
+        return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
+    return sub < 0 || style.sub_page == sub;
+}
+
 } // namespace
 
 void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
 
 namespace {
+
+const ShopItemKind* shop_item_kind(uint32_t item)
+{
+    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), item,
+                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+    return k != std::end(kShopItemKinds) && k->item == item ? k : nullptr;
+}
 
 bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 {
@@ -72,13 +99,18 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     AppearanceItem known{};
     if (is_virtual_item(kit) || describe(kit, known))
         return false;
-    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
-                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
-    if (k == std::end(kShopItemKinds) || k->item != kit)
+    const ShopItemKind* const k = shop_item_kind(kit);
+    if (!k)
         return false;
+    // The game's beard colours, which the price table files under hair: never hair here, their looks lost the kept NPC
+    // hairstyle (08:22: bald in Facial Hair Color). Unknown, a worn NPC beard colour went into their looks and took
+    // the bought colour's place in the inventory (2026-12-23, 30808F68 over 02B38545: count 0 after 0.12 s).
+    if (k->by_shop_name_only) {
+        groups = group_bit(StyleGroup::FacialHair);
+        sub = kBothFacialColours;
+        return true;
+    }
     switch (k->kind) {
-    // Not hair - the price table lists the game's beard colours as kind 0 too, and their looks lost the
-    // kept NPC hairstyle (Nico 08:22: bald in Facial Hair Color).
     case PriceKind::FacialHair:
         groups = group_bit(StyleGroup::FacialHair);
         sub = 3;
@@ -99,25 +131,37 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     return groups != 0;
 }
 
+} // namespace
+
 // An NPC style of that kind.
-bool style_of_kind(uint32_t kit, uint32_t groups, int sub)
+bool kept_styles_parts::style_of_kind(uint32_t kit, uint32_t groups, int sub)
 {
     AppearanceItem a{};
     if (!groups || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
         !(groups & group_bit(a.group)))
         return false;
-    return sub < 0 || a.sub_page == sub;
+    return is_of_page(a, sub);
 }
+
+bool kept_styles_parts::is_game_facial_colour(uint32_t kit)
+{
+    uint32_t groups = 0;
+    int sub = -1;
+    return game_item_kind(kit, groups, sub) && sub == kBothFacialColours;
+}
+
+namespace {
 
 // A hair or beard style of the mod's that this save's inventory still holds for `model` although no list of the
 // mod's names it (left by an earlier version). A game item bought for its slot replaces it whatever its page: Jason's
 // NPC moustache 7BF39BA2 came back from the shop's look and took a bought game beard's place (round 18, 18:09:11).
-bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups)
+// A beard colour replaces colours only, the beard stays.
+bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups, int sub)
 {
     constexpr uint32_t kOneSlotGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair);
     AppearanceItem a{};
     if (!is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) || !describe_layer(kit, a) ||
-        !(groups & kOneSlotGroups & group_bit(a.group)))
+        !(groups & kOneSlotGroups & group_bit(a.group)) || (sub == kBothFacialColours && !is_of_page(a, sub)))
         return false;
     std::lock_guard<SafeMutex> g(g_mutex);
     const auto it = g_kept.find(model);
@@ -126,15 +170,15 @@ bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups)
                kept_styles_parts::g_use_up.end();
 }
 
-// 0.32.232 (Nico 07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
+// 0.32.232 (07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
 // other direction of 0.32.230. The game item of that kind the player wears (asked of the inventory, kept 2 s) and
 // the kits its outfit names. The character's own face set (base brows, lashes, brow colour and texture) is not part of
 // it: every game make-up names it, so an NPC brow make-up looked at took the base lashes out of the preview with the
-// worn game make-up and the character showed without lashes (Nico 2026-12-17).
+// worn game make-up and the character showed without lashes (2026-12-17).
 std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh = false)
 {
     static SafeMutex m;
-    static std::map<int, std::pair<uint64_t, std::vector<uint32_t>>> cache;
+    static std::map<std::pair<uint32_t, int>, std::pair<uint64_t, std::vector<uint32_t>>> cache; // by inventory, kind
     PriceKind want;
     switch (group) {
     case StyleGroup::FacialHair:
@@ -152,12 +196,12 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
     default:
         return {};
     }
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(shop_lead_model());
     if (!inventory || !inventory_calls_ready())
         return {};
     const uint64_t now = GetTickCount64();
     std::lock_guard<SafeMutex> g(m);
-    auto& slot = cache[static_cast<int>(group)];
+    auto& slot = cache[{inventory, static_cast<int>(group)}];
     if (slot.first && now - slot.first < 2000 && !asked_afresh)
         return slot.second;
     slot.first = now;
@@ -200,12 +244,12 @@ constexpr size_t kFilledLooksKept = 512;
 
 namespace {
 
-// 1.2.2-dev.521 (Nico 2026-12-17: bald on the first hairstyle preview, or when the barber is first opened in a
+// 1.2.2-dev.521 (2026-12-17: bald on the first hairstyle preview, or when the barber is first opened in a
 // session, until he scrolled on): an NPC style's kit is only in the game's kit store once its outfit is loaded (asked
 // for on demand when the tile is looked at). The shop builds a tile's look at once, puts it on its ped without the
 // missing kit and keeps that look until the tile is looked at again. The mod puts that same look on the same ped
 // again once the kit is in, the way the game would have (no menu move).
-// 1.2.2-dev.641 (Nico 12:21, NPC Hairstyle 208 bald, no "Loading hairstyle..."): the barber builds the looks of the
+// 1.2.2-dev.641 (12:21, NPC Hairstyle 208 bald, no "Loading hairstyle..."): the barber builds the looks of the
 // tile's neighbours right after the tile's own, so "the first kit of the newest look" named a neighbour, and the one
 // look noted was given up as "scrolled on". Every look built without its kit is noted now, and the tile the menu has
 // the focus on comes from the player's blackboard, where the shop menus write it.
@@ -221,6 +265,7 @@ constexpr uint64_t kGiveUpMs = 60000; // a kit that never comes: the notice goes
 std::vector<TileWithoutKit> g_tiles_without_kit;
 uint32_t g_shown_coll = 0; // the look the game put on a ped last, and that ped
 EntityHandle g_shown_ped{};
+EntityHandle g_store_ped{}; // the last of them that was not the player
 // The look being put on again: asked for, applied once loaded
 struct Renewal {
     TileWithoutKit tile;
@@ -292,10 +337,7 @@ bool finish_renewal()
         return false;
     if (!outfit_request_loaded(r.request) && GetTickCount64() - r.tile.since_ms < kGiveUpMs)
         return true;
-    const bool was = g_dressing.exchange(true);
-    hide_worn_game_beard_kits_for_own_dressing();
-    const bool ok = apply_outfit_request(r.ped, r.request);
-    g_dressing = was;
+    const bool ok = put_look_on_preview_ped(r.ped, r.request);
     log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,
         r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, ok ? "" : " (the game refused it)");
     forget_tile_look(r.tile.coll);
@@ -317,6 +359,35 @@ void note_waiting_tile(const TileWithoutKit& t, uint32_t focused)
 
 } // namespace
 
+uint32_t store_look_shown(uint64_t* ped_lo, uint64_t* ped_hi)
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    *ped_lo = g_shown_ped.lo;
+    *ped_hi = g_shown_ped.hi;
+    return g_shown_coll;
+}
+
+EntityHandle store_ped_shown()
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    return g_store_ped;
+}
+
+EntityHandle style_preview_ped()
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    return g_shown_ped.valid() ? g_shown_ped : shown_shop_ped();
+}
+
+bool put_look_on_preview_ped(EntityHandle ped, const OutfitRequest& request)
+{
+    const bool was = g_dressing.exchange(true);
+    hide_worn_game_beard_kits_for_own_dressing();
+    const bool ok = apply_outfit_request(ped, request);
+    g_dressing = was;
+    return ok;
+}
+
 // The game puts a look on a ped: the look of the tile the menu shows now
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
@@ -325,12 +396,123 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     g_shown_coll = coll;
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
+    // "Buy and wear" dresses the lead itself, who can be the one standing by: that is not the store's own ped
+    if (!(g_shown_ped == current_player_ped()) && !(rack_kit_asked_for() && g_shown_ped == rack_leads_ped()))
+        g_store_ped = g_shown_ped;
+}
+
+// A clothing rack's tile is an NPC garment: the outfit of an NPC that wears it is asked for, so its kit is there for
+// the preview (the racks put a garment on the preview without the outfit collection the style shops use).
+constexpr size_t kGarmentsAhead = 6;
+constexpr uint64_t kStayBeforeShowMs = 200; // a late kit's garment is put on only once the player stays on the tile
+
+void want_focused_garment(const vise::Host& host, EntityHandle player)
+{
+    static uint32_t last = 0;
+    if (!shop_menu_open() || !player.valid()) {
+        if (last) {
+            forget_held_garment_previews();
+            release_garment_models();
+        }
+        last = 0;
+        return;
+    }
+    static bool waits = false; // the focused garment's kit was not there when the tile was looked at
+    // Its kit record was there but not its models: the store's preview drew no garment at all (round 4130, rack opened
+    // a second time: Tourist Shirt 8 "kit in the store", outfit "models NOT loaded", the store ped without a top).
+    static bool undrawn = false;
+    const uint32_t focused = focused_tile(host, player);
+    // A look put on before the garment's models are in stays without it, and the check of the kit's models can say
+    // "loaded" for one part of several: some shirts stood bare until a colour step put them on (2026-12-22).
+    const bool put_on_too_early =
+        note_rack_look_of_tile(focused) && is_npc_garment(focused) && !garment_models_ready(focused);
+    // A rack builds a tile's preview once (when it opens or the tile comes up): the next tiles' outfits ahead.
+    static std::vector<uint32_t> near_tiles; // the focused garment first
+    // Asked on every tick: at the rack's opening its list is made a moment after the first tile has the focus, and the
+    // third tile's outfit was asked for only once the second one had it (00D82766, night of 2026-12-22).
+    if (focused) {
+        std::vector<uint32_t> now_near = tiles_beside(focused, kGarmentsAhead);
+        std::erase_if(now_near, [](uint32_t item) { return !is_npc_garment(item); });
+        if (is_npc_garment(focused))
+            now_near.insert(now_near.begin(), focused);
+        if (now_near != near_tiles || focused != last) {
+            near_tiles = std::move(now_near);
+            for (uint32_t kit : near_tiles)
+                if (kit != focused) {
+                    npc_garment_holder_wanted(garment_holder_model(kit), kit, false);
+                    want_garment_fitted(kit);
+                }
+            if (is_npc_garment(focused) || is_game_garment(focused))
+                want_garment_fitted(focused);
+        }
+    }
+    if (focused)
+        hold_garment_models(rack_lead_model() == g_player_model.load(std::memory_order_relaxed) ? player
+                                                                                                : rack_leads_ped(),
+                            near_tiles);
+    if (!focused || !is_npc_garment(focused)) {
+        last = focused;
+        return;
+    }
+    npc_garment_holder_wanted(garment_holder_model(focused), focused, false);
+    const bool there = kit_in_store_now(focused);
+    static uint64_t focused_since = 0;
+    if (focused != last)
+        focused_since = GetTickCount64();
+    if (focused != last) {
+        waits = !there;
+        undrawn = there && !copies_kit_models_loaded(focused);
+        if (g_options.developer)
+            log("dev: focused rack tile %08X is an NPC garment (holder %016llX, kit %s, its look %s)", focused,
+                static_cast<unsigned long long>(garment_holder_model(focused)),
+                there ? "in the store" : "not in the store yet",
+                garment_models_ready(focused) ? "loaded" : "not loaded yet");
+    }
+    if (there && put_on_too_early)
+        undrawn = true;
+    static uint32_t told_models = 0; // research: garments whose look never loads
+    if (focused != last)
+        told_models = 0;
+    if (g_options.developer && told_models != focused && GetTickCount64() - focused_since > 2000) {
+        told_models = focused;
+        log("dev: rack tile %08X after 2 s: kit %s, its look %s (holder %016llX)", focused,
+            there ? "in the store" : "NOT in the store", garment_models_ready(focused) ? "loaded" : "NOT loaded",
+            static_cast<unsigned long long>(garment_holder_model(focused)));
+    }
+    // The rack's preview of it was held back while the kit was missing (native_aliases.cpp): the mod puts the garment
+    // on the preview ped itself, the focus stays (2026-12-20 13:50: no hop off the tile and back, ever). Asked on
+    // every tick, not only after the focus moved: a tab opened again names the same tile as before.
+    if (there) {
+        bool built_since = false;
+        const bool was_held = take_held_garment_preview(focused, built_since);
+        // The rack's own look of the tile holds the garment by now and its models are there: nothing left to put on.
+        const bool held = was_held && !(built_since && garment_models_ready(focused));
+        // Still to be loaded: only once the player stays on the tile, the next tile previews itself anyway.
+        const bool stays = GetTickCount64() - focused_since >= kStayBeforeShowMs || garment_models_ready(focused);
+        const bool shown = (held || undrawn) && stays && rack_show_in_place(focused);
+        if (undrawn && shown)
+            log("rack tile %08X: the rack put it on without its models, it is put on the preview in place", focused);
+        if (shown)
+            undrawn = false;
+        if (held && !shown) // too early, or another garment is being put on: the next tick
+            hold_garment_preview_again(focused);
+        static uint32_t told_later = 0; // retried every tick: told once
+        if ((held && stays && (shown || told_later != focused)) || waits)
+            log("rack tile %08X: its kit came, %s", focused,
+                shown  ? "it is put on the preview in place"
+                : held ? "put on once the one being put on is done"
+                       : "no preview was held for it");
+        told_later = held && stays && !shown ? focused : 0;
+        waits = false;
+    }
+    last = focused;
 }
 
 // A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
 // the kit is in the store, that look goes on its ped again.
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
 {
+    want_focused_garment(host, player);
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
@@ -355,17 +537,17 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         return;
     }
     if (!kit_in_store_now(hair_variant_chosen(t->kit))) {
-        show_busy(kBusyKey, is_hair_kit(t->kit) ? "Loading hairstyle..." : "Loading style...");
+        show_busy(kBusyKey, is_hair_kit(t->kit) ? tr("Loading hairstyle...") : tr("Loading style..."));
         note_waiting_tile(*t, focused);
         return;
     }
     // The kit is in: the loading is over, whether or not the old look can be put on again
     clear_busy(kBusyKey);
     const TileWithoutKit tile = *t;
-    const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shop_ped();
+    const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shown_shop_ped();
     const OutfitRequest request = ped.valid() ? outfit_request(tile.coll) : OutfitRequest{};
     if (request.lo == 0 && request.hi == 0) {
-        // 1.2.2-dev.672 (Nico 12:44: the notice stayed on the next tile): the shop builds its looks anew as the
+        // 1.2.2-dev.672 (12:44: the notice stayed on the next tile): the shop builds its looks anew as the
         // focus moves, so an old one can be gone; waiting for it kept the notice up
         log("dev: shop look %08X of tile %08X: kit in, the look itself is gone (ped %s): left to the shop", tile.coll,
             tile.kit, ped.valid() ? "known" : "unknown");
@@ -430,10 +612,10 @@ void take_down_unfitted_notice(UnfittedCheck& c)
 
 } // namespace
 
-// A step of kept_styles_tick (Nico 2026-12-17: a female pixie on Jason looked torn while the fitted files were not
+// A step of kept_styles_tick (2026-12-17: a female pixie on Jason looked torn while the fitted files were not
 // there): on a tile whose style is made for the other body and has no fitted copy for the played body yet, a notice
 // says it may look broken. It is bound to the tile, not queued behind other messages (dev.752: queued, each came
-// 6 s after the one before while Nico went through the hairstyles): up while such tiles are looked at, down on a tile
+// 6 s after the one before while the maintainer went through the hairstyles): up while such tiles are looked at, down on a tile
 // that fits.
 void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player)
 {
@@ -472,19 +654,20 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
         return;
     }
-    // 1.2.2-dev.2091 (Nico: fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
-    // now; once it fits, the shop draws it again with one tile hop
+    // 1.2.2-dev.2091 (fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
+    // now. The shop draws the fitted shape the next time the tile is looked at: a tile hop of the mod's own moved the
+    // player's focus (12-19: "das will ich auf jeden Fall nicht"), so the notice says so instead.
     constexpr uint64_t kFitAfterMs = 250;
     if (fit == KitFit::Fits && take_fitting_kit(kit)) {
-        take_down_unfitted_notice(c);
         c.done = true;
         g_refit_kit = kit;
         g_refit_ms = now;
-        menu_rehop();
-        log("shop: tile %08X (kit %08X): fitted now, the shop draws it again", tile, kit);
+        show_while_it_holds(kUnfittedNotice, tr("Fitted: it shows the next time you look at this style."));
+        c.shown = true;
+        log("shop: tile %08X (kit %08X): fitted now, shown when it is looked at again", tile, kit);
         return;
     }
-    // Playing as a character (Nico 12-19, Cal at the barber): the fit to the body came in and the fit to the
+    // Playing as a character (12-19, Cal at the barber): the fit to the body came in and the fit to the
     // character's face is still owed. It is asked for now, else the tile said "Being fitted" for good.
     if (c.fitting && c.said == KitFit::NotForBody && fit == KitFit::NotForFace) {
         c.fitting = false;
@@ -500,25 +683,23 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         if (c.fitting)
             note_fitting_kit(kit);
     }
-    // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
+    // 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
     // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
     c.done = fit == KitFit::Fits || (unfitted && looked_long && !c.fitting);
     std::string text;
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = shop_lead_model();
     const Lead played = lead_of_model(model);
-    // playing as a character: its name (Nico 12-19: the barber said Jason while he played as Cal)
+    // playing as a character: its name (12-19: the barber said Jason while he played as Cal)
     const std::string as = play_as_name(model);
-    const std::string lead = !as.empty()            ? as
-                             : played == Lead::None ? std::string("this character")
-                                                    : lead_name(played);
+    const std::string lead = !as.empty() ? as : played == Lead::None ? tr("this character") : lead_name(played);
     if (fit == KitFit::NotForBody && c.fitting)
-        text = "Being fitted to " + lead + ": it changes in a moment.";
+        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", lead}});
     else if (fit == KitFit::NotForBody)
-        text = "Not fitted to " + lead + " yet: this style may look broken.";
+        text = tr("Not fitted to {name} yet: this style may be displayed incorrectly.", {{"name", lead}});
     else if (fit == KitFit::NotForFace && c.fitting)
-        text = "Being fitted to " + face_sets_worn_name() + ": it changes in a moment.";
+        text = tr("Being fitted to {name}: it changes in a moment.", {{"name", face_sets_worn_name()}});
     else if (fit == KitFit::NotForFace)
-        text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
+        text = tr("Not fitted to {name} yet: this style may not fit exactly.", {{"name", face_sets_worn_name()}});
     if (text.empty()) {
         take_down_unfitted_notice(c);
         return;
@@ -576,7 +757,7 @@ namespace {
 // looked at, which brings its own, stays out (the other order is done where the style looked at goes in)
 bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& filled)
 {
-    const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t player = filled.model;
     if (!filled.first_kit || is_lead_model(player) || is_reset_item(filled.first_kit) || !body_fit_face_parts({kit})[0])
         return false;
     const uint8_t face = style_face_parts(std::vector<uint32_t>{filled.first_kit});
@@ -594,21 +775,204 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
             filled.first_kit);
     return true;
 }
+
+// Items of the barbers that are no hair themselves and bring a hairstyle, as the shop's looks showed them: item ->
+// {hairstyle, garment (not all have one), the item}.
+SafeMutex g_hairstyle_items_mutex;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_hairstyle_items;
+
+bool is_kept_for(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
+}
+
+std::vector<uint32_t> kits_of_hairstyle_item(uint32_t item)
+{
+    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+    const auto it = g_hairstyle_items.find(item);
+    return it != g_hairstyle_items.end() ? it->second : std::vector<uint32_t>{};
+}
+
+// The look brings the hairstyle of such an item: the kept hairstyle goes out, also where the mod put it in itself.
+void bring_hairstyle_of_item(uint32_t coll, const std::vector<uint32_t>& kits, FilledCollection& filled)
+{
+    filled.accessory_kits = kits;
+    filled.hairstyle = kits.front();
+    const auto worn_hair = [&](uint32_t k) {
+        return k != filled.hairstyle && style_of_kind(k, group_bit(StyleGroup::Hair), 0);
+    };
+    std::vector<uint32_t> out = filled.put_in;
+    out.insert(out.end(), filled.npc_in.begin(), filled.npc_in.end());
+    g_dressing = true;
+    for (uint32_t k : out)
+        if (worn_hair(k))
+            remove_collection_item(coll, k);
+    g_dressing = false;
+    std::erase_if(filled.put_in, worn_hair);
+    std::erase_if(filled.kept_in, worn_hair);
+}
+
+// The item of a hairstyle with a headband or a tie: no list knows it and it has no kit category. The game's beard
+// colours look the same but for the price table: one was taken for the item of the worn hairstyle, and buying it would
+// have dropped the kept one (2026-12-23, 0A583C2E and CCE8414E).
+bool is_unknown_item(uint32_t kit)
+{
+    AppearanceItem known{};
+    if (const ShopItemKind* k = shop_item_kind(kit); k && (k->kind != PriceKind::Hairstyles || k->by_shop_name_only))
+        return false;
+    return !is_virtual_item(kit) && !is_reset_item(kit) && !describe(kit, known) && !kit_category(kit);
+}
+
+bool is_worn_by_lead(uint32_t model, uint32_t kit)
+{
+    std::vector<uint32_t> on, parts;
+    return ped_worn_kits(ped_of_lead(model), on, parts) && std::find(on.begin(), on.end(), kit) != on.end();
+}
+
+// A hairstyle with a headband or a tie is an item of its own without hair (2026-12-23, 20 tiles and more). The shop makes
+// two looks for its tile: a small one that starts with the item, where the mod put the kept NPC hairstyle in because it
+// saw no hair, and 5 ms later a whole one: the worn look, then the hairstyle (the game's or an NPC's), for most a
+// garment, and the item. The worn hairstyle hid the one looked at, and a purchase was undone. Which hairstyle an item
+// brings is read from the whole look; the small ones made before that are put right then. g_filled_mutex held.
+void note_accessory_kits(uint32_t coll, uint32_t kit, FilledCollection& filled)
+{
+    constexpr size_t kMostAfterIt = 1;
+    if (!filled.first_kit) {
+        if (const std::vector<uint32_t> kits = kits_of_hairstyle_item(kit); !kits.empty())
+            bring_hairstyle_of_item(coll, kits, filled);
+        return;
+    }
+    if (is_hair_kit(filled.first_kit))
+        return;
+    if (kit != filled.first_kit && is_hair_kit(kit)) {
+        if (!is_kept_for(filled.model, kit)) { // a kept one is the worn hair
+            filled.hairstyle = kit;
+            filled.after_hairstyle.clear();
+        }
+        return;
+    }
+    if (!filled.hairstyle || filled.after_hairstyle.size() > kMostAfterIt)
+        return;
+    if (kit != filled.first_kit && !is_unknown_item(kit)) {
+        filled.after_hairstyle.push_back(kit);
+        return;
+    }
+    // The hair the lead wears comes with the worn look: the item after it (a colour) does not bring it
+    if (is_worn_by_lead(filled.model, filled.hairstyle)) {
+        filled.after_hairstyle.resize(kMostAfterIt + 1);
+        return;
+    }
+    std::vector<uint32_t> kits{filled.hairstyle};
+    kits.insert(kits.end(), filled.after_hairstyle.begin(), filled.after_hairstyle.end());
+    kits.push_back(kit);
+    filled.accessory_kits = kits;
+    filled.after_hairstyle.resize(kMostAfterIt + 1); // the look is through: what follows is no part of it
+    {
+        std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+        if (!g_hairstyle_items.insert_or_assign(kit, kits).second)
+            return;
+    }
+    log("shop look %08X: item %08X brings hairstyle %08X (%zu kits)", coll, kit, kits.front(), kits.size());
+    for (auto& [other, look] : g_filled)
+        if (other != coll && look.first_kit == kit)
+            bring_hairstyle_of_item(other, kits, look);
+}
+
+// The look brings a hairstyle through an item that is no hair: every other NPC hairstyle in it goes. True: `kit` was one.
+bool leave_worn_hair_out(uint32_t coll, uint32_t kit, const FilledCollection& filled)
+{
+    if (!filled.hairstyle)
+        return false;
+    const auto other_hair = [&](uint32_t k) {
+        return k != filled.hairstyle && style_of_kind(k, group_bit(StyleGroup::Hair), 0);
+    };
+    size_t out = 0;
+    g_dressing = true;
+    if (kit == filled.hairstyle)
+        for (uint32_t before : filled.npc_in)
+            out += other_hair(before) && remove_collection_item(coll, before) ? 1 : 0;
+    const bool is_other = other_hair(kit);
+    if (is_other)
+        out += remove_collection_item(coll, kit) ? 1 : 0;
+    g_dressing = false;
+    static std::atomic<int> lines{0};
+    if (out && lines.fetch_add(1) < 40)
+        log("shop look %08X: worn NPC hairstyle left out, tile %08X brings hairstyle %08X", coll, filled.first_kit,
+            filled.hairstyle);
+    return is_other;
+}
+
+// The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
+std::vector<uint32_t> kept_styles_for_look(uint32_t model)
+{
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_options.redress_after_load)
+            return kits;
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    filter_by_last_check(model, kits);
+    return kits;
+}
 } // namespace
+
+namespace {
+// g_filled_mutex held. One by one: with all of them forgotten at once, the tiles already seen no longer had a look the
+// mod knew, so they came back without the variant picked there.
+void forget_oldest_filled_look()
+{
+    const auto oldest = std::min_element(g_filled.begin(), g_filled.end(), [](const auto& a, const auto& b) {
+        return a.second.filled_ms < b.second.filled_ms;
+    });
+    if (oldest != g_filled.end())
+        g_filled.erase(oldest);
+}
+} // namespace
+
+// A loaded save gives the looks' numbers out anew: a look of Lucia's was taken for one filled for Jason before the load,
+// with what it had left out then, and a purchase half a minute after the load put his styles on her (2026-12-23).
+void forget_shop_looks()
+{
+    size_t looks = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        looks = g_filled.size();
+        g_filled.clear();
+    }
+    if (looks)
+        log("a save is loading: %zu shop looks of before are forgotten", looks);
+}
+
+bool brings_a_hairstyle(uint32_t item) { return !kits_of_hairstyle_item(item).empty(); }
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
+    // look_trail.request (developer): the look a watched kit goes into is followed from here on
+    if (coll && item_lookup_watch_running() && is_watched_lookup_key(kit) && !is_watched_lookup_key(coll))
+        log("dev: look trail: kit %08X goes into collection %08X (in a style shop: %s), %s", kit, coll,
+            in_style_shop() ? "yes" : "no",
+            add_watched_lookup_key(coll) ? "the collection is watched from now on" : "no watch slot left for it");
     if (coll && kit && in_style_shop())
         note_focus_kit(coll, kit);
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
         g_grill_previewed = true;
     } else if (g.group == StyleGroup::Piercings && is_virtual_item(kit)) {
-        npc_piercings_need_metal(); // an NPC piercing in the preview: silver, not black
+        give_npc_piercing_its_material(kit); // silver, not black, in the look built next
+        npc_piercings_need_metal();          // and the others its tab brought into the store
     } else if (kit && !is_virtual_item(kit)) {
         const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
                                          [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
         if (k != std::end(kShopItemKinds) && k->item == kit && k->kind == PriceKind::Grillz)
             g_grill_previewed = true;
+    }
+    if (kit && is_npc_garment(kit)) {
+        // The racks preview without an outfit collection: a garment here is one the player wears (bought), whose
+        // kit must stay for the session.
+        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
     }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
@@ -627,22 +991,25 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     }
     constexpr int kOthersOfAWholeLook = 3;
     std::lock_guard<SafeMutex> fg(g_filled_mutex);
-    if (g_filled.size() > kFilledLooksKept)
-        g_filled.clear();
+    if (g_filled.size() > kFilledLooksKept && !g_filled.count(coll))
+        forget_oldest_filled_look();
     FilledCollection& filled = g_filled[coll];
     filled.filled_ms = GetTickCount64();
+    if (!filled.model)
+        filled.model = shop_lead_model();
+    note_accessory_kits(coll, kit, filled);
     if (filled.npc_in.size() < 64 && is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
         filled.npc_in.push_back(kit);
     // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below
     // may take it out again)
     if (const auto it = std::find(filled.kept_in.begin(), filled.kept_in.end(), kit); it != filled.kept_in.end())
         filled.kept_in.erase(it);
-    // 0.32.230 (Nico 07:37, log 07:34:38 / 07:35:23): a game beard bought over a worn NPC beard never stayed. The game
+    // 0.32.230 (07:37, log 07:34:38 / 07:35:23): a game beard bought over a worn NPC beard never stayed. The game
     // fills the shop's look with the item looked at, then the worn look; its own worn item of the same kind stays out
     // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went
     // into the look the shop puts on after the purchase and took the bought beard's place again. The mod does what
     // the game does for its own items: an NPC style of the kind of the game item (or remove tile) looked at stays out.
-    // 0.32.269 (Nico 10:57: with a normal beard worn, Clean Shaven in the NPC tab showed that beard): the tile has no
+    // 0.32.269 (10:57: with a normal beard worn, Clean Shaven in the NPC tab showed that beard): the tile has no
     // kit, so the game sees nothing of the worn beard's kind in the look and puts the worn beard in after it. In the
     // tile's look the worn game beard's kits and every NPC beard stay out.
     if (filled.beard_off && kit != kBeardOffTile) {
@@ -659,11 +1026,13 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
+    if (leave_worn_hair_out(coll, kit, filled))
+        return;
     const bool first_style = filled.inserts++ == 0;
     if (first_style) {
         filled.first_kit = kit;
         remove_prompt_on_tile_looked_at(kit, is_hair_kit(kit));
-        // Nico 2026-12-16: after "Remove Makeup" the tile the player is on shows the character's own look, not
+        // 2026-12-16: after "Remove Makeup" the tile the player is on shows the character's own look, not
         // its make-up again, until the player leaves the tile and comes back.
         if (remove_prompt_holds_tile(kit)) {
             g_dressing = true;
@@ -671,7 +1040,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             // A brow or lash style took the character's own out of the looks the shop builds from the ped: without
             // it they go into this look, or the tile showed no brows until the player left it (round 16, 14:44:22).
             size_t own_in = 0;
-            for (uint32_t own : base_face_kits_for(g_player_model.load(std::memory_order_relaxed), {kit}))
+            for (uint32_t own : base_face_kits_for(filled.model, {kit}))
                 own_in += insert_kit(coll, own) ? 1 : 0;
             g_dressing = false;
             static std::atomic<int> lines{0};
@@ -710,7 +1079,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             std::vector<uint32_t> kept;
             {
                 std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed)); it != g_kept.end())
+                if (const auto it = g_kept.find(filled.model); it != g_kept.end())
                     kept = it->second;
             }
             // An NPC style worn in the inventory without being kept (a leftover of an earlier version) goes into the
@@ -722,18 +1091,17 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             for (uint32_t k : kept)
                 if (style_of_kind(k, gk, sub))
                     remove_collection_item(coll, k);
-            const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+            const uint32_t player = filled.model;
             for (uint32_t k : filled.npc_in)
-                if (k != kit && (style_of_kind(k, gk, sub) || is_leftover_of_group(player, k, gk)))
+                if (k != kit && (style_of_kind(k, gk, sub) || is_leftover_of_group(player, k, gk, sub)))
                     came_first += remove_collection_item(coll, k) ? 1 : 0;
             g_dressing = false;
             static std::atomic<int> lines{0};
             if (came_first && lines.fetch_add(1) < 40)
                 log("shop look %08X: %zu worn NPC styles put in before %08X of the same kind left out", coll,
                     came_first, kit);
-        } else if (filled.kind_tile &&
-                   (style_of_kind(kit, filled.kind_groups, filled.kind_sub) ||
-                    is_leftover_of_group(g_player_model.load(std::memory_order_relaxed), kit, filled.kind_groups))) {
+        } else if (filled.kind_tile && (style_of_kind(kit, filled.kind_groups, filled.kind_sub) ||
+                                        is_leftover_of_group(filled.model, kit, filled.kind_groups, filled.kind_sub))) {
             g_dressing = true;
             remove_collection_item(coll, kit);
             g_dressing = false;
@@ -756,7 +1124,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             std::vector<uint32_t> kept;
             {
                 std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed)); it != g_kept.end())
+                if (const auto it = g_kept.find(filled.model); it != g_kept.end())
                     kept = it->second;
             }
             kept_one = std::find(kept.begin(), kept.end(), kit) != kept.end();
@@ -811,15 +1179,15 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         filled.taken.clear();
         // The studio dresses its ped with whole copies of the player's look too: these keep the tied-back hair while
         // Head & Neck is open (tie_hair_in_preview unties it only outside). Untied here, every tile hop put the own
-        // hair and beard back on for a moment (Nico 2026-12-19 15:25, log: every "in preview" right followed by "out
+        // hair and beard back on for a moment (2026-12-19 15:25, log: every "in preview" right followed by "out
         // of preview again (left Head & Neck)").
         tie_hair_in_preview(coll, filled);
     }
     if (filled.whole_look)
         return;
     // Scrolling through NPC make-up (or nails): the game takes the style shown before out of its preview by kit
-    // category, but NPC make-ups have categories of their own, so they piled up on the preview ped (Nico
-    // 2026-12-12). Only one of a kind is worn (one make-up of each category): the one shown before goes out. Switch:
+    // category, but NPC make-ups have categories of their own, so they piled up on the preview ped
+    // (2026-12-12). Only one of a kind is worn (one make-up of each category): the one shown before goes out. Switch:
     // [Developer] makeup_replace.
     if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
                                 describe_layer(kit, shown) &&
@@ -856,7 +1224,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
         }
         // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
-        const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+        const uint32_t player = filled.model;
         if (!is_lead_model(player))
             for (uint32_t own : own_face_kits_of(player, preview_face))
                 if (own != kit && remove_collection_item(coll, own)) {
@@ -874,21 +1242,12 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 out);
     }
     [&] {
-        std::vector<uint32_t> kits;
-        {
-            std::lock_guard<SafeMutex> g(g_mutex);
-            if (!g_options.redress_after_load)
-                return;
-            const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed));
-            if (it != g_kept.end())
-                kits = it->second;
-        }
-        filter_by_last_check(g_player_model.load(std::memory_order_relaxed), kits);
+        const std::vector<uint32_t> kits = kept_styles_for_look(filled.model);
         if (kits.empty())
             return;
         const uint64_t previewed = slot_of(kit);
         const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
-        // 0.32.230 (Nico 07:37: a game beard bought over an NPC beard never stays, the NPC beard comes back; log
+        // 0.32.230 (07:37: a game beard bought over an NPC beard never stays, the NPC beard comes back; log
         // 07:34:38 / 07:35:23: the game's purchase took the NPC beard out, then dressed the player from the shop's
         // look, which still held it). The game's own items are mostly not in the mod's lists: slot_of() was 0, the
         // kit categories of game and NPC beards differ, so the kept NPC beard went into the game beard's preview and
@@ -909,20 +1268,31 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             // What this look already left out stays out: the worn style of the kind looked at (worn_out) or of the
             // game item / remove tile in it (kind_tile). Every later kit the game put into the look (brows, lashes,
             // clothes) came through here with a kind of its own and put the worn NPC make-up back in: it lay over
-            // every make-up looked at (Nico 2026-12-14 11:09, after his first NPC make-up purchase).
+            // every make-up looked at (2026-12-14 11:09, after his first NPC make-up purchase).
             const bool left_out =
                 std::find(filled.worn_out.begin(), filled.worn_out.end(), kept) != filled.worn_out.end() ||
-                (filled.kind_tile && style_of_kind(kept, filled.kind_groups, filled.kind_sub));
+                (filled.kind_tile && style_of_kind(kept, filled.kind_groups, filled.kind_sub)) ||
+                (filled.hairstyle && style_of_kind(kept, group_bit(StyleGroup::Hair), 0));
             const bool by_kind = left_out || same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
                                  ((preview_face & 2) && is_base_brow_kit(kept));
             kind_out += by_kind && !left_out ? 1 : 0;
-            const bool replaced =
-                by_kind || (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
+            // A top looked at replaces a worn top where one of them is an NPC's: NPC tops have places of their own,
+            // so the game left the worn one in (round 4164: the Retiree Blouse shown over the Alpha Gas Shirt)
+            const bool top_over_top = is_main_top(kit) && is_main_top(kept) &&
+                                      (is_npc_top_without_under_top(kit) || is_npc_top_without_under_top(kept));
+            const bool replaced = by_kind || top_over_top ||
+                                  (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
             const auto in_look = std::find(filled.kept_in.begin(), filled.kept_in.end(), kept);
             // A kept style the mod already put last stays where it is when the game adds a kit that is no style
             // (clothes, body parts): taking it out and in again after every such kit doubled the inserts of a look
             // and made the shop stutter while it built a tab's looks (Vodka 2026-12-17 09:04:57, 1250 a second).
             if (!replaced && !style_kit && in_look != filled.kept_in.end())
+                continue;
+            // A garment the look holds is left as the game put it in: taken out (with its copies, playing as a big
+            // body) and put in again it came back in its base way of wearing, the knotted Alpha Gas Shirt hid
+            // Raina's belly in the wardrobe (round 4163). Garments are inventory items the game puts into its looks
+            // itself.
+            if (!replaced && (is_npc_garment(kept) || is_game_garment(kept)))
                 continue;
             const bool was_on = remove_collection_item(coll, kept);
             const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
@@ -935,8 +1305,16 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
             if (!was_on)
                 remove_slot_rivals(coll, kept, &filled.taken);
-            if (!insert_kit(coll, kept))
+            if (!insert_kit(coll, kept)) {
+                // a piercing gone at some grillz (2026-12-22): whether the game refuses it in their looks
+                static std::unordered_set<uint64_t> told;
+                if (told.size() < 60 && told.insert(uint64_t(filled.first_kit) << 32 | kept).second)
+                    log("shop look %08X of tile %08X: the game did not take the kept style %08X (category %08X, in the "
+                        "kit store: %s, in the look before: %s)",
+                        coll, filled.first_kit, kept, kit_category(kept), kit_in_store_now(kept) ? "yes" : "no",
+                        was_on ? "yes" : "no");
                 continue;
+            }
             filled.kept_in.push_back(kept);
             if (!was_on && !ours)
                 filled.put_in.push_back(kept);
@@ -955,7 +1333,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("collection %08X the game fills in a style shop (first seen with item %08X): %zu kept styles of model "
                 "%08X "
                 "added, %zu kits taken out for them",
-                coll, kit, filled.put_in.size(), g_player_model.load(std::memory_order_relaxed), filled.taken.size());
+                coll, kit, filled.put_in.size(), filled.model, filled.taken.size());
     }();
     tie_hair_in_preview(coll, filled);
 }
@@ -1011,7 +1389,7 @@ void on_purchase_item_lookup(uint32_t kit)
     g_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
-// 0.32.198 (Nico 20:39, bald Lucia): a purchase is booked into the inventory the shop checked (C0000002 Lucia,
+// 0.32.198 (20:39, bald Lucia): a purchase is booked into the inventory the shop checked (C0000002 Lucia,
 // C0000003 Jason); around a character switch the played model can already be the other one (20:32:01: Lucia's
 // hair bought into her inventory, noted for Jason). The inventory decides whose purchase it is.
 uint32_t purchase_model()
@@ -1043,6 +1421,13 @@ std::atomic<uint32_t> g_record_booked{0}; // booked from the record: the later i
 
 std::atomic<uint64_t> g_record_booked_ms{0};
 
+std::atomic<uint32_t> g_record_model{0}; // whose purchase that was
+
+constexpr uint64_t kBookedCountsAsWornMs = 3000;
+
+// The NPC tattoo the game's own out record took out for that purchase (0: none; the other kinds have their own ways)
+std::atomic<uint32_t> g_record_taken_out{0};
+
 // The kind a bought item replaces (beards, make-up, nails, grills): StyleGroup bits + sub page, 0 = none of those.
 bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
 {
@@ -1055,9 +1440,12 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
         if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
             groups = group_bit(a.group);
             sub = 3;
+        } else if (is_of_page(a, kBothFacialColours)) {
+            groups = group_bit(a.group);
+            sub = kBothFacialColours; // but for the kept colour worn beside it (stays_beside_bought_colour)
         } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails) {
             groups = group_bit(a.group);
-            sub = a.sub_page; // make-ups of other categories stay (Nico 2026-12-15), toenails beside fingernails
+            sub = a.sub_page; // make-ups of other categories stay (2026-12-15), toenails beside fingernails
         } else if (a.group == StyleGroup::Grills) {
             groups = group_bit(a.group);
         }
@@ -1067,9 +1455,19 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
     return groups != 0;
 }
 
+// An NPC beard colour is worn beside a kept moustache colour and the other way round. One no list holds came with the
+// game's colour worn before and goes with it: left in the shop's look, it took the inventory's one place back from the
+// colour just bought (2026-12-23, D78B3D56 of 0F893530 over 0025EDAB: paid, count 0 after 0.14 s).
+bool stays_beside_bought_colour(uint32_t model, uint32_t bought, uint32_t kit)
+{
+    AppearanceItem a{};
+    return is_virtual_item(bought) && describe_layer(bought, a) && is_of_page(a, kBothFacialColours) &&
+           is_kept_for(model, kit);
+}
+
 } // namespace
 
-// 0.32.234 (Nico 08:07 / 08:23: the tick comes and goes, also among the game's own make-ups; log 08:22:45: after a
+// 0.32.234 (08:07 / 08:23: the tick comes and goes, also among the game's own make-ups; log 08:22:45: after a
 // game make-up was bought the inventory showed NPC make-up 18C412D7 worn and DC1FC815 held, both on the ped, neither
 // on the kept list). NPC make-ups left on the ped from earlier purchases: an NPC style's kit is its item, so each
 // time the shop dresses the player from her look the engine puts those items back and one of them takes the single
@@ -1113,6 +1511,31 @@ void use_up_worn_leftovers_no_list_holds(uint32_t model, const std::vector<uint3
 }
 } // namespace
 
+// Which styles share a place is the game's word: it takes the old one out of the inventory by its shop's place, the mod
+// goes by the kit category, and two tattoos of one place can have different ones (029D01B0 and 021C498D). The old one
+// stayed on the player, the shop wrote both into the look it stores, and after the next load the old one was on and
+// the bought one gone (night of 2026-12-22). So it comes off before the shop reads the player's look, and the kept list
+// follows as for any replaced style.
+void take_off_tattoo_the_game_took_out(EntityHandle ped, uint32_t model)
+{
+    static uint64_t done_for = 0; // the purchase worked off last
+    const uint64_t booked = g_record_booked_ms.load(std::memory_order_relaxed);
+    if (booked == done_for || !ped.valid())
+        return;
+    done_for = booked;
+    const uint32_t out = g_record_taken_out.load(std::memory_order_relaxed);
+    if (!out || inventory_item_count(inventory_of_model(model), out) != 0)
+        return;
+    const bool was = g_dressing.exchange(true);
+    take_style_off_ped(ped, out);
+    if (const EntityHandle other = shown_shop_ped(); other.valid() && !(other == ped))
+        take_style_off_ped(other, out);
+    g_dressing = was;
+    if (replace_kept_style(model, out))
+        log("purchase of %08X: the game took NPC tattoo %08X out for it, it leaves the player and the kept list too",
+            g_record_booked.load(std::memory_order_relaxed), out);
+}
+
 void clean_kind_leftovers(EntityHandle ped, uint32_t model)
 {
     const uint32_t in = g_clean_in.exchange(0, std::memory_order_relaxed);
@@ -1121,15 +1544,17 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     if (!in || !ped.valid() || !bought_kind(in, groups, sub) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> on, parts, off;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = shown_shop_ped();
     // A game beard's own kit can be one the mod lists as an NPC style too (013D77F8 puts on 9CE0FB76): it is the
     // bought beard, not a leftover.
     const std::vector<uint32_t> own = is_virtual_item(in) ? std::vector<uint32_t>{} : kits_of_item(in);
-    const auto is_own_kit = [&](uint32_t kit) { return std::find(own.begin(), own.end(), kit) != own.end(); };
+    const auto is_own_kit = [&](uint32_t kit) {
+        return std::find(own.begin(), own.end(), kit) != own.end() || stays_beside_bought_colour(model, in, kit);
+    };
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
             if (kit != in && !is_own_kit(kit) && !is_base_face_kit(kit) &&
-                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)))
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups, sub)))
                 off.push_back(kit);
     // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
     // brought it back): the shop's ped is looked at as well.
@@ -1138,7 +1563,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
         for (uint32_t kit : on)
             if (kit != in && !is_own_kit(kit) && !is_base_face_kit(kit) &&
-                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)) &&
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups, sub)) &&
                 std::find(off.begin(), off.end(), kit) == off.end())
                 off.push_back(kit);
     const bool was = g_dressing.exchange(true);
@@ -1147,10 +1572,11 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         if (other.valid() && !(other == ped))
             take_style_off_ped(other, kit);
     }
-    uint32_t who = 0, outfit = 0;
-    const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+    const uint32_t stored = stored_outfit_of_lead(model);
     size_t kept_out = 0;
-    {
+    AppearanceItem bought{};
+    const bool npc_colour = is_virtual_item(in) && describe_layer(in, bought) && is_of_page(bought, kBothFacialColours);
+    if (!npc_colour) { // the purchase itself took a kept colour of its page off the list
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end()) {
             const size_t before = it->second.size();
@@ -1162,9 +1588,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     if (stored)
         for (const AppearanceItem& style : kVirtualStyleKits)
-            if (const AppearanceItem k = look_layer_of(style);
-                k.hash != in && !is_own_kit(k.hash) && !is_base_face_kit(k.hash) && (groups & group_bit(k.group)) &&
-                (sub < 0 || k.sub_page == sub))
+            if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_own_kit(k.hash) &&
+                                                               !is_base_face_kit(k.hash) &&
+                                                               (groups & group_bit(k.group)) && is_of_page(k, sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     use_up_worn_leftovers_no_list_holds(model, off);
@@ -1181,6 +1607,17 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         in, off.size(), words.empty() ? " none" : words.c_str(), kept_out, stored);
 }
 
+// For the lead the purchase was booked for: the inventory checked last (purchase_model) can be the other lead's by now.
+void take_off_what_a_purchase_replaced()
+{
+    const uint32_t booked_for = g_record_model.load(std::memory_order_relaxed);
+    if (!booked_for)
+        return;
+    take_off_tattoo_the_game_took_out(ped_of_lead(booked_for), booked_for);
+    if (g_clean_in.load(std::memory_order_relaxed))
+        clean_kind_leftovers(ped_of_lead(booked_for), booked_for);
+}
+
 namespace {
 
 // 0.32.232 (log 07:54:44 / 07:54:53: the game booked each make-up right - new one worn, old one out - and half a
@@ -1191,27 +1628,33 @@ namespace {
 // 0.32.236 (log 08:36:21-08:36:30, script func at shared.cs 1367474): the shop script first reads the look's kits
 // into a list (_FETCH_OUTFIT_COLLECTION_KITS_ASYNC) and hands THAT list to _ADD_INVENTORY_ITEM_TO_PED, so taking
 // the other NPC styles out of the look right before the dressing (0.32.232) came too late: the list still named
-// them, the engine put their items back and one took the slot's "worn" until the mod's passes 2 s later (Nico
-// 08:36: the tick jumps, lag). Now the look loses them before its kits are read.
+// them, the engine put their items back and one took the slot's "worn" until the mod's passes 2 s later
+// (08:36: the tick jumps, lag). Now the look loses them before its kits are read.
 static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t& age)
 {
     in = g_record_booked.load(std::memory_order_relaxed);
     age = GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed);
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !in || age > 5000 || !outfit_calls_ready())
         return 0;
+    size_t n = 0;
+    if (const uint32_t out = g_record_taken_out.load(std::memory_order_relaxed); out && out != last_previewed_kit()) {
+        g_dressing = true;
+        n += remove_collection_item(coll, out) ? 1 : 0;
+        g_dressing = false;
+    }
     uint32_t groups = 0;
     int sub = -1;
     bought_kind(in, groups, sub);
     if (!groups)
-        return 0;
+        return n;
     // A game beard's own kit can be one the mod lists as an NPC style too (013D77F8 puts on 9CE0FB76): it stays.
     const std::vector<uint32_t> own = is_virtual_item(in) ? std::vector<uint32_t>{} : kits_of_item(in);
     g_dressing = true;
-    size_t n = 0;
     for (const AppearanceItem& style : kVirtualStyleKits)
         if (const AppearanceItem k = look_layer_of(style);
-            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub) &&
-            std::find(own.begin(), own.end(), k.hash) == own.end()) {
+            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && is_of_page(k, sub) &&
+            std::find(own.begin(), own.end(), k.hash) == own.end() &&
+            !stays_beside_bought_colour(g_record_model.load(std::memory_order_relaxed), in, k.hash)) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
@@ -1221,8 +1664,52 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
 
 } // namespace
 
+namespace {
+
+// The shop builds a hairstyle tile's look once, with the variant the tile stood for then, and puts it on again at every
+// return to the tile and on the player at the purchase. A variant stepped to since is only on the preview ped, so the
+// look gets it right before the game uses it (2026-12-22: the variant was bought, the first one was worn).
+void put_chosen_variant_in(uint32_t coll)
+{
+    // the shop's list was asked for minutes ago where the player stays in one tab: its ped tells then
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || hair_variants_native() ||
+        !(in_style_shop() || shop_menu_open_for_guard()) || !outfit_calls_ready())
+        return;
+    uint32_t tile = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_filled_mutex);
+        if (const auto it = g_filled.find(coll); it != g_filled.end())
+            tile = it->second.first_kit;
+    }
+    uint32_t bought = 0;
+    if (GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 5000)
+        bought = g_record_booked.load(std::memory_order_relaxed);
+    if (bought && hair_variant_count(bought) > 1 && !is_hair_kit(tile))
+        tile = bought; // a look for another kind of tile, or one the mod did not see being made
+    tile = tile ? hair_variant_tile(tile) : 0;
+    const uint32_t count = tile ? hair_variant_count(tile) : 1;
+    const uint32_t chosen = tile ? hair_variant_chosen(tile) : 0;
+    if (count < 2 || !kit_in_store_now(chosen))
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k = 0; k < count; ++k)
+        if (const uint32_t other = hair_variant_at(tile, k); other != chosen) {
+            remove_collection_item(coll, other);
+            kept_styles_parts::note_kit_out_of_look(other);
+        }
+    const bool in = insert_kit(coll, chosen);
+    g_dressing = was;
+    static int lines = 0;
+    if (chosen != tile && lines < 60 && ++lines)
+        log("shop look %08X of hairstyle tile %08X: holds its variant %08X%s%s", coll, tile, chosen,
+            tile == bought ? ", just bought" : "", in ? "" : " (the game refused it)");
+}
+
+} // namespace
+
 void before_look_kits_fetched(uint32_t coll)
 {
+    put_chosen_variant_in(coll);
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
@@ -1247,8 +1734,10 @@ uint32_t kept_style_in_place_of(uint32_t gone, const std::vector<uint32_t>& curr
     return 0;
 }
 
+} // namespace
+
 // Whether a tile's style decides the slot or kind of `kept` in its look (as the mod's preview fill leaves it out)
-bool tile_takes_place_of(uint32_t tile, uint32_t kept)
+bool kept_styles_parts::tile_takes_place_of(uint32_t tile, uint32_t kept)
 {
     if (!tile)
         return false;
@@ -1262,9 +1751,7 @@ bool tile_takes_place_of(uint32_t tile, uint32_t kept)
     return category && kit_category(kept) == category;
 }
 
-} // namespace
-
-// 1.1.3-dev.471 (Nico 2026-12-16 15:29): the shop builds the look of each tile once and puts that same look on its
+// 1.1.3-dev.471 (2026-12-16 15:29): the shop builds the look of each tile once and puts that same look on its
 // ped again whenever the player comes back to the tile (trace 15:29:12.482: _ADD_INVENTORY_ITEM_TO_PED(shop ped,
 // 0136004D) with no fill before it). A look built before a purchase or a removal still held what the player had
 // then: the make-ups Remove Mod Make-up had just used up came back on the shop's ped one tile further until the shop
@@ -1273,14 +1760,15 @@ bool tile_takes_place_of(uint32_t tile, uint32_t kept)
 // their place goes in - except where the tile looked at is of that kind, as when the look was filled.
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
+    kept_styles_parts::forget_kits_out_of_look();
     if (!coll || g_dressing.load(std::memory_order_relaxed) || !in_style_shop() || !outfit_calls_ready())
         return;
     const EntityHandle ped{ped_lo, ped_hi};
-    const bool player =
-        ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed);
-    if (!player && !(ped == shop_ped()))
+    const uint32_t model = lead_model_of_ped(ped);
+    if (!model)
         return;
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    fill_look_for_its_lead(coll, model);
+    put_chosen_variant_in(coll);
     std::vector<uint32_t> all;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -1324,6 +1812,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
             continue;
         if (!remove_collection_item(coll, kit))
             continue;
+        kept_styles_parts::note_kit_out_of_look(kit);
         ++out;
         const uint32_t now_kept = whole ? 0 : kept_style_in_place_of(kit, current);
         if (!now_kept || now_kept == shown || tile_takes_place_of(shown, now_kept) ||
@@ -1338,7 +1827,11 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
     if (out && lines < 40 && ++lines)
         log("shop look %08X put on %s again: %zu styles the player no longer has taken out, %zu kept styles in their "
             "place",
-            coll, player ? "the player" : "the shop's ped", out, in);
+            coll,
+            ped == current_player_ped() ? "the player"
+            : ped == g_companion        ? "the lead standing by"
+                                        : "the shop's ped",
+            out, in);
 }
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
@@ -1347,7 +1840,9 @@ void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll, true); }
 
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
-    if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
+    // the lead the purchase was for: the player, or the one standing by whom the shop served
+    const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
+    if (!model || model != g_record_model.load(std::memory_order_relaxed))
         return;
     uint32_t in = 0;
     uint64_t age = 0;
@@ -1399,7 +1894,7 @@ std::string wo_state()
 
 std::atomic<uint32_t> g_wo_pending_in{0}, g_wo_pending_out{0};
 
-// 0.32.233 (Nico 08:07: the tick is unreliable even among the game's own make-ups; log 08:07:11: a bought game
+// 0.32.233 (08:07: the tick is unreliable even among the game's own make-ups; log 08:07:11: a bought game
 // make-up is "not worn" right after the shop dresses the player): everything of the bought item's kind the
 // inventory holds (w = worn there, p = its kits on the player's ped), game items and NPC styles.
 std::string wo_kind_text()
@@ -1562,6 +2057,38 @@ namespace {
 // and the style did not stay on (round 12, 2026-12-18 12:04:45). It is kept and marked worn as after its purchase.
 std::atomic<uint32_t> g_put_on_owned{0}; // the tile an applied purchase without a put-in record was on
 
+// The same press on the tile of the grill worn takes it off: the game unequips it, but the player's body can keep it
+// (2026-12-23 16:47:14, Lucia, 197CCE57). The focused tile's grill, and whether the inventory marked it worn, are read
+// each tick, so the press knows which of the two it was.
+bool is_npc_grill(uint32_t kit)
+{
+    AppearanceItem a{};
+    return kit && is_virtual_item(kit) && describe_layer(kit, a) && a.group == StyleGroup::Grills;
+}
+
+std::atomic<uint32_t> g_worn_grill_tile{0};    // the focused tile's NPC grill while the inventory marks it worn
+std::atomic<uint32_t> g_grill_taken_off{0};    // pressed while worn, looked at by the tick
+std::atomic<uint64_t> g_grill_press_ms{0};     // the last press on an NPC grill's tile
+constexpr uint64_t kGrillPressSettleMs = 1500; // one purchase applies more than one collection
+
+// A purchase applied without a put-in record: an owned style was put on, or the grill worn was taken off.
+void note_press_without_record(uint32_t looked_at)
+{
+    const uint32_t tile = focused_tile_this_tick();
+    if (!is_npc_grill(tile)) {
+        g_put_on_owned.store(looked_at, std::memory_order_relaxed); // looked at by the tick (inventory calls)
+        return;
+    }
+    const uint64_t now = GetTickCount64();
+    if (now - g_record_ms.load(std::memory_order_relaxed) < kGrillPressSettleMs ||
+        now - g_grill_press_ms.exchange(now) < 500)
+        return;
+    if (g_worn_grill_tile.load(std::memory_order_relaxed) == tile)
+        g_grill_taken_off.store(tile, std::memory_order_relaxed);
+    else
+        g_put_on_owned.store(tile, std::memory_order_relaxed);
+}
+
 bool wear_owned_piercing_or_grill(uint32_t kit)
 {
     AppearanceItem a{};
@@ -1582,7 +2109,16 @@ bool wear_owned_piercing_or_grill(uint32_t kit)
 void note_booked_purchase()
 {
     log_state_after_purchase();
-    wear_owned_piercing_or_grill(g_put_on_owned.exchange(0, std::memory_order_relaxed));
+    // Around a purchase the game applies a second collection without a put-in record: that is no EQUIP. The piercing
+    // of the look, worn before, counted as put on after the set just bought and took it off (2026-12-23 09:08:30).
+    constexpr uint64_t kSamePurchaseMs = 1500;
+    const uint32_t put_on = g_put_on_owned.exchange(0, std::memory_order_relaxed);
+    const uint32_t bought = g_record_booked.load(std::memory_order_relaxed);
+    if (put_on && bought && put_on != bought &&
+        GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < kSamePurchaseMs)
+        log("%08X was not put on in the shop: that belongs to the purchase of %08X a moment ago", put_on, bought);
+    else
+        wear_owned_piercing_or_grill(put_on);
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
         GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)
@@ -1610,7 +2146,7 @@ void on_purchase_applied(bool ok)
     if (!ok || !fresh) {
         if (ok) {
             log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
-            g_put_on_owned.store(looked_at, std::memory_order_relaxed); // looked at by the tick (inventory calls)
+            note_press_without_record(looked_at);
         }
         return;
     }
@@ -1647,10 +2183,20 @@ void on_purchase_applied(bool ok)
                       std::memory_order_relaxed);
     g_wo_pending_out.store(g_after_out.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_wo_pending_in.store(item, std::memory_order_relaxed);
+    const uint32_t taken_out = g_after_out.load(std::memory_order_relaxed);
+    AppearanceItem replaced{};
+    g_record_taken_out.store(taken_out != item && is_virtual_item(taken_out) && !is_reset_item(taken_out) &&
+                                     describe(taken_out, replaced) && replaced.group == StyleGroup::Tattoos
+                                 ? taken_out
+                                 : 0,
+                             std::memory_order_relaxed);
     if (model)
         note_held_again(model, hair_variant_chosen(item));
     if (model && g_options.remember)
         note_bought(model, hair_variant_chosen(item));
+    if (model)
+        kept_styles_parts::note_bought_variant(model, item, hair_variant_chosen(item));
+    g_record_model.store(model, std::memory_order_relaxed);
     g_record_booked.store(item, std::memory_order_relaxed);
     g_record_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_clean_in.store(item, std::memory_order_relaxed);
@@ -1677,15 +2223,22 @@ std::vector<uint32_t> g_shop_look_kits;
 
 bool g_shop_look_ok = false;
 
-void read_shop_look()
+// g_shop_look_mutex held. The own look of the lead the shop serves (`own`), else the shop ped's.
+// The shop ped wears the focused tile's preview, which takes the place of the worn make-up of that category: a worn
+// make-up read "Applied" only when the tab opened on its own tile (round 25, 2026-12-19 23:20:40 and 23:21:19).
+void read_shop_look(bool own = false)
 {
     static uint64_t read_ms = 0;
+    static bool read_own = false;
     const uint64_t now = GetTickCount64();
-    if (now - read_ms <= 400)
+    if (now - read_ms <= 400 && read_own == own)
         return;
     read_ms = now;
-    EntityHandle ped = shop_ped();
-    if (!ped.valid())
+    read_own = own;
+    EntityHandle ped = own ? EntityHandle{} : shown_shop_ped();
+    if (own && shop_lead_model() != g_player_model.load(std::memory_order_relaxed))
+        ped = g_companion_model == shop_lead_model() ? g_companion : EntityHandle{}; // not there: the game's own answer
+    else if (!ped.valid())
         ped = current_player_ped();
     std::vector<uint32_t> parts;
     g_shop_look_kits.clear();
@@ -1711,6 +2264,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         if (g_mark_kit == item)
             g_mark_kit = 0;
         g_used_up.push_back(item);
+        g_used_up_model = model;
     }
     note_not_held_now(model, item); // count 0 in this save from now on
     {
@@ -1728,7 +2282,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
 // Inside the game's own calls (the barber's remove prompt), so nothing here calls the game.
 uint32_t kept_makeup_of_page(int page)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = shop_lead_model();
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -1776,7 +2330,7 @@ int npc_style_applied(uint32_t kit)
     if (removed_in_shop(kit))
         return 0; // Taken off by the shop's remove, not bought again since
     if (kit == kBeardOffTile) {
-        // 0.32.240 (Nico 09:01: Clean Shaven gets no "Applied"): applied while no beard is worn, neither an NPC
+        // 0.32.240 (09:01: Clean Shaven gets no "Applied"): applied while no beard is worn, neither an NPC
         // beard in the shop's look nor a beard of the game's.
         if (!worn_game_kits_of_kind(StyleGroup::FacialHair).empty())
             return 0;
@@ -1789,16 +2343,25 @@ int npc_style_applied(uint32_t kit)
                 return 0;
         return 1;
     }
+    // Bought a moment ago: worn, also before the shop has dressed the player with it
+    if (kit == g_record_booked.load(std::memory_order_relaxed) &&
+        GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < kBookedCountsAsWornMs)
+        return 1;
+    // The player's own look, never the shop ped's: that one wears the preview of the tile looked at. A tile built
+    // anew while it was looked at read "Applied" although nobody owned the style, and the press to buy it did nothing
+    // (tattoo 0109C10B, night of 2026-12-22).
     std::lock_guard<SafeMutex> g(g_shop_look_mutex);
-    read_shop_look();
+    read_shop_look(true);
     if (!g_shop_look_ok)
         return -1;
     return std::find(g_shop_look_kits.begin(), g_shop_look_kits.end(), kit) != g_shop_look_kits.end() ? 1 : 0;
 }
 
 // A beard colour of the game's that look does not wear, 0 when none is found: its outfit's kits stand in for an
-// NPC style's when a shop asks which kits a style puts on (the answer must name kits the ped does not wear).
-uint32_t unworn_game_beard_colour()
+// NPC style's when a shop asks which kits a style puts on (the answer must name kits the ped does not wear). A colour
+// whose outfit holds `asked` itself is passed over: the shop finds the style among the kits it was answered with and
+// asks for it again, in a loop (SHOP-W01 D78B3D56 at the barber, self-test 2026-12-21).
+uint32_t unworn_game_beard_colour(uint32_t asked)
 {
     constexpr uint32_t kColours[] = {0x0F893530u, 0x30808F68u, 0x0A583C2Eu, 0xFF32A24Au, 0x4C110104u};
     std::lock_guard<SafeMutex> g(g_shop_look_mutex);
@@ -1807,7 +2370,7 @@ uint32_t unworn_game_beard_colour()
         return 0;
     for (uint32_t item : kColours) {
         const std::vector<uint32_t> kits = kits_of_item(item);
-        if (kits.empty())
+        if (kits.empty() || std::find(kits.begin(), kits.end(), asked) != kits.end())
             continue;
         bool worn = false;
         for (uint32_t kit : kits)
@@ -1820,6 +2383,10 @@ uint32_t unworn_game_beard_colour()
 
 uint32_t known_inventory() { return g_inventory.load(std::memory_order_relaxed); }
 
+namespace {
+void keep_only_what_previews_took_in_visit();
+}
+
 void kept_styles_remove_all(uint32_t tile)
 {
     // A purchase is seen at more than one place within a moment: once is enough.
@@ -1829,7 +2396,7 @@ void kept_styles_remove_all(uint32_t tile)
     const uint64_t now = GetTickCount64();
     if (now - last.exchange(now) < 3000)
         return;
-    forget_remove_tile_preview(); // bought: what the preview took off stays off
+    keep_only_what_previews_took_in_visit();
     g_remove_asked = tile;
 }
 
@@ -1843,7 +2410,7 @@ std::vector<uint32_t> g_preview_off;
 // closed with "nothing is missing" and the player left bald (round 7, 2026-12-18 10:10:27-10:11:08).
 std::vector<uint32_t> g_preview_off_in_visit;
 
-// 1.1.0-dev.146 (Nico 2026-12-15 18:38: beard removed, then Remove Mod Make-up still showed the beard, and the other
+// 1.1.0-dev.146 (2026-12-15 18:38: beard removed, then Remove Mod Make-up still showed the beard, and the other
 // way round): styles the shop's remove took away, with their real kits. The preview of the next tile must neither
 // put them back as "what the tile before took off" nor count them as taken off by its own tile.
 std::unordered_set<uint32_t> removed_styles_and_kits(uint32_t model)
@@ -1882,7 +2449,7 @@ struct PendingTileLook {
 std::vector<PendingTileLook> g_pending_tile_looks; // guarded by g_preview_off_mutex
 uint32_t g_preview_tile = 0; // the remove tile shown on the player last, guarded by g_preview_off_mutex
 
-// 1.1.0-dev.104/109 (Nico 2026-12-15: looking at Remove Mod Beards showed the hair gone too, Remove Mod Make-up a
+// 1.1.0-dev.104/109 (2026-12-15: looking at Remove Mod Beards showed the hair gone too, Remove Mod Make-up a
 // beard he does not have): a look at a tile changes only its own kinds on the player, and only kits the player
 // wears. Done a moment after the shop's burst of looks, for the tile of the preview.
 void note_tile_look(uint32_t coll, uint32_t tile, std::vector<uint32_t> take)
@@ -1891,6 +2458,46 @@ void note_tile_look(uint32_t coll, uint32_t tile, std::vector<uint32_t> take)
     if (g_pending_tile_looks.size() > 16)
         g_pending_tile_looks.erase(g_pending_tile_looks.begin());
     g_pending_tile_looks.push_back({coll, tile, std::move(take), false, GetTickCount64()});
+}
+
+// The character's own hairstyle and its headband (a garment), which are no items and on no list of the mod's
+bool is_own_hair_or_headband(uint32_t kit)
+{
+    return (!is_virtual_item(kit) && is_hair_kit(kit)) || is_hairstyle_headband(kit);
+}
+
+// The first remove tile looked at in this visit: the own hair on now goes back on as the shop closes. The shop's look of
+// a remove tile leaves it out, and as nothing owned it was not missed: Jason left the barber bald or without his
+// headband (2026-12-23, 140A2F46 with B807BD4D).
+void note_own_hair_before_remove_tiles(const std::vector<uint32_t>& on)
+{
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    for (uint32_t kit : on)
+        if (is_own_hair_or_headband(kit) && std::find(g_preview_off_in_visit.begin(), g_preview_off_in_visit.end(),
+                                                      kit) == g_preview_off_in_visit.end())
+            g_preview_off_in_visit.push_back(kit);
+}
+
+// Whether the head wears a hairstyle that is none of `took`: one bought meanwhile, the own one stays off then
+bool wears_other_hair(const std::vector<uint32_t>& on, const std::vector<uint32_t>& took)
+{
+    return std::any_of(on.begin(), on.end(), [&](uint32_t kit) {
+        AppearanceItem a{};
+        const bool hairstyle =
+            is_virtual_item(kit) ? describe(kit, a) && a.group == StyleGroup::Hair && !a.sub_page : is_hair_kit(kit);
+        return hairstyle && std::find(took.begin(), took.end(), kit) == took.end();
+    });
+}
+
+// A remove tile was bought. What the previews of the other remove tiles took off this visit still goes back on as the
+// shop closes (2026-12-22: Remove Mod Styles only passed, the beards' tile bought, hair gone); the bought tile's own
+// styles are not owned any more by then and stay off.
+void keep_only_what_previews_took_in_visit()
+{
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    g_preview_off.clear();
+    g_pending_tile_looks.clear();
+    g_preview_tile = 0;
 }
 
 void forget_preview_off()
@@ -1953,6 +2560,8 @@ bool show_remove_tile_look(const vise::Host& host, EntityHandle ped, uint32_t mo
     PendingTileLook look;
     if (!ped.valid() || !model || !take_tile_look_of_burst(host, ped, look))
         return false;
+    if (shop_lead_model() != model)
+        return false; // the other lead is served: the look itself leaves the styles out, the player keeps theirs
     if (!look.take.empty())
         drop_removed(look.take, removed_styles_and_kits(model));
     {
@@ -1989,14 +2598,14 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     const ResetAction* action = reset_action_of_item(tile);
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !action || !outfit_calls_ready())
         return;
-    // 1.1.0-dev.97 (Nico 2026-12-15: looking at Remove Mod Make-up took hair and beard off the preview, not the
+    // 1.1.0-dev.97 (2026-12-15: looking at Remove Mod Make-up took hair and beard off the preview, not the
     // make-up): the shop fills a look with the tile looked at first, then every tile of the list it counts as worn -
     // the other remove tiles too (they have no kit). Only the first one is the player's pick.
-    // 1.1.2-dev.198 (Nico 2026-12-16 00:04:42: Remove Mod Beards looked at, the hair went off): the booked Remove Mod
+    // 1.1.2-dev.198 (2026-12-16 00:04:42: Remove Mod Beards looked at, the hair went off): the booked Remove Mod
     // Styles tile stays in the inventory as the worn hair item, so the shop puts it first into every look it builds
     // of what the player wears ("+E57D5A31 0A10293E ..."), not only into its own preview. Such a look is a pick only
     // when the other tiles of the list follow it, as they do in every tile's preview.
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(shop_lead_model());
     const bool held = is_booked_reset_tile(tile) && inventory && inventory_item_count(inventory, tile) > 0;
     {
         std::lock_guard<SafeMutex> fg(g_filled_mutex);
@@ -2014,7 +2623,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     }
     action = reset_action_of_item(tile);
     // What the tile would take off: the same list its purchase and its Sold Out go by, of its own kinds only.
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = shop_lead_model();
     const std::vector<uint32_t> owned = owned_mod_styles_of(model, *action, reset_item_takes_all(tile));
     // The real kits of those styles (an item of the other character's names an outfit with kits of their own)
     std::vector<uint32_t> keep_out = owned;
@@ -2045,17 +2654,21 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         remove_collection_item(coll, kit);
     for (uint32_t kit : keep_out)
         remove_collection_item(coll, kit);
-    // 1.1.0-dev.122 (Nico 2026-12-15 16:14: the game lagged going from tile to tile): what the tile looked at before
+    // 1.1.0-dev.122 (2026-12-15 16:14: the game lagged going from tile to tile): what the tile looked at before
     // took off the player and this one does not goes back through this look, which the shop puts on the player
     // anyway. Before, the whole player was dressed anew at every switch (a full look load each time).
+    // The kept styles of the other kinds go in too, as into every other tile's look: the game builds its look without
+    // an NPC hair colour, and Remove Mod Make-up showed the hair in its plain colour (2026-12-23).
     {
-        std::vector<uint32_t> back;
+        std::vector<uint32_t> back = kept_styles_for_look(model);
         {
             std::lock_guard<SafeMutex> g(g_preview_off_mutex);
             for (uint32_t kit : g_preview_off)
-                if (std::find(keep_out.begin(), keep_out.end(), kit) == keep_out.end())
+                if (std::find(back.begin(), back.end(), kit) == back.end())
                     back.push_back(kit);
         }
+        std::erase_if(back,
+                      [&](uint32_t kit) { return std::find(keep_out.begin(), keep_out.end(), kit) != keep_out.end(); });
         if (!back.empty())
             drop_removed(back, removed_styles_and_kits(model));
         for (uint32_t kit : back)
@@ -2092,9 +2705,15 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         // only what the player wears: a style the character owns but does not wear has nothing to come back as
         std::vector<uint32_t> on, parts;
         std::vector<uint32_t> worn;
-        if (player.valid() && ped_worn_kits(player, on, parts))
+        const bool read = player.valid() && ped_worn_kits(player, on, parts);
+        if (read && !g_preview_took_off.load(std::memory_order_relaxed)) {
+            note_own_hair_before_remove_tiles(on);
+            g_preview_took_off = std::any_of(on.begin(), on.end(), is_own_hair_or_headband);
+        }
+        if (read)
             for (uint32_t kit : take)
-                if (wears(on, parts, kit))
+                // the character's own brows and lashes, which some make-up names, stay on
+                if (!is_base_face_kit(kit) && wears(on, parts, kit))
                     worn.push_back(kit);
         take.swap(worn);
     }
@@ -2106,7 +2725,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             tile);
 }
 
-// 1.1.0-dev.92 (Nico 2026-12-15: only opening Remove Mod Styles took his hairstyle off, while Hairstyles still
+// 1.1.0-dev.92 (2026-12-15: only opening Remove Mod Styles took his hairstyle off, while Hairstyles still
 // ticked it): the preview of a remove tile takes the styles off the player itself, and nothing put them back when
 // the tile was not bought. As in the game's own flow a look at an item changes nothing: once the shop has closed
 // without the purchase, the player is dressed again in what the inventory still holds.
@@ -2116,6 +2735,21 @@ void forget_remove_tile_preview()
 {
     g_preview_took_off = false;
     forget_preview_off();
+}
+
+// Whether a remove tile's preview of this visit took off a style that is still kept.
+bool a_preview_took_a_kept_style(uint32_t model)
+{
+    std::vector<uint32_t> took;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        took = g_preview_off_in_visit;
+    }
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it != g_kept.end() && std::any_of(took.begin(), took.end(), [&](uint32_t kit) {
+               return std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
+           });
 }
 
 // Hot reload: what a remove tile's preview took off the player, to go back on when the shop closes unbought.
@@ -2147,10 +2781,10 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
     if (!g_preview_took_off.load(std::memory_order_relaxed) || !ped.valid() || !model ||
         g_remove_asked.load(std::memory_order_relaxed))
         return false;
-    // 1.1.0-dev.106 (Nico 2026-12-15: bald for a moment when standing up from the barber's chair): the game dresses
+    // 1.1.0-dev.106 (2026-12-15: bald for a moment when standing up from the barber's chair): the game dresses
     // the player again as the chair is left; dressing at the same moment read a head without hair and put the own
     // hairstyle in. Now a moment later, and only when a style the preview took off is still owned and not worn.
-    // 1.1.0-dev.109: only once the shop is really closed (the quiet time alone fired while Nico stayed on a tile)
+    // 1.1.0-dev.109: only once the shop is really closed (the quiet time alone fired while the maintainer stayed on a tile)
     // The quiet time alone is no closed shop while the menu still has its focus on a remove tile: resting on the
     // tile dressed the player every 8.7 s and the tile's look took the styles off again (round 8, 10:33:12-10:33:29).
     // A focus the menu left behind gives way after a minute.
@@ -2168,7 +2802,7 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
     forget_remove_tile_preview();
     drop_removed(took, removed_styles_and_kits(model)); // a tile bought meanwhile: its styles stay off
     // Bought is what the inventory holds or what the mod keeps for the character: a kept NPC hairstyle the dressing
-    // put on has no count in the inventory (Nico 12-17: only looked at Remove Mod Hairstyles, left the barber bald)
+    // put on has no count in the inventory (12-17: only looked at Remove Mod Hairstyles, left the barber bald)
     std::vector<uint32_t> kept;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -2176,16 +2810,44 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
             kept = it->second;
     }
     std::vector<uint32_t> on, parts;
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_of_lead_or_last(model);
     const bool inventory_ready = inventory && inventory_calls_ready();
     size_t missing = 0;
-    if (ped_worn_kits(ped, on, parts))
+    if (ped_worn_kits(ped, on, parts)) {
+        std::vector<uint32_t> held = kept; // the list can name hairstyles of other saves
+        filter_by_last_check(model, held);
+        const bool other_hair = wears_other_hair(on, took) || wears_other_hair(held, took);
         for (uint32_t kit : took) {
+            if (is_own_hair_or_headband(kit)) {
+                if (other_hair || wears(on, parts, kit))
+                    continue;
+                ++missing;
+                if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end())
+                    g_put_on_extra.push_back(kit);
+                log("the own hair or headband %08X went off with a remove tile's look: it goes back on", kit);
+                continue;
+            }
             const bool owned = std::find(kept.begin(), kept.end(), kit) != kept.end() ||
                                (inventory_ready && inventory_item_count(inventory, kit));
-            if (owned && !wears(on, parts, kit))
-                ++missing;
+            if (!owned || wears(on, parts, kit))
+                continue;
+            ++missing;
+            // Owned and worn, but not on the kept list: the dressing would leave it off and put the own lashes in its
+            // place (self-test 2026-12-22, Jason's lash make-up 4B479D8E).
+            // One bought meanwhile, or kept, in the same place stays instead.
+            const auto takes_its_place = [&](uint32_t k) {
+                return k != kit && is_virtual_item(k) && !is_base_face_kit(k) && slot_of(k) == slot_of(kit);
+            };
+            if (is_virtual_item(kit) && std::find(kept.begin(), kept.end(), kit) == kept.end() &&
+                std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end() &&
+                std::none_of(on.begin(), on.end(), takes_its_place) &&
+                std::none_of(kept.begin(), kept.end(), takes_its_place)) {
+                g_put_on_extra.push_back(kit);
+                log("the owned style %08X a remove tile's preview took off is not on the kept list: it goes back on",
+                    kit);
+            }
         }
+    }
     if (!missing) {
         log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");
         return false;
@@ -2193,6 +2855,114 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
     log("a remove tile was looked at but not bought: the shop has closed, %zu owned styles go back on", missing);
     start_dressing(ped, model, true);
     return true;
+}
+
+namespace {
+
+// A grill the player took off in the studio: no list puts it back on, and it leaves the body. It goes on the off list
+// as with a remove tile: the look the game saved can still hold it (2026-12-23 17:31:18, 3B367C8F back after a load).
+void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end() && std::erase(it->second, kit)) {
+            if (it->second.empty())
+                g_kept.erase(it);
+            g_dirty = true;
+        }
+        if (g_wear_mark.kit == kit)
+            g_wear_mark = {};
+        std::vector<uint32_t>& off = g_off[model];
+        if (std::find(off.begin(), off.end(), kit) == off.end()) {
+            off.push_back(kit);
+            g_dirty = true;
+        }
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        std::erase(g_preview_off, kit);
+        std::erase(g_preview_off_in_visit, kit);
+    }
+    g_dressing = true;
+    if (model == g_player_model.load(std::memory_order_relaxed))
+        take_style_off_ped(ped, kit);
+    if (const uint32_t stored = stored_outfit_of_lead(model))
+        remove_collection_item(stored, kit);
+    g_dressing = false;
+    note_owned_styles_changed();
+    log("NPC grill %08X was taken off in the studio: it stays owned, off the kept list and off the player", kit);
+}
+
+// An owned grill put on: for one taken off in the same visit the game starts no purchase and leaves it unmarked
+// (2026-12-23 17:20:30, 2B41BB25), so the press on a tile seen owned and not worn before it tells.
+bool wear_grill_pressed_unworn(uint32_t tile, bool owned_not_worn)
+{
+    static uint32_t ready_tile = 0;
+    static uint64_t ready_since = 0;
+    const uint64_t now = GetTickCount64();
+    if (!owned_not_worn) {
+        ready_tile = 0;
+        return false;
+    }
+    if (ready_tile != tile) {
+        ready_tile = tile;
+        ready_since = now;
+        return false;
+    }
+    if (input_device_game_accept_ms() <= ready_since ||
+        now - g_record_ms.load(std::memory_order_relaxed) < kGrillPressSettleMs)
+        return false;
+    ready_tile = 0;
+    return wear_owned_piercing_or_grill(tile);
+}
+
+} // namespace
+
+void watch_grill_tile(EntityHandle ped)
+{
+    static uint32_t left_off = 0, left_off_model = 0; // looked at once more as the shop has closed
+    if (!g_options.unworn_grillz || !g_options.remember || !ped.valid() || !inventory_calls_ready())
+        return;
+    const uint32_t tile = focused_tile_this_tick();
+    const uint32_t pressed = g_grill_taken_off.load(std::memory_order_relaxed);
+    if (!is_npc_grill(tile) && !pressed && !left_off) {
+        wear_grill_pressed_unworn(0, false); // a press elsewhere is none on the tile left
+        g_worn_grill_tile.store(0, std::memory_order_relaxed);
+        return;
+    }
+    const uint32_t model = left_off && !pressed && !is_npc_grill(tile) ? left_off_model : purchase_model();
+    const uint32_t inventory = model ? inventory_of_model(model) : 0;
+    if (!inventory)
+        return;
+    const auto is_worn = [&](uint32_t kit) {
+        return inventory_item_count(inventory, kit) && inventory_item_worn(inventory, kit);
+    };
+    g_worn_grill_tile.store(is_npc_grill(tile) && is_worn(tile) ? tile : 0, std::memory_order_relaxed);
+    if (pressed) {
+        if (!is_worn(pressed)) {
+            g_grill_taken_off.store(0, std::memory_order_relaxed);
+            take_off_unequipped_grill(ped, model, pressed);
+            left_off = pressed;
+            left_off_model = model;
+        } else if (GetTickCount64() - g_grill_press_ms.load(std::memory_order_relaxed) > kGrillPressSettleMs) {
+            g_grill_taken_off.store(0, std::memory_order_relaxed); // the game left it on
+        }
+        return;
+    }
+    if (wear_grill_pressed_unworn(tile,
+                                  is_npc_grill(tile) && inventory_item_count(inventory, tile) && !is_worn(tile))) {
+        if (left_off == tile)
+            left_off = 0;
+        return;
+    }
+    if (!left_off || !shop_closed_since_preview() || ms_since_last_preview() < 3000)
+        return;
+    const uint32_t kit = std::exchange(left_off, 0u);
+    if (left_off_model != g_player_model.load(std::memory_order_relaxed) || is_worn(kit))
+        return;
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts) && wears(on, parts, kit))
+        take_off_unequipped_grill(ped, model, kit); // the shop's last look of the player still held it
 }
 
 // The shop's own ped (a barber shows its menu on one): styles a remove tile took off stay off it too, whatever the
@@ -2211,9 +2981,9 @@ void shop_ped_off_check()
     if (!g_options.menu_look_fix || now + 60000 >= g_watch_removed_until || (!after_removal && now - checked < 300))
         return;
     checked = now;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = shown_shop_ped();
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = lead_model_of_ped(other);
     if (!other.valid() || other == player || !model)
         return;
     SlowPart t("off check, shop ped");
@@ -2246,6 +3016,9 @@ void repair_other_characters_outfit(uint32_t model)
     uint32_t who = 0, own_outfit = 0;
     if (!stored_outfit_of_player(&who, &own_outfit) || (who != kCharacters[0] && who != kCharacters[1]))
         return; // not known yet: asked again at the next tick
+    // During a switch the game can name the other lead already: "the other one's" outfit would be this lead's own
+    if (is_lead_model(model) && lead_of_character(who) != lead_of_model(model))
+        return;
     done.insert(model);
     const uint32_t other = who == kCharacters[0] ? kCharacters[1] : kCharacters[0];
     uint32_t outfit = 0;
@@ -2291,6 +3064,8 @@ uint64_t g_companion_due = 0;
 std::vector<uint32_t> g_companion_worn; // Kits the other character's ped was last seen wearing
 
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
+bool g_companion_new_clothes = false;
+bool g_companion_clothes_stay = false;
 
 // kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
 SafeMutex g_kit_back_mutex;

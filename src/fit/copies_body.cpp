@@ -9,6 +9,7 @@
 // in round 3 of 2026-12-18). esconvert --reskin-list (reskin.rs) writes a copy of each whose vertices hang on the body
 // bones under them; the copies are listed as "copyb" lines (rig 3 fb1, rig 4 mb1) and drawn in the lead's look only.
 #include "fit/copies.hpp"
+#include "game/language.hpp"
 #include "fit/copies_internal.hpp"
 
 #include "fit/convert.hpp"
@@ -45,9 +46,10 @@ const char* body_name(int body) { return body == 3 ? "fb1" : body == 4 ? "mb1" :
 
 // The first line of body_copies.txt. Raised when esconvert fits clothes to a body in another way: the copies made
 // before are thrown away and made anew at the next event.
-constexpr const char* kBodyFitHeader = "esconvert body fit 2";
+constexpr const char* kBodyFitHeader = "esconvert body fit 4";
 
 std::atomic<bool> g_fit_ended{false};
+std::atomic<bool> g_fit_ended_in_shop{false}; // the same, for the shop's preview
 
 // The copies of an older fit: their files go, the list starts anew.
 void drop_old_fit()
@@ -70,22 +72,42 @@ void drop_old_fit()
     copies_log("clothes fitted to another body by an older converter are made anew");
 }
 
+// The lines of a text file, whatever their length (a "zones" line holds a few hundred entries)
+std::vector<std::string> file_lines(const std::string& path)
+{
+    std::vector<std::string> lines;
+    FILE* f = fopen(path.c_str(), "r");
+    if (!f)
+        return lines;
+    std::string line;
+    char chunk[512];
+    while (fgets(chunk, sizeof chunk, f)) {
+        line += chunk;
+        if (line.back() == '\n') {
+            lines.push_back(std::move(line));
+            line.clear();
+        }
+    }
+    if (!line.empty())
+        lines.push_back(line + "\n");
+    fclose(f);
+    return lines;
+}
+
+bool is_zones_line(const std::string& line) { return !line.compare(0, 6, "zones "); }
+
 // body_copies.txt: every line made so far (esconvert writes only the lines of its run to reskin.txt): "copyb" a
 // copy, with the path from the folder of converted.txt, "noneb" a model that gets none (hair, a face, strands)
 std::vector<std::string> listed_lines()
 {
     std::vector<std::string> lines;
     bool current = false, any = false;
-    if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "r")) {
-        char line[512];
-        while (fgets(line, sizeof line, f)) {
-            any = true;
-            if (!std::strncmp(line, kBodyFitHeader, std::strlen(kBodyFitHeader)))
-                current = true;
-            else if (!std::strncmp(line, "copyb ", 6) || !std::strncmp(line, "noneb ", 6))
-                lines.emplace_back(line);
-        }
-        fclose(f);
+    for (std::string& line : file_lines(body_dir() + "body_copies.txt")) {
+        any = true;
+        if (!line.compare(0, std::strlen(kBodyFitHeader), kBodyFitHeader))
+            current = true;
+        else if (!line.compare(0, 6, "copyb ") || !line.compare(0, 6, "noneb ") || is_zones_line(line))
+            lines.push_back(std::move(line));
     }
     if (any && !current) {
         drop_old_fit();
@@ -110,7 +132,10 @@ void note_tried(const std::vector<std::string>& lines)
 // The run ended: its reskin.txt lines, with the path from converted.txt's folder, go to body_copies.txt and the list
 void take_run_lines(DWORD code)
 {
-    std::vector<std::string> added, none;
+    std::vector<std::string> added, none, zones;
+    for (const std::string& line : file_lines(body_dir() + "reskin.txt"))
+        if (is_zones_line(line) && set_body_zone_map(line))
+            zones.push_back(line);
     if (FILE* f = fopen((body_dir() + "reskin.txt").c_str(), "r")) {
         char line[512];
         unsigned long long original = 0, copy = 0;
@@ -127,7 +152,25 @@ void take_run_lines(DWORD code)
             }
         fclose(f);
     }
-    const std::vector<std::string> before = listed_lines();
+    std::vector<std::string> before = listed_lines();
+    if (!zones.empty()) {
+        // the newest map of a body replaces the one listed: the file is written anew without the old line
+        std::erase_if(before, [&](const std::string& line) {
+            return is_zones_line(line) && std::any_of(zones.begin(), zones.end(), [&](const std::string& z) {
+                       return !line.compare(0, 10, z, 0, 10);
+                   });
+        });
+        if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "w")) {
+            fprintf(f, "%s\n", kBodyFitHeader);
+            for (const std::string& line : before)
+                fputs(line.c_str(), f);
+            for (const std::string& line : zones)
+                fputs(line.c_str(), f);
+            fclose(f);
+        }
+        before.insert(before.end(), zones.begin(), zones.end());
+        copies_log(std::to_string(zones.size()) + " map(s) of the lead's body zones onto a big body read");
+    }
     const bool is_new = GetFileAttributesW(wide(body_dir() + "body_copies.txt").c_str()) == INVALID_FILE_ATTRIBUTES;
     if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "a")) {
         if (is_new)
@@ -152,10 +195,12 @@ void take_run_lines(DWORD code)
     copies_log(std::to_string(added.size()) + " of " + std::to_string(g_run.asked) + " garment models fitted to the " +
                body_word(g_run.body) + " body, " + std::to_string(none.size()) + " get no copy");
     if (!added.empty()) {
-        overlay_show("Clothes fitted for " + g_run.name,
-                     std::to_string(added.size()) + (added.size() == 1 ? " piece" : " pieces"), 6.0f, kProgressKey,
-                     OverlayTone::Done);
+        overlay_show(tr("Clothes fitted for {name}", {{"name", g_run.name}}),
+                     added.size() == 1 ? tr("1 piece")
+                                       : tr("{count} pieces", {{"count", std::to_string(added.size())}}),
+                     6.0f, kProgressKey, OverlayTone::Done);
         g_fit_ended = true;
+        g_fit_ended_in_shop = true;
     }
 }
 
@@ -176,7 +221,15 @@ std::vector<std::string> body_copy_lines()
 {
     std::vector<std::string> lines = listed_lines();
     note_tried(lines);
-    std::erase_if(lines, [](const std::string& line) { return line.compare(0, 6, "copyb "); });
+    for (const std::string& line : lines)
+        if (is_zones_line(line))
+            set_body_zone_map(line);
+    // High heels ("_hh_" in the game's file name) keep the lead's model: fitted to the big body's flat foot the feet
+    // stood bare and flat with a scrap of the shoe behind the heel, unfitted they sit right (Lucia's courts on Raina,
+    // self-test 2026-12-22)
+    std::erase_if(lines, [](const std::string& line) {
+        return line.compare(0, 6, "copyb ") || line.find("_hh_") != std::string::npos;
+    });
     return lines;
 }
 
@@ -210,14 +263,29 @@ int copies_big_body_of_kit(uint32_t kit)
 }
 
 bool copies_take_body_fit_ended() { return g_fit_ended.exchange(false); }
+bool copies_body_zones_known(int body) { return body_zone_map_known(body); }
+bool copies_take_body_fit_ended_in_shop() { return g_fit_ended_in_shop.exchange(false); }
+bool copies_body_fit_running() { return g_run.process != nullptr; }
 
 bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string& name)
 {
+    std::vector<uint32_t> kits, parts;
+    if (!body_name(body) || g_run.process || !list_now() || !ped_worn_kits(lead, kits, parts))
+        return false;
+    return copies_fit_kits_for_body(kits, body, name);
+}
+
+bool copies_kit_needs_fit(uint32_t kit, int body)
+{
+    std::vector<uint64_t> models;
+    return list_now() && kit_models(kit, models) &&
+           std::any_of(models.begin(), models.end(), [&](uint64_t m) { return !g_tried.count({m, body}); });
+}
+
+bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const std::string& name)
+{
     const char* const word = body_name(body);
     if (!word || g_run.process || !list_now())
-        return false;
-    std::vector<uint32_t> kits, parts;
-    if (!ped_worn_kits(lead, kits, parts))
         return false;
     std::set<uint64_t> wanted;
     for (uint32_t kit : kits) {
@@ -227,15 +295,20 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
                 if (!g_tried.count({m, body}))
                     wanted.insert(m);
     }
-    if (wanted.empty())
+    // the map of the lead's body zones onto this body (esconvert 1300 on): asked once a session with the next run
+    static bool zones_asked[kRigs] = {};
+    const bool want_zones = !zones_asked[body] && !body_zone_map_known(body);
+    if (wanted.empty() && !want_zones)
         return false; // all fitted (or tried) already
     CreateDirectoryW(wide(body_dir()).c_str(), nullptr);
     const std::string list = body_dir() + "reskin_list.txt";
     FILE* f = fopen(list.c_str(), "w");
     if (!f)
         return false;
-    // every part model the lead wears: esconvert leaves out what has no lead body tag or belongs to the head, names
-    // those in noneb lines and says why in convert_errors.txt
+    // every part model asked for: esconvert leaves out what has no lead body tag or belongs to the head, names those
+    // in noneb lines and says why in convert_errors.txt
+    if (want_zones)
+        fprintf(f, "zones %s\n", word);
     for (uint64_t m : wanted)
         fprintf(f, "%016llX %s\n", static_cast<unsigned long long>(m), word);
     fclose(f);
@@ -245,12 +318,12 @@ bool copies_fit_clothes_for_body(EntityHandle lead, int body, const std::string&
         return false; // another run is going: asked again at the next event
     for (uint64_t m : wanted)
         g_tried.insert({m, body});
+    zones_asked[body] = zones_asked[body] || want_zones;
     g_run.body = body;
     g_run.asked = wanted.size();
     g_run.name = name;
-    copies_log("fitting " + std::to_string(wanted.size()) + " garment models of the lead to the " + body_word(body) +
-               " body");
-    overlay_busy(kProgressKey, "Fitting clothes for " + name, "You can keep playing");
+    copies_log("fitting " + std::to_string(wanted.size()) + " garment models to the " + body_word(body) + " body");
+    overlay_busy(kProgressKey, tr("Fitting clothes for {name}", {{"name", name}}), tr("You can keep playing"));
     return true;
 }
 

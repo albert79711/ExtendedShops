@@ -37,7 +37,7 @@ body:
     id: version
     attributes:
       label: ExtendedShops version
-      description: About page of the mod's menu, or the first line of ExtendedShops.log.
+      description: Help page of the mod's menu, or the first line of ExtendedShops.log.
       placeholder: "1.2.1"
   - type: textarea
     id: extra

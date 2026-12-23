@@ -57,7 +57,26 @@ bool read_same_group(const char* line, std::vector<uint32_t>& keys)
     return keys.size() > 1;
 }
 
+// NPC styles that are the kit a game shop item puts on, sorted by kit. Found by asking the game for the
+// kits of every shop item (kits_of_item): these three are all.
+struct KitOfGameItem {
+    uint32_t kit, item;
+};
+constexpr KitOfGameItem kKitsOfGameItems[] = {
+    {0x24ADB8C0u, 0xD34B1C10u}, // Horseshoe & Growth
+    {0x7BF39BA2u, 0x078C943Au}, // Half Horseshoe Mustache
+    {0x9CE0FB76u, 0x013D77F8u}, // Pencil Mustache
+};
+
 } // namespace
+
+uint32_t game_item_of_kit(uint32_t kit)
+{
+    for (const KitOfGameItem& k : kKitsOfGameItems)
+        if (k.kit == kit)
+            return k.item;
+    return 0;
+}
 
 bool is_proven_copy(uint32_t kit) { return proven_original(kit) != 0; }
 

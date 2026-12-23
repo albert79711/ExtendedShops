@@ -6,9 +6,10 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - corrections of the kind a style is filed under (see the header).
 #include "shop/category_fixes.hpp"
+#include "game/language.hpp"
 
 #include "game/safe_lock.hpp"
-#include "game/state_file.hpp"
+#include "game/saved_state.hpp"
 #include "generated/default_category_fixes.hpp"
 #include "generated/facial_colour_families.hpp"
 #include "generated/hair_duplicates.hpp"
@@ -39,46 +40,58 @@ struct ListNames {
     const char* const* names;
     uint8_t count;
 };
-constexpr const char* kHairstyleNames[] = {"Short",     "Medium", "Long", "Braids", "Buns",
-                                           "Ponytails", "Dreads", "Afro", "Mohawk"};
-constexpr const char* kHairColourNames[] = {nullptr,    "Blonde",        "Brown",         "Black",
-                                            "Platinum", "Bleach Blonde", "Red & Fantasy", "Other"};
-constexpr const char* kBeardNames[] = {"Beard", "Moustache"};
-constexpr const char* kPiercingNames[] = {"Other", "Set", "Earring", "Nose", "Lips", "Brows"};
-// What belongs in each kind, shown under the list (Nico 2026-12-15: unclear what some names mean).
-constexpr const char* kHairstyleMeanings[] = {"Above the ears",
-                                              "Down to the chin or shoulders",
-                                              "Past the shoulders",
-                                              "Braided: cornrows, box braids, French braids, pigtails",
-                                              "Tied up into a knot on the head (also half bun, top knot)",
-                                              "Tied back into one tail",
-                                              "Dreadlocks",
-                                              "Big round natural curls (also afro puffs)",
-                                              "A strip of hair in the middle, the sides shaved or short"};
+constexpr const char* kHairstyleNames[] = {tr_later("Short"),  tr_later("Medium"), tr_later("Long"),
+                                           tr_later("Braids"), tr_later("Buns"),   tr_later("Ponytails"),
+                                           tr_later("Dreads"), tr_later("Afro"),   tr_later("Mohawk")};
+constexpr const char* kHairColourNames[] = {nullptr,
+                                            tr_later("Blonde"),
+                                            tr_later("Brown"),
+                                            tr_later("Black"),
+                                            tr_later("Platinum"),
+                                            tr_later("Bleach Blonde"),
+                                            tr_later("Red & Fantasy"),
+                                            tr_later("Other")};
+constexpr const char* kBeardNames[] = {tr_later("Beard"), tr_later("Moustache")};
+constexpr const char* kPiercingNames[] = {tr_later("Other"), tr_later("Set"),  tr_later("Earring"),
+                                          tr_later("Nose"),  tr_later("Lips"), tr_later("Brows")};
+// What belongs in each kind, shown under the list (2026-12-15: unclear what some names mean).
+constexpr const char* kHairstyleMeanings[] = {tr_later("Above the ears"),
+                                              tr_later("Down to the chin or shoulders"),
+                                              tr_later("Past the shoulders"),
+                                              tr_later("Braided: cornrows, box braids, French braids, pigtails"),
+                                              tr_later("Tied up into a knot on the head (also half bun, top knot)"),
+                                              tr_later("Tied back into one tail"),
+                                              tr_later("Dreadlocks"),
+                                              tr_later("Big round natural curls (also afro puffs)"),
+                                              tr_later("A strip of hair in the middle, the sides shaved or short")};
 constexpr const char* kHairColourMeanings[] = {"",
-                                               "Golden or yellow blonde",
-                                               "Light to dark brown",
-                                               "Black",
-                                               "Very light, silver-white blonde",
-                                               "Bleached: light, yellowish white",
-                                               "Red, ginger and unnatural colours (blue, pink, green ...)",
-                                               "Anything else: grey, mixed, two-tone"};
-constexpr const char* kBeardMeanings[] = {"Beard on chin and cheeks (also stubble, goatee)",
-                                          "Hair above the upper lip only"};
-constexpr const char* kPiercingMeanings[] = {
-    "None of the others", "Several piercings in one style", "In the ear: lobe or upper ear",
-    "In the nose",        "In or around the lips",          "In the eyebrow"};
-constexpr const char* kFacialColourNames[] = {"Not sorted",   "Black", "Brown", "Blonde", "Red",
-                                              "Grey & White", "Green", "Blue",  "Other"};
-constexpr const char* kFacialColourMeanings[] = {"Not given a colour yet",
-                                                 "Black",
-                                                 "Light to dark brown",
-                                                 "Golden or yellow blonde",
-                                                 "Red and ginger",
-                                                 "Grey, silver and white",
-                                                 "Green",
-                                                 "Blue",
-                                                 "Anything else: pink, purple, mixed"};
+                                               tr_later("Golden or yellow blonde"),
+                                               tr_later("Light to dark brown"),
+                                               tr_later("Black"),
+                                               tr_later("Very light, silver-white blonde"),
+                                               tr_later("Bleached: light, yellowish white"),
+                                               tr_later("Red, ginger and unnatural colours (blue, pink, green ...)"),
+                                               tr_later("Anything else: grey, mixed, two-tone")};
+constexpr const char* kBeardMeanings[] = {tr_later("Beard on chin and cheeks (also stubble, goatee)"),
+                                          tr_later("Hair above the upper lip only")};
+constexpr const char* kPiercingMeanings[] = {tr_later("None of the others"),
+                                             tr_later("Several piercings in one style"),
+                                             tr_later("In the ear: lobe or upper ear"),
+                                             tr_later("In the nose"),
+                                             tr_later("In or around the lips"),
+                                             tr_later("In the eyebrow")};
+constexpr const char* kFacialColourNames[] = {tr_later("Not sorted"), tr_later("Black"), tr_later("Brown"),
+                                              tr_later("Blonde"),     tr_later("Red"),   tr_later("Grey & White"),
+                                              tr_later("Green"),      tr_later("Blue"),  tr_later("Other")};
+constexpr const char* kFacialColourMeanings[] = {tr_later("Not given a colour yet"),
+                                                 tr_later("Black"),
+                                                 tr_later("Light to dark brown"),
+                                                 tr_later("Golden or yellow blonde"),
+                                                 tr_later("Red and ginger"),
+                                                 tr_later("Grey, silver and white"),
+                                                 tr_later("Green"),
+                                                 tr_later("Blue"),
+                                                 tr_later("Anything else: pink, purple, mixed")};
 static_assert(std::size(kFacialColourMeanings) == std::size(kFacialColourNames));
 static_assert(std::size(kHairstyleMeanings) == std::size(kHairstyleNames));
 static_assert(std::size(kHairColourMeanings) == std::size(kHairColourNames));
@@ -89,13 +102,13 @@ constexpr const char* const* kMeanings[kFixListCount] = {kHairstyleMeanings,    
                                                          kFacialColourMeanings, kFacialColourMeanings};
 
 constexpr ListNames kLists[kFixListCount] = {
-    {FixList::Hairstyle, "hairstyle", "Hairstyles", kHairstyleNames, std::size(kHairstyleNames)},
-    {FixList::HairColour, "haircolour", "Hair colours", kHairColourNames, std::size(kHairColourNames)},
-    {FixList::Beard, "beard", "Beards", kBeardNames, std::size(kBeardNames)},
-    {FixList::Piercing, "piercing", "Piercings", kPiercingNames, std::size(kPiercingNames)},
-    {FixList::MoustacheColour, "moustachecolour", "Moustache colours", kFacialColourNames,
+    {FixList::Hairstyle, "hairstyle", tr_later("Hairstyles"), kHairstyleNames, std::size(kHairstyleNames)},
+    {FixList::HairColour, "haircolour", tr_later("Hair colours"), kHairColourNames, std::size(kHairColourNames)},
+    {FixList::Beard, "beard", tr_later("Beards"), kBeardNames, std::size(kBeardNames)},
+    {FixList::Piercing, "piercing", tr_later("Piercings"), kPiercingNames, std::size(kPiercingNames)},
+    {FixList::MoustacheColour, "moustachecolour", tr_later("Moustache colours"), kFacialColourNames,
      std::size(kFacialColourNames)},
-    {FixList::BeardColour, "beardcolour", "Beard colours", kFacialColourNames, std::size(kFacialColourNames)},
+    {FixList::BeardColour, "beardcolour", tr_later("Beard colours"), kFacialColourNames, std::size(kFacialColourNames)},
 };
 
 const ListNames& names_of(FixList list) { return kLists[static_cast<size_t>(list)]; }
@@ -139,7 +152,7 @@ void write_fixes()
 {
     if (g_path.empty())
         return;
-    std::FILE* f = open_new_version(g_path);
+    std::FILE* f = new_saved_state(g_path);
     if (!f)
         return;
     std::fprintf(f, "# ExtendedShops category fixes: <list> <kit> <kind> (made with Sort & check in the mod's menu)\n");
@@ -150,7 +163,7 @@ void write_fixes()
             c = c == ' ' ? '_' : c;
         std::fprintf(f, "%s %08X %s\n", l.word, key.second, name.c_str());
     }
-    put_new_version(f, g_path);
+    put_saved_state(f, g_path);
 }
 
 // The kind of an NPC style in one of the tables of generated/style_kinds.hpp, 0 when it is not listed.
@@ -219,7 +232,7 @@ std::vector<uint32_t> same_model_hairstyles(uint32_t kit)
 }
 
 // A shipped correction of a hairstyle holds for every NPC hairstyle of its 3D model: one model has one length and
-// style, and its variants stay one tile in one tab (Nico sorted single hairstyles; their siblings stayed behind).
+// style, and its variants stay one tile in one tab (the maintainer sorted single hairstyles; their siblings stayed behind).
 bool shipped_fix_of_same_model(uint32_t kit, uint8_t& value)
 {
     if (g_defaults.empty())
@@ -358,12 +371,7 @@ void category_fixes_load(const std::wstring& path, void (*log)(const std::string
     g_path = path;
     g_fixes.clear();
     std::string text;
-    if (std::FILE* f = _wfopen(path.c_str(), L"r")) {
-        char buffer[4096];
-        for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
-            text.append(buffer, n);
-        std::fclose(f);
-    }
+    read_saved_state(path, text);
     const size_t unread = read_fix_lines(text, g_fixes);
     // A player's fix the mod now ships itself is no correction any more
     size_t shipped = 0;

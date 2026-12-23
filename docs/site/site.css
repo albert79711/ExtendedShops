@@ -56,13 +56,13 @@
   /* room for the side menu's icons where the column would reach under them */
   @media (width >= 48rem) and (width < 120rem) { .column { padding-left: max(1.25rem, calc(6.25rem - (100vw - 80rem) / 2)); } }
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
-     front of it and reaching above the band */
+     front of it, the head just below the band's upper edge at every width */
   .scene { @apply relative [overflow-x:clip]; }
-  .scene { --bgw: 170%; --scale: .9; }
+  .scene { --bgw: 170%; --scale: .83; }
   @media (width >= 80rem) { .scene:not(.scene-hero) { --scale: .7; } }
-  .scene-hero { --bgw: 210%; }
-  @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .78; } }
-  @media (width >= 48rem) { .scene-hero { --shift: .2; } }
+  .scene-hero { --bgw: 210%; --scale: .92; }
+  @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .8; } }
+  @media (width >= 48rem) { .scene-hero { --shift: .2; --scale: .75; } }
   @media (prefers-reduced-motion: no-preference) {
     .scene { animation: drift-phone 28s ease-in-out infinite alternate; }
     @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 48s; } }
@@ -236,6 +236,7 @@
   .es-mark { transition-delay: 0s, .1s, .1s, .1s, .1s; }
   .hero-logo-gone .es-mark { transition-delay: 0s; }
   .corner-logo { @apply fixed left-3 top-3 z-40 w-28 md:hidden; }
+  body:has(.side-shown) .corner-logo { @apply hidden; } /* the open menu has the logo on top */
   .corner-logo .es-mark { @apply w-16 translate-y-0 top-0; }
   .corner-logo img { @apply w-full drop-shadow-[0_6px_14px_rgba(20,17,43,.5)]; }
   .side-list { @apply relative flex flex-col gap-2; }
@@ -244,7 +245,7 @@
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
   .side-item span { @apply transition-opacity duration-200; }
   .side-head { @apply transition-[height] duration-300; }
-  .side-item { @apply relative flex items-center gap-4 whitespace-nowrap px-3.5 py-3 text-xl font-medium text-zinc-100 transition-colors
+  .side-item { @apply relative flex items-center gap-4 whitespace-nowrap px-3.5 py-3 max-md:py-2 text-xl font-medium text-zinc-100 transition-colors
     hover:bg-white/10 hover:text-white; }
   .side-item.on { @apply text-ground hover:bg-transparent hover:text-ground; }
   .side-icon { @apply size-7 shrink-0; }

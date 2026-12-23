@@ -96,6 +96,9 @@ private:
 // The script thread's tick watch: while one of the mod's ticks runs longer than a few seconds, a thread of the
 // mod writes so to the log (and once more when it ends), naming the step it is in.
 void tick_watch_start(void (*log)(const char* text));
+// Called by the hang watch while the tick hangs, twice a second (eight times at most): a system that may
+// keep the game waiting says what it saw meanwhile. Any thread; the last one set is called.
+void set_hang_reporter(void (*report)());
 void tick_watch_stop();
 void tick_began();
 void tick_step(const char* step); // a string literal

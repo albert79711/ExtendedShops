@@ -14,6 +14,9 @@ namespace extshops {
 
 std::string narrow(const std::wstring& w); // UTF-16 -> UTF-8
 std::wstring wide(const std::string& s);   // UTF-8 -> UTF-16
+// In capitals, also letters outside A-Z (a towupper of the C runtime leaves those alone)
+std::wstring to_upper_text(std::wstring w);
+std::string to_upper_text(const std::string& s);
 // printf's text for `fmt` and its arguments, however long (the log helpers build their lines with it)
 std::string format_line(const char* fmt, va_list args);
 

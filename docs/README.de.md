@@ -1,10 +1,10 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="images/readme/banner.jpg?v=2" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=10" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
-<h3 align="center">Jede Frisur, jedes Tattoo, Piercing, Make-up, Nageldesign und jeder Grill von GTA VI,<br>in den Shops des Spiels, angepasst an Jason und Lucia. Kein Trainer-Menü.</h3>
+<h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als eine von über 200 Story-Figuren. Kein Trainer-Menü.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -18,14 +18,16 @@
   <a href="TERMS.de.md"><img src="https://img.shields.io/badge/Lizenz-PolyForm%20Strict%201.0.0-8a5cff?style=for-the-badge" alt="Lizenz: PolyForm Strict 1.0.0, Quellcode einsehbar"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
-  <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Getestet auf LarpCity und Vodka">
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.7.1-1f1f2e?style=for-the-badge" alt="VISE 0.7.1"></a>
+  <img src="https://img.shields.io/badge/getestet%20auf-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Getestet auf LarpCity und Vodka">
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.9.7%2B-1f1f2e?style=for-the-badge" alt="VISE 0.9.7 oder neuer"></a>
 </p>
 
 <p align="center"><b>
-  <a href="#installieren">Installieren</a> ·
   <a href="#funktionen">Funktionen</a> ·
+  <a href="#installieren">Installieren</a> ·
+  <a href="#deine-wahl">Einrichten</a> ·
   <a href="#screenshots">Bilder</a> ·
+  <a href="#andere-mods">Andere Mods</a><br>
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#geplant">Geplant</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
@@ -37,132 +39,210 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=6" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=19" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
 </p>
 
-<p align="center">
-  <img src="screenshots/random-panel.jpg" alt="Das Feld des Zufalls-Looks" width="100%"><br>
-  <sub>Der Zufalls-Look: ein neuer Look auf Knopfdruck, mit eigenem Feld</sub>
-</p>
+**ExtendedShops** bringt Styles in die Shops, die in GTA VI nur NPCs oder die andere Hauptfigur tragen oder die an
+Editionen und Story-Kapitel gebunden sind. Du kaufst sie beim Friseur, im Tattoostudio, im Nagelstudio oder im
+Kleidungsgeschäft, und sie werden mit deinem Spielstand gespeichert. Außerdem kannst du als eine von über 200
+Story-Figuren spielen.
+
+| Shop | Was der Mod ergänzt |
+|---|---|
+| **Friseur** | Frisuren, Bärte, Haarfarben, Make-up, Brauen und Wimpern der NPCs |
+| **Tattoostudio** | NPC-Tattoos für jede Körperzone, Gang-Tattoos, Piercings, Grillz in mehr Farben |
+| **Nagelstudio** | NPC-Nägel für Finger und Zehen |
+| **Kleidungsgeschäfte** | Über 27.800 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)) |
+| **Alle Shops** | Styles aus Magazinen, Kapiteln, Editionen und Packs sind freigeschaltet. Die Styles der anderen Figur stehen in einem eigenen Tab |
+
+**Neu in dieser Version**
+
+- **NPC-Kleidung** in den Kleidungsgeschäften
+- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen#play-as):** Spiel als eine von über 200 Story-Figuren, mit ihrem Gesicht und Körper, aber deiner Kleidung,
+  deinen Styles, deinem Geld und deinem Spielstand
+- **Ein neues Menü** mit deiner Figur in der Mitte, einer Seite für das Sortiment jedes Shops und Tasten, die du ändern kannst
+- **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
+- **Brauen und Wimpern** aller NPCs und 32 zweifarbige Grillz
+- **Menü auf Englisch, Deutsch oder Französisch**, eigene Sprachen kannst du ergänzen
+- **NPC-Styles werden an deine Figur angepasst**, wenn du sie trägst oder ansiehst, statt alle auf einmal
+- **Reparatur für eine unsichtbare Figur nach dem Laden:** läuft automatisch. Falls nötig, nutze **Repair invisible
+  character** auf der Menüseite **Help**
+
+Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 
 <a name="installieren"></a>
 
-<img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
-
-> [!WARNING]
-> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup macht
-> das für dich: Es kopiert deine Spielstände vor der Installation nach `%LOCALAPPDATA%\ExtendedShops\Save backups`.
-> Mit der Zip-Datei kopier sie selbst an einen sicheren Ort.
+<img src="images/readme/section-installation.de.jpg?v=5" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
-2. **Starten.** Es findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
-   und legt einen Uninstaller an. Vorher sichert es deine Spielstände, danach prüft es den Ordner.
-3. **Spiel starten** und eine Voreinstellung wählen. Dann zu einem Friseur, Tattoostudio oder Nagelstudio gehen.
+2. **Starten.** Das Setup findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch
+   [VISE](https://github.com/letilav0/VISE), sichert deine Spielstände und prüft am Ende den Ordner.
+3. **Spiel starten** und eine Voreinstellung wählen. Dann zu einem Friseur, Tattoostudio, Nagelstudio oder
+   Kleidungsgeschäft gehen.
 
-**Voraussetzungen:** GTA VI Build 1.0.2.1 auf einem larp-basierten Runner (getestet: LarpCity v1.2.6 / CNF, Vodka
-0.4.14) und VISE 0.7.1 oder neuer. Auf anderen Builds tut der Mod nichts.
+> [!WARNING]
+> **Behalte eine Sicherung deiner Spielstände.** Das Setup kopiert sie nach `%LOCALAPPDATA%\ExtendedShops\Save
+> backups`, bevor es etwas installiert. Wenn du die Zip von Hand installierst, kopier sie vorher selbst.
+
+| Du brauchst | |
+|---|---|
+| **Spiel** | GTA VI Build 1.0.2.1. Auf anderen Builds funktioniert der Mod nicht. Nur für den Einzelspieler |
+| **Runner** | Einen larp-basierten Runner. Getestet mit LarpCity v1.2.6 / CNF und Vodka 0.4.14 |
+| **VISE** | 0.9.7 oder neuer; das Setup kann es installieren |
+
+<a name="virenscanner"></a>
 
 > [!NOTE]
-> **Virenscanner-Warnung?** Einzelne Scanner melden das Setup mit heuristischen Treffern (keine bekannte
-> Schadsoftware), weil es Programme in sich mitbringt, in deinen Runner-Ordner schreibt und nicht signiert ist. Quellcode
-> und Build sind öffentlich, die Release-Seite zeigt zu jeder Datei ihre SHA-256, die Release-Notes verlinken die
-> VirusTotal-Ergebnisse, und mit der Zip-Datei installierst du dieselben Dateien von Hand. [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
+> **Warnungen von Virenscannern:** Einzelne Scanner schlagen beim Setup an, weil es andere Programme enthält, in
+> deinen Runner-Ordner schreibt und nicht signiert ist. Das sind heuristische Treffer, keine bekannte Schadsoftware.
+> Quellcode und Build sind öffentlich, zu jedem Release stehen SHA-256 und VirusTotal-Ergebnisse dabei, und in der Zip
+> sind dieselben Dateien für die Installation von Hand (das Setup liegt auch darin).
+> [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
 
 <details>
 <summary><b>Von Hand installieren, aktualisieren, deinstallieren</b></summary>
 
-- **Von Hand:** den `bin`-Ordner des Releases in den `bin`-Ordner deines Runners kopieren (dort, wo `vise.ini` liegt;
-  bei Vodka der Ordner mit `vodka.exe`). [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
-- **Aktualisieren:** der Mod sagt dir beim Spielstart, wenn ein neues Release da ist: **Start update** lädt es, prüft
-  es und installiert es. Oder das Setup starten: Es bietet seine neueste Version selbst an. Deine Einstellungen
-  bleiben. Neue Styles brauchen einen Neustart des Spiels.
-- **Deinstallieren:** zuerst im Menü des Mods **Remove styles → Remove all styles of the mod** für Jason und Lucia benutzen und
-  speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
+- **Von Hand:** den `bin`-Ordner aus der Zip in den `bin`-Ordner deines Runners kopieren, dort, wo `vise.ini` liegt (bei
+  Vodka der Ordner mit `vodka.exe`). [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
+- **Aktualisieren:** Wenn ein neues Release verfügbar ist, zeigt der Mod beim Spielstart eine Meldung. **Start
+  update** lädt es herunter, prüft und installiert es. Du kannst auch das Setup noch einmal starten. Deine
+  Einstellungen bleiben erhalten. Neue Styles brauchen einen Neustart des Spiels.
+- **Deinstallieren:** Im Menü des Mods **Styles → Remove all styles of the mod** für Jason und für Lucia benutzen, dann
+  speichern. Danach **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps*).
+  [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
 
 </details>
 
+Wenn etwas nicht funktioniert, siehe [Hilfe bei
+Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen).
+
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=6" alt="Deine Wahl" width="100%">
 
-Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**: das Menü
-des Mods hat außerdem Seiten für die Steuerung, die Umwandlung, das Entfernen von Styles, das Sortieren von Styles in
-die richtigen Tabs, Status, Logs und Updates.
+Beim ersten Spielstart wählst du eine Voreinstellung. Du kannst sie später im Menü des Mods ändern.
 
-| Voreinstellung | Kurz gesagt |
+| Voreinstellung | Beschreibung |
 |---|---|
-| **Immersive** | Wie im Originalspiel: jeder Shop hat sein eigenes Sortiment, Styles kosten Geld, nur die Styles deiner Figur |
-| **Complete** (empfohlen) | Alles in jedem Shop, die Styles beider Figuren, Styles kosten Geld |
-| **Lite** | Alles in jedem Shop, kostenlos, ohne Umwandlung: kein zusätzlicher Speicherplatz, mehr Styles sitzen falsch |
-| **Custom** | Führt dich durch jede Einstellung |
+| **Complete** | Empfohlen. Jeder Shop verkauft alles, auch die Styles der anderen Figur. Styles kosten Geld |
+| **Immersive** | Näher am Originalspiel. Jeder Shop hat sein eigenes Sortiment und verkauft nur die Styles deiner Figur und NPC-Frisuren für ihren Körper. Play as zeigt nur Figuren, die du getroffen hast. Styles kosten Geld |
+| **Lite** | Jeder Shop verkauft alles, kostenlos. Styles werden nicht an deinen Körper angepasst, deshalb schweben einige oder sitzen an der falschen Stelle. Braucht keinen zusätzlichen Speicherplatz |
+| **Custom** | Du wählst jede Einstellung selbst |
 
-Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
+Die wichtigsten Tasten (änderbar auf der Menüseite **Controls**):
+
+| | Tastatur | Controller |
+|---|---|---|
+| Menü des Mods öffnen | <kbd>Strg</kbd> + <kbd>M</kbd> oder Pause-Menü | <kbd>R3</kbd> + Steuerkreuz rechts |
+| Zufalls-Look | <kbd>Strg</kbd> + <kbd>R</kbd> | <kbd>R3</kbd> + Steuerkreuz hoch |
+| Nächste Variante oder Farbe | <kbd>V</kbd> | <kbd>View</kbd> |
+| Style im Shop melden | <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd> | <kbd>R3</kbd> + Steuerkreuz runter |
+
+Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=7" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="Play as: über 200 Story-Figuren zur Wahl"><br><sub>Play as: über 200 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC-Frisuren beim Friseur, nach Länge sortiert"><br><sub>NPC-Frisuren beim Friseur, nach Länge sortiert</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
-    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+    <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren im 3-x-3-Raster der Kacheln"><br><sub>NPC-Frisuren im 3-x-3-Raster der Kacheln</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC-Crop-Tops, hier Lucia als Jada Watts"><br><sub>NPC-Crop-Tops, hier Lucia als Jada Watts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
+    <td width="50%"><img src="screenshots/random-panel.jpg?v=3" alt="Der Zufalls-Look: eine zufällige Kombination aus allen Styles"><br><sub>Der Zufalls-Look: eine zufällige Kombination aus allen Styles</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=3" alt="Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="Eine Kachel, mehrere Varianten: wechseln mit V oder View"><br><sub>Eine Kachel, mehrere Varianten: wechseln mit V oder View</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg?v=2" alt="NPC-Gesichtstattoos mit dem Kamera-Panel"><br><sub>NPC-Gesichtstattoos mit dem Kamera-Panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/piercings.jpg?v=2" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="screenshots/nails.jpg?v=2" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/grillz.jpg?v=2" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
+    <td width="50%"><img src="screenshots/remove-tiles.jpg?v=2" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
   </tr>
 </table>
 
+<sub>Mehr Bilder:
+[Bilder im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Bilder).</sub>
+
 <a name="andere-mods"></a>
-> [!TIP]
-> **Protagonist Swap:** in seinem F5-Menü unter der Figur **Body: Lucia's own** und **Wardrobe: On** einstellen, dann einmal
-> speichern und laden. Mit Body: theirs lässt er die Shops des Spiels aus. Zwischen zwei Figuren in seinem Menü etwa
-> eine Sekunde warten, schnelles Wählen kann das Spiel in Protagonist Swap abstürzen lassen. **Modmee Character Editor:** Unterstützung
-> wird erwartet und hängt vom Entwickler von Modmee ab. [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap) · [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee) im Wiki
+
+<img src="images/readme/section-other-mods.de.jpg?v=5" alt="Andere Mods" width="100%">
+
+Die meisten Mods funktionieren ohne weitere Einstellungen zusammen mit ExtendedShops. ExtendedShops überschreibt
+keinen Look, den ein anderer Mod deiner Figur gibt.
+
+- **Protagonist Swap:** In seinem F5-Menü unter der Figur **Body: Lucia's own** (oder Jason's own) und **Wardrobe:
+  On** einstellen, dann einmal speichern und laden. Mit **Body: theirs** funktionieren die Shops nicht.
+  [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)
+- **Modmee Character Editor:** noch nicht vollständig unterstützt. Modmee kann gekaufte Styles entfernen, wenn es
+  seinen eigenen Look anlegt. Dafür ist ein Update von Modmee nötig.
+  [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)
+- **Deaktivierte Funktionen:** Play as ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist. NPC-Kleidung
+  ist deaktiviert, solange Wardrobe Studio geladen ist.
+- **Trainer, Kleider-Mods und andere Mods:** [Andere Mods im
+  Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
 
 <a name="bekannte-probleme"></a>
 
-<img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg?v=5" alt="Bekannte Probleme" width="100%">
 
-- **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
-  Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
-  durchragen, oder ein Grill sitzt an der falschen Stelle.
-- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
-  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
-  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
-- **Protagonist Swap ist leider unvollständig: nicht alle Figuren funktionieren überall, zum Beispiel im
-  Tattoostudio.** Bei manchen von Jasons Figuren (z. B. Raul) zeigen die Vorschauen im Studio den Grundlook der Figur,
-  ohne gekaufte Styles und Grillz, und ein Kachelwechsel sieht seltsam aus. Protagonist Swap legt dort seinen eigenen
-  Look über die Vorschauen des Studios; das hat nichts mit ExtendedShops zu tun.
+- **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
+  falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
+- **Einige NPC-Kleidung wird falsch dargestellt.** Ein Teil kann eine Stelle des Körpers verdecken oder unsichtbar
+  sein. Nicht alle der 27.800 Teile wurden im Spiel geprüft. In einer Umkleide oder am Kleiderschrank kannst du ein
+  Teil ausziehen. Bitte [melde](#fehler-gefunden) solche Teile und sammle mehrere davon, mit Namen, in einem Bericht.
+- **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
+  Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
+  Spiels an und speichere, bevor du den Mod deinstallierst.
+- **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
+  Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
+  ab.
+- **Manche Tattoos von Jason erscheinen nach dem Laden verspätet.** Sie kommen nach einigen Sekunden von selbst
+  zurück. Sie gehen nicht verloren.
+- **Gekaufte NPC-Kleidung erscheint verspätet.** Nach dem Laden oder einem Charakterwechsel dauert es ein paar Sekunden,
+  bis deine Figur sie wieder trägt.
+- **Schuhe verdecken die Fußnägel im Nagelstudio.** Deine Figur behält dort die Schuhe an. Sie können deshalb die
+  Fußnägel verdecken, die du dir gerade ansiehst.
+- **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
+  trägt.
+- **Das Fenster des Konverters lässt sich nicht scrollen.** Das passiert, wenn du `ExtendedShops Converter.exe` selbst
+  startest.
 
 <a name="geplant"></a>
 
-<img src="images/readme/section-upcoming.de.jpg" alt="Geplante Funktionen" width="100%">
+<img src="images/readme/section-upcoming.de.jpg?v=5" alt="Geplante Funktionen" width="100%">
 
-Geplant, noch nicht im Mod. Ohne Termin, und Pläne können sich ändern.
-
-- **NPC-Kleidung in den Kleidungsgeschäften:** die Kleidung der NPCs zu kaufen in den normalen Kleidungsgeschäften
-  des Spiels, entweder alles in jedem Geschäft, wie bei den Styles, oder zufällig auf die Geschäfte verteilt.
-- **Andere Spielermodelle:** läuft mit Mods, die Jason oder Lucia gegen ein anderes Modell tauschen.
+- **Zurzeit sind keine Funktionen angekündigt.** Vorschläge kannst du im [Formular für
+  Wünsche](https://github.com/iMex6K/ExtendedShops/issues/new?template=feature_request.yml) einreichen.
 
 <a name="fehler-gefunden"></a>
 
-<img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg?v=5" alt="Fehler gefunden?" width="100%">
 
-Im Menü des Mods packt **About → Report a problem on GitHub** deine Einstellungen und die Logs in eine Zip in
-`plugins\ExtendedShops\reports\` (dein Windows-Benutzername und der Computername werden herausgenommen) und öffnet
-das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) im Browser, Version,
-Runner und Start schon ausgefüllt. Zieh die Zip ins Formular (sie liegt auch in der Zwischenablage für Strg+V), mit
-Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst ein GitHub-Konto.
-[Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
+Wähle im Menü des Mods **Help → Report a problem on GitHub**.
+
+1. Der Mod packt deine Einstellungen und Logs in eine Zip, ohne deinen Windows-Benutzernamen und den Computernamen.
+2. Das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) öffnet sich im Browser, Version und Runner sind schon
+   ausgefüllt.
+3. Zieh die Zip ins Formular (oder füg sie mit <kbd>Strg</kbd> + <kbd>V</kbd> ein), beschreibe, was passiert ist, und
+   sende das Formular ab. Füge einen Screenshot hinzu, wenn das Problem im Spiel zu sehen ist.
+
+Du brauchst ein GitHub-Konto. Der Mod verschickt den Bericht nicht selbst. [Mehr zu
+Fehlerberichten](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 
 ---
 
@@ -173,14 +253,17 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 |---|---|
 | **[Installieren](https://github.com/iMex6K/ExtendedShops/wiki/Installieren)** | Voraussetzungen, von Hand installieren, aktualisieren, deinstallieren |
 | **[Voreinstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Voreinstellungen)** | Die vier Voreinstellungen im Vergleich |
-| **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
-| **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
-| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
-| **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
-| **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)** | Eine andere Story-Figur spielen: Einstellungen, Bilder, Grenzen |
+| **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, NPC-Kleidung, Play as, Anpassen, Zufalls-Look, Entfernen |
+| **[NPC-Kleidung](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)** | Jeder Ständer mit NPC-Kleidung und die Läden, die ihn haben |
+| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods Seite für Seite, jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | Bilder aus dem Spiel |
+| **[Hilfe&nbsp;bei&nbsp;Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen)** | Menü öffnet sich nicht, Tab ist leer, Style fehlt, Spielstand zurückholen |
+| **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)** | Einstellungen für Protagonist Swap zusammen mit ExtendedShops, Grenzen |
 | **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)** | Modmee Character Editor: Unterstützung, Vorschauen, Gesichter |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
-| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), selbst bauen |
+| **[Styles sortieren](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
+| **[Mod übersetzen](translating.md)** | Füge dem Menü deine Sprache hinzu, ohne Programmieren (englisch) |
+| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), Bauen |
 
 <sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. Quellcode einsehbar, aber nicht Open Source: [PolyForm Strict 1.0.0](../LICENSE), kostenlos spielen, Quellcode lesen, keine Re-Uploads oder geänderten Kopien; [Nutzungsbedingungen](TERMS.de.md) ([English](TERMS.md)) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.

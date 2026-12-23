@@ -137,7 +137,7 @@ uint64_t g_face_cam_recheck = 0; // Script cameras switched off once more a seco
 
 void face_cam_off(const vise::Host& host, bool blend)
 {
-    // 0.32.205 (Nico: leaving the random look with a changed camera left the view stuck there): no blend any more
+    // 0.32.205 (leaving the random look with a changed camera left the view stuck there): no blend any more
     // (destroying the camera while the game still blended away from it left the view on it), the camera is made
     // inactive first, and the switch-off is sent again a second later.
     (void)blend;
@@ -224,7 +224,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             return;
         cam_fov = v.fov;
     } else {
-        // Hair (0.32.63, Nico): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
+        // Hair (0.32.63): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
         const bool hair = preset == 1 && (what == RandomWhat::Hair || what == RandomWhat::HairColour);
         const float dist = g_random.face_distance * (hair ? 1.35f : 1.0f), lift = hair ? 0.06f : 0.0f;
         if (!at(hair ? dist * 0.35f : 0.0f, dist, g_random.face_height + 0.03f + lift, eye) ||
@@ -247,7 +247,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     log_random("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y, face.z);
 }
 
-// 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop; dev.431 also for the Screenshots page). The shop plays a facial clip from its
+// 0.32.90 (in grillz mode Lucia opens her mouth as in the shop). The shop plays a facial clip from its
 // dictionary (shared.cs func_31A285 / func_20BDD7): intro once, then the loop whenever nothing of it plays, the outro
 // at the end. Female dictionary 5AAF78B4 (C133C6BC, 7431C6D6, 5E1165D5), male 151CF4DB (5C84FC6C, 67EA706D, 02CC121D).
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
@@ -273,7 +273,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         g_random.grill_mouth && g_random_on.load() &&
         static_cast<RandomWhat>(copy_check_what() >= 0 ? copy_check_what() : g_random_what.load()) ==
             RandomWhat::Grillz;
-    const bool want = (grillz_rolled || shot_mouth_wanted()) && in_game && ped.valid() && !shop_menu_open();
+    const bool want = grillz_rolled && in_game && ped.valid() && !shop_menu_open();
     if (!want) {
         if (open) {
             open = false;
@@ -326,7 +326,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         clip(ped, loop, dict);
 }
 
-// The copy check (Nico 2026-12-15: "der Char soll immer stur nach vorn schauen"): no head turning while it runs, so
+// The copy check (2026-12-15: "der Char soll immer stur nach vorn schauen"): no head turning while it runs, so
 // every style is seen from the same side. Look-ats are cleared twice a second; head IK comes back when it ends.
 void head_still_tick(const vise::Host& host, EntityHandle ped)
 {

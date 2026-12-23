@@ -35,9 +35,18 @@ collections, flags), `PED::_SET_PRESET_OUTFIT_FOR_PED` and `PED::_REMOVE_PED_RES
 0-1). A player report (1.1.x): bought styles were gone for a while after sleeping. The sleep's own script is not in
 shared.cs, so which route it takes is unknown; the "left the look" line in `logs\styles.log` names it.
 
+The lead who is not played is dressed from their stored outfit too (`_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` fills
+it). What it holds is booked into the inventory again: an old hair colour in it takes the only place there, and the
+bought or kept one drops to count 0 (2026-12-22, a random look kept 3.4 s before a switch). So a look must be stored
+before the switch, not after it.
+
 ## Loading an NPC's outfit without the NPC
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
+1947 of the 5054 styles have no outfit in the mod's table: the game keeps most of them, but some come and go (tattoo
+`02CFD548` was out for minutes, 2026-12-23) and the mod cannot ask for them. A dressing waits for a worn kit out of the
+store; for a character picked in Play as it goes on without the tattoos and the like, which follow once their kit is back.
+
 `MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
 object. Its engine side can be called directly (`src/styles/npc_outfits.cpp`):
 
@@ -49,6 +58,10 @@ object. Its engine side can be called directly (`src/styles/npc_outfits.cpp`):
 Five seconds later `MISC::_HAS_OUTFIT_REQUEST_LOADED` is true and the model's kits are in the kit store. Building
 the id without step 3 loads nothing, and `MISC::_REQUEST_OUTFIT_PRELOAD` with a model name or kit hash hands out a
 request that never loads.
+
+A loaded save empties the kit store although the requests made before it still count as held: the outfit has to be given
+back and asked for anew once one of its kits is missing (rack garments and the characters a lead plays as, 2026-12-22).
+Until then such a kit is there only while another outfit happens to bring it.
 
 ## The ped pool (2026-12-15, dev.167)
 
@@ -75,7 +88,10 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Strand LODs 0x2BD1980 (out `{pointer, count}`, strand hash): three LOD hashes (dev.231).
 - Files: `RegisterStreamingFile` 0x258E220 for the model (raw entry via the RawStreamer 0x7BC7FC0 vtable +0x2A8);
   strands are refused there and go into store 88 with AddSlot (GetModule 0x55AEC90, vt+0xE0), SetObjectHandle
-  0x5561790 and SetResourceFlag 0x55AEC40.
+  0x5561790 and SetResourceFlag 0x55AEC40. A store is a pool of a fixed size: size +0x44, used +0x48, first free
+  place +0x58 (-2: none). AddSlot on a full one stops the game (int3 at +0x6397B6, crash of 2026-12-23 after an hour
+  of random looks). Store 88 holds 45000, the game itself uses some 40000, the mod lists 11500 copies and gives no
+  place back; `store_has_room` asks first.
 - Everything handed to the game for a copy lives in never-freed VirtualAlloc memory: after a hot reload the DLL's
   globals are gone while the copy stays loaded (dev.307: bald).
 - A look's body: the look object of the build 0x2795BD0 holds at +0xB0 female `3639210EAB791B13` or male
@@ -103,7 +119,7 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 
 ## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
 
-Taken out again in 1.2.2-dev.1621 (Nico: the logo as hair and the shaved logo did not look right). What the tests
+Taken out again in 1.2.2-dev.1621 (the logo as hair and the shaved logo did not look right). What the tests
 showed stays below; the code (special.rs, shaved.rs, fit/special_styles, the Special tab entry) is in the history
 before that build.
 
@@ -123,7 +139,7 @@ before that build.
   letter). Since dev.1362 written from the letter's own segments.
 - Placement: the male bun sits at the back of the crown, under the head's top, so letters laid there were hidden
   behind the head seen from the front (dev.1231-1362: "horns"). The letters now stand in the middle over the head
-  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (Nico: huge, out of proportion, clearly readable).
+  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (huge, out of proportion, clearly readable).
 - Length: the game draws a strand only about as long as it was; lengthened strands (dev.1281, dev.1391) showed only
   their first part. dev.1431: strands keep their length (words 12/14 untouched) and their roots move along the
   letter (in the air), each stroke getting strands by its length, starts spread evenly; word 15 from the letter.
@@ -185,6 +201,16 @@ before that build.
   fitted to Jason's face on Cal, and `faces\own_<rig>.txt` was written with Cal's face shape. Since then the face check
   takes the character's head kit once its look and body controls are on (`play_as_face`), and an own face file
   without the line `# own face` is put back from `src/generated/own_faces.hpp`.
+- A face set's copies have the same name, and so the same hash, as the normal set's copy of a model. The game keeps
+  one file per hash for the session, so a style drawn once with the normal copy kept that shape after its face copy
+  came (barber as Cal, 12-19: "Being fitted to Cal's face" for good). Strand part copy lines of a face set get a hash
+  of their own (`own_copy_hash`, the copy hash mixed with the head kit; the mod registers strand files under the hash
+  it gives). A model file is registered by its file name: a model copy under another hash was refused by the game
+  (FIT-W03 "the game did not take the file", dev.4014), so model copies keep the converter's hash. A face set's copy
+  takes the original's place in the copy list; while such a face is worn and its set is not done, styles not fitted
+  to the body go straight to the face's run.
+- After an on-demand fit the shop shows the new shape when the tile is previewed again. The mod's own tile hop for
+  that (right, then left) moved the player's focus; since 12-19 the notice asks to look at the tile again instead.
 
 ## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2311)
 
@@ -214,7 +240,23 @@ before that build.
   play as finds the copies by value (`kept_styles_play_as_stance.cpp`): every float up to three pointers from the ped
   that holds exactly a factor of the lead (its own or the character's), walked a little each tick, kept and checked by
   value before each write. Writing many places three pointers away and putting old values back crashed the game
-  (blocks freed and used again): nothing is put back by address.
+  (blocks freed and used again): nothing is put back by address. Since 2026-12-23 a place is written only while the
+  pointers it was found by still lead to it (`game/pointer_path.hpp`): until then every place ever written got the new
+  factor by its address while it held the old one. As Vicki (factor 1.0, a common value) 44 old addresses were written
+  at each random look. The game stopped at `+0x3BF4` (its free, no allocator owns the pointer) taking down a part of
+  the ped's look (`+0xDC5B30`, the array pointer at `+0x98`): the pointer was `13F800000`, its lower half exactly 1.0f.
+  The write itself was not caught in the act.
+  The walk goes by distance since 2026-12-23: depth first, a block met at the end of a long way was not read further
+  though a shorter way led there too, so the places found changed from walk to walk (6 to 11). A second walk runs 4 s
+  after each write.
+  In 1.2.2-dev.4288 Cal still floated: the ped's origin stayed at the lead's 1.027 m, and of 12 places found only 2 were
+  still there at the end of the walk. A place is kept as its way (which pointer of which block) since then and followed
+  anew before each write. The factor written is a marked one, never round (`marked_height`), and only that and the lead's
+  own are looked for: values such as 0.95 stand in blocks that are not the ped's. After 17 characters in a row the game
+  crashed at `+0x5237FA4`, 0.6 s after a write, on the entry `1_3F7126E9` of a pointer list: 0x3F7126E9 is 0.942, the
+  factor just written. The game's heap lies around 0x13F000000, so the lower half of a pointer there reads as a number
+  near 1 and was taken for a factor (the crash at `+0x3BF4` with `13F800000` is the same). Dwords with an upper half
+  beside them are left alone since (`is_half_a_pointer`). `stance.request` ([docs/stance-probe.md](../stance-probe.md)) lists and writes places by hand.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes
@@ -235,25 +277,58 @@ before that build.
 - The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
   its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
   garment made after the torso was drawn unconverted (holes at the straps and the back).
+- The same swap leaves the own hash of the body worn BEFORE in the next look: Raina after a character of the lead's
+  body type named the torso under that type's bits, was built for body 1 and her clothes stayed unfitted; the other
+  way round a big body's shoes stayed on the next feet (2026-12-22, 1.2.2-dev.4233). A lead's kits are looked for under
+  every hash of the lead's bodies, and each own kit is asked as its game kit first.
+- A kit's finished parts are kept from one look of the ped to the next as long as the look names it the same
+  (2026-12-22: no kit object asked after a switch between two characters): clothes made for the body before, or while
+  their copy was not registered, stay as they are. When the body drawn changes or copies come, the worn clothes with
+  a body copy get their other name in the look (`copies_ask_clothes_anew`: the game's kit instead of the big body's
+  own one, or the other way round), with the tag of the way they are worn.
 - After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
   time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
   answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
   registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
-- The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
-  visit (dev.2235 to dev.2311).
+- The body controls stay after one write over a teleport and a hot reload (dev.2235 to dev.2311), but not over a new
+  look (35 of them are set back, measured 2026-12-22, below).
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
-  controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). Each time the
-  game draws a new look on that ped it sets them back to the model's own: written once 250 ms after each dressing,
-  Jason's body showed for a moment at every tile (tattoo studio as Cal, dev.3933). So for 1.5 s after each dressing
-  the character's controls and the ped's own four height places are written every tick (the stance places stay the
-  lead's; `play_as_shop_ped_tick`, log line "written to the shop's ped" once per ped).
+  controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). The character's
+  controls and the ped's own four height places are written once to each new shop ped, as soon as its control table
+  is made (the stance places stay the lead's; `play_as_shop_ped_tick`, log line "written to the shop's ped").
+  A ped sitting in the nail salon gets the lead's own height back once the feet are shown: its middle stays at the
+  lead's own height, so a taller character's feet were 9 cm in the floor (2026-12-22, `shop_ped_sits_at_own_height`).
+  Writes every tick while a shop showed previews (dev.4014) are gone again: the game does not set them back.
+- What looked like a reset was not one: a probe (dev.4016) never saw the controls of the studio's ped set back. The flash came from
+  the copy hook above: the studio copies its ped's look for every tile, the mod copies the player's look for each of
+  its dressings, and every copy got the game's kits in place of the own kits. A look built from such a copy draws the
+  lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
+  the street at each of the mod's dressings (2026-12-19). A barber copies the player's appearance for every tile
+  (`_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION`, 450 copies in a minute): limited to copies of the player
+  (dev.4022) the body still popped at each barber tile, and the game crashed three times shortly after leaving or
+  opening the barber as Cal (dev.4019, 4021, 4022; kit lookup, model data). Now no copy of a look gets the game's
+  kits; only the collection handed to `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` (the stored outfit, the one that
+  goes into the save) has them for that copy and its own kits back right after (`detour_copy_to_stored`, fit.log
+  "stored as the game's kits").
+- Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
+  the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
+  them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
+  the body is written once at `settle_look`, never held every tick (2026-12-19: nothing works against the game
+  on a timer).
+- What the leads wear is kept per save (2026-12-23): the bought styles worn, taken off or given to another mod, the
+  beard and moustache colour and the garment bought last in VISE's save data (`ExtendedShops.styles`,
+  `styles/kept_styles_per_save.cpp`; form in `styles/kept_lists.cpp`). The inventory only tells what a save owns: with
+  one list for all saves, loading an older save and going back put styles on that the newer save owns but had
+  replaced, and its worn shirt was forgotten. A save without that data uses the list of all saves
+  (`data\KeptStyles.txt`), as before. VISE reads a name only at loads that begin after it was first asked for: after
+  the update to this version a fresh game start is needed. Not checked in the game yet.
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
   `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`), and the look names own kits (the shop preview log of 2026-12-19
-  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): both copy natives
-  are hooked and the own kits of playing as someone go back to the game's kits there. Not checked in the game yet:
+  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): the copy into the
+  stored outfit is hooked and the own kits of playing as someone go in as the game's kits (see above). Not checked in the game yet:
   whether the game also writes the stored outfit another way (`PERSCHAR::_UPDATE_PERSCHAR_FROM_PED`).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 
@@ -262,6 +337,27 @@ before that build.
   lock of the mod: every look build took about a second and the game ran at 0 to 6 frames a second on Vodka and CNF
   (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
   `readable_remembered()` and holds no lock while it reads the game's memory.
+
+### High heels on a big body: bare flat feet (2026-12-22, 1.2.2-dev.4233 to dev.4238)
+
+- Lucia's courts E89C5F5F (parts from 61A3B7F3, `shoescourts_fw5_003_low_hh_full`, base 6FD1581B = flat slippers in the
+  same three slots) on Raina: right while drawn from the game's model, bare flat feet and a scrap of the shoe behind
+  the heel from the fitted copy. Not the cause: the hidden zones (the shoe hides none of the body layer), the emptied
+  model data list, the slippers' own record. The converter hangs the shoe on the flat foot of the big body; the copies
+  of `_hh_` models are left out of the list.
+
+### A watch of the lead on a big body lies at the ped's root (2026-12-21, 1.2.2-dev.4206 to dev.4211)
+
+- Lucia playing as Raina: her watch `147077F4` (`s01_watchcrowex_fr1_002`) drawn from its `fb1` body copy lies flat on
+  the floor between the feet, at the ped's root. Found by taking kits out of the look one by one
+  (`look_without.request`); the base kit of her courts `E89C5F5F` (slippers in the same part slots) is not it.
+- Not the model data: the original and the copy have none (`copy_data.request` probe, dev.4210: own, made and
+  original all null); rigid pieces have none and draw anyway.
+- Not vertices left without bones: the converter reports 16 bones dropped and no bare vertex (esconvert 1301).
+- The converter treats the watch as cloth (`hangs_on_own_bones`: about half its weight is on bones outside the ped
+  skeleton) and reskinned every vertex to the big body's surface: those own bones are what holds it at the wrist, and
+  reskinned it was drawn at the root. esconvert 1302 keeps the skin of jewellery (`is_jewellery`, by the kind word of
+  the model's name): the watch left the floor (round 22, dev.4211).
 
 ## Characters the player has met (2026-12-19, 1.2.2-dev.2371 to dev.2581)
 
@@ -282,3 +378,100 @@ before that build.
   `95FDE9269319160E`). `tools/gen_play_as_people.py` guesses them from the NPC model table and from the style models
   of named characters (`cs_vicki_hairbun_fr1_...`); a guess the game does not have (`STREAMING::IS_MODEL_IN_CDIMAGE`)
   is left out at run time (79 of 117 are in the game). Research: [met probe](../met-probe.md).
+
+## Clothing racks: who draws what (2026-12-22, 1.2.2-dev.4239 to dev.4251)
+
+- About 80 ms after a key the rack puts the new tile's look on its own ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`;
+  the focus key on the player's blackboard reads 0 during that call and names the new tile about 13 ms later. The
+  picture changes about 180 ms after the call. In the same script step three
+  `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` calls on the lead build the looks of the focused tile and
+  the ones beside it, so the garment such a call names is often a neighbour's.
+- A look whose garment has a kit record but no loaded models draws nothing in that place: bare body, or the lead's own
+  top, until the mod puts the garment on (seen for about 330 ms in frames).
+- `_ADD_INVENTORY_ITEM_TO_PED` on the lead itself while a rack is open is "buy and wear" / "wear"; a plain buy has none.
+- With both leads out together a clothing store also opens its racks for the lead standing by (2026-12-22). Whose rack
+  it is comes from the ped the preview calls name, else from the model of the store's own ped (`rack_lead_model`, log
+  line "a clothing store's rack is open for the other lead"). Which of the two it names then is not seen in a log yet.
+- A garment kit that holds one part with a tag other than `base` is made for that way of wearing only (shirt
+  `1D30FFF6`: `CEF342B1`, sleeves rolled up). Worn as `base` it gets the hidden zones of its base record, there for
+  long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
+  Other garments have a way of their own that hides far more than the plain one (model `DDCA264D1771B370`, way
+  `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
+  The shirts of that model (21 colours, `2E5A0E07`) are never drawn on Lucia, whatever the log says ("put on the
+  preview in place"), and take her top off: left out of the racks (`kGarmentsWithoutModels`). Their records are built
+  like those of `092A9973`, which is drawn (one own part in another way, the plain one in the base's base); the reason
+  is not known (2026-12-23).
+- Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
+  NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
+  (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
+  the lead after the purchase. The look build asks for no kit object then, so the way is changed to the plain one where a
+  script names it and in the look's list before the build (`way_with_a_part`, 1.2.2-dev.4264).
+- The wardrobe names a garment with its way at every build of a tile's look. The mod's dressing in place put it in the
+  plain way (`44E21C90`), so the wear style changed about 100 ms after the tile opened and `0AC04512` (`8E14AAC1`) could
+  lose the body under it. It takes the way the rack named last (`rack_way_of`, 1.2.2-dev.4267).
+- The same in every dressing of the mod's and in the stored look: they name a garment the plain way. One whose list has no
+  plain way (`02D5C4D4`: `8E14AAC1`) is drawn in the first way it lists that has a model (`first_listed_way`,
+  1.2.2-dev.4271).
+- Every look that goes on a ped sets 35 of its 165 body controls back (23 to the lead's own value, 12 to 1.0), some ticks
+  after the call. While a character is played they are written again right then (`keep_body_after_look`), 31 to 94 ms
+  after it, which showed as a flash of the lead's body at every shop tile. So the setter `0x4F95310` is hooked and
+  writes the character's values itself, whenever it is called (`game/body_control_hook.cpp`; until 1.2.2-dev.4277 only
+  for 3 s after a look, too short for a colour still loading). That the look
+  goes through this setter is an inference from the code (16 callers, best candidate `0x556CB00`), not seen in the
+  game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
+- Seen in the game (1.2.2-dev.4274): at a shop tile the look sets 49 controls from `+0x1184325` (35 kept at the
+  character's) and 52 from `+0x3998155` (21 kept), through this setter; the flash is gone.
+- A skeleton read right after a load or a switch can be unposed: 253 or 280 bones, `SKEL_Head` `34C53E77` with rotation
+  0 0 0 1 at 0 0 1.35 (1.75). A face written from it moves every strand fitted to it 1.3 to 1.8 m to the side (a lock
+  floating beside Jason, 1.2.2-dev.4272). Since 1.2.2-dev.4275 such a reading is not written and is read again every
+  5 s, such files count as missing, and face sets with strands far off are deleted once at a game start
+  (`fit/face_files.cpp`). The boxes in a strand file do not show it, only the points do.
+- Two controls are moved between 0 and 1 by the game while a ped lives (setter calls from `+0x4F95157`, the values of its
+  animations): `C9E5717C` and `1BD90917`. Both leads always read 1, 30 of 50 learnt characters read 0. With `C9E5717C`
+  held at 0 the ped has no torso, the shoulders sit on the hips (2026-12-23: a character read twice within 75 s, 210
+  controls the same but for these two, broken with 0, whole with 1). The mod no longer learns or keeps them
+  (`is_moved_by_the_game`).
+- The control table is built anew by `0x54F9A40` (only caller `0x2BA9DA0`): it saves the values into the body's map
+  (`+0xA8`) first and takes them from there, so it does not reset anything.
+- The lead standing by gets its character's controls, height and stance too, each ped with its own places (`g_stances`,
+  1.2.2-dev.4273).
+- A bare template (`640582EB`) is dropped before the ped is dressed: the look names it, the ped has no top. So the call
+  that builds the look names the garment made from it (`garment_to_name`); swapping the kit object is too late.
+- 270 NPC tops name no ways at all, so they are worn plain, and their plain way hides the body's neck and chest zones
+  (0 to 6 and more): an open collar shows the inside. Of the game's own garments with such a plain way (141) none lists it
+  first. Since 1.2.2-dev.4263 they are drawn in the way with the same model that leaves the neck (`way_with_a_neck`).
+- The mod's own dressing at a rack starts from a copy of the ped: a hospital gown (one piece) had taken the trousers off,
+  and every shirt put on in place after it stood there without. The pieces missing against the store's own look of the
+  tile go back in (`shop/rack_looks.hpp`).
+- The rack's `_ADD_INVENTORY_ITEM_TO_PED` call cannot be kept back and made a tick later: the game crashed as the rack
+  opened (dev.4245, 2 of 2: +0x3DF4D9C, then the assert trap +0x22106E0). The call always goes through.
+- Six models that sold garments name are in none of the game's files (all archives searched): the "invisible" bra and
+  shorts (5 garments, left out: `kGarmentsWithoutModels`), two stockings, a thong and a novelty glove (25 garments).
+- The rack's `_ADD_INVENTORY_ITEM_TO_PED` answers with a pointer into the script's memory, not a yes or no: a made-up
+  answer crashes the script. Of the `_FORCE_APPLY_...` looks built in the same burst the first one is the focused tile's.
+- A garment that is in no NPC outfit asks for the outfit of an NPC with the same model (`garment_holder_model`).
+- Every flicker left in dev.4248 (8 of 25 first visits) was a tile whose models were missing at the focus. An outfit
+  collection with the garment in it, loaded by the mod, brings them (47-125 ms), so `shop/garment_models.cpp` loads one
+  for the focused tile and the six after it.
+- `copies_kit_models_loaded` is no loading check: 37 of the crop rack's 106 garments read "loaded" and 69 "not loaded" on
+  two builds and after two starts alike, and garments of both groups are drawn. The model data map holds some models only.
+  Whether a garment can be put on is told by the request of the look the mod holds for it (`garment_models_ready`).
+- A big body's rack (play as) flickered up to a second after a step: each fitting run for the tiles ahead ended in a
+  tile hop. The hop is only made when the tile looked at got a copy itself (dev.4252).
+- An NPC's outfit is only needed for the garment's kit record; the look the mod loads brings the models, whichever outfit
+  it was (garment check: 13875 of 13879 of Lucia's, dev.4252). Asking outfit after outfit until the model data map
+  said yes kept dozens of them going, 12 to 19 given back and asked for in one tick, and the game stopped itself
+  (+0xB46F7C, twice as Jason). From dev.4253 an outfit counts as soon as the kit is in the store.
+- A garment the lead wears is taken out of the copied look before it is put in: a second insert is refused, and the
+  garment read "NOT loaded" (`052AE6B1`).
+- A store asks for the lists of all its racks and tabs when it opens, so the list asked for last does not name the rack
+  on screen. Up to dev.4253 the tiles loaded ahead were taken from it: `00D82766` follows `00BE8414` on the screen and
+  its look was only asked for at the focus (187 ms); a garment on two racks got the other rack's neighbours
+  (`0B9482A1`, dev.4254). Now they come from the view the menu binds tiles of (`tile_places.hpp`), without the tiles the
+  store does not stock, for the game's own racks too.
+- The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
+  `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+- Buying a garment with wear dresses the lead anew and can take off a bought piercing (`07686BAD`, with the set
+  `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
+- After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
+  by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.

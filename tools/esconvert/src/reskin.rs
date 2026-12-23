@@ -36,6 +36,8 @@ struct Stream {
     key_slots: Vec<usize>,
     // the index data (file offset, bytes), where the geometry has some
     index: Option<(usize, usize)>,
+    // slot 26: its first byte is the body zone of the vertex (garments hide the body by zones)
+    zone: Option<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -138,6 +140,7 @@ fn stream(r: &Res, g: u64) -> Result<Stream> {
     .ok();
     Ok(Stream {
         index,
+        zone: (sizes[26] == 4).then_some(offs[26]),
         base: r.at(data)?,
         pos: offs[0],
         n: (next - offs[0]) / 8,
@@ -217,6 +220,9 @@ impl Stream {
         }
         anyhow::bail!("the triangle list was not understood")
     }
+    fn zone(&self, d: &[u8], v: usize) -> Option<u8> {
+        self.zone.map(|at| d[self.base + at + 4 * v])
+    }
     fn key(&self, d: &[u8], v: usize) -> Vec<u8> {
         self.key_slots
             .iter()
@@ -293,6 +299,7 @@ pub struct Body {
     points: Vec<V3>,
     weights: Vec<Vec<(u32, f64)>>,
     keys: Vec<Vec<u8>>, // the part's number, then Stream::key
+    zones: Vec<Option<u8>>,
     triangles: Vec<[usize; 3]>,
     grid: Grid,
 }
@@ -361,6 +368,7 @@ impl Body {
             points: Vec::new(),
             weights: Vec::new(),
             keys: Vec::new(),
+            zones: Vec::new(),
             triangles: Vec::new(),
             grid: HashMap::new(),
         };
@@ -401,6 +409,7 @@ impl Body {
                     let mut key = vec![part];
                     key.extend(s.key(d, v));
                     self.keys.push(key);
+                    self.zones.push(s.zone(d, v));
                 }
                 // a head's stream without index data (eyes and the like) only gives no triangles
                 let triangles = match s.triangles(d) {
@@ -741,6 +750,39 @@ impl Shift {
         })
     }
 
+    /// Which body zones of the lead's body lie under each zone of the big body as the game draws it: a garment hides
+    /// the body by zone numbers made for the lead's body, and the big body numbers its zones otherwise in places
+    /// (round 4160, 2026-12-20: a cropped shirt hid Raina's belly). For every vertex of the drawn big body the
+    /// nearest vertex of the lead's body, moved onto the big one, gives the lead's zone there. The neck (of the head)
+    /// is left out: it is another layer. Returns (big body zone, lead zone, vertices).
+    pub fn zone_map(&self) -> Vec<(u8, u8, u32)> {
+        let moved: Vec<V3> = (0..self.from.points.len())
+            .map(|i| [0, 1, 2].map(|a| self.from.points[i][a] + self.by[i][a]))
+            .collect();
+        let mut grid: Grid = HashMap::new();
+        for (i, p) in moved.iter().enumerate() {
+            if self.from.keys[i][0] != NECK_PART && self.from.zones[i].is_some() {
+                grid.entry(cell(p)).or_default().push(i as u32);
+            }
+        }
+        let target = self.target();
+        let mut counts: HashMap<(u8, u8), u32> = HashMap::new();
+        for (j, p) in target.points.iter().enumerate() {
+            let (true, Some(tz)) = (target.keys[j][0] != NECK_PART, target.zones[j]) else {
+                continue;
+            };
+            if let Some(fz) = nearest_in(&grid, &moved, p, 1)
+                .first()
+                .and_then(|(_, i)| self.from.zones[*i])
+            {
+                *counts.entry((tz, fz)).or_default() += 1;
+            }
+        }
+        let mut out: Vec<(u8, u8, u32)> = counts.into_iter().map(|((t, f), n)| (t, f, n)).collect();
+        out.sort();
+        out
+    }
+
     /// The big body's close-up model: its vertices do not pair with the lead's (other meshes), so the garment moves
     /// with the far models and is then kept outside this one, whose skin it takes.
     pub fn drawn_as(mut self, body: Body) -> Shift {
@@ -903,6 +945,7 @@ pub struct Report {
     pub own_share_before: f64, // weight on garment-own bones, all vertices
     pub models_skipped: usize, // palette too small for the bones needed (model left as it was)
     pub bones_dropped: usize,  // light bones left out so the rest fit the palette
+    pub bare_vertices: usize, // vertices left with no bone by that, given their nearest vertex's skin
 }
 
 /// Whether a model has weight on bones outside the ped skeleton somewhere: cloth has (its own garment bones);
@@ -995,6 +1038,12 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
                 }
             }
         }
+        // a vertex whose every bone went with the lightest ones has no skin left and is drawn at the ped's root (a
+        // watch on the big body lay on the floor between the feet, 16 bones dropped, LarpCity 2026-12-21): it takes
+        // the skin of the nearest vertex that kept one
+        for (s, skins) in m.streams.iter().zip(new_skins.iter_mut()) {
+            give_bare_vertices_nearest_skin(d, s, skins, &mut rep);
+        }
         // palette: bones already in it stay in place; new ones take places no vertex uses any more
         let mut places: HashMap<u32, usize> = m
             .bones
@@ -1042,6 +1091,34 @@ pub fn reskin(d: &mut [u8], virt: usize, body: &Body, skeleton: &HashSet<u32>) -
         0.0
     };
     Ok(rep)
+}
+
+fn give_bare_vertices_nearest_skin(
+    d: &[u8],
+    s: &Stream,
+    skins: &mut [Vec<(u32, u8)>],
+    rep: &mut Report,
+) {
+    let bare: Vec<usize> = (0..skins.len()).filter(|v| skins[*v].is_empty()).collect();
+    if bare.is_empty() {
+        return;
+    }
+    let skinned: Vec<(usize, V3)> = (0..skins.len())
+        .filter(|v| !skins[*v].is_empty())
+        .map(|v| (v, s.position(d, v)))
+        .collect();
+    for v in bare {
+        let p = s.position(d, v);
+        let nearest = skinned.iter().min_by(|a, b| {
+            let da: f64 = (0..3).map(|i| (a.1[i] - p[i]).powi(2)).sum();
+            let db: f64 = (0..3).map(|i| (b.1[i] - p[i]).powi(2)).sum();
+            da.total_cmp(&db)
+        });
+        if let Some((from, _)) = nearest {
+            skins[v] = skins[*from].clone();
+            rep.bare_vertices += 1;
+        }
+    }
 }
 
 fn quantize(w: HashMap<u32, f64>, most: usize) -> Vec<(u32, u8)> {

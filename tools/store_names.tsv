@@ -1,0 +1,47 @@
+# Store and area names of the runtime hash data (Brazilian Portuguese) -> the names the English game shows.
+# Read by tools/gen_npc_garments.py for the guide; a name that is not here is the same in both.
+Areias Poentes	Waning Sands
+Centro	Downtown
+Distrito Decor	Decor District
+Distrito Vice-Dale (oeste)	West Vice-Dale County
+Lado Sul	Southside
+Academia Ajax/Teatro Lawton	Ajax Gym
+Aluguel de Barcos Island Dreams	Island Dreams
+Ammu-Nation Phil's	Phil's Ammu-Nation
+Armas de Fogo Prestige	Prestige Firearms
+Armas de Fogo Vice City	Vice City Firearms
+Barraca Terra Oca	Hollow Earth Stall
+Brechó Aline's	Aline's Thrift Store
+Brechó Hamlet	Hamlet Thrift
+Brechó de garagem em Key Lento	Yard sale (Key Lento)
+Brechó de garagem em Port Gellhorn	Yard sale (Port Gellhorn)
+Casa do Chinelo	Flip Flop House
+Cuidados Automotivos Coastal	Coastal Auto Care
+Descontos Sarena's	Sarena's Bargain Store
+Estilo Vice	Vice Style
+Iscas e Armas Chuck's	Chuck's Tackle & Shot
+Kahuna Key Lento	Key Lento Kahuna
+Lanchonete do minigolfe	King Gator Adventure Golf
+Lembrancinhas Coastal	Coastal Souvenirs
+Lembrancinhas Lost Mines	Lost Mines Souvenirs
+Lembrancinhas Starboard	Starboard Souvenirs
+Lembrancinhas Washed Ashore	Washed Ashore Souvenirs
+Lembrancinhas do Olho do Cais	Dock Ring Souvenirs
+Lembranças Sea Swell	Sea Swell Gifts
+Lembranças da Ilha	Island Gifts
+Loja de Conveniência Alpha - Gellhorn	Alpha Convenience Store (Gellhorn)
+Loja de Conveniência Poppers	Poppers Convenience
+Loja de Conveniência Rico's	Rico's Convenience Store
+Loja de Lembrancinhas Little Cuba	Little Cuba Souvenir Store
+Loja de Presentes Billie's Key Lento	Billie's Key Lento Gift Shop
+Loja de Surfe A&L	A&L Surf Mart
+Loja de lembrancinhas	Souvenir Shop
+Mercado XYZ	XYZ Market
+Mercado Xero - Ambrosia	Xero store (Ambrosia)
+Mercado Xero - Belville	Xero store (Belville)
+Minigolfe Frontier	Frontier Adventure Golf
+Posto de Gasolina 247 - West Kalaga	247 - West Kalaga
+Quiosque de Pranchas Knick Knack	Knick Knack Paddle Shack
+Quiosque de merchandise do Clube de Lama Caipiração	Thrillbilly Mud Club
+Supermercado Trotman's	Trotman's
+Vice Vinil	Vice Vinyl

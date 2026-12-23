@@ -83,10 +83,6 @@ Fn game_fn(uint32_t rva)
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
-// With the logo's own entry (0.30.0) the menus draw red and blue swapped (Nico's screenshot on 2026-12-12
-// 03:05: orange sun blue, cyan waves yellow), so the pixels go to the game as blue, green, red, alpha.
-// [Developer] logo_swap_red_blue=0 hands them over unchanged. Takes effect at a game start (the texture stays).
-std::atomic<bool> g_swap_red_blue{true};
 // The symbol's width in percent of the tile's, and its distance from the tile's bottom right corner: where the game
 // shows its own tag symbol.
 constexpr uint32_t kSymbolPercent = 24, kSymbolMarginPercent = 11;
@@ -101,6 +97,9 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     IWICBitmapFrameDecode* frame = nullptr;
     IWICFormatConverter* converter = nullptr;
     IWICBitmapScaler* scaler = nullptr;
+    // The scaler hands its pixels out as blue, green, red: a scaled logo needed red and blue swapped, one in its own
+    // size came out swapped by that (the wardrobe's tiles, 2026-12-22 18:12).
+    IWICFormatConverter* back = nullptr;
     bool ok = false;
     uint32_t own_width = 0, own_height = 0;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
@@ -117,13 +116,18 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
             width = own_width;
             height = own_height;
         } else if ((width != own_width || height != own_height) && SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
-                   SUCCEEDED(scaler->Initialize(converter, width, height, WICBitmapInterpolationModeFant))) {
-            source = scaler;
+                   SUCCEEDED(scaler->Initialize(converter, width, height, WICBitmapInterpolationModeFant)) &&
+                   SUCCEEDED(factory->CreateFormatConverter(&back)) &&
+                   SUCCEEDED(back->Initialize(scaler, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr,
+                                              0.0, WICBitmapPaletteTypeCustom))) {
+            source = back;
         }
         pixels.assign(static_cast<size_t>(width) * height * 4, 0);
-        ok = (source == scaler || (width == own_width && height == own_height)) &&
+        ok = (source == back || (width == own_width && height == own_height)) &&
              SUCCEEDED(source->CopyPixels(nullptr, width * 4, static_cast<UINT>(pixels.size()), pixels.data()));
     }
+    if (back)
+        back->Release();
     if (scaler)
         scaler->Release();
     if (converter)
@@ -157,12 +161,11 @@ void lay_over(std::vector<uint8_t>& picture, uint32_t width, uint32_t height, co
 }
 
 // The tile picture: the logo in the middle, scaled to the fill, and the symbol (if that file is there) in the
-// bottom right corner. The picture has the logo file's size.
+// bottom right corner. The picture has the logo file's size, or `width` x `height` when they are not 0.
 bool tile_picture(const std::wstring& logo_file, const std::wstring& symbol_file, std::vector<uint8_t>& pixels,
                   uint32_t& width, uint32_t& height, bool& with_symbol)
 {
     std::vector<uint8_t> logo;
-    width = height = 0;
     if (!decode(logo_file, logo, width, height))
         return false;
     const uint32_t percent = static_cast<uint32_t>(g_fill_percent.load());
@@ -343,15 +346,12 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     tried = true;
     g_base = image_base;
     static std::vector<uint8_t> pixels; // kept: nothing says the game copies them before it has drawn once
-    uint32_t width = 0, height = 0;
+    uint32_t width = 0, height = 0;     // the logo file's own size
     bool with_symbol = false;
     if (!tile_picture(file, symbol_file, pixels, width, height, with_symbol)) {
         log("logo: logo.png is missing, not a picture or larger than 512 x 512; tiles stay without it");
         return;
     }
-    if (g_swap_red_blue.load())
-        for (size_t i = 0; i + 3 < pixels.size(); i += 4)
-            std::swap(pixels[i], pixels[i + 2]);
     g_width.store(width); // also kept when the texture is already in the store from before a reload
     g_height.store(height);
     if (!mod_picture_store_ready(log)) {
@@ -397,12 +397,12 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     if (opaque + 3 >= pixels.size())
         opaque = centre;
     std::snprintf(line, sizeof line,
-                  "logo: bytes handed over (byte order 0 1 2 3, red and blue swapped: %s): first opaque pixel %u: %02X "
+                  "logo: bytes handed over (red, green, blue, alpha): first opaque pixel %u: %02X "
                   "%02X %02X %02X, centre: "
                   "%02X %02X %02X %02X, format %02X",
-                  g_swap_red_blue.load() ? "yes" : "no", static_cast<unsigned>(opaque / 4), pixels[opaque],
-                  pixels[opaque + 1], pixels[opaque + 2], pixels[opaque + 3], pixels[centre], pixels[centre + 1],
-                  pixels[centre + 2], pixels[centre + 3], TextureDescription{}.format);
+                  static_cast<unsigned>(opaque / 4), pixels[opaque], pixels[opaque + 1], pixels[opaque + 2],
+                  pixels[opaque + 3], pixels[centre], pixels[centre + 1], pixels[centre + 2], pixels[centre + 3],
+                  TextureDescription{}.format);
     log(line);
 }
 
@@ -504,9 +504,6 @@ void mod_picture_size(uint32_t& width, uint32_t& height)
     height = g_height.load();
 }
 
-void mod_picture_swap_red_blue(bool on) { g_swap_red_blue.store(on); }
-bool mod_picture_swaps_red_blue() { return g_swap_red_blue.load(); }
-
 void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }
 
 bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
@@ -522,47 +519,12 @@ bool mod_picture_in_store(uint64_t key)
     return game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, key);
 }
 
-bool encode_png(const std::wstring& file, const std::vector<uint8_t>& bgra, uint32_t width, uint32_t height)
+bool mod_picture_tile_pixels(const std::wstring& file, const std::wstring& symbol_file, uint32_t side,
+                             std::vector<uint8_t>& pixels)
 {
-    if (bgra.size() < static_cast<size_t>(width) * height * 4)
-        return false;
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    IWICImagingFactory* factory = nullptr;
-    IWICStream* stream = nullptr;
-    IWICBitmapEncoder* encoder = nullptr;
-    IWICBitmapFrameEncode* frame = nullptr;
-    // Written beside the file first, so a picture that is read while it is written is never half there.
-    const std::wstring part = file + L".part";
-    bool ok = false;
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
-                                   reinterpret_cast<void**>(&factory))) &&
-        SUCCEEDED(factory->CreateStream(&stream)) &&
-        SUCCEEDED(stream->InitializeFromFilename(part.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
-        SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
-        SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
-        SUCCEEDED(frame->SetSize(width, height)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
-        IsEqualGUID(format, GUID_WICPixelFormat32bppBGRA) &&
-        SUCCEEDED(frame->WritePixels(height, width * 4, static_cast<UINT>(width * height * 4),
-                                     const_cast<BYTE*>(bgra.data()))) &&
-        SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit()))
-        ok = true;
-    if (frame)
-        frame->Release();
-    if (encoder)
-        encoder->Release();
-    if (stream)
-        stream->Release();
-    if (factory)
-        factory->Release();
-    if (SUCCEEDED(com))
-        CoUninitialize();
-    if (ok)
-        ok = MoveFileExW(part.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
-    if (!ok)
-        DeleteFileW(part.c_str());
-    return ok;
+    uint32_t width = side, height = side;
+    bool with_symbol = false;
+    return tile_picture(file, symbol_file, pixels, width, height, with_symbol);
 }
 
 } // namespace extshops

@@ -9,7 +9,7 @@
 // The game has no brows or lashes of their own to choose; its brow and lash make-ups bring them. The brows and lashes
 // every character wears (Brows group: brows, brow colours, lashes, lash colours) are sold in the barber's make-up tabs
 // Brows and Lashes and take the place of a brow or lash make-up, one of each at a time, as make-ups of one category do
-// (Nico 2026-12-17: the brows and lashes of all characters as styles).
+// (2026-12-17: the brows and lashes of all characters as styles).
 #pragma once
 
 #include "generated/appearance_items.hpp"

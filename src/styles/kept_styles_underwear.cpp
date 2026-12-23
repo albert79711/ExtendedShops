@@ -6,15 +6,17 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // Underwear only while randomizing (so tattoos can be seen): the learned sets, their files and the tick.
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/npc_garments.hpp"
 
 namespace extshops {
 
 namespace {
 
-// ---- 0.32.65: underwear only (Nico), so tattoos can be seen while randomizing ----
+// ---- 0.32.65: underwear only, so tattoos can be seen while randomizing ----
 // On: the whole look is copied into an outfit collection (the kit probe's way, proven), then every worn kit of the
 // clothing kit types comes off the ped. The game's own scripts strip an outfit the same way: they remove the
 // elements of kit types 1, 3, 5, 6, 7, 8 and 9 (shared.cs, flag 2048). Off: the collection is loaded again. The
@@ -24,9 +26,22 @@ namespace {
 // at once from the still bare ped, so the clothes did not come back).
 uint64_t g_underwear_redress_at = 0;
 
+// Underwear only that was on as the player switched away from this lead: ended for the lead played now, and looked at
+// again once this one is played (the game may have dressed them anew by then).
+struct ParkedUnderwear {
+    std::vector<uint32_t> removed, added;
+    uint64_t look_at = 0; // 0: not played again yet
+};
+std::map<uint32_t, ParkedUnderwear> g_underwear_parked; // by model: both leads can have some
+constexpr uint64_t kParkedLookMs = 3000;                // the game's own dressing at the switch comes first
+
 } // namespace
 
-bool underwear_busy() { return g_underwear_on || g_underwear_redress_at || g_underwear_want.load() >= 0; }
+bool underwear_busy()
+{
+    return g_underwear_on || g_underwear_redress_at || g_underwear_want.load() >= 0 ||
+           g_underwear_parked.count(g_player_model.load());
+}
 
 namespace {
 
@@ -113,6 +128,11 @@ void underwear_looks_load()
         for (char* t = std::strtok(line + used, " \r\n"); t; t = std::strtok(nullptr, " \r\n"))
             v.push_back(static_cast<uint32_t>(std::strtoul(t, nullptr, 16)));
         auto& l = g_uw_looks[m];
+        if ((!std::strcmp(what, "add") || !std::strcmp(what, "studio")) &&
+            std::any_of(v.begin(), v.end(), [](uint32_t k) { return is_npc_garment(k); })) {
+            repaired = true; // learned from a clothing rack's NPC garment before 1.2.2-dev.4131: not underwear
+            continue;
+        }
         const auto add_studio = [&l](const std::vector<uint32_t>& set) {
             if (!set.empty() && std::find(l.studio.begin(), l.studio.end(), set) == l.studio.end())
                 l.studio.push_back(set);
@@ -168,8 +188,8 @@ std::string underwear_set_name()
     const int s = it == g_uw_looks.end() ? 1 : static_cast<int>(it->second.studio.size());
     const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
     if (set < s)
-        return set == 0 ? std::string("Studio") : "Set " + std::to_string(set + 1);
-    return "My set " + std::to_string(set - s + 1);
+        return set == 0 ? tr("Studio") : tr("Set {number}", {{"number", std::to_string(set + 1)}});
+    return tr("My set {number}", {{"number", std::to_string(set - s + 1)}});
 }
 
 namespace {
@@ -205,7 +225,7 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
             if (const uint32_t c = kit_category(k); c && !in(cats, c) && !in(style_cats, c))
                 cats.push_back(c);
     if (add.empty() && model && !cats.empty()) {
-        // 0.32.253 (Nico: Jason's underwear only took off the shoes): Jason wears his underwear under his clothes all
+        // 0.32.253 (Jason's underwear only took off the shoes): Jason wears his underwear under his clothes all
         // the time, so the studio copy wears no kit he lacks and nothing was learned after the first outfit. When the
         // copy wears the known underwear, the player's other categories are his current clothes: learn them too.
         const auto known = g_uw_looks.find(model);
@@ -252,7 +272,7 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
                line.c_str(), l.cats.size());
 }
 
-// 0.32.151 (Nico: find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
+// 0.32.151 (find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
 // studio underwear's categories (bikini top, bottom). Every such piece becomes a set; a lone top or bottom is paired
 // with the studio's other piece. So browsing a clothing store's swimwear fills the underwear choice.
 void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& shop_clothes, uint32_t model)
@@ -287,7 +307,7 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         return;
     // Nothing new when every piece is in a set already: the tidy-up pairs the pieces anew (one set per piece), so
     // a known top with a known bottom of another set was taken apart again and found anew at the shop's next
-    // preview, with its notice every time (Nico 2026-12-14: "Underwear set 5 found" again and again)
+    // preview, with its notice every time (2026-12-14: "Underwear set 5 found" again and again)
     const auto known_piece = [&](uint32_t k) {
         return std::any_of(l.studio.begin(), l.studio.end(), [&](const std::vector<uint32_t>& have) {
             return std::find(have.begin(), have.end(), k) != have.end();
@@ -303,7 +323,7 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         std::snprintf(w, sizeof w, " %08X", k);
         line += w;
     }
-    // Log only, no notice: it came at nearly every shop visit (Nico 2026-12-17)
+    // Log only, no notice: it came at nearly every shop visit (2026-12-17)
     log_random("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(),
                l.studio.size());
 }
@@ -335,7 +355,7 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
 }
 
 // The studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
-// player's hairstyle and is no underwear ("Studio set 2" was that hair, Nico 15:50). Sets holding one are dropped.
+// player's hairstyle and is no underwear ("Studio set 2" was that hair, 15:50). Sets holding one are dropped.
 void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
 {
     static uint64_t last = 0;
@@ -394,7 +414,7 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
                 l.studio[i].clear();
                 changed = true;
             }
-    // 0.32.242 (Nico: some sets change only the top or only the bottom, some hold normal clothes): a studio set is
+    // 0.32.242 (some sets change only the top or only the bottom, some hold normal clothes): a studio set is
     // one piece of every category of the studio's own underwear (Lucia: top 768BC00A, bottom A997270C); pieces of
     // other categories go, and the pieces found are paired anew so every set changes every piece.
     {
@@ -462,7 +482,7 @@ namespace {
 
 // The steps of underwear_tick below, in the order it runs them. A step that answers true ends the tick.
 
-// 0.32.75 research (Nico: underwear like in the tattoo studio): in a shop menu, what the shop's ped and the
+// 0.32.75 research (underwear like in the tattoo studio): in a shop menu, what the shop's ped and the
 // player wear, with kit type and category, once per new set.
 void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
 {
@@ -508,7 +528,9 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
                 vise::NativeCall c;
                 c.push_u32(k);
                 const int t = invoke_marked(host, "styles", kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
-                if (t > 0 && !npc_kit_has_model(k))
+                // An NPC garment on a clothing rack is what the player tries on, never underwear (round 4130:
+                // Tourist Shirt 8 and four more shirts were learned as underwear).
+                if (t > 0 && !npc_kit_has_model(k) && !is_npc_garment(k))
                     shop_clothes.push_back(k);
             }
             underwear_learn(seen[0], seen[1], g_player_model.load(), shop_clothes);
@@ -611,13 +633,48 @@ void repair_after_reload_or_game_start(bool in_game, const vise::Host& host, Ent
             underwear_restore(host, ped, static_cast<uint32_t>(_wtoi(buf)),
                               "the instance before the reload had them off");
             notify(Notice::Action, "underwear-reload",
-                   "Underwear only ended by the mod's reload: your clothes are back");
+                   tr("Underwear only was ended because the mod reloaded. Your clothes are restored"));
         } else if (GetFileAttributesW(underwear_file().c_str()) != INVALID_FILE_ATTRIBUTES) {
             // A game start with the file left: the kits it names that the player lacks come back.
             g_underwear_redress_at = GetTickCount64() + 15000;
             log_random("underwear: a backup of the clothes was found, missing pieces are put back in 15 s");
         }
     }
+}
+
+// The lead played again still wears the underwear: their clothes go back on.
+void put_back_parked_clothes(bool in_game, const vise::Host& host, EntityHandle ped)
+{
+    if (!in_game)
+        g_underwear_parked.clear(); // the game dresses both from the save
+    const uint32_t model = g_player_model.load();
+    for (auto& [whose, waiting] : g_underwear_parked)
+        if (whose != model)
+            waiting.look_at = 0;
+    const auto it = g_underwear_parked.find(model);
+    if (it == g_underwear_parked.end())
+        return;
+    ParkedUnderwear& parked = it->second;
+    const uint64_t now = GetTickCount64();
+    if (!parked.look_at)
+        parked.look_at = now + kParkedLookMs;
+    std::vector<uint32_t> on, parts;
+    if (now < parked.look_at || g_state == Dress::Loading || !ped.valid() || !ped_worn_kits(ped, on, parts))
+        return;
+    const auto is_on = [&](uint32_t k) { return std::find(on.begin(), on.end(), k) != on.end(); };
+    const bool still = parked.added.empty() ? std::none_of(parked.removed.begin(), parked.removed.end(), is_on)
+                                            : std::any_of(parked.added.begin(), parked.added.end(), is_on);
+    if (still) {
+        g_underwear_removed = std::move(parked.removed);
+        g_underwear_added = std::move(parked.added);
+        g_underwear_parked.erase(it);
+        underwear_restore(host, ped, 0, "the lead is played again");
+        return;
+    }
+    g_underwear_parked.erase(it);
+    g_no_store = lead_whose_look_waits() == model;
+    DeleteFileW(underwear_file().c_str());
+    log_random("underwear: the lead is played again and wears their clothes: nothing to put back");
 }
 
 bool let_go_at_a_loading_screen(bool in_game)
@@ -655,8 +712,8 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
                     set.push_back(k);
         if (set.empty() || it == g_uw_looks.end()) {
             notify(Notice::Action, "underwear-set",
-                   g_underwear_on ? "Switch underwear only off first, then wear the bikini and remember it"
-                                  : "Nothing to remember: wear a bikini or underwear from the wardrobe first");
+                   g_underwear_on ? tr("Switch underwear only off first, then wear the bikini and remember it")
+                                  : tr("Nothing to remember: wear a bikini or underwear from the wardrobe first"));
             log_random("underwear: no set remembered (%zu categories, underwear %s)", cats.size(),
                        g_underwear_on ? "on" : "off");
             return true;
@@ -674,7 +731,8 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
             line += w;
         }
         log_random("underwear: set %d remembered for model %08X:%s", g_uw_set.load(), model, line.c_str());
-        notify(Notice::Action, "underwear-set", "Underwear set saved as \"" + underwear_set_name() + "\"");
+        notify(Notice::Action, "underwear-set",
+               tr("Underwear set saved as \"{name}\"", {{"name", underwear_set_name()}}));
         return true;
     }
     return false;
@@ -748,8 +806,8 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     const auto uw = g_uw_looks.find(uw_model);
     if (uw == g_uw_looks.end() || uw->second.add.empty()) {
         notify(Notice::Action, "underwear-not-ready",
-               "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns "
-               "the underwear there");
+               tr("Underwear only is not ready for this character yet. Open the menu of the tattoo studio once to load "
+                  "the underwear"));
         g_uw_choice = -1;
         log_random("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)",
                    uw_model);
@@ -861,10 +919,61 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
 
 } // namespace
 
+// Switched off afterwards, it put the clothes of the lead it was on for on the other one (found 2026-12-22).
+void park_underwear_of(uint32_t model)
+{
+    if (g_underwear_on) {
+        g_underwear_parked[model] = {std::move(g_underwear_removed), std::move(g_underwear_added), 0};
+        log_random("underwear: ended by the character switch, model %08X gets the clothes back when played again",
+                   model);
+    }
+    for (uint32_t* coll : {&g_underwear_coll, &g_underwear_release})
+        if (const uint32_t held = std::exchange(*coll, 0u))
+            release_outfit_collection(held);
+    g_underwear_removed.clear();
+    g_underwear_added.clear();
+    g_underwear_on = false;
+    g_underwear_want = -1;
+    g_underwear_check_at = 0;
+    g_underwear_redress_at = 0;
+    g_uw_apply_at = 0;
+    g_uw_choice = -1;
+    g_uw_applied = -1;
+    SetEnvironmentVariableW(kUnderwearMark, nullptr); // a hot reload would load the whole look on the lead played now
+}
+
+// Each lead: model, how many were taken off, how many put on, then those kits
+void parked_underwear_hand_over(std::vector<uint64_t>& out)
+{
+    for (const auto& [model, parked] : g_underwear_parked) {
+        out.insert(out.end(), {model, parked.removed.size(), parked.added.size()});
+        out.insert(out.end(), parked.removed.begin(), parked.removed.end());
+        out.insert(out.end(), parked.added.begin(), parked.added.end());
+    }
+}
+
+size_t parked_underwear_take_over(const std::vector<uint64_t>& in)
+{
+    size_t at = 0, kits = 0;
+    while (in.size() - at >= 3) {
+        const uint64_t removed = in[at + 1], added = in[at + 2], left = in.size() - at - 3;
+        if (removed > left || added > left - removed)
+            break;
+        const auto first = in.begin() + static_cast<std::ptrdiff_t>(at + 3);
+        const auto middle = first + static_cast<std::ptrdiff_t>(removed);
+        const auto end = middle + static_cast<std::ptrdiff_t>(added);
+        g_underwear_parked[static_cast<uint32_t>(in[at])] = {{first, middle}, {middle, end}, 0};
+        kits += removed + added;
+        at += 3 + removed + added;
+    }
+    return kits;
+}
+
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
     research_log_shop_and_player_kits(host, ped);
     load_underwear_looks_once();
+    put_back_parked_clothes(in_game, host, ped);
     log_whether_underwear_went_on(ped);
     put_back_clothes_still_missing(in_game, ped);
     repair_after_reload_or_game_start(in_game, host, ped);
@@ -881,7 +990,9 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             g_underwear_want = 2;
     }
     // A wish also waits while a look of the mod loads: the underwear's own look would start over it
-    int want = g_underwear_redress_at || g_state == Dress::Loading ? -1 : g_underwear_want.exchange(-1);
+    int want = g_underwear_redress_at || g_underwear_parked.count(g_player_model.load()) || g_state == Dress::Loading
+                   ? -1
+                   : g_underwear_want.exchange(-1);
     if (let_go_at_a_loading_screen(in_game))
         return;
     if (in_game && ped.valid() && !shop_menu_open())

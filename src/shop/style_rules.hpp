@@ -22,6 +22,7 @@
 
 #include <windows.h>
 
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -32,35 +33,43 @@
 
 namespace extshops {
 
+// Room for the tabs of shop/shop_ranges.hpp
+constexpr size_t kOwnRangeBits = 128;
+
 struct RuleSettings {
     bool enabled = true;
-    bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
-    bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
-    bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
-    bool all_styles_everywhere = true; // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
-    bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
-    bool price_range = false;          // experimental: NPC style prices spread over the game's price range
-    bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
-    bool mod_symbol = false;           // NPC style tiles: symbol.png laid over the logo (bottom right corner)
-    bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
-    bool style_pictures = false;       // test: pictures of the styles taken in the shops on their tiles
-    bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
-    bool hair_variants_tab = true;     // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
-    bool hair_variant_native = true;   // The game's own variant groups (menu tree) for those tiles
-    bool hair_variant_tiles = true;    // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
-    bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
-    bool compare_identical = false;    // NPC styles with identical kit data side by side, tiles named with the group
-    bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
-    bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
-    bool piercing_metal = true;        // NPC piercings without a metal get silver (else the shop shows them black)
-    bool remove_all_tiles = true;      // the studios' remove entries hold a second tile for every tattoo / piercing
-    bool book_npc_styles = true;       // a bought NPC style goes into the inventory (item_tables.cpp)
-    bool play_as_body = true;          // playing as another character takes its body shape and height too
-    bool play_as_met_only = false;     // only characters already met can be played (preset Immersive)
-    bool redress_after_load = true;    // put bought NPC styles back on after loading a save (kept_styles.cpp)
-    bool npc_outfits = true;           // keep an outfit of every NPC model loaded that brings NPC styles
-    bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
-    bool npc_body_tattoos = true;      // NPC tattoos below the head
+    bool unlock_locked_styles = true;     // magazine, chapter, edition and pack styles
+    bool whole_shop_lists = true;         // items of every shop of the same kind, not only known ones
+    bool cross_character = true;          // Jason's styles in Lucia's shops and the other way round
+    bool all_styles_everywhere = true;    // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
+    bool prices = true;                   // NPC styles cost money like the game's own styles; 0: they are free
+    bool price_range = false;             // experimental: NPC style prices spread over the game's price range
+    bool npc_styles = true;               // NPC styles (kits without a shop item) as extra shop items
+    bool npc_clothing = true;             // NPC clothing on the clothing stores' racks (off with Wardrobe Studio)
+    bool clothing_sort_by_cut = true;     // on a rack the colours of one NPC garment cut stand side by side
+    bool clothing_colours_in_tile = true; // a cut is one rack tile, Page Up / Down step its colours
+    bool clothing_look_tabs = false;      // a rack with many NPC garments gets tabs: Store, then one per look
+    bool mod_symbol = false;              // NPC style tiles: symbol.png laid over the logo (bottom right corner)
+    bool logo = true;                     // tiles of NPC styles show logo.png from the mod's folder
+    bool tile_numbers = true;             // tiles of the mod's styles show their place in the tab (bottom right)
+    bool npc_tab = true;                  // NPC hairstyles in a tab of their own instead of the Special tab
+    bool hair_own_body = false;           // only the NPC hairstyles made for the body played (preset Immersive)
+    bool hair_variants_tab = true;        // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
+    bool hair_variant_native = true;      // The game's own variant groups (menu tree) for those tiles
+    bool hair_variant_tiles = true;       // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
+    bool compare_hair = false;      // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
+    bool compare_identical = false; // NPC styles with identical kit data side by side, tiles named with the group
+    bool npc_kind_tabs = true;      // NPC hair colours, make-up, tattoos and piercings in tabs of their own
+    bool npc_list_tabs = true;      // Facial Hair Color and Grillz get tabs (own items, NPC styles)
+    bool piercing_metal = true;     // NPC piercings without a metal get silver (else the shop shows them black)
+    bool remove_all_tiles = true;   // the studios' remove entries hold a second tile for every tattoo / piercing
+    bool book_npc_styles = true;    // a bought NPC style goes into the inventory (item_tables.cpp)
+    bool play_as_body = true;       // playing as another character takes its body shape and height too
+    bool play_as_met_only = false;  // only characters already met can be played (preset Immersive)
+    bool redress_after_load = true; // put bought NPC styles back on after loading a save (kept_styles.cpp)
+    bool npc_outfits = true;        // keep an outfit of every NPC model loaded that brings NPC styles
+    bool face_tattoos = true;       // keep the NPC outfits loaded that bring the gang face tattoos
+    bool npc_body_tattoos = true;   // NPC tattoos below the head
     bool list_outfits_body_tattoos = false; // NPC body tattoos in a list load their NPC outfits too (~400 models)
     bool npc_brows = true;                  // NPC brows and lashes in the barbers' Brows and Lashes tabs
     bool other_studio_zones = true;         // zone tabs also take the kinds of the other studio's tattoos of that zone
@@ -72,11 +81,13 @@ struct RuleSettings {
     bool partner_tab = true;                // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = true;               // the shops' menu entries that take the mod's styles off again
     bool remove_nails_entry =
-        true; // the same in the nail salon (confirmed by Nico 2026-12-13 10:20; on by default since 0.32.263)
-    bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
-    bool random_beard = false;         // the menu's random look also gives a beard with a random colour
-    bool developer = false;            // menu action that writes the data the generators in tools/ read
+        true;                  // the same in the nail salon (confirmed 2026-12-13 10:20; on by default since 0.32.263)
+    bool remove_alert = false; // its message is the game's alert screen (in test), else a message card
+    bool random_beard = false; // the menu's random look also gives a beard with a random colour
+    bool developer = false;    // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
+    // With all_styles_everywhere: the tabs that keep a range per shop all the same (shop/shop_ranges.hpp)
+    std::bitset<kOwnRangeBits> own_range;
 };
 
 // One entry of a source list as the game stores it: the item key in the low 32 bits.

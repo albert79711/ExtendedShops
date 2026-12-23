@@ -18,18 +18,20 @@ Identical data is not yet proof of an identical look: the game picks some looks 
 make-up name no texture). So the table feeds the ini switch compare_identical, which puts each group side by side in
 the shops for a look in game. As a control, no two of the game's own shop items have the same data.
 
-Some copies are proven, and those leave the mod (src/generated/proven_copies.hpp, Nico 2026-12-15: "copies you
+Some copies are proven, and those leave the mod (src/generated/proven_copies.hpp, 2026-12-15: "copies you
 are 100% sure of go out"): where the look is in the data, the same data is the same look.
 - Hair and beard colours with identical data: the colour is the preset the data names (COLOUR_PROPERTY; two game
-  colours of the same name differ in it), and Nico saw every group he checked in game as the same colour.
+  colours of the same name differ in it), and the maintainer saw every group he checked in game as the same colour.
 - Hairstyles with identical data: every part names its model and textures, so the same data is the same hair.
   Hairstyles that differ only in properties that look like outfit tags (3A57A0FC, A752F342; NPC Hairstyle 150) are
-  NOT proven: no file says what those properties do, so the copy check decides (Nico 2026-12-15: 100% only).
+  NOT proven: no file says what those properties do, so the copy check decides (2026-12-15: 100% only).
 - Piercings with identical data whose parts name their model: the NPC piercing sets of 13 to 15 variants of one base
-  kit, each variant with the same position and tag, so every one shows the base's whole set. Nico saw a whole set
+  kit, each variant with the same position and tag, so every one shows the base's whole set. The maintainer saw a whole set
   (D344) as the same look in game, with every character (2026-12-17).
+- Nails with identical data: every nail kit names its model (length), material and colour. The maintainer saw the first
+  tiles of the group of 11 (D340) as the same look in game (2026-12-23).
 The style kept is the game's own when one is in the group (it stays in its shop), else the first NPC style by key
-(the lowest number). Make-up, tattoos and nails stay: their look is picked outside the data, so only a look in game
+(the lowest number). Make-up and tattoos stay: their look is picked outside the data, so only a look in game
 can tell (the copy check).
 
 usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder> [<grill kit files>]]
@@ -52,7 +54,7 @@ from kit_records import KitRecords  # noqa: E402
 LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
 COLOUR_PROPERTY = 0xB28C2B3F  # hair and beard colours: (slot type, colour preset); the preset is all a beard colour group differs in
 PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
-PROVEN_WHEN_LOOK_NAMED = ("Piercings",)  # proven only where the data names the model
+PROVEN_WHEN_LOOK_NAMED = ("Piercings", "Nails")  # proven only where the data names the model
 
 zmt, repo = sys.argv[1], sys.argv[2]
 K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None)
@@ -138,7 +140,7 @@ with open(os.path.join(src, "identical_styles.hpp"), "w") as f:
         for k in styles:
             f.write("    {0x%08Xu, %d, 0x%08Xu, %s},\n" % (k, gi, game or 0, name))
     f.write("};\n\n")
-    f.write("// Beard colour groups whose colour preset no item the game sells uses (Nico 2026-12-15: whole groups\n")
+    f.write("// Beard colour groups whose colour preset no item the game sells uses (2026-12-15: whole groups\n")
     f.write("// look the same). The copy check shows them as one list to compare across groups.\n")
     f.write("inline constexpr uint16_t kUnsoldColourBeardGroups[] = {\n")
     for i in range(0, len(unsold), 16):
@@ -229,9 +231,9 @@ for k in sorted(shop):
         grill_looks.setdefault(look, k)
 for row in csv.reader((line for line in open(os.path.join(repo, "tools/grill_colours.tsv"), encoding="utf-8")
                        if line.strip() and not line.startswith("#")), delimiter="\t"):
-    number, source, tints, _name, developer = (x.strip() for x in row[:5])
+    number, source, tints, _name = (x.strip() for x in row)
     look = grill_look(int(source, 16))
-    if developer == "1" or len(row) > 5 or not look:
+    if not look:
         continue
     own = 0xE57D6000 + int(number)
     look = (look[0], look[1], GRILL_COLOUR_FIELD, bytes.fromhex(tints))
@@ -246,7 +248,7 @@ for k in sorted(npc):
 # ---- piercing templates ---------------------------------------------------------------------------------------------
 # 21 NPC piercing sets are template kits other kits are made from: their parts draw with the palette set D2288F45 /
 # 13B3A5B9 / 8DC90D48 and a palette name, their tints are unset (FF FF FF). The game never puts a template on a ped
-# and the look build draws nothing of it, the same as the grill templates (docs/notes/items-and-kits.md); Nico saw
+# and the look build draws nothing of it, the same as the grill templates (docs/notes/items-and-kits.md); the maintainer saw
 # them empty in the Piercing Sets tab (2026-12-18). The kits made from one show its model in a real material (each
 # part slot of the template, or only the slots their list 1C65C1AA names). So each template wears, in every part,
 # the material of a kit made from it whose look no style in the shops shows yet: a material no listed kit made from
@@ -278,7 +280,7 @@ def shows_every_slot(k, slots):
 # How the studios' own piercings are coloured, by material (every one of the 51 the game sells): the metal set
 # 2E679672 with no colour field and tints unset (its metal at +0x24 colours it), the palette material D01C36CA with
 # colour field 2071BB12 (or 05317603) and three tints, most often 3D 3D 3D. 171 NPC piercings carry neither: colour
-# field A7C8D8E0 with tints 00 00 00, or none with the material that needs one. Nico saw many sets black
+# field A7C8D8E0 with tints 00 00 00, or none with the material that needs one. The maintainer saw many sets black
 # (2026-12-18); they get the game's colouring of their material.
 METAL_SET, TINTED_SET = 0x2E679672, 0xD01C36CA
 GAME_COLOUR_FIELDS = (0x2071BB12, 0x05317603)

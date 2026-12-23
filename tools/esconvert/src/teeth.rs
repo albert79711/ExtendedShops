@@ -6,7 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 //! Grills laid over the played character's teeth (1.1.0-dev.72).
 //!
-//! Nico 2026-12-15: grills partly sat behind the teeth, on Lucia and Jason, the game's own grills too. Measured
+//! 2026-12-15: grills partly sat behind the teeth, on Lucia and Jason, the game's own grills too. Measured
 //! against the game's teeth (teethmodular_fr1_000 / mr1_000, the teeth every adult ped wears) in the bind pose:
 //! the shop grills lie on the tooth surface itself (fr1_001 0.7 mm in front at the lowest tenth, up to 0.3 mm
 //! behind; mr1_002 behind in 54 of 100 places, mr1_004 in 63, up to 8 mm), so the teeth show through. The old

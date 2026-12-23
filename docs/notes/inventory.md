@@ -76,3 +76,19 @@ item list holds pointers only, no item key; the item being bought is the one las
   same type.
 - `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
   inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
+
+## A tattoo purchase takes out by the shop's place, not by the kit category (2026-12-22)
+
+The place is a value of the kit's part, property `D4A5BD74` (the part record's list at +0xA8, count at +0xB0).
+`_GET_GARMENT_CATEGORY_AND_CONFLICTS(kit, part)` answers it instead of the kit category where it is set, with the list
+of that place in `kit_settings.zmt` (pointer at RVA `0xAB567F8`, count at `0xAB56800`, 40-byte entries, lookup
+`0x3E49510`). Almost every tattoo the studios sell has one, and its list names the single tattoos it may not be worn
+with. The shop's script takes out every worn kit whose place is in the list of the bought one. So two tattoos of
+different tabs can shut each other out by the game's own data: L Script `F36C145D` (neck, place `A168F983`) and
+Smoking Floral `FDFA2C18` (left arm, place `968BB8AB`) name each other (issue 622, seen in the game on Jason), Unlucky
+in Love Patchwork `887B2913` (left arm too) goes with both. The mod does not touch these lists.
+
+The game took 029D01B0 (category `7FEA21F5`) out of the inventory when 021C498D (`86CC072B`) was bought, count 0 in the
+first tick. The mod compared kit categories and left the old one on the player; 0.4 s later the shop wrote both into the
+stored look, and after the next load the old one was drawn. So the game's own out record decides (dev.4252,
+`take_off_tattoo_the_game_took_out`).

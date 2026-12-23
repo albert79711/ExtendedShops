@@ -8,17 +8,22 @@
 #include "dev/hook_times.hpp"
 #include "game/safe_lock.hpp"
 #include "game/game_image.hpp"
+#include "styles/kept_styles.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
-#include "shop/mod_picture.hpp"
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
-#include "shop/style_pictures.hpp"
+#include "shop/mod_picture.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
+#include "shop/tile_numbers.hpp"
+#include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <cstdio>
@@ -184,10 +189,12 @@ bool is_mod_item_name(uint32_t label)
 
 namespace {
 
-// Whether `size` bytes at `address` are writable. This runs for every small value any menu binds.
+// Whether `size` bytes at `address` are writable. This runs for every small value any menu binds, most of them no tile:
+// the bytes before such a value can lie in the region before its own. A region remembered as readable was given back
+// by the game within the 2 s (crash at the read of the key, issues 468 and 623), so it is asked anew each time.
 bool writable_pages(uintptr_t address, size_t size)
 {
-    return readable_remembered(reinterpret_cast<const void*>(address), size, true);
+    return readable_now(reinterpret_cast<const void*>(address), size, true);
 }
 
 } // namespace
@@ -325,6 +332,11 @@ void badge_bound(void* cell)
 std::atomic<unsigned> g_tiles_seen{0}, g_tiles_other_shape{0}, g_tiles_with_picture{0}, g_tiles_switch{0},
     g_tiles_had_logo{0}, g_tiles_logo_set{0};
 
+namespace {
+// Tiles that got a numbered logo, and tiles whose number had no picture yet (they keep the plain logo).
+std::atomic<unsigned> g_tiles_numbered{0}, g_tiles_number_missing{0};
+} // namespace
+
 std::string tile_picture_counts()
 {
     char line[200];
@@ -333,7 +345,10 @@ std::string tile_picture_counts()
                   "picture %u, other shape %u, switch byte %u)",
                   g_tiles_seen.load(), g_tiles_logo_set.load(), g_tiles_had_logo.load(), g_tiles_with_picture.load(),
                   g_tiles_other_shape.load(), g_tiles_switch.load());
-    return line;
+    char numbers[80];
+    std::snprintf(numbers, sizeof numbers, "; numbered %u, number not made yet %u", g_tiles_numbered.load(),
+                  g_tiles_number_missing.load());
+    return std::string(line) + numbers;
 }
 
 namespace {
@@ -350,7 +365,125 @@ std::vector<uint32_t> take_new_tile_styles()
     return out;
 }
 
-int mark_tile_picture(void* value, size_t size, uint64_t picture)
+namespace {
+SafeMutex g_places_mutex;
+bool is_numbered_item(uint32_t item) { return is_virtual_item(item) || is_npc_garment(item); }
+TilePlaces g_places(is_numbered_item, rack_tile_of); // the mod's items: their place in the view the menu shows
+
+uint32_t place_of(uint32_t key)
+{
+    // A colour stepped in a rack tile has the tile's number (2026-12-20 14:01: the logo changed while stepping:
+    // the colour had no place and got the plain logo instead of the numbered one).
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    return g_places.place(key);
+}
+
+// Developer research: the order in which the menu binds a rack's tiles, 400 lines per list asked. Tabs of a rack share
+// their garments with its "All", and nothing asks when the player changes the tab: the order must tell the tab.
+std::atomic<bool> g_tile_research{false};
+void (*g_tile_log)(const std::string&) = nullptr;
+std::atomic<int> g_bound_lines{0};
+
+// Whether a tile bound now cannot be a tab opening: see tile_places.hpp.
+std::atomic<uint64_t> g_bought_ms{0};
+bool tab_stays(uint32_t key)
+{
+    constexpr uint64_t kBoundAnewWithinMs = 3000;
+    const uint64_t bought = g_bought_ms.load(std::memory_order_relaxed);
+    return focus_just_moved_to(key) || (bought && GetTickCount64() - bought < kBoundAnewWithinMs);
+}
+
+void note_bound_tile(uint32_t key)
+{
+    uint32_t place = 0;
+    const bool told = g_tile_research.load(std::memory_order_relaxed) && g_bound_lines.load() > 0;
+    const bool same_tab = tab_stays(key);
+    {
+        std::lock_guard<SafeMutex> g(g_places_mutex);
+        g_places.note_bound(key, same_tab);
+        if (told)
+            place = g_places.place(key);
+    }
+    if (!told || !place || !g_tile_log || g_bound_lines.fetch_sub(1) <= 0)
+        return;
+    char line[80];
+    std::snprintf(line, sizeof line, "dev: tile bound %08X, place %u", key, place);
+    g_tile_log(line);
+}
+
+} // namespace
+
+void note_tile_places(const void* entries, uint32_t count, size_t stride, bool look_tab, uint32_t rack, bool whole)
+{
+    uint32_t highest = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_places_mutex);
+        highest = g_places.note_list(entries, count, stride, look_tab, rack, whole);
+    }
+    g_bound_lines.store(400);
+    bool wheels = false;
+    const auto* at = static_cast<const uint8_t*>(entries);
+    for (uint32_t i = 0; i < count && !wheels; ++i, at += stride) {
+        uint32_t item;
+        std::memcpy(&item, at, 4);
+        wheels = is_npc_garment(item) && rack_tile_has_colours(item);
+    }
+    tile_numbers_want(highest); // a longer list than numbers made: the rest is made once no shop menu is open
+    tile_wheels_want(wheels ? highest : 0);
+}
+
+std::vector<uint32_t> tiles_beside(uint32_t item, size_t ahead)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    return g_places.neighbours(item, ahead);
+}
+
+void note_tiles_bound_anew() { g_bought_ms.store(GetTickCount64(), std::memory_order_relaxed); }
+
+void note_garment_stock(uint32_t item, bool sold)
+{
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    g_places.note_stock(item, sold);
+}
+
+namespace {
+// Developer research: a game tile with a switch group (the denim shirts' "Show tank top (1/2)") is the game's own
+// way to show a variant count and key on a tile; its model bytes tell which fields drive it.
+bool developer_tile_research() { return g_tile_research.load(std::memory_order_relaxed); }
+
+void log_switch_tile(uint32_t key, const uint8_t* model)
+{
+    // Each item once: 20 lines were gone on other tiles before the first rack (1.2.2-dev.4066).
+    static SafeMutex m;
+    static std::unordered_map<uint32_t, bool> seen;
+    {
+        std::lock_guard<SafeMutex> g(m);
+        if (!g_tile_log || seen.size() >= 200 || !seen.emplace(key, true).second)
+            return;
+    }
+    if (!readable(model, 0x60))
+        return;
+    std::string line = "dev: tile with a switch group, item ";
+    char word[16];
+    std::snprintf(word, sizeof word, "%08X:", key);
+    line += word;
+    for (size_t i = 0; i < 0x60; i += 4) {
+        uint32_t v;
+        std::memcpy(&v, model + i, 4);
+        std::snprintf(word, sizeof word, " %08X", v);
+        line += word;
+    }
+    g_tile_log(line);
+}
+} // namespace
+
+void item_marks_research(bool on, void (*log)(const std::string&))
+{
+    g_tile_research.store(on);
+    g_tile_log = log;
+}
+
+int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
     const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
@@ -368,7 +501,15 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     std::memcpy(&key, model, 4);
     std::memcpy(&second, model + 4, 4);
     std::memcpy(&current, model + kPictureAfterKey, 8);
-    if (!is_virtual_item(key))
+    if (model[kSwitchAfterKey] > 1 && developer_tile_research())
+        log_switch_tile(key, model);
+    // The view follows the tiles the menu binds, the game's as the mod's. With either value, as the number is asked for
+    // with either: a tile's switch bound first asked for a number no view was told of (round 4228: 30 for 107).
+    if (number)
+        note_bound_tile(key);
+    // NPC garments on a clothing rack are the game's items, without a picture of their own: they get the logo too.
+    const bool garment = is_npc_garment(key);
+    if (!is_virtual_item(key) && !garment)
         return 0;
     const bool tile = is_reset_item(key);
     if (!tile) {
@@ -376,19 +517,29 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
         if (g_tile_styles.emplace(key, true).second)
             g_new_tile_styles.push_back(key);
     }
-    if (!tile)
+    if (!tile && !garment) {
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
-    if (!tile) {
-        const uint64_t own = style_picture_for_tile(key); // a picture of this style taken before, once it is loaded
-        if (own)
-            picture = own;
+        on_style_tile_shown(key);
     }
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
-    ++g_tiles_seen;
-    // The logo or a style picture the mod set at an earlier bind of this tile: the mod's own, replaced freely.
-    if (current == kModPictureKey || is_style_picture_key(current))
+    if (number && !tile) {
+        // A garment tile with colours to step shows the colour wheel too (2026-12-20 14:05).
+        const bool wheel = garment && rack_tile_has_colours(key);
+        uint64_t numbered = tile_number_picture(place_of(key), wheel);
+        if (!numbered && wheel)
+            numbered = tile_number_picture(place_of(key)); // its wheel picture is not made yet
+        if (numbered) {
+            picture = numbered;
+            ++g_tiles_numbered;
+        } else {
+            ++g_tiles_number_missing;
+        }
+    }
+    // The logo or a numbered logo the mod set at an earlier bind of this tile: the mod's own, replaced freely.
+    if (current == kModPictureKey || is_tile_number_key(current))
         current = current == picture ? picture : 0;
+    ++g_tiles_seen;
     if (second != 0)
         ++g_tiles_other_shape;
     else if (current != 0 && current != picture)
@@ -401,7 +552,7 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
         ++g_tiles_logo_set;
     // A remove tile stands in for a game item and can come with that item's picture: it gets the logo anyway
     // (it showed the logo only now and then).
-    if (second != 0 || (current != 0 && current != picture && !tile) || model[kSwitchAfterKey] > 1)
+    if (second != 0 || (current != 0 && current != picture && !tile && !garment) || model[kSwitchAfterKey] > 1)
         return tile ? 3 : 0;
     const bool replaced = current != 0 && current != picture;
     std::memcpy(model + kPictureAfterKey, &picture, 8);

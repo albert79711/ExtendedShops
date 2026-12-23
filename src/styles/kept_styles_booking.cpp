@@ -23,7 +23,7 @@ using namespace kept_styles_parts;
 
 namespace kept_styles_parts {
 
-// 0.32.298 (Nico: a make-up kept from the random look shows no tick in the shop): research request
+// 0.32.298 (a make-up kept from the random look shows no tick in the shop): research request
 // plugins\ExtendedShops\inv_probe.request with item keys (hex, empty = the player's kept styles): logs what the
 // inventory holds of each - count, equipped bit, instance and parent for any slot and the shop slots, item bytes.
 void inv_probe_tick()
@@ -126,6 +126,19 @@ void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
         if (std::find(g_book_job.items.begin(), g_book_job.items.end(), k) == g_book_job.items.end())
             g_book_job.items.push_back(k);
     g_book_job.next_at = 0;
+}
+
+// The game takes hairstyles, hair colours and beards into the inventory only when the character wears them (the add
+// record leaves them at count 0). Kept 2 s after a roll, Jason's rolled hairstyle was not on yet (CNF log 2026-12-14
+// 13:05:07): left out at count 0, never worn, never booked, bald. Until the inventory holds them they count as held for
+// a minute, so the dressing puts them on and the game books them.
+void book_into_save(uint32_t model, uint32_t inventory, const std::vector<uint32_t>& items)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+        g_booked_back[model] = {items, GetTickCount64() + 60000};
+    }
+    queue_booking(inventory, items);
 }
 } // namespace kept_styles_parts
 
@@ -552,6 +565,8 @@ uint32_t booking_template(uint32_t item)
 {
     if (const uint32_t t = virtual_template(item))
         return t;
+    if (is_game_hairstyle(item))
+        return item;
     AppearanceItem a{};
     if (!describe(item, a))
         return 0;
@@ -690,7 +705,9 @@ bool book_unplaced_styles_again(BookJob& job)
     auto placed = std::move(job.placed);
     job.placed.clear();
     for (auto& [item, rest] : placed) {
-        if (inventory_item_count(job.inventory, item))
+        // Beard and moustache colour share one place: with the other one in it, both are worn
+        if (inventory_item_count(job.inventory, item) ||
+            worn_beside_held_colour(model_of_inventory(job.inventory), job.inventory, item))
             continue;
         again = true;
         // The place was freed of another item: a worn one leaves only after its unequip request, so it is freed
@@ -754,7 +771,7 @@ void log_marked_styles_later(BookJob& job)
 
 // A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
 // player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
-// 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
+// 2 s later (2026-12-14 08:44: hair gone for a moment after loading).
 // All in one tick: the 700 ms steps of dev.82 showed that a slot holds one equipped item (the tattoo slot 1E13E02C
 // too, also for the game's own tattoos), so spacing the requests changes nothing. The game keeps tattoos on through
 // the character's stored look, not through this mark (vanilla test 2026-12-15 13:08: two game tattoos, one marked,

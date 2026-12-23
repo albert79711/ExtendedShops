@@ -36,7 +36,7 @@ namespace {
 // D2288F45 / 13B3A5B9 / 8DC90D48 and a palette name (+0x40), which only the 601 kits other kits are made from use;
 // with the materials of the game's grill made from it in each slot, both templates stayed on Jason and four NPCs.
 // So the template wears the materials of its game grill; the store's field +0x54 is made as on that grill.
-// NPC piercing sets that are templates (generated/piercing_templates.hpp, Nico 2026-12-18: empty tiles in the Piercing
+// NPC piercing sets that are templates (generated/piercing_templates.hpp, 2026-12-18: empty tiles in the Piercing
 // Sets tab) wear the material of a kit made from them, from the table: such a kit is often not in the store.
 constexpr size_t kPartSize = 184, kChoicesAt = 0x60, kChoicesSize = 16, kMaxParts = 32;
 constexpr size_t kMaterialsAt = 0x10, kMaterialsSize = 24, kPaletteNameAt = 0x40;

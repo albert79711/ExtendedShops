@@ -1,59 +1,41 @@
 {
-  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner figures left/right = [scene, height px, distance from the side px, bottom px].",
+  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner person = [scene, height px, left px, bottom px], the social preview's figure = [scene, height px, distance from the right px, bottom px].",
   "banner": {
     "background": "hero",
-    "left": [
-      "hero",
-      600,
-      70,
-      -70
-    ],
-    "right": [
-      "features",
-      620,
-      30,
-      -80
-    ],
+    "person": ["hero", 1010, 720, -522],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · 27,800+ clothes · play as 200+ characters"
   },
   "social": {
-    "background": "screenshots",
-    "figure": [
-      "presets",
-      700,
-      -10,
-      -90
-    ],
+    "background": "features",
+    "figure": ["hero", 790, 20, -245],
     "kicker": "GTA VI mod",
     "title": [
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "For Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · 27,800+ clothes · play as 200+ characters"
   },
   "portwatch": {
     "background": "hero",
-    "left": [
-      "hero",
-      880,
-      10,
-      -40
-    ],
-    "right": [
-      "screenshots",
-      900,
-      10,
-      -60
-    ],
+    "person": ["hero", 1540, 925, -615],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
     ],
-    "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+    "line": "5,000+ NPC styles · 27,800+ clothes · play as 200+ characters"
+  },
+  "lineup": {
+    "background": "hero",
+    "people": [
+      ["umbrellas", 1290, 300, -520],
+      ["skyline", 1650, 960, -840],
+      ["night-terrace", 1240, 600, -480],
+      ["install", 1670, 0, -880]
+    ]
   },
   "sections": [
     {
@@ -62,7 +44,7 @@
       "title_de": "Installation",
       "scene": [
         "install",
-        1.5
+        1.35
       ]
     },
     {
@@ -71,7 +53,7 @@
       "title_de": "Deine Wahl",
       "scene": [
         "presets",
-        1.1
+        1.35
       ]
     },
     {
@@ -80,7 +62,7 @@
       "title_de": "Screenshots",
       "scene": [
         "screenshots",
-        1.5
+        1.35
       ]
     },
     {
@@ -89,7 +71,16 @@
       "title_de": "Bekannte Probleme",
       "scene": [
         "help",
-        1.3
+        1.35
+      ]
+    },
+    {
+      "file": "troubleshooting",
+      "title_en": "Troubleshooting",
+      "title_de": "Hilfe bei Problemen",
+      "scene": [
+        "roof",
+        1.35
       ]
     },
     {
@@ -97,8 +88,8 @@
       "title_en": "Upcoming features",
       "title_de": "Geplante Funktionen",
       "scene": [
-        "features",
-        1.1
+        "skyline",
+        1.35
       ]
     },
     {
@@ -106,8 +97,8 @@
       "title_en": "Found a bug?",
       "title_de": "Fehler gefunden?",
       "scene": [
-        "features",
-        1.3
+        "night-terrace",
+        1.35
       ]
     },
     {
@@ -115,8 +106,8 @@
       "title_en": "Features",
       "title_de": "Funktionen",
       "scene": [
-        "hero",
-        1.5
+        "features",
+        1.35
       ]
     },
     {
@@ -124,8 +115,8 @@
       "title_en": "Settings",
       "title_de": "Einstellungen",
       "scene": [
-        "features",
-        1.0
+        "avenue",
+        1.35
       ]
     },
     {
@@ -134,7 +125,7 @@
       "title_de": "Protagonist Swap",
       "scene": [
         "hero",
-        1.0
+        1.35
       ]
     },
     {
@@ -142,8 +133,8 @@
       "title_en": "Modmee",
       "title_de": "Modmee",
       "scene": [
-        "presets",
-        1.0
+        "art-deco",
+        1.35
       ]
     },
     {
@@ -151,8 +142,8 @@
       "title_en": "Other mods",
       "title_de": "Andere Mods",
       "scene": [
-        "screenshots",
-        1.1
+        "harbour",
+        1.35
       ]
     },
     {
@@ -160,8 +151,8 @@
       "title_en": "Help sort the styles",
       "title_de": "Styles sortieren helfen",
       "scene": [
-        "install",
-        1.1
+        "umbrellas",
+        1.35
       ]
     },
     {
@@ -169,8 +160,8 @@
       "title_en": "For modders",
       "title_de": "Für Modder",
       "scene": [
-        "help",
-        1.0
+        "downtown",
+        1.35
       ]
     },
     {
@@ -178,8 +169,8 @@
       "title_en": "Credits and license",
       "title_de": "Credits und Lizenz",
       "scene": [
-        "hero",
-        1.1
+        "terrace",
+        1.35
       ]
     }
   ],
@@ -187,47 +178,77 @@
     "header": {
       "title_en": "What you get",
       "title_de": "Das bekommst du",
-      "text_en": "Eight reasons to walk into a shop again.",
-      "text_de": "Acht Gründe, wieder in einen Shop zu gehen."
+      "text_en": "The mod's features at a glance.",
+      "text_de": "Die Funktionen des Mods im Überblick."
     },
     "rows": [
       1,
-      2,
+      1,
+      3,
       3,
       2
     ],
     "cards": [
       {
-        "title_en": "NPC styles, unlocked",
-        "text_en": "Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs could wear. Now in the shops.",
-        "title_de": "NPC-Styles, freigeschaltet",
-        "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die bisher nur NPCs tragen konnten. Jetzt in den Shops.",
+        "title_en": "NPC styles",
+        "text_en": "Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs wear in the game. You can buy them in the shops.",
+        "title_de": "NPC-Styles",
+        "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die im Spiel nur NPCs tragen. Du kannst sie in den Shops kaufen.",
         "big_en": "5,000+",
         "big_de": "Über 5.000",
+        "group": {
+          "background": "hero",
+          "people": [
+            ["umbrellas", 780, 285, -365],
+            ["skyline", 1000, 580, -545],
+            ["night-terrace", 750, 435, -335],
+            ["install", 1010, 105, -575]
+          ]
+        }
+      },
+      {
+        "title_en": "NPC clothing",
+        "text_en": "Clothes, shoes, hats and accessories that only NPCs wear in the game. The clothing stores sell them on their racks.",
+        "title_de": "NPC-Kleidung",
+        "text_de": "Kleidung, Schuhe, Hüte und Accessoires, die im Spiel nur NPCs tragen. Die Kleidungsgeschäfte verkaufen sie.",
         "shot": [
-          "images/shots/feat-face-tattoo",
-          0.62,
-          0.4,
-          0.95
+          "screenshots/npc-clothing",
+          1.0,
+          0.35,
+          0.77
+        ],
+        "big_en": "27,800+",
+        "big_de": "Über 27.800"
+      },
+      {
+        "title_en": "Play as others",
+        "text_en": "Play as one of more than 200 story characters. You keep your clothes, styles and save.",
+        "title_de": "Als andere spielen",
+        "text_de": "Spiele als eine von über 200 Story-Figuren. Kleidung, Styles und Spielstand behältst du.",
+        "shot": [
+          "images/shots/person-cal",
+          0.5,
+          0.14,
+          0.5
         ]
       },
       {
-        "title_en": "Every style, every shop",
-        "text_en": "Barbers, tattoo studios and nail salons sell it all. Locked styles are unlocked.",
-        "title_de": "Jeder Style, jeder Shop",
-        "text_de": "Friseure, Tattoo- und Nagelstudios verkaufen alles. Gesperrte Styles sind frei.",
+        "title_en": "Shops sell all styles",
+        "text_en": "Every shop can sell all styles of its kind, including locked ones.",
+        "title_de": "Alles in jedem Shop",
+        "text_de": "Jeder Shop kann alle Styles seiner Art verkaufen, auch gesperrte.",
         "shot": [
-          "screenshots/hair-variants",
-          0.55,
-          0.4,
-          0.8
+          "screenshots/shop-grid",
+          0.35,
+          0.45,
+          0.85
         ]
       },
       {
         "title_en": "Jason and Lucia",
-        "text_en": "Each character can buy the other's styles, in a tab of their own.",
+        "text_en": "Jason can buy Lucia's styles and Lucia can buy Jason's. They have their own tab.",
         "title_de": "Jason und Lucia",
-        "text_de": "Jede Figur kann die Styles der anderen kaufen, in einem eigenen Tab.",
+        "text_de": "Jason kann Lucias Styles kaufen und Lucia Jasons. Sie haben einen eigenen Tab.",
         "shot": [
           "screenshots/partner-tab",
           0.55,
@@ -237,62 +258,62 @@
       },
       {
         "title_en": "Fitted to your body",
-        "text_en": "Converted from your own game files, so everything sits right.",
-        "title_de": "Passend für deinen Körper",
-        "text_de": "Aus deinen Spieldateien umgewandelt, damit alles richtig sitzt.",
+        "text_en": "The mod fits hair, beards, piercings and grillz to your character.",
+        "title_de": "Passt deinem Körper",
+        "text_de": "Der Mod passt Haare, Bärte, Piercings und Grillz an deine Figur an.",
         "shot": [
           "images/shots/feat-same-hair-group",
           0.5,
           0.35,
-          0.75
+          1.0
         ]
       },
       {
         "title_en": "Random look",
-        "text_en": "A whole new look at the press of a button, free. Yours comes back after.",
+        "text_en": "Gives your character a random look for free. You can switch back to your own look.",
         "title_de": "Zufalls-Look",
-        "text_de": "Ein komplett neuer Look auf Knopfdruck, kostenlos. Deiner kommt danach zurück.",
+        "text_de": "Gibt deiner Figur kostenlos einen zufälligen Look. Du kannst zu deinem eigenen zurückwechseln.",
         "shot": [
-          "screenshots/random-panel",
-          0.3,
-          0.35,
+          "images/shots/person-boobie",
+          0.5,
+          0.1,
+          0.62
+        ]
+      },
+      {
+        "title_en": "Settings",
+        "text_en": "Choose one of four presets or change each setting in the mod's menu.",
+        "title_de": "Einstellungen",
+        "text_de": "Wähle eine von vier Voreinstellungen oder ändere jede Einstellung im Menü des Mods.",
+        "shot": [
+          "screenshots/menu-controls",
+          0.6,
+          0.42,
+          0.72
+        ]
+      },
+      {
+        "title_en": "Bought like the game's styles",
+        "text_en": "You buy the styles in the normal shops. They are ticked and saved like the game's own.",
+        "title_de": "Kaufen wie im Spiel",
+        "text_de": "Du kaufst die Styles in den normalen Shops. Sie werden wie die des Spiels abgehakt und gespeichert.",
+        "shot": [
+          "screenshots/makeup-tabs",
+          0.12,
+          0.55,
           0.85
         ]
       },
       {
-        "title_en": "Your rules",
-        "text_en": "Four presets, prices on or off, every setting in the pause menu.",
-        "title_de": "Deine Regeln",
-        "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Pause-Menü einstellbar.",
+        "title_en": "Remove styles",
+        "text_en": "You can remove the mod's styles in the shop or in the mod's menu.",
+        "title_de": "Styles entfernen",
+        "text_de": "Du kannst die Styles des Mods im Shop oder im Menü des Mods entfernen.",
         "shot": [
-          "screenshots/menu",
-          0.3,
-          0.3,
-          0.6
-        ]
-      },
-      {
-        "title_en": "Feels like the original",
-        "text_en": "Bought, ticked and saved like the game's own styles. No trainer menu.",
-        "title_de": "Wie im Original",
-        "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels. Kein Trainer-Menü.",
-        "shot": [
-          "screenshots/makeup-tabs",
-          0.5,
-          0.4,
+          "screenshots/remove-makeup",
+          0.05,
+          0.55,
           0.8
-        ]
-      },
-      {
-        "title_en": "Off again any time",
-        "text_en": "One tile in the shop or the mod's menu takes the mod's styles off.",
-        "title_de": "Jederzeit wieder weg",
-        "text_de": "Eine Kachel im Shop oder das Menü des Mods nimmt die Styles des Mods wieder ab.",
-        "shot": [
-          "screenshots/remove-tiles",
-          0.0,
-          0.8,
-          0.7
         ]
       }
     ]

@@ -7,10 +7,13 @@
 // The random look itself: tags, style presets, hair types and colours, and rolling a new look.
 #include "styles/kept_styles_internal.hpp"
 
+#include "styles/hair_length_odds.hpp"
+#include "styles/piercing_places.hpp"
 #include "game/mod_files.hpp"
 #include "game/play_stats.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/hair_bodies.hpp"
 #include "shop/style_copies.hpp"
 
 #include <chrono>
@@ -24,9 +27,20 @@ const char* random_tag_key(int i) { return i >= 0 && i < kRandomTagCount ? kRand
 
 bool tag_on(int i)
 {
-    if ((i == 2 || i == 3) && female_body_played())
-        return (g_random.lucia_beard >> (i - 2)) & 1u;
+    if ((i == kTagBeard || i == kTagBeardColour) && female_body_played())
+        return (g_random.lucia_beard >> (i - kTagBeard)) & 1u;
+    // Men roll no make-up unless it is switched on for them, as women no beard (2026-12-20).
+    if (i == kTagMakeup && !female_body_played())
+        return g_random.male_makeup & 1u;
     return (g_random.tags >> i) & 1u;
+}
+
+int& hair_length_of_played_body() { return female_body_played() ? g_random.hair_length : g_random.hair_length_men; }
+
+void note_hair_pref_change()
+{
+    g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4) | (g_random.hair_length_men << 8) |
+                         ((g_random.womens_hair_on_men ? 1 : 0) << 12);
 }
 
 // The old kind switches follow the tags.
@@ -150,13 +164,14 @@ uint8_t hair_colour_family_listed(uint32_t kit)
 }
 
 std::atomic<int> g_lucia_beard_change{-1};
+std::atomic<int> g_male_makeup_change{-1};
 
-// 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
+// 0.32.202 ("Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
 
 namespace {
 
-// 0.32.339 (Nico: variants of a style that sits out must sit out too): hairstyles of one 3D model (the barber's
+// 0.32.339 (variants of a style that sits out must sit out too): hairstyles of one 3D model (the barber's
 // variants, tied / untied ...) share one key here, everything else is its own key.
 uint32_t sit_out_key(uint32_t k)
 {
@@ -193,7 +208,7 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         return it->second;
     if (const auto it = cache.find(key); it != cache.end())
         return it->second;
-    // 0.32.258 (Nico: every Randomize lagged): unknown keys are not looked up again on every roll (the kit store
+    // 0.32.258 (every Randomize lagged): unknown keys are not looked up again on every roll (the kit store
     // walk for ~1000 hairstyles per roll); a key whose kit had no model yet is tried again after a minute.
     static std::unordered_map<uint32_t, uint64_t> unknown_until;
     const uint64_t now = GetTickCount64();
@@ -207,7 +222,7 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     for (uint32_t k : kits)
         for (uint64_t m : body_fit_kit_models(k))
             models.push_back(m);
-    // 0.32.286 (hair length audit, Nico: every style documented and usable): every hairstyle's models are kept in
+    // 0.32.286 (hair length audit: every style documented and usable): every hairstyle's models are kept in
     // hair_kit_models.txt ("<kit> <model>") for good, read at the first call. A hairstyle that is not in the kit store
     // right now (NPC styles come and go) uses the models seen in an earlier moment or session, so it never drops
     // out of the hair length rows; the file also feeds the docs (tools/gen_hair_types.py).
@@ -258,7 +273,7 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         // 15 s while outfits were asked for: ~25 ms a second all session, dev.65 log); now it rests half an hour
         unknown_until[key] = now + 1800000, warm_tries[key] = 0;
     else if (is_virtual_hair(key) && npc_kit_has_model(key)) {
-        // 0.32.294 (Nico: can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
+        // 0.32.294 (can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
         // is asked for through its outfit (as a tile would); the next warm-up pass (15 s later) reads its models. At
         // most 6 asks per pass, so only a few outfits are held at a time (they are given back after keep_seconds).
         static uint64_t asked_window = 0;
@@ -310,7 +325,7 @@ StyleSettings g_style_set = kStylePresets[2];
 
 std::atomic<bool> g_style_custom{false};
 
-std::atomic<bool> g_style_random{true}; // Every new look takes another style (the default, Nico 2026-12-14)
+std::atomic<bool> g_style_random{true}; // Every new look takes another style (the default, 2026-12-14)
 
 std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
 
@@ -366,7 +381,7 @@ uint64_t g_enforce_until = 0;
 
 size_t g_enforce_removed = 0;
 
-// The hairstyle of the last roll and whether its check 2 s after the roll ran (Nico 2026-12-14 09:31: Lucia was
+// The hairstyle of the last roll and whether its check 2 s after the roll ran (2026-12-14 09:31: Lucia was
 // suddenly bald in the random look, nothing in the log said why).
 uint32_t g_enforce_hair = 0;
 
@@ -395,7 +410,7 @@ void log_hair_after_roll(EntityHandle ped)
 
 } // namespace
 
-// 0.32.274 (Nico: opening Random lagged a moment): the hair types are worked out a few at a time in the background
+// 0.32.274 (opening Random lagged a moment): the hair types are worked out a few at a time in the background
 // (in game, no shop, random off), so the first roll with a hair length / dreads preference has nothing to look up.
 void hair_warm_tick(bool in_game)
 {
@@ -442,7 +457,7 @@ void hair_warm_tick(bool in_game)
 
 namespace {
 
-// dev.453 (Nico 2026-12-16 15:18: no eyebrows after a random roll): a leftover brow make-up (FEA19074, booked by a
+// dev.453 (2026-12-16 15:18: no eyebrows after a random roll): a leftover brow make-up (FEA19074, booked by a
 // screenshot scene) had the own base brows out of the look; the watch takes it off the ped outside a dressing, so
 // nothing put the base brows back. The own brows and lashes it stood in for go back on in one dressing.
 void put_own_face_back_after_leftovers(EntityHandle ped, const std::vector<uint32_t>& removed)
@@ -476,7 +491,7 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         g_enforce_until = 0;
         return;
     }
-    // 0.32.272 (Nico: his own make-up 160 stayed in the random look): the game puts a booked make-up / beard back
+    // 0.32.272 (his own make-up 160 stayed in the random look): the game puts a booked make-up / beard back
     // from its own look later too, so after the first 8 s the watch goes on every 1.5 s while the random look is on
     const bool first = now < g_enforce_until;
     if (now - last < (first ? 400u : 1500u) || !in_game || !ped.valid() || shop_menu_open() || g_dressing)
@@ -578,7 +593,7 @@ LookPools gather_look_pools(uint32_t inventory, bool can_own)
     return pools;
 }
 
-// dev.498 (Nico: make-up as the barber sells it): every make-up category (lipstick, eyeshadow ... = the pages
+// dev.498 (make-up as the barber sells it): every make-up category (lipstick, eyeshadow ... = the pages
 // 11-17) has its own chance, the style's layers, and gets at most one make-up, so lipstick, eyeshadow and blush come
 // together as in the shop (they stack since dev.102). A look that gets make-up gets at least one category. The game's
 // own make-ups share one worn mark, so a roll takes at most one of them. Per category a make-up none of its last six
@@ -644,11 +659,22 @@ std::vector<uint32_t> pick_makeup_by_category(const RandomPools& makeup, const S
     return picks;
 }
 
+// Men roll no NPC hairstyle made for a woman's head unless the row "Women's hair" is on (2026-12-23). Before the other
+// hair rows, which fall back to the whole pool when nothing meets them.
+void leave_out_womens_hair_for_men(RandomPools& hair)
+{
+    if (played_body() != kMaleBody || g_random.womens_hair_on_men)
+        return;
+    const size_t left_out = std::erase_if(hair.npc, [](uint32_t k) { return is_hair_for_other_body(k, kMaleBody); });
+    log_random("random look: %zu hairstyles made for women left out for a man", left_out);
+}
+
 // Preferred hair length and dreads (unknown types are left out while a preference is set; a preference no hairstyle
 // meets leaves the pool as it is).
 void keep_hair_of_preferred_kind(RandomPools& hair)
 {
-    if (!g_random.hair_length && !g_random.dreads)
+    const int length = hair_length_of_played_body();
+    if (!length && !g_random.dreads)
         return;
     // 0.32.279 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
     // given up (before, the whole pool came back and any hairstyle could be picked)
@@ -657,7 +683,7 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
             const uint8_t t = hair_type_of(k);
             if (!t)
                 return false;
-            if (use_length && g_random.hair_length && (t & 3) != g_random.hair_length)
+            if (use_length && length && (t & 3) != length)
                 return false;
             if (use_dreads && g_random.dreads == 1 && (t & 4))
                 return false;
@@ -676,14 +702,46 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
     };
     RandomPools q = pick(true, true);
     const char* relaxed = "";
-    if (q.npc.empty() && q.game.empty() && g_random.hair_length && g_random.dreads) {
+    if (q.npc.empty() && q.game.empty() && length && g_random.dreads) {
         q = pick(false, true);
         relaxed = " (none with both: length given up)";
     }
-    log_random("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
+    log_random("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", length,
                g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
     if (!q.npc.empty() || !q.game.empty())
         hair = std::move(q);
+}
+
+// Men get short and medium hair mostly, long hair seldom (2026-12-22), in every style: the length is drawn first,
+// the hairstyle then comes from that length. A length chosen in the row "Hair length" wins, women keep the whole
+// pool. Hairstyles of unknown length count as short: nearly all of them are scarves and clips without hair of their
+// own.
+void draw_hair_length_for_men(RandomPools& hair, std::mt19937& rng)
+{
+    if (hair_length_of_played_body() || female_body_played())
+        return;
+    std::array<RandomPools, 3> by_length;
+    const auto pool_of = [&](uint32_t k) -> RandomPools& {
+        const int length = hair_type_of(k) & 3;
+        return by_length[static_cast<size_t>(length ? length - 1 : 0)];
+    };
+    for (uint32_t k : hair.npc)
+        pool_of(k).npc.push_back(k);
+    for (uint32_t k : hair.game)
+        pool_of(k).game.push_back(k);
+    std::array<size_t, 3> sizes{};
+    std::array<bool, 3> has_hair{};
+    for (size_t i = 0; i < by_length.size(); ++i) {
+        sizes[i] = by_length[i].npc.size() + by_length[i].game.size();
+        has_hair[i] = sizes[i] > 0;
+    }
+    const int drawn = pick_hair_length(has_hair, static_cast<unsigned>(rng()));
+    if (drawn < 0)
+        return;
+    static constexpr const char* kNames[] = {"short", "medium", "long"};
+    log_random("random look: %s hair drawn for a man (hairstyles short %zu, medium %zu, long %zu)", kNames[drawn],
+               sizes[0], sizes[1], sizes[2]);
+    hair = std::move(by_length[static_cast<size_t>(drawn)]);
 }
 
 // Preferred hair colour family (with the corrections of shop/category_fixes.hpp); a family no colour meets leaves
@@ -727,7 +785,7 @@ size_t let_last_rolls_sit_out(LookPools& pools)
     return sat_out;
 }
 
-// 0.32.281 (Nico 16:53, screenshots: the same smeared eye make-up on every look): the game keeps a separate
+// 0.32.281 (16:53, screenshots: the same smeared eye make-up on every look): the game keeps a separate
 // make-up DEGRADATION state per character (faded / smeared after water, shared.cs ~1313575 sets it with 2); the
 // barber's make-up purchase sets it back with 0 (shared.cs ~1625617). A roll that changes make-up does the same.
 void set_makeup_fading_back(const vise::Host& host, uint32_t model)
@@ -748,7 +806,7 @@ void set_makeup_fading_back(const vise::Host& host, uint32_t model)
     }
 }
 
-// 0.32.237 (Nico: original tattoos and make-up stayed): for some seconds after the roll, every style kit of the
+// 0.32.237 (original tattoos and make-up stayed): for some seconds after the roll, every style kit of the
 // stripped kinds that is no pick comes off again, whoever put it back (the game from its look, the inventory).
 void watch_for_what_comes_back(const std::vector<uint32_t>& picks, uint32_t rolled_groups, RandomWhat what, bool all)
 {
@@ -800,7 +858,7 @@ void remember_rolled_npc_styles(const std::vector<uint32_t>& picks)
     // Kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
     if (!rolled_now.empty() && GetFileAttributesW(backup_file().c_str()) != INVALID_FILE_ATTRIBUTES)
         if (std::FILE* f = _wfopen(backup_file().c_str(), L"a")) {
-            write_list(f, "rolled", rolled_now);
+            std::fputs(look_backup_line("rolled", rolled_now).c_str(), f);
             std::fclose(f);
         }
 }
@@ -825,6 +883,8 @@ void ask_for_outfits_not_loaded(const std::vector<uint32_t>& picks)
 
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
+    if (other_leads_look_waits(model))
+        return;
     const uint64_t started = GetTickCount64();
     g_loop_since = 0.0; // a look by hand starts the loop's countdown again
     play_stats_count_random_look();
@@ -834,7 +894,11 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool can_own = inventory && inventory_calls_ready();
     if (g_random_on.load(std::memory_order_relaxed))
         take_look_backup(ped, model, inventory);
+    // Beard and make-up go by the body played: after a switch from Lucia to Jason the kinds still held her make-up
+    // (2026-12-23: made-up men although their make-up was off).
+    sync_inc_from_tags();
     LookPools pools = gather_look_pools(inventory, can_own);
+    leave_out_womens_hair_for_men(pools.hair);
     keep_hair_of_preferred_kind(pools.hair);
     keep_hair_colours_of_preferred_family(pools.hair_colour);
     if (g_random.only_es)
@@ -889,8 +953,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const RandomWhat what =
         forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
-    // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
-    // 0.32.336 (Nico: in the loop always other styles): Style "Random" picks another style for every new look
+    // 0.32.63, style (good looks): how many tattoos and piercings, how likely make-up.
+    // 0.32.336 (in the loop always other styles): Style "Random" picks another style for every new look
     if (g_style_random.load() && !forced) {
         const int n = static_cast<int>(RandomStyle::Count);
         int st = roll(0, n - 1);
@@ -922,8 +986,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= rec.grill);
     if (grill_rolled)
         add(pick_themed(grillz));
-    if (do_hair_style && !forced)
+    if (do_hair_style && !forced) {
+        draw_hair_length_for_men(hair, rng);
         add(pick_themed(hair));
+    }
     if (do_hair_colour && !forced)
         add(pick_themed(hair_colour));
     // Make-up with makeup_chance percent (always when only make-up is rolled), then per category (dev.498).
@@ -932,7 +998,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     if (makeup_rolled)
         for (uint32_t k : pick_makeup_by_category(makeup, set, rec.theme, rng))
             add(k);
-    // dev.498 (Nico: the brows hardly change): brows of another style with the style's brows chance (always when only
+    // dev.498 (the brows hardly change): brows of another style with the style's brows chance (always when only
     // brows are rolled), else the character's own (the dressing puts them back when nothing in the look draws brows).
     const bool do_brows = (all && set.brows > 0) || what == RandomWhat::Brows;
     const bool brows_rolled = !forced && do_brows && (!all || roll(1, 100) <= set.brows);
@@ -965,7 +1031,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             const uint32_t key = pick_themed(p);
             if (!key || std::find(picks.begin(), picks.end(), key) != picks.end())
                 continue;
-            const uint32_t place = kit_category(key);
+            const uint32_t place = piercing_place(kit_category(key)); // a tattoo's category stays as it is
             if (place && std::find(places.begin(), places.end(), place) != places.end())
                 continue;
             if (place)
@@ -975,14 +1041,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         }
         return std::make_pair(want, got);
     };
-    // What was worn before comes off first: the mod's styles of those kinds, and with replace_all the game's own too.
+    // What was worn before comes off first: the mod's styles of those kinds; with replace_all reset_style_groups below
+    // takes them and the game's own off. Never by a remove tile's steps: those take a bought style out of the inventory
+    // for good (1.2.2-dev.4224: eight bought tattoos were gone after a random look was switched off).
     if (g_random.replace_all) {
         if (!g_inventory.load(std::memory_order_relaxed) && inventory)
             g_inventory.store(inventory, std::memory_order_relaxed);
-        if (do_tattoos)
-            remove_styles(host, ped, model, kResetActions[1].all_item, true);
-        if (do_piercings)
-            remove_styles(host, ped, model, kResetActions[2].all_item, true);
     } else {
         std::vector<uint32_t> old;
         {
@@ -1009,14 +1073,13 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     int head_got = 0;
     if (do_tattoos && rec.head_hi > 0) {
         RandomPools head;
-        for (const auto& [from, to] :
-             {std::make_pair(&tattoos.npc, &head.npc), std::make_pair(&tattoos.game, &head.game)})
+        for (const auto& [from, to] : {std::pair{&tattoos.npc, &head.npc}, std::pair{&tattoos.game, &head.game}})
             for (uint32_t k : *from)
                 if (category_in_zone(kit_category(k), kRandomTags[kTagZoneFirst].zone))
                     to->push_back(k);
         head_got = several(head, Range{rec.head_lo, rec.head_hi, false}, 0).second;
     }
-    // 0.32.237 (Nico: better looks): tattoos gather on one to three body zones (a sleeve, a back piece ...) instead of
+    // 0.32.237 (better looks): tattoos gather on one to three body zones (a sleeve, a back piece ...) instead of
     // spreading one here, one there; about two thirds of them, the rest anywhere.
     int focus_got = 0, focus_want = 0;
     std::string focus_names;
@@ -1028,8 +1091,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         std::shuffle(zones.begin(), zones.end(), rng);
         zones.resize(std::min<size_t>(zones.size(), rec.tat_hi <= 4 ? 1 : rec.tat_hi <= 8 ? 2 : 3));
         RandomPools focus;
-        for (const auto& [from, to] :
-             {std::make_pair(&tattoos.npc, &focus.npc), std::make_pair(&tattoos.game, &focus.game)})
+        for (const auto& [from, to] : {std::pair{&tattoos.npc, &focus.npc}, std::pair{&tattoos.game, &focus.game}})
             for (uint32_t k : *from)
                 for (int z : zones)
                     if (category_in_zone(kit_category(k), kRandomTags[z].zone)) {
@@ -1080,9 +1142,12 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                                           (ro.inc_grillz ? 0u : group_bit(StyleGroup::Grills)) |
                                           (ro.inc_tattoos ? 0u : group_bit(StyleGroup::Tattoos)) |
                                           (ro.inc_piercings ? 0u : group_bit(StyleGroup::Piercings)));
-    // 0.32.268 (Nico: Lucia's own beard stayed): Lucia rolled with the beard off wears no beard at all
+    // 0.32.268 (Lucia's own beard stayed): Lucia rolled with the beard off wears no beard at all
     if (all && model == kLuciaModel && !beard_wanted)
         rolled_groups |= group_bit(StyleGroup::FacialHair);
+    // The same for a man with the make-up off: none stays from before (the look before comes back with random mode off)
+    if (all && played_body() == kMaleBody && !ro.inc_makeup && g_random_on.load(std::memory_order_relaxed))
+        rolled_groups |= group_bit(StyleGroup::Makeup);
     if (rolled_groups & group_bit(StyleGroup::Makeup))
         set_makeup_fading_back(host, model);
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.

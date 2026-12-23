@@ -11,6 +11,7 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -29,6 +30,8 @@ constexpr uint32_t kCatalogRva = 0x0ABB8E50u;
 constexpr size_t kTypeBytes = 40;
 constexpr size_t kNodeBytes = 0x38;
 constexpr uint16_t kMostChildren = 64;
+// The clothing racks' walks (a store tree may list more racks in one node, the mod gives a rack ~100 variant groups).
+constexpr uint16_t kMostRackChildren = 4096;
 constexpr int kDeepest = 8;
 
 struct NodeList {
@@ -38,9 +41,9 @@ struct NodeList {
 
 // The walks below look at every node of a shop tree, many times while the mod adds its tabs: regions are asked about
 // once (readable_remembered), a VirtualQuery per node made the first shop open after a load take 24 ms here (dev.611).
-bool list_ok(const NodeList& l)
+bool list_ok(const NodeList& l, uint16_t most = kMostChildren)
 {
-    return *l.count <= kMostChildren && (*l.count == 0 || readable_remembered(*l.nodes, *l.count * sizeof(void*)));
+    return *l.count <= most && (*l.count == 0 || readable_remembered(*l.nodes, *l.count * sizeof(void*)));
 }
 
 uint8_t* node_at(const NodeList& l, uint16_t i)
@@ -49,8 +52,9 @@ uint8_t* node_at(const NodeList& l, uint16_t i)
     return readable_remembered(node, kNodeBytes) ? node : nullptr;
 }
 
-// The list that holds a node with this key, searched from `l` downwards; `index` gets the node's place in it.
-bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t& index)
+// The list that holds a node with this key, searched from `l` downwards; `index` gets the node's place in it, `parent`
+// the key of the node the list belongs to (unchanged for the roots).
+bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t& index, uint32_t* parent = nullptr)
 {
     if (depth > kDeepest || !list_ok(l))
         return false;
@@ -67,7 +71,9 @@ bool find_list_of(NodeList l, uint32_t key, int depth, NodeList& found, uint16_t
         if (!node)
             continue;
         const NodeList children{reinterpret_cast<uint8_t**>(node + 0x18), reinterpret_cast<uint16_t*>(node + 0x20)};
-        if (find_list_of(children, key, depth + 1, found, index))
+        if (parent)
+            *parent = *reinterpret_cast<const uint32_t*>(node);
+        if (find_list_of(children, key, depth + 1, found, index, parent))
             return true;
     }
     return false;
@@ -118,7 +124,20 @@ uint32_t g_other_type = 0;                                  // the shop whose no
 bool made_by_mod(uint32_t key, uint32_t parent)
 {
     const uint32_t high = key >> 16;
-    return high == 0xE57Du || high == 0xE57Eu || (parent && key == partner_tab_key(g_other_type, parent));
+    return high == 0xE57Du || high == 0xE57Eu || (key >> 20) == 0xE58u || (key >> 20) == 0xE59u ||
+           (parent && key == partner_tab_key(g_other_type, parent));
+}
+
+// Set once before the first tab is placed (set_games_tabs_first).
+bool g_games_tabs_first = false;
+
+// Whether a tab in the row `row` is one of the game's: not the mod's, but the tab that holds a split list's own items is.
+bool is_games_tab(uint32_t key, uint32_t shop_type, uint32_t row)
+{
+    if (key == kBeardColorOwnTabNode || key == kGrillzOwnTabNode)
+        return true;
+    const uint32_t high = key >> 16;
+    return high != 0xE57Du && high != 0xE57Eu && key != partner_tab_key(shop_type, row);
 }
 
 // A node like `model` (key, kind, flags) and its child nodes, all without items. Never freed.
@@ -222,7 +241,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: behind the mod's last tab where the row has tabs of the mod's, else behind the row's first tab.
+    // Its place: behind the mod's last tab, else behind the row's first one; with the game's tabs first the row's end.
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -244,8 +263,8 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     for (uint16_t i = 0; i < *row.count; ++i)
         if (old[i] != node)
             order.push_back(old[i]);
-    size_t behind = 0;
-    for (size_t i = 0; i < order.size(); ++i)
+    size_t behind = g_games_tabs_first ? order.size() : 0;
+    for (size_t i = 0; i < order.size() && !g_games_tabs_first; ++i)
         if (readable(order[i], kNodeBytes) && is_mod_row_tab(key_of(order[i])))
             behind = i;
     order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
@@ -293,19 +312,24 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
     if (count)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
-    // 1.1.0-dev.114 (Nico 2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
-    // goes behind the node that stands before it in the other character's list, else at the end.
+    // 1.1.0-dev.114 (2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
+    // goes behind the node that stands before it in the other character's list, else at the end (with the game's tabs
+    // first behind the game's last one).
     for (const auto& [index, theirs] : missing) {
         uint8_t* copy = empty_copy(theirs, depth);
         if (!copy)
             continue;
         uint16_t place = n;
-        for (int j = int(index) - 1; j >= 0 && place == n; --j)
-            if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j)))
-                for (uint16_t k = 0; k < n; ++k)
+        while (g_games_tabs_first && place > 0 && nodes[place - 1] && is_mod_row_tab(key_of(nodes[place - 1])))
+            --place;
+        bool found = false;
+        for (int j = int(index) - 1; j >= 0 && !found; --j)
+            if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j));
+                before && !(g_games_tabs_first && made_by_mod(key_of(before), from_parent)))
+                for (uint16_t k = 0; k < n && !found; ++k)
                     if (nodes[k] && key_of(nodes[k]) == key_of(before)) {
                         place = static_cast<uint16_t>(k + 1);
-                        break;
+                        found = true;
                     }
         std::memmove(nodes + place + 1, nodes + place, (n - place) * sizeof(void*));
         nodes[place] = copy;
@@ -337,6 +361,47 @@ void describe(NodeList l, int depth, std::string& out)
 }
 
 } // namespace
+
+namespace {
+// One line per node, the whole tree: depth, key, kind, flags, switch, child count, item count, first items.
+void describe_deep(NodeList l, int depth, std::string& out)
+{
+    if (depth > kDeepest || !list_ok(l, kMostRackChildren))
+        return;
+    for (uint16_t i = 0; i < *l.count; ++i) {
+        uint8_t* node = node_at(l, i);
+        if (!node)
+            continue;
+        const uint16_t items = item_count(node);
+        char text[200];
+        std::snprintf(text, sizeof text, "%*s%08X kind %08X flags %08X switch %016llX: %u children, %u items",
+                      depth * 2, "", key_of(node), *reinterpret_cast<const uint32_t*>(node + 4),
+                      *reinterpret_cast<const uint32_t*>(node + 8),
+                      static_cast<unsigned long long>(*reinterpret_cast<const uint64_t*>(node + 0x10)),
+                      *reinterpret_cast<const uint16_t*>(node + 0x20), items);
+        out += text;
+        const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
+        if (list && items && readable_remembered(list, std::min<uint16_t>(items, 4) * sizeof(TabItem)))
+            for (uint16_t k = 0; k < items && k < 4; ++k) {
+                std::snprintf(text, sizeof text, " %08X(%X %X %X %X %X)", list[k].item, list[k].fields[0],
+                              list[k].fields[1], list[k].fields[2], list[k].fields[3], list[k].fields[4]);
+                out += text;
+            }
+        out += "\n";
+        describe_deep(children_of(node), depth + 1, out);
+    }
+}
+} // namespace
+
+std::string describe_shop_tree_deep(uintptr_t image_base, uint32_t shop_type)
+{
+    NodeList roots{};
+    bool ready = false;
+    std::string out;
+    if (roots_of(image_base, shop_type, roots, ready))
+        describe_deep(roots, 0, out);
+    return out;
+}
 
 std::string describe_shop_tree(uintptr_t image_base, uint32_t shop_type)
 {
@@ -376,7 +441,9 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
     return add_missing(ours, theirs, 0, 0);
 }
 
-TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+namespace {
+// add_tab_after; a new tab gets the kind, flags and switch of `model`, a tab of the same row.
+TabResult put_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t model, uint32_t tab)
 {
     NodeList roots{};
     bool ready = false;
@@ -416,7 +483,8 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
         std::free(nodes);
         return TabResult::NotReady;
     }
-    std::memcpy(node, node_at(list, at), 0x18); // kind, flags and switch of the tab next to it; no children, no items
+    const uint8_t* const like = find_in(list, model);
+    std::memcpy(node, like ? like : node_at(list, at), 0x18); // no children, no items
     *reinterpret_cast<uint32_t*>(node) = tab;
     auto** old = reinterpret_cast<uint8_t**>(*list.nodes);
     std::memcpy(nodes, old, (at + 1u) * sizeof(void*));
@@ -426,6 +494,38 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     list.count[0] = static_cast<uint16_t>(count + 1); // count
     list.count[1] = static_cast<uint16_t>(count + 1); // capacity
     return TabResult::Added;
+}
+
+} // namespace
+
+TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)
+{
+    return put_tab_after(image_base, shop_type, sibling, sibling, tab);
+}
+
+void set_games_tabs_first(bool on) { g_games_tabs_first = on; }
+
+bool games_tabs_first() { return g_games_tabs_first; }
+
+TabResult add_first_mod_tab(uintptr_t image_base, uint32_t shop_type, uint32_t games_tab, uint32_t tab)
+{
+    if (!g_games_tabs_first)
+        return add_tab_after(image_base, shop_type, games_tab, tab);
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return ready ? TabResult::NotFound : TabResult::NotReady;
+    NodeList list{};
+    uint16_t at = 0;
+    uint32_t row = 0;
+    if (!find_list_of(roots, games_tab, 0, list, at, &row))
+        return TabResult::NotFound;
+    uint32_t last = games_tab;
+    for (uint16_t i = 0; i < *list.count; ++i)
+        if (const uint8_t* node = node_at(list, i); node && is_games_tab(key_of(node), shop_type, row))
+            last = key_of(node);
+    // Made like `games_tab`, not like the last one: a tab such as Reward has flags of its own.
+    return put_tab_after(image_base, shop_type, last, games_tab, tab);
 }
 
 int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
@@ -465,7 +565,7 @@ int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, c
     return static_cast<int>(n);
 }
 
-TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end)
+TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab)
 {
     NodeList roots{};
     bool ready = false;
@@ -481,15 +581,15 @@ TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row,
     const NodeList tabs = children_of(node);
     if (!list_ok(tabs) || *tabs.count == 0)
         return TabResult::NotFound;
-    // A tab an earlier load of the mod added is moved to its place by add_tab_after.
-    const uint8_t* const sibling = node_at(tabs, at_end ? static_cast<uint16_t>(*tabs.count - 1) : 0);
-    if (!sibling)
+    // A tab an earlier load of the mod added is moved to its place there.
+    const uint8_t* const first = node_at(tabs, 0);
+    if (!first)
         return TabResult::NotFound;
-    return add_tab_after(image_base, shop_type, key_of(sibling), tab);
+    return add_first_mod_tab(image_base, shop_type, key_of(first), tab);
 }
 
 namespace {
-constexpr uint32_t kTabKind = 0x70734FA0u; // the kind (+4) of the tabs of a row, in every shop
+constexpr uint32_t kTabKind = kTabNodeKind;
 
 uint8_t* first_of_kind(NodeList l, uint32_t kind, int depth)
 {
@@ -616,7 +716,7 @@ bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
     return true;
 }
 
-// Moves a node to the end of its list (the barber's remove entry stands last, Nico 2026-12-15). Script thread.
+// Moves a node to the end of its list (the barber's remove entry stands last, 2026-12-15). Script thread.
 bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key)
 {
     NodeList roots{};
@@ -635,6 +735,240 @@ bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key)
     std::memmove(nodes + at, nodes + at + 1, (count - at - 1u) * sizeof(void*));
     nodes[count - 1] = node;
     return true;
+}
+
+namespace {
+
+void walk_items(uint8_t* node, uint32_t parent, int depth, std::vector<ItemNode>& out)
+{
+    if (depth > kDeepest)
+        return;
+    const NodeList children = children_of(node);
+    const bool children_ok = list_ok(children, kMostRackChildren);
+    const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
+    const uint16_t count = item_count(node);
+    const uint8_t* const first = children_ok && *children.count ? node_at(children, 0) : nullptr;
+    // No limit on the count: with the NPC garments on it (wardrobe_shelves.cpp) the t-shirt rack holds 1384 items, and a
+    // rack left out here got neither tabs nor one tile per cut.
+    if (list && count && readable_remembered(list, count * sizeof(TabItem)))
+        out.push_back({key_of(node), parent, children_ok ? *children.count : uint16_t{0}, first ? key_of(first) : 0u,
+                       std::vector<TabItem>(list, list + count)});
+    if (!children_ok)
+        return;
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (uint8_t* child = node_at(children, i))
+            walk_items(child, key_of(node), depth + 1, out);
+}
+
+uint8_t* find_node_deep(NodeList l, uint32_t key, int depth)
+{
+    if (depth > kDeepest || !list_ok(l, kMostRackChildren))
+        return nullptr;
+    for (uint16_t i = 0; i < *l.count; ++i)
+        if (uint8_t* node = node_at(l, i); node && key_of(node) == key)
+            return node;
+    for (uint16_t i = 0; i < *l.count; ++i)
+        if (uint8_t* node = node_at(l, i))
+            if (uint8_t* found = find_node_deep(children_of(node), key, depth + 1))
+                return found;
+    return nullptr;
+}
+
+void note_item_list(uint8_t* at, std::vector<ItemList*>& out)
+{
+    auto* list = reinterpret_cast<ItemList*>(at);
+    if (list->items && list->count && readable_remembered(list->items, list->count * sizeof(TabItem)))
+        out.push_back(list);
+}
+
+void walk_item_lists(const NodeList& nodes, int depth, std::vector<ItemList*>& out)
+{
+    if (depth > kDeepest || !list_ok(nodes, kMostRackChildren))
+        return;
+    for (uint16_t i = 0; i < *nodes.count; ++i)
+        if (uint8_t* node = node_at(nodes, i)) {
+            note_item_list(node + 0x28, out);
+            walk_item_lists(children_of(node), depth + 1, out);
+        }
+}
+
+void walk_shelf_groups(uint8_t* node, int depth, std::vector<ShelfGroup>& out)
+{
+    const NodeList children = children_of(node);
+    if (depth > kDeepest || !list_ok(children, kMostRackChildren))
+        return;
+    ShelfGroup group{key_of(node), {}};
+    for (uint16_t i = 0; i < *children.count; ++i)
+        if (uint8_t* child = node_at(children, i)) {
+            std::vector<ItemList*> list;
+            note_item_list(child + 0x28, list);
+            if (!list.empty())
+                group.shelves.emplace_back(key_of(child), list.front());
+            walk_shelf_groups(child, depth + 1, out);
+        }
+    if (!group.shelves.empty())
+        out.push_back(std::move(group));
+}
+
+// The nodes of `specs` below `parent`, made like `tab_model` (tabs) or like the parent (other kinds). Counts into
+// `made`.
+uint8_t** make_nodes(uint8_t* parent, const uint8_t* tab_model, const std::vector<NewNode>& specs, int& made)
+{
+    auto** nodes = static_cast<uint8_t**>(std::calloc(specs.size(), sizeof(void*)));
+    if (!nodes)
+        return nullptr;
+    for (size_t i = 0; i < specs.size(); ++i) {
+        const NewNode& spec = specs[i];
+        auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+        if (!node)
+            return nodes; // the rest stay null: the caller counts only what was made
+        const bool tab = spec.kind == kTabKind && tab_model;
+        std::memcpy(node, tab ? tab_model : parent, 0x18);
+        *reinterpret_cast<uint32_t*>(node) = spec.key;
+        *reinterpret_cast<uint32_t*>(node + 4) = spec.kind;
+        if (!tab)
+            *reinterpret_cast<uint32_t*>(node + 8) = 0;
+        if (spec.takes_items)
+            std::memcpy(node + 0x28, parent + 0x28, 0x10); // the items, their count and capacity
+        if (!spec.children.empty()) {
+            int below = 0;
+            if (uint8_t** list = make_nodes(node, tab_model, spec.children, below)) {
+                *reinterpret_cast<uint8_t***>(node + 0x18) = list;
+                reinterpret_cast<uint16_t*>(node + 0x20)[1] = static_cast<uint16_t>(spec.children.size());
+                reinterpret_cast<uint16_t*>(node + 0x20)[0] = static_cast<uint16_t>(below);
+                made += below;
+            }
+        }
+        nodes[i] = node;
+        ++made;
+    }
+    return nodes;
+}
+
+} // namespace
+
+bool nodes_with_items(uintptr_t image_base, uint32_t shop_type, std::vector<ItemNode>& out)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready) || !list_ok(roots, kMostRackChildren))
+        return false;
+    for (uint16_t i = 0; i < *roots.count; ++i)
+        if (uint8_t* node = node_at(roots, i))
+            walk_items(node, 0, 0, out);
+    return true;
+}
+
+bool all_item_lists(uintptr_t image_base, bool (*wanted)(uint32_t shop_type), std::vector<ItemList*>& out)
+{
+    auto* catalog = *reinterpret_cast<uint8_t**>(image_base + kCatalogRva);
+    if (!catalog || !readable(catalog, 0x20))
+        return false;
+    auto* types = *reinterpret_cast<uint8_t**>(catalog + 0x10);
+    const uint16_t type_count = *reinterpret_cast<const uint16_t*>(catalog + 0x18);
+    if (!types || !type_count || !readable(types, type_count * kTypeBytes))
+        return false;
+    for (uint16_t i = 0; i < type_count; ++i) {
+        uint8_t* type = types + i * kTypeBytes;
+        if (!wanted(*reinterpret_cast<const uint32_t*>(type)))
+            continue;
+        note_item_list(type + 0x18, out);
+        walk_item_lists({reinterpret_cast<uint8_t**>(type + 8), reinterpret_cast<uint16_t*>(type + 0x10)}, 0, out);
+    }
+    return true;
+}
+
+bool replace_items(ItemList& list, const std::vector<TabItem>& items)
+{
+    if (items.empty() || items.size() > 0xFFFF || !readable(&list, sizeof list, true))
+        return false;
+    auto* own = static_cast<TabItem*>(_aligned_malloc(items.size() * sizeof(TabItem), 16));
+    if (!own)
+        return false;
+    std::memcpy(own, items.data(), items.size() * sizeof(TabItem));
+    const auto count = static_cast<uint16_t>(items.size());
+    auto& shown = reinterpret_cast<std::atomic<uint16_t>&>(list.count);
+    // A reader in between never sees a count beyond the list it goes with: a shorter count goes in first.
+    if (count < list.count)
+        shown.store(count, std::memory_order_release);
+    reinterpret_cast<std::atomic<TabItem*>&>(list.items).store(own, std::memory_order_release);
+    list.capacity = count;
+    shown.store(count, std::memory_order_release);
+    return true;
+}
+
+bool shelf_groups(uintptr_t image_base, uint32_t shop_type, std::vector<ShelfGroup>& out)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready) || !list_ok(roots, kMostRackChildren))
+        return false;
+    for (uint16_t i = 0; i < *roots.count; ++i)
+        if (uint8_t* node = node_at(roots, i))
+            walk_shelf_groups(node, 0, out);
+    return true;
+}
+
+bool add_shelf(uintptr_t image_base, uint32_t shop_type, uint32_t group, uint32_t model, uint32_t key,
+               const std::vector<TabItem>& items)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    uint8_t* const parent = find_node_deep(roots, group, 0);
+    if (!parent || !readable(parent, kNodeBytes, true))
+        return false;
+    const NodeList shelves = children_of(parent);
+    const uint8_t* const like = list_ok(shelves, kMostRackChildren) ? find_in(shelves, model) : nullptr;
+    if (!like || *shelves.count >= kMostRackChildren)
+        return false;
+    const uint16_t count = *shelves.count;
+    auto* node = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+    auto** list = static_cast<uint8_t**>(std::malloc((count + 1u) * sizeof(void*)));
+    if (!node || !list || !replace_items(*reinterpret_cast<ItemList*>(node + 0x28), items)) {
+        std::free(node);
+        std::free(list);
+        return false;
+    }
+    std::memcpy(node, like, 0x18);
+    *reinterpret_cast<uint32_t*>(node) = key;
+    std::memcpy(list, *shelves.nodes, count * sizeof(void*));
+    list[count] = node;
+    *shelves.nodes = reinterpret_cast<uint8_t*>(list); // the game's old array stays as it is
+    shelves.count[1] = static_cast<uint16_t>(count + 1);
+    shelves.count[0] = static_cast<uint16_t>(count + 1);
+    return true;
+}
+
+int add_node_tree(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<NewNode>& nodes)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return -1;
+    uint8_t* const node = find_node_deep(roots, parent, 0);
+    if (!node || !readable(node, kNodeBytes, true) || nodes.empty() || nodes.size() > kMostRackChildren)
+        return -1;
+    if (reinterpret_cast<const uint16_t*>(node + 0x20)[0] != 0)
+        return 0;
+    const uint8_t* const tab_model = first_of_kind(roots, kTabKind, 0);
+    int made = 0;
+    uint8_t** list = make_nodes(node, tab_model, nodes, made);
+    if (!list)
+        return -1;
+    size_t linked = 0;
+    while (linked < nodes.size() && list[linked])
+        ++linked;
+    const bool moved_items =
+        linked && std::any_of(nodes.begin(), nodes.begin() + linked, [](const NewNode& n) { return n.takes_items; });
+    // The nodes first, then the items leave the parent: a reader in between sees both.
+    *reinterpret_cast<uint8_t***>(node + 0x18) = list;
+    reinterpret_cast<uint16_t*>(node + 0x20)[1] = static_cast<uint16_t>(nodes.size()); // capacity first
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = static_cast<uint16_t>(linked);
+    if (moved_items)
+        *reinterpret_cast<uint16_t*>(node + 0x30) = 0;
+    return made;
 }
 
 } // namespace extshops

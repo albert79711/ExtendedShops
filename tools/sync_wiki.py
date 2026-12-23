@@ -33,14 +33,16 @@ PAGES = {
     "docs/guide.md": [
         ("installation", "Installation", "Requirements, install, update, uninstall"),
         ("your-choice", "Presets", "Immersive, Complete, Lite, Custom"),
+        ("features", "Features", "Shops, NPC styles, NPC clothing, Play as, fitting, random look, removing styles"),
+        ("npc-clothing-racks", "NPC-clothing-racks", "Where NPC clothing hangs: racks and stores for Jason and Lucia"),
         ("screenshots", "Screenshots", "What it looks like in the shops"),
-        ("features", "Features", "Shops, NPC styles, conversion, random look, removing styles"),
         ("settings", "Settings", "The mod's menu, every ini switch, texts, files"),
-        ("protagonist-swap", "Protagonist-Swap", "Play as another story character: settings, pictures, limits"),
+        ("help-sorting", "Help-sort-styles", "Sort styles into the right tabs, find copies, send in your sorting"),
+        ("protagonist-swap", "Protagonist-Swap", "The mod Protagonist Swap beside ExtendedShops: settings, pictures, limits"),
         ("modmee", "Modmee", "Modmee Character Editor: support, previews, faces"),
         ("other-mods", "Other-mods", "Character editors, trainers, vise-menu"),
+        ("troubleshooting", "Troubleshooting", "Mod doesn't start, empty tab, missing style, getting a save back"),
         ("known-issues", "Known-issues", "What does not work yet"),
-        ("help-sorting", "Help-sort-styles", "Sort styles into the right tabs, find copies, send in your sorting"),
         ("found-a-bug", "Report-a-bug", "What to send"),
         ("for-modders", "For-modders", "How it works, notes, style lists, building"),
         ("mod-api", "Mod-API", "For mod authors: style names, kinds and bought styles from ExtendedShops"),
@@ -49,14 +51,16 @@ PAGES = {
     "docs/guide.de.md": [
         ("installation", "Installieren", "Voraussetzungen, installieren, aktualisieren, deinstallieren"),
         ("deine-wahl", "Voreinstellungen", "Immersive, Complete, Lite, Custom"),
+        ("funktionen", "Funktionen", "Shops, NPC-Styles, NPC-Kleidung, Play as, Anpassen, Zufalls-Look, Styles entfernen"),
+        ("npc-kleidung-staender", "NPC-Kleidung-Staender", "Wo NPC-Kleidung hängt: Ständer und Läden für Jason und Lucia"),
         ("screenshots", "Bilder", "So sieht es in den Shops aus"),
-        ("funktionen", "Funktionen", "Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen"),
         ("einstellungen", "Einstellungen", "Das Menü des Mods, jeder ini-Schalter, Texte, Dateien"),
-        ("protagonist-swap", "Mit-Protagonist-Swap", "Eine andere Story-Figur spielen: Einstellungen, Bilder, Grenzen"),
+        ("sortieren-helfen", "Styles-sortieren-helfen", "Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken"),
+        ("protagonist-swap", "Mit-Protagonist-Swap", "Der Mod Protagonist Swap neben ExtendedShops: Einstellungen, Bilder, Grenzen"),
         ("modmee", "Mit-Modmee", "Modmee Character Editor: Unterstützung, Vorschauen, Gesichter"),
         ("andere-mods", "Andere-Mods", "Charakter-Editoren, Trainer, vise-menu"),
+        ("hilfe", "Hilfe-bei-Problemen", "Mod startet nicht, leerer Tab, Style weg, Spielstand zurückholen"),
         ("bekannte-probleme", "Bekannte-Probleme", "Was noch nicht klappt"),
-        ("sortieren-helfen", "Styles-sortieren-helfen", "Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken"),
         ("fehler-gefunden", "Fehler-melden", "Was du schicken kannst"),
         ("für-modder", "Für-Modder", "Wie es funktioniert, Style-Listen, selbst bauen"),
         ("mod-api", "Mod-Schnittstelle", "Für Mod-Autoren: Style-Namen, Arten und gekaufte Styles aus ExtendedShops"),
@@ -125,15 +129,17 @@ def home(src, other):
     german = src.endswith(".de.md")
     rows = "\n".join(f"| **[{page.replace('-', ' ')}]({page})** | {line} |" for _, page, line in PAGES[src])
     if german:
-        return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=2" alt="ExtendedShops" width="100%"></p>\n\n'
+        return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=3" alt="ExtendedShops" width="100%"></p>\n\n'
                 f"**Deutsch** · [English]({HOME[other]})\n\n"
-                "Hier steht alles, was nicht ins kurze README passt. Such dir aus, was du brauchst:\n\n"
+                "ExtendedShops bringt die Styles und Kleidung der NPCs in die Shops von GTA VI, und du kannst als eine von "
+                "über 200 Story-Figuren spielen. Hier steht alles, was nicht ins kurze README passt:\n\n"
                 f"| Seite | Was dort steht |\n|---|---|\n{rows}\n\n"
                 f"[Herunterladen]({WEB}/releases) · [Kurzes README]({WEB}/blob/{BRANCH}/docs/README.de.md) · "
                 f"[Fehler melden]({WEB}/issues/new)\n")
-    return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=2" alt="ExtendedShops" width="100%"></p>\n\n'
+    return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=3" alt="ExtendedShops" width="100%"></p>\n\n'
             f"**English** · [Deutsch]({HOME[other]})\n\n"
-            "Everything that does not fit into the short README. Pick what you need:\n\n"
+            "ExtendedShops puts the styles and clothes of the NPCs into the shops of GTA VI and lets you play as more than "
+            "200 story characters. Here is everything that does not fit into the short README:\n\n"
             f"| Page | What it holds |\n|---|---|\n{rows}\n\n"
             f"[Download]({WEB}/releases) · [Short README]({WEB}) · [Report a bug]({WEB}/issues/new)\n")
 

@@ -9,6 +9,7 @@
 #include "dev/ui_research.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
+#include "game/pause_row_name.hpp"
 
 #include <windows.h>
 
@@ -29,7 +30,10 @@ namespace {
 constexpr size_t kAttributes = 0x08;     // array of 24-byte attributes
 constexpr size_t kAttributeCount = 0x10; // u16
 constexpr size_t kFlags = 0x1A;          // bit 0x20: children are an array
+constexpr size_t kParent = 0x28;
 constexpr size_t kNextSibling = 0x30;
+constexpr size_t kPreviousSibling = 0x38;
+constexpr size_t kLastChild = 0x40;
 constexpr size_t kFirstChild = 0x48;
 constexpr size_t kChildArray = 0x50;
 constexpr size_t kChildArrayCount = 0x58;
@@ -572,11 +576,11 @@ std::string row_name(const void* row)
 }
 
 // ---- dev.711: the mod's pause row beside rows of other mods and runners --------------------------------------------
-// VISE (0.5.0 to 0.7.1) puts its rows into the pause list only when the list's layout source has exactly seven
+// VISE (0.5.0 to 0.9.8) puts its rows into the pause list only when the list's layout source has exactly seven
 // children: the game's six rows (Settings the sixth) and a hidden rage__fwuiStackPanel. LarpCity patches the same
 // source with a row of its own ("Settings PC", PREFAB_List_Item_LarpSettings, under Settings; its play.log: "pause
-// menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row (Nico
-// 2026-12-17 in CNF). Here the copy of the Settings row is put in the way VISE does it (the game's own element copy
+// menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row
+// (2026-12-17 in CNF). Here the copy of the Settings row is put in the way VISE does it (the game's own element copy
 // and insert-after, the same addresses VISE's profile checks), right under Settings, before VISE's detour and the
 // game read the list. VISE's attach still finds Settings as the sixth row and gives the rows after it its labels in
 // order, so the copy becomes the mod's row; the runner's row moves one down and keeps its own label.
@@ -593,11 +597,7 @@ using InsertAfterFn = void (*)(void* element, void* previous);
 std::atomic<CopyElementFn> g_copy_element{nullptr};
 std::atomic<InsertAfterFn> g_insert_after{nullptr};
 int g_row_lines = 0;
-
-bool is_mod_row_copy(const std::string& name)
-{
-    return name == "PREFAB_List_Item_Settings" || name == "PREFAB_List_Item_ExtShop";
-}
+std::atomic<uint32_t> g_own_row_id{0}; // VISE's id of the mod's entry, 0: not known
 
 void put_in_pause_row(void* element)
 {
@@ -650,8 +650,9 @@ void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
     g_any_on = on || rename;
 }
 
-void pause_row_configure(uintptr_t image_base)
+void pause_row_configure(uintptr_t image_base, uint32_t vise_row_id)
 {
+    g_own_row_id = vise_row_id;
     const auto at = [image_base](uint32_t rva) { return reinterpret_cast<const void*>(image_base + rva); };
     const bool copy_ok = image_base && readable(at(kCopyElementRva), sizeof kCopyElementCode) &&
                          std::memcmp(at(kCopyElementRva), kCopyElementCode, sizeof kCopyElementCode) == 0;
@@ -713,10 +714,14 @@ void pause_icon_before_parse(void* element)
                     return;                         // not the pause list, or VISE's copy is not in yet
                 g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
-                // dev.711: the mod's row is the first copy, right under the game's own Settings row (VISE and
-                // put_in_pause_row both put it there). Rows another mod or runner adds further down may carry a
-                // Settings icon as well, so the last such row is not ours.
+                // VISE 0.9.1 and newer write the entry's id into its row's name: with entries of other plugins, or
+                // VISE's own rows, any copy can be the mod's (issue 748). Without an id (older VISE, put_in_pause_row)
+                // it is the first copy, right under the game's own Settings row. Rows another mod or runner adds
+                // further down may carry a Settings icon as well, so the last such row is not ours.
                 const void* copy = settings_rows[1];
+                for (const void* row : settings_rows)
+                    if (is_row_of_vise_entry(row_name(row), g_own_row_id.load()))
+                        copy = row;
                 std::vector<Leaf> tex, dict;
                 int b1 = 600, b2 = 600;
                 find_leaves(copy, "Texture", tex, 0, b1);
@@ -733,7 +738,7 @@ void pause_icon_before_parse(void* element)
                 for (const Leaf& d : dict)
                     if (d.text == "pausemenu_textures")
                         (rewrite_leaf(d.element, kIconName) ? changed : failed)++;
-                // 0.32.275 (Nico 13:15: the logo turned black on the highlighted row): the row's styled states tint
+                // 0.32.275 (13:15: the logo turned black on the highlighted row): the row's styled states tint
                 // both icon pictures with the label's text colour (white, dark when highlighted), made for white
                 // symbols. Their target paths are pointed at nothing in the copy, so the logo keeps its colours.
                 std::vector<Leaf> paths;
@@ -746,7 +751,7 @@ void pause_icon_before_parse(void* element)
                         p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon_Focused")
                         (rewrite_leaf(p.element, "GRD_List_Item_Content.PAN_Icon.NO_TINT") ? untinted : failed)++;
                 changed += untinted;
-                // 0.32.276 (Nico 13:24-13:27: the row stayed drawn as highlighted after the cursor left it, also with
+                // 0.32.276 (13:24-13:27: the row stayed drawn as highlighted after the cursor left it, also with
                 // the game's own icon): the copy keeps the Settings row's name PREFAB_List_Item_Settings, so two rows of
                 // the list share one name and the highlight is taken off the first of them only. The copy gets a name
                 // of its own. [ExtendedShops] pause_row_name=0 leaves it.
@@ -758,7 +763,7 @@ void pause_icon_before_parse(void* element)
                             uint8_t ce[kElementBytes];
                             std::string t;
                             if (rd(c, ce, sizeof ce) && elem_name(ce) == "Name" && leaf_text(ce, t) &&
-                                t == "PREFAB_List_Item_Settings") {
+                                t == kSettingsRowName) {
                                 renamed = rewrite_leaf(c, "PREFAB_List_Item_ExtShop");
                                 if (!renamed)
                                     ++failed;
@@ -779,7 +784,7 @@ void pause_icon_before_parse(void* element)
 }
 } // namespace extshops
 
-// ---- dev.2141 research: the shop menu's tile row (Nico 2026-12-19: several columns / a grid instead of one row) ----
+// ---- dev.2141 research: the shop menu's tile row (2026-12-19: several columns / a grid instead of one row) ----
 // The shop script only fills data-bound lists and is told which tile has the focus; it reads no left/right keys. So
 // where the tiles stand and how the D-pad moves between them is in the menu's layout source. Every element tree the
 // parser is handed at its outermost call (not at boot) goes to ExtendedShops_ui_trees.txt with a timestamp, read
@@ -851,7 +856,7 @@ void shop_layout_research(void* element)
 }
 } // namespace extshops
 
-// ---- research (Nico 2026-12-19: shop tiles in several columns): the tile row as a wrapping grid ---------------------
+// ---- research (2026-12-19: shop tiles in several columns): the tile row as a wrapping grid ---------------------
 // The first round of ui_trees showed the style shops' tile row: GRD_Tile_Row > SP_List_And_ScrollBar > SV_List
 // (rage__fwuiScrollViewer, hScrollBarVisibility) > SP_List (rage__fwuiVirtualizingStackPanel, StackPanelParams
 // orientation horizontal, bound to shop_controller_menu.ItemSource). The game's own full-list view uses the same items
@@ -862,17 +867,40 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch (or-ed, 31 = all), or kGridGraft alone.
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
+// kGridDownScroll, kGridRealizeMore (or-ed, 1023 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
+// The wardrobe keeps the game's one row: Up and Down are its wear styles there, so they cannot move between rows of
+// tiles (2026-12-22). It asks for its lists before its menu is read, and so does every shop.
+std::atomic<bool> g_menu_is_wardrobe{false};
+std::atomic<bool> g_shop_menu_holds{false}; // a shop asked for its lists and its menu has not closed since
+std::atomic<uint64_t> g_shop_asked_ms{0};
+constexpr uint64_t kMenuOpensWithinMs = 10000; // from a shop's first ask to its first focused tile
+int grid_parts() { return g_menu_is_wardrobe.load() ? 0 : g_tile_grid_test.load(); }
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
 constexpr int kGridFixedWidth = 8;
 constexpr int kGridStretch = 16;
-constexpr int kGridGraft = 32;
-// the game's full-list grid viewer (SV_List under GRD_List_and_ScrollBar) and the lists looked at to find it
-std::atomic<const void*> g_grid_scroll{nullptr};
-std::atomic<int> g_grid_lists_seen{0};
+constexpr int kGridHeight = 32;
+constexpr int kGridUpDown = 64;
+constexpr int kGridCounter = 128;
+constexpr int kGridDownScroll = 256;
+constexpr int kGridRealizeMore = 512;
+// Tiles the virtualizing panel keeps made ahead (the row and the game's own grid have 6). With five columns 6 stopped
+// at tile 18, 15 got past it with two rows showing, 30 with three (round 4081); the crash at a category switch that
+// came with it is the wrap panel's (native_hooks_ui.cpp). With three columns 30 made Down jump from tile 15 to 30 (the
+// first 17 are made at once, then up to 30), and 6 goes row by row to the end (dev.4259). [Developer] tile_grid_ahead
+// tries others.
+constexpr int kGridRealized = 6;
+std::atomic<int> g_tile_grid_ahead{0};
+std::atomic<TileGridSizesReader> g_read_grid_sizes{nullptr};
+int g_game_grid_lines = 0;
+constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
+constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
+std::atomic<int> g_tile_grid_height{0};
+// one tile with its padding across: 712 shows 3, 950 4, 1200 and 1260 5
+constexpr float kGridTileStep = 236.0f;
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
@@ -1052,6 +1080,43 @@ const char* leaf_value_name(const void* element)
     return attribute && rd(attribute, &a, sizeof a) && safe_text(a.name) == "value" ? a.name : nullptr;
 }
 
+// What a leaf holds, for a leaf a write refused: its attribute count, and the first attribute's name, kind and raw
+// value (round 27: VirtualizationThreshold was no decimal number).
+std::string describe_leaf(const void* element)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e))
+        return "not readable";
+    const uint16_t count = read<uint16_t>(e, kAttributeCount);
+    const auto* const attribute = read<const Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!count || !attribute || !rd(attribute, &a, sizeof a))
+        return std::to_string(count) + " attributes";
+    char text[160];
+    std::snprintf(text, sizeof text, "%u attributes, first '%s' kind %u value %016llX", count,
+                  safe_text(a.name).c_str(), a.kind, static_cast<unsigned long long>(a.value));
+    return text;
+}
+
+// Sets the whole number of a leaf like VirtualizationThreshold (one attribute `value` of kind 1, the number in the
+// attribute itself: round 28 read "kind 1 value 0000000000000006").
+constexpr uint8_t kWholeNumberValue = 1;
+bool set_whole_number_leaf(const void* element, int number)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || read<uint16_t>(e, kAttributeCount) != 1)
+        return false;
+    auto* const attribute = read<Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!attribute || !rd(attribute, &a, sizeof a) || a.kind != kWholeNumberValue)
+        return false;
+    const uint64_t value = static_cast<uint64_t>(number);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attribute) + 8, &value, sizeof value,
+                              &done) &&
+           done == sizeof value;
+}
+
 // Sets the number of a leaf like maxWidth (one attribute `value` of kind 2).
 bool set_number_leaf(const void* element, double number)
 {
@@ -1068,109 +1133,109 @@ bool set_number_leaf(const void* element, double number)
            done == sizeof number;
 }
 
-// Rounds 5-7: the row's own viewer, retyped, wraps after every tile whatever its width. The game's full-list grid
-// viewer does wrap into columns, so the two viewers trade places: their contents (name, attributes, flags, hash,
-// children) are swapped while each element keeps its place in its own tree (parent and sibling links), and the
-// children are told their new parent. Every block stays the game's own and is freed once. The panels' Name texts
-// are swapped back, so the row's paths (".SV_List.SP_List", alpha and entry animations) find the grid panel.
-bool swap_elements(const void* first, const void* second)
+bool write_pointer(const void* element, size_t at, const void* value)
 {
-    uint8_t a[kElementBytes], b[kElementBytes];
-    if (!first || !second || first == second || !rd(first, a, sizeof a) || !rd(second, b, sizeof b))
-        return false;
-    uint8_t new_a[kElementBytes], new_b[kElementBytes];
-    std::memcpy(new_a, b, sizeof new_a);
-    std::memcpy(new_b, a, sizeof new_b);
-    std::memcpy(new_a + 0x28, a + 0x28, 0x18); // parent, next, previous stay
-    std::memcpy(new_b + 0x28, b + 0x28, 0x18);
     SIZE_T done = 0;
-    if (!WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(first), new_a, sizeof new_a, &done) ||
-        !WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(second), new_b, sizeof new_b, &done))
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + at, &value,
+                              sizeof value, &done) &&
+           done == sizeof value;
+}
+
+// Takes `element` out of its parent's linked children and puts it last under `parent` (+0x48 first child, +0x40
+// last, +0x30 next, +0x38 previous, +0x28 parent). Both stay the game's own blocks, freed once with the tree.
+bool move_element(const void* element, const void* parent)
+{
+    uint8_t e[kElementBytes], p[kElementBytes], old[kElementBytes];
+    if (!element || !parent || !rd(element, e, sizeof e) || !rd(parent, p, sizeof p) ||
+        read<const void*>(p, kChildArray) != nullptr)
         return false;
-    for (const auto& [element, bytes] : {std::pair{first, &new_a}, std::pair{second, &new_b}})
-        for (const void* child : children_of(*bytes)) {
-            const uintptr_t parent = reinterpret_cast<uintptr_t>(element);
-            WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(child)) + 0x28, &parent,
-                               sizeof parent, &done);
-        }
-    return true;
+    const auto* const old_parent = read<const void*>(e, kParent);
+    if (!old_parent || !rd(old_parent, old, sizeof old) || read<const void*>(old, kChildArray) != nullptr)
+        return false;
+    const auto* const next = read<const void*>(e, kNextSibling);
+    const auto* const previous = read<const void*>(e, kPreviousSibling);
+    const bool out =
+        (previous ? write_pointer(previous, kNextSibling, next) : write_pointer(old_parent, kFirstChild, next)) &&
+        (next ? write_pointer(next, kPreviousSibling, previous) : write_pointer(old_parent, kLastChild, previous));
+    const auto* const last = read<const void*>(p, kLastChild);
+    return out && write_pointer(element, kParent, parent) && write_pointer(element, kNextSibling, nullptr) &&
+           write_pointer(element, kPreviousSibling, last) &&
+           (last ? write_pointer(last, kNextSibling, element) : write_pointer(parent, kFirstChild, element)) &&
+           write_pointer(parent, kLastChild, element);
 }
 
-// The type text of an element's `type` attribute.
-std::string type_of(const void* element)
+// Round 13: vScrollBarVisibility alone (part 256 without part 1) left sideways scrolling on: one long row again, and
+// the game stopped (80000003) seconds later, as in rounds 2 and 4. The viewer needs both leaves the game's grid has,
+// but the row has one. The other comes from the left arrow beside the row (it only shows when tiles lie to the left):
+// its numeric IgnoreWidthConstraintOnRawSize leaf has a long enough name and a 24-byte attribute; it is renamed to
+// scrollHorizontally, set to no (kind 3, value 0) and moved under the viewer's parameters.
+std::string scroll_down_only(const void* scroll_params, const void* bar, const void* row_items)
 {
-    uint8_t e[kElementBytes];
-    if (!element || !rd(element, e, sizeof e))
-        return {};
-    const auto* const attrs = read<const Attribute*>(e, kAttributes);
-    const unsigned count = read<uint16_t>(e, kAttributeCount);
-    for (unsigned i = 0; attrs && i < count && i < 16; ++i) {
-        Attribute a{};
-        if (rd(attrs + i, &a, sizeof a) && a.kind == 0 && safe_text(a.name) == "type")
-            return safe_text(reinterpret_cast<const void*>(a.value));
+    if (child_called(scroll_params, "vScrollBarVisibility") && child_called(scroll_params, kNoSideScroll))
+        return ", down scroll on already";
+    const void* const left = item_named(row_items, "IMG_LeftArrow");
+    const void* const right = item_named(row_items, "IMG_RightArrow");
+    const void* const donor = child_called(left, "IgnoreWidthConstraintOnRawSize");
+    const void* const other = child_called(right, "IgnoreWidthConstraintOnRawSize");
+    uint8_t d[kElementBytes], o[kElementBytes];
+    Attribute a{};
+    auto* const attribute = donor && rd(donor, d, sizeof d) && read<uint16_t>(d, kAttributeCount) == 1
+                                ? read<Attribute*>(d, kAttributes)
+                                : nullptr;
+    // a name shared with the right arrow's leaf would be renamed there too
+    const bool shared = other && rd(other, o, sizeof o) && read<const char*>(o, 0) == read<const char*>(d, 0);
+    if (!bar || !attribute || shared || !rd(attribute, &a, sizeof a))
+        return ", down scroll NOT changed (no leaf to move)";
+    a.value = 0;
+    a.kind = kBoolValue;
+    SIZE_T done = 0;
+    const bool ok = rename_leaf(bar, "hScrollBarVisibility", "vScrollBarVisibility", kDownScrollBarHash) &&
+                    rename_leaf(donor, "IgnoreWidthConstraintOnRawSize", kNoSideScroll, kNoSideScrollHash) &&
+                    WriteProcessMemory(GetCurrentProcess(), attribute, &a, sizeof a, &done) && done == sizeof a &&
+                    move_element(donor, scroll_params);
+    return std::string(", down scroll ") + (ok ? "on, side scroll off" : "NOT changed (moving failed)");
+}
+
+std::string bound_grid_height(const void* scroll, const void* holder)
+{
+    const void* const layout = child_called(scroll, "LayoutParams");
+    const void* height = child_called(layout, "height");
+    if (!height) {
+        const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
+        const void* const bar_height = child_called(child_called(bar_box, "LayoutParams"), "height");
+        if (move_element(bar_height, layout))
+            height = bar_height;
     }
-    return {};
+    const int rows = g_tile_grid_height.load() > 0 ? g_tile_grid_height.load() : kGridDefaultHeight;
+    const bool raw = set_text_leaf(child_called(layout, "heightContentMode"), "CONTENT_MODE_AUTO", "CONTENT_MODE_RAW");
+    return std::string(", height ") + (height && set_number_leaf(height, rows) ? std::to_string(rows) : "NOT changed") +
+           (raw ? " raw" : " NOT raw");
 }
 
-// The first child Item of a viewer (its panel).
-const void* panel_of(const void* scroll)
+// Up and down moved to the next tile, not the one below: the row's navigable behaviour has only
+// NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT, the game's full-list grid NAV_FLAGS_WRAPPING_Y. The shorter text fits the
+// game's buffer; the instant scroll is given up for it.
+std::string allow_up_down(const void* scroll)
 {
-    uint8_t e[kElementBytes];
-    const void* const list = child_called(scroll, "Children");
-    if (!list || !rd(list, e, sizeof e))
-        return nullptr;
-    const std::vector<const void*> items = children_of(e);
-    return items.empty() ? nullptr : items.front();
+    const void* const behaviours = child_called(child_called(scroll, "BehaviorSet"), "Behaviors");
+    const void* const flags = child_called(child_called(item_named(behaviours, "navigable"), "NavData"), "Flags");
+    const bool done = set_text_leaf(flags, "NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT", "NAV_FLAGS_WRAPPING_Y");
+    return std::string(", up/down ") + (done ? "wrapping y" : "NOT changed");
 }
 
-// The game's full-list grid viewer anywhere below `element`: an SV_List under a GRD_List_and_ScrollBar whose panel
-// is a wrap panel (at most `budget` elements are looked at). Round 8b: several lists share that name and most hold a
-// stack panel, so the first one found was the wrong one.
-const void* find_grid_viewer_below(const void* element, int depth, int& budget, int& lists_seen)
+// The counter ("9 / 239") sits at the right edge of the description grid above the row, which keeps the row's
+// full width (1432). Above the grid's right edge a long item name ran over it (clothing racks, 2026-12-20), so
+// it stands right of the grid's top row (~56 px of 900 wide = ~240 layout units, plus a gap).
+constexpr int kCounterRightOfGrid = 280;
+void narrow_counter_container(const void* list, int width)
 {
-    uint8_t e[kElementBytes];
-    if (!element || depth > 12 || --budget < 0 || !rd(element, e, sizeof e))
-        return nullptr;
-    for (const void* child : children_of(e)) {
-        if (row_name(child) == "GRD_List_and_ScrollBar") {
-            ++lists_seen;
-            const void* const scroll = item_named(child_called(child, "Children"), "SV_List");
-            if (scroll && type_of(panel_of(scroll)) == kWrapPanelType)
-                return scroll;
-        }
-        if (const void* const found = find_grid_viewer_below(child, depth + 1, budget, lists_seen))
-            return found;
-    }
-    return nullptr;
-}
-
-// Remembers the game's full-list grid viewer when its tree is read (its tree comes to the parser whole, so the search
-// goes down the tree).
-void note_grid_view(const void* element)
-{
-    int budget = 800;
-    int lists_seen = 0;
-    if (const void* const scroll = find_grid_viewer_below(element, 0, budget, lists_seen))
-        g_grid_scroll = scroll;
-    g_grid_lists_seen += lists_seen;
-}
-
-std::string graft_grid_view(const void* row_scroll, int width)
-{
-    if (type_of(panel_of(row_scroll)) == kWrapPanelType)
-        return ", graft: already the grid viewer";
-    const void* const grid_scroll = g_grid_scroll.load();
-    uint8_t probe[kElementBytes];
-    if (!grid_scroll || !rd(grid_scroll, probe, sizeof probe) || type_of(panel_of(grid_scroll)) != kWrapPanelType)
-        return ", graft: grid viewer not read yet (" + std::to_string(g_grid_lists_seen.load()) +
-               " lists looked at; open the shop again)";
-    if (!swap_elements(row_scroll, grid_scroll))
-        return ", graft: swap FAILED";
-    const bool named = swap_text_leaves(child_called(panel_of(row_scroll), "Name"),
-                                        child_called(panel_of(grid_scroll), "Name"), "SP_List");
-    const void* const fixed = child_called(child_called(row_scroll, "LayoutParams"), "width");
-    return std::string(", graft: viewers swapped, names ") + (named ? "swapped" : "NOT swapped") + ", width " +
-           (fixed && set_number_leaf(fixed, width) ? std::to_string(width) : "NOT changed");
+    const void* const box = item_named(list, "GRD_Description_And_Counter_Container");
+    if (!box)
+        return;
+    width += kCounterRightOfGrid;
+    const bool done = set_number_leaf(child_called(child_called(box, "LayoutParams"), "width"), width);
+    log_debug(LogArea::Ui, std::string("dev: grid test, counter box width ") +
+                               (done ? std::to_string(width) : std::string("NOT changed")));
 }
 
 void write_raw_attributes(std::string& f, const uint8_t (&e)[kElementBytes], int depth)
@@ -1228,23 +1293,173 @@ void write_grid_view_raw(const void* element)
 }
 } // namespace
 
-void tile_row_configure(bool dump, int grid_test, int grid_width)
+float tile_grid_tile_step() { return kGridTileStep; }
+
+int tile_grid_columns(float width)
 {
-    g_tile_grid_width = grid_width;
+    if (!(g_tile_grid_test.load() & kGridFixedWidth))
+        return 0;
+    const int wanted = g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth;
+    // the panel's box is the viewer's width, less the panel's padding where it has some
+    if (width < wanted - 40.0f || width > wanted + 1.0f)
+        return 0;
+    return std::max(1, static_cast<int>(width / kGridTileStep));
+}
+
+bool menu_is_wardrobe() { return g_menu_is_wardrobe.load(std::memory_order_relaxed); }
+
+void tile_row_shop_asked()
+{
+    g_shop_asked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_shop_menu_holds.store(true, std::memory_order_relaxed);
+    g_menu_is_wardrobe.store(false, std::memory_order_relaxed);
+}
+
+bool tile_row_wardrobe_asked()
+{
+    if (g_shop_menu_holds.load(std::memory_order_relaxed))
+        return false;
+    g_menu_is_wardrobe.store(true, std::memory_order_relaxed);
+    return true;
+}
+
+void tile_row_menu_closed() { g_shop_menu_holds.store(false, std::memory_order_relaxed); }
+
+void tile_row_no_menu()
+{
+    if (GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed) > kMenuOpensWithinMs)
+        tile_row_menu_closed();
+}
+
+std::vector<uint64_t> tile_row_menu_hand_over() { return {g_shop_menu_holds.load(), g_menu_is_wardrobe.load()}; }
+
+void tile_row_menu_take_over(const std::vector<uint64_t>& from)
+{
+    if (from.size() < 2)
+        return;
+    g_shop_menu_holds = from[0] != 0;
+    g_menu_is_wardrobe = from[1] != 0;
+}
+
+void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
+{
+    g_read_grid_sizes = read_sizes;
     g_tile_row_dump = dump;
     g_tile_grid_test = grid_test;
 }
 
-void tile_row_before_parse(void* element, bool top)
+namespace {
+void read_grid_sizes()
 {
-    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
+    const TileGridSizesReader read = g_read_grid_sizes.load();
+    if (!read)
+        return;
+    const TileGridSizes s = read();
+    g_tile_grid_width = s.width;
+    g_tile_grid_height = s.height;
+    g_tile_grid_ahead = s.ahead;
+}
+
+// The game's own full-list grid (WRAP_Shops_Grid_View), which wraps five or more tiles without trouble: what it
+// keeps made ahead and how wide it is, so the row can take the same values (Debug, a few times per session).
+void tell_game_grid(const void* element)
+{
+    if (g_game_grid_lines >= 4)
+        return;
+    const void* const holder = item_named(element, "GRD_List_and_ScrollBar");
+    const void* const scroll = holder ? item_named(child_called(holder, "Children"), "SV_List") : nullptr;
+    const void* const panel = scroll ? item_named(child_called(scroll, "Children"), "WRAP_Shops_Grid_View") : nullptr;
+    if (!panel)
+        return;
+    ++g_game_grid_lines;
+    const void* const layout = child_called(scroll, "LayoutParams");
+    const void* width = child_called(layout, "width");
+    if (!width)
+        width = child_called(layout, "maxWidth");
+    const void* const params = child_called(panel, "SpecializedLayoutParams");
+    log_debug(LogArea::Ui, "dev: game grid: tiles made ahead " +
+                               describe_leaf(child_called(panel, "VirtualizationThreshold")) + "; viewer width " +
+                               describe_leaf(width) + "; padding " + describe_leaf(child_called(params, "padding")));
+}
+} // namespace
+
+namespace {
+// The outermost parser call of this thread, for the line of the call that holds the tile row.
+struct OuterParseCall {
+    void* frames[24]{};
+    unsigned short count = 0;
+    void* parser = nullptr;
+    void* destination = nullptr;
+    bool told = false;
+};
+thread_local OuterParseCall t_outer_call;
+
+// An address as "+rva" in the game, else as an absolute one.
+std::string game_offset(uintptr_t at)
+{
+    static const uintptr_t base = find_game_image();
+    char text[24];
+    if (base && at >= base && at - base < 0x10000000u)
+        std::snprintf(text, sizeof text, " +%llX", static_cast<unsigned long long>(at - base));
+    else
+        std::snprintf(text, sizeof text, " %llX", static_cast<unsigned long long>(at));
+    return text;
+}
+
+// The first entries of the vtable of `object`, as game offsets.
+std::string vtable_text(const void* object)
+{
+    uintptr_t table = 0;
+    if (!rd(object, &table, sizeof table) || !table)
+        return " (none)";
+    uintptr_t slots[6]{};
+    if (!rd(reinterpret_cast<const void*>(table), slots, sizeof slots))
+        return game_offset(table) + " (slots not readable)";
+    std::string text = game_offset(table) + " slots";
+    for (const uintptr_t slot : slots)
+        text += game_offset(slot);
+    return text;
+}
+
+void tell_outer_call()
+{
+    OuterParseCall& c = t_outer_call;
+    if (c.told)
+        return;
+    c.told = true;
+    std::string line = "dev: menu with the tile row built on thread " + std::to_string(GetCurrentThreadId()) +
+                       ", parser vtable" + vtable_text(c.parser) + ", destination vtable" + vtable_text(c.destination) +
+                       ", callers";
+    for (unsigned short i = 0; i < c.count; ++i)
+        line += game_offset(reinterpret_cast<uintptr_t>(c.frames[i]));
+    log_debug(LogArea::Ui, line);
+}
+} // namespace
+
+void tile_row_note_outer_call(void* parser, void* destination)
+{
+    OuterParseCall& c = t_outer_call;
+    c.count = RtlCaptureStackBackTrace(2, 24, c.frames, nullptr);
+    c.parser = parser;
+    c.destination = destination;
+    c.told = false;
+    // before any element of this menu is read, so the counter and the row take the same sizes
+    if (grid_parts())
+        read_grid_sizes();
+}
+
+void tile_row_before_parse(void* element)
+{
+    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || grid_parts()))
         return;
     if (g_tile_row_dump.load(std::memory_order_relaxed)) {
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
-    if (top && (g_tile_grid_test.load() & kGridGraft) && !g_grid_scroll.load())
-        note_grid_view(element);
+    if (grid_parts())
+        tell_game_grid(element);
+    if (grid_parts() & kGridCounter)
+        narrow_counter_container(element, g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
         return;
@@ -1252,6 +1467,7 @@ void tile_row_before_parse(void* element, bool top)
     const void* const panel = scroll ? item_named(child_called(scroll, "Children"), "SP_List") : nullptr;
     if (!panel)
         return;
+    tell_outer_call();
     std::lock_guard<SafeMutex> g(g_tile_row_mutex);
     if (g_tile_row_dump.load() && g_tile_row_lines < 6) {
         std::string f;
@@ -1267,13 +1483,21 @@ void tile_row_before_parse(void* element, bool top)
         }
     }
     std::string line = "dev: tile row found";
-    if (const int parts = g_tile_grid_test.load()) {
+    if (g_menu_is_wardrobe.load())
+        line += ", the wardrobe's: it stays one row";
+    if (const int parts = grid_parts()) {
         // the scroll viewer: a wrap panel in a sideways scroll viewer has no width to wrap at
         const void* const scroll_params = child_called(scroll, "SpecializedLayoutParams");
         const void* const bar = child_called(scroll_params, "hScrollBarVisibility");
         const void* const max_width = child_called(child_called(scroll, "LayoutParams"), "maxWidth");
         std::string done;
-        if (parts & kGridSideScroll) {
+        // round 12: with 4 columns the barber's list stopped at 19 of 51: the viewer had no vScrollBarVisibility (the
+        // game's grid has SCROLLBAR_VISIBILITY_AUTO), so it never scrolled down and the panel made no tiles past the
+        // first rows. The row's hScrollBarVisibility (same length, same text) becomes it, and a moved leaf turns
+        // sideways scrolling off (scroll_down_only).
+        if (parts & kGridDownScroll)
+            done += scroll_down_only(scroll_params, bar, element);
+        if ((parts & kGridSideScroll) && !(parts & kGridDownScroll)) {
             const bool off = bar ? make_no_side_scroll_leaf(bar, leaf_value_name(max_width))
                                  : child_called(scroll_params, kNoSideScroll) != nullptr;
             done += std::string(", side scroll ") + (off ? "off" : "NOT changed");
@@ -1307,14 +1531,42 @@ void tile_row_before_parse(void* element, bool top)
         // game's grid panel stretches (HALIGN_STRETCH) to its viewer. The longer text does not fit the panel's buffer,
         // so the panel swaps buffers with the row's scroll bar container (HALIGN_STRETCH; a sideways bar is off):
         // both stay the game's own, each freed once.
-        if (parts & kGridGraft)
-            done += graft_grid_view(scroll, width);
         if (parts & kGridStretch) {
             const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
             const bool stretched = swap_text_leaves(
                 child_called(child_called(panel, "LayoutParams"), "horizontalAlignment"),
                 child_called(child_called(bar_box, "LayoutParams"), "horizontalAlignment"), "HALIGN_STRETCH");
             done += std::string(", panel ") + (stretched ? "stretched" : "NOT stretched");
+            // round 4102: down went 16 -> 30 and did nothing in other categories, the third row showed two tiles:
+            // the row's panel sits at its viewer's bottom (VALIGN_BOTTOM), the game's own grid panel at the top, and
+            // the wrap panel makes and finds its tiles from the top
+            const bool top = set_text_leaf(child_called(child_called(panel, "LayoutParams"), "verticalAlignment"),
+                                           "VALIGN_BOTTOM", "VALIGN_TOP");
+            done += top ? " at the top" : " NOT at the top";
+        }
+        // round 9: with all parts the clothes shop showed 3 columns, but the barber's 60 tiles grew the grid upwards
+        // off the screen (the row sits at the panel's bottom), taking name and price with it. The viewer gets a fixed
+        // height so it scrolls: it has no height leaf, so the scroll bar container's height leaf is moved under it
+        // and its heightContentMode becomes CONTENT_MODE_RAW. (Swapping that leaf with the viewer's verticalAlignment
+        // stopped the game at the next shop visit, reading "vert..." as a value: round 14, 1.2.2-dev.4026.)
+        if (parts & kGridHeight)
+            done += bound_grid_height(scroll, holder);
+        if (parts & kGridUpDown)
+            done += allow_up_down(scroll);
+        // round 15: five columns stopped at tile 18 of 91 while three scrolled to 46: the row's panel keeps only
+        // VirtualizationThreshold 6 tiles made ahead, which suspectedly runs out first with wider rows.
+        if (parts & kGridRealizeMore) {
+            const void* threshold = nullptr;
+            for (const char* holder_name : {"SpecializedLayoutParams", "LayoutParams"})
+                if (!threshold)
+                    threshold = child_called(child_called(panel, holder_name), "VirtualizationThreshold");
+            if (!threshold)
+                threshold = child_called(panel, "VirtualizationThreshold");
+            const int ahead = g_tile_grid_ahead.load() > 0 ? g_tile_grid_ahead.load() : kGridRealized;
+            done +=
+                std::string(", tiles made ahead ") + (set_whole_number_leaf(threshold, ahead) ? std::to_string(ahead)
+                                                      : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
+                                                                  : std::string("NOT found"));
         }
         line += ", grid test " + std::to_string(parts) + done;
     }

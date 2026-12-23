@@ -85,6 +85,10 @@ std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who = 0);
 // Developer: watch the game's menu layout parser (ui_research.hpp). Call before the hooks are installed.
 void set_layout_research(bool on);
 void set_pause_research(bool on); // Pause menu list research (ui_research.cpp)
+// Developer: the grid test's wrap panel gets one column instead of none before it has measured a tile (a crash at a
+// category switch otherwise). Call before the hooks are installed.
+// `fix_tile_sizes` ([Developer] tile_grid_fix_sizes): the grid's panel also gets the real tile size before it counts.
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes);
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
@@ -99,8 +103,6 @@ void logo_research_tick();
 // Which item's camera the NPC face tattoos are shown with in both studios (1 to 5, see kFacePoseItems); 0: by studio.
 void set_face_camera(int choice);
 
-// Research ([Developer] wheel_trace=1): must be set before the hooks are installed.
-void set_wheel_trace(bool on);
 // Research ([Developer] wide_trace=1, see wide_trace.hpp): must be set before the hooks are installed.
 void set_wide_trace(bool on);
 // [Developer] logo_fallback=0: the logo's tiles only ever get the stand-in picture's asset entry.
@@ -118,5 +120,13 @@ bool game_text(uint32_t label, std::string& out);
 // The kit categories of the items below a tattoo studio row (Head & Neck, a zone tab ...), both studios.
 // Empty while the shop tree is not loaded. Cached once found.
 std::vector<uint32_t> studio_row_categories(uint32_t row);
+
+// Developer: lookup_callers.request (see native_hooks.cpp); look_trail.request watches for `for_ms` (0 ends it).
+void watch_item_lookup_callers(const std::vector<uint32_t>& keys, uint64_t for_ms = 180000);
+// Adds a word to that watch while it runs (a collection a watched kit went into), false when all eight are taken
+bool add_watched_lookup_key(uint32_t key);
+// While that watch runs (3 minutes), the wardrobe's item collections are logged too (native_aliases.cpp).
+bool item_lookup_watch_running();
+bool is_watched_lookup_key(uint32_t key); // one of the keys that watch names
 
 } // namespace extshops

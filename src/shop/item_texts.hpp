@@ -33,7 +33,13 @@ const char* style_kind_name(StyleGroup group, uint8_t sub_page);
 // hair_groups: NPC hairstyle names carry their 3D model group (ini compare_hair).
 // identical_groups: NPC style names carry their group of identical kit data (ini compare_identical).
 void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups = false,
-                          const std::string& variant_word = "Variant", bool identical_groups = false);
+                          const std::string& variant_word = "Variant", bool identical_groups = false,
+                          bool garment_colours = false); // NPC garments get a colour line (colours in a tile)
+// Developer research ([Developer] colour_keys): what the colour line names as its keys, to try the game's own key
+// symbols in a text. Before item_texts_configure; empty keeps the symbol of V.
+void item_texts_set_colour_keys(const std::string& keys);
+// Whether the colour lines name the keys: the racks step through a cut's colours, the wardrobe shows what is owned.
+void item_texts_show_colour_keys(bool show);
 // One more text of the mod's own, any time after item_texts_configure (a label that is there already keeps its
 // text). For tab titles that depend on the game's shop tree.
 void item_texts_add(uint32_t label, const std::string& words);
@@ -41,6 +47,9 @@ void item_texts_add(uint32_t label, const std::string& words);
 void item_texts_set_vtable(const void* plain_text_vtable); // from the hook installer, once the game code is checked
 
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
+// The label of an NPC garment's colour line ("Color 3/12 · PgUp / PgDn", short: the tile counter stands beside it);
+// its text exists only with the colours in one tile (is_own_text_label tells).
+uint32_t colour_line_label(uint32_t garment);
 uint32_t mod_name_label();
 uint32_t badge_label();     // the badge of an NPC style
 uint32_t part_of_label();   // "Part of <mod name>"

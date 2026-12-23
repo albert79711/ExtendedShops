@@ -45,6 +45,10 @@ void set_chosen_pose(uint32_t studio, uint32_t item, uint32_t pose_item);
 // True for a style of the other character that the shop asked for last shows only because of the mod
 // (native_hooks.cpp notes them while it merges the lists).
 bool is_other_characters_style_here(uint32_t item);
+// Whether the other lead's barber or tattoo studio offers `item` in the shops of the lead `lucia` (true) or Jason,
+// whatever shop was open last (the worn styles list read "other character's item" or "game item" for the same hair
+// colour depending on the shop visited last, self-test 2026-12-21).
+bool is_other_characters_style_of(uint32_t item, bool lucia);
 // The real item that stands in for a virtual item in the item database, 0 = none known yet.
 uint32_t virtual_template(uint32_t key);
 // Hairstyles: the barber currently in use gives one template for all of them.

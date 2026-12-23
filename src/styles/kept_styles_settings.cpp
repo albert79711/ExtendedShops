@@ -8,6 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/saved_state.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
@@ -24,10 +25,11 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 
-void kept_styles_set_report_keys(uint16_t pad, int key)
+void kept_styles_set_report_keys(uint16_t pad, int key_mod, int key_vk)
 {
     g_random.pad_report = pad;
-    g_random.report_key = key;
+    g_random.report_key_mod = key_mod;
+    g_random.report_key_vk = key_vk;
 }
 
 namespace {
@@ -43,6 +45,7 @@ bool key_binding_on(KeyBinding b)
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
+    sync_inc_from_tags();
     g_keys_off.store(o.keys_off, std::memory_order_relaxed);
     // Only a changed start style counts (this is called again on every menu setting; the panel's style and
     // its rows stayed reset to the ini's before)
@@ -54,6 +57,21 @@ void kept_styles_set_random(const RandomLookOptions& o)
         if (g_style_loaded_for != st)
             apply_style_preset(st);
     }
+}
+
+void kept_styles_read_panel_choices(RandomLookOptions& o)
+{
+    o.tags = g_random.tags;
+    o.lucia_beard = g_random.lucia_beard;
+    o.male_makeup = g_random.male_makeup;
+    o.loop_seconds = g_random.loop_seconds;
+    o.hair_length = g_random.hair_length;
+    o.hair_length_men = g_random.hair_length_men;
+    o.womens_hair_on_men = g_random.womens_hair_on_men;
+    o.dreads = g_random.dreads;
+    o.hair_colour = g_random.hair_colour;
+    o.only_es = g_random.only_es;
+    o.better_random = g_random.better_random;
 }
 
 // [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme,random,brows,7 make-up categories (the rows
@@ -148,7 +166,7 @@ void kept_styles_open_panel()
 }
 namespace {
 
-// 0.32.134 (Nico 15:52): leaving random mode in underwear kept it on: the clothes always come back first, whether
+// 0.32.134 (15:52): leaving random mode in underwear kept it on: the clothes always come back first, whether
 // the old look is put back or the look on now is kept.
 void put_clothes_back_on_leaving_random()
 {
@@ -160,7 +178,7 @@ void put_clothes_back_on_leaving_random()
 }
 
 // Keeping the random look is the choice a purchase is: what the inventory does not hold yet is booked into it, so
-// the save keeps it like a bought style (Nico 2026-12-14: tattoos of a kept look were gone after loading; the game
+// the save keeps it like a bought style (2026-12-14: tattoos of a kept look were gone after loading; the game
 // books hair, colour and make-up when they are dressed, tattoos, piercings and grillz never).
 void book_kept_styles_not_held(uint32_t model)
 {
@@ -175,17 +193,16 @@ void book_kept_styles_not_held(uint32_t model)
                 if (is_virtual_item(k))
                     items.push_back(k);
     }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        note_facial_colours_kept(model, items);
+        // One place for both colours: booked as well, the moustache's would only take the beard's out again
+        if (const auto it = g_facial_colours.find(model); it != g_facial_colours.end() && it->second.beard)
+            std::erase(items, it->second.moustache);
+    }
     std::erase_if(items, [&](uint32_t k) { return inventory_item_count(inventory, k) != 0; });
     log("random look: %zu kept styles the inventory does not hold are booked into it", items.size());
-    // The game takes hairstyles, hair colours and beards into the inventory only when the character wears them (the
-    // add record leaves them at count 0). Kept 2 s after a roll, Jason's rolled hairstyle was not on yet (CNF log
-    // 2026-12-14 13:05:07): left out at count 0, never worn, never booked, bald. Until the inventory holds them they
-    // count as held for a minute, so the dressing puts them on and the game books them.
-    {
-        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
-        g_booked_back[model] = {items, GetTickCount64() + 60000};
-    }
-    queue_booking(inventory, items);
+    book_into_save(model, inventory, items);
 }
 } // namespace
 
@@ -195,7 +212,7 @@ void kept_styles_random_mode(bool on)
         return;
     g_random_on = on;
     if (on) {
-        g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
+        g_panel_hidden = false; // the maintainer: the panel is back each time random mode goes on
         g_menu_cursor = 0;      // Opening always starts on the first button
         g_no_store = true;
         g_history.clear();
@@ -267,10 +284,12 @@ void kept_styles_keep_random_look()
         std::lock_guard<SafeMutex> g(g_backup_mutex);
         if (g_backup)
             model = g_backup->model;
+        if (is_lead_model(model) && model != g_player_model.load())
+            return; // the player has just switched: the mode ends by itself
         g_backup.reset();
         g_backup_from_file = false;
     }
-    DeleteFileW(backup_file().c_str());
+    drop_saved_state(backup_file());
     keep_the_hairstyle_that_is_worn(model);
     size_t n = 0;
     std::vector<uint32_t> keep_makeup, keep_nails;
@@ -282,7 +301,7 @@ void kept_styles_keep_random_look()
         }
         g_dropped_free.erase(model);
         g_dirty = true;
-        // 0.32.302 (Nico: a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
+        // 0.32.302 (a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
         // NPC make-up / nails follows the one BOUGHT last (npc_style_applied); after a kept random look that was
         // still the make-up from before. The kept one counts as the last one now (none kept: the shop's look decides).
         // Make-ups stack by category, nails by fingers and toes: each kept one counts as bought last of its page.
@@ -311,10 +330,13 @@ void kept_styles_keep_random_look()
         note_bought(model, k);
     book_kept_styles_not_held(model);
     g_rolled.clear();
-    // Keeping the look keeps the styles, not the underwear of the random mode (Nico 2026-12-14: the clothes did not
+    // Keeping the look keeps the styles, not the underwear of the random mode (2026-12-14: the clothes did not
     // come back after "Save this look" with underwear on)
     put_clothes_back_on_leaving_random();
     g_no_store = g_underwear_on;
+    // Into the stored outfit at once: the game dresses this lead from it once the other one is played, and the hair
+    // colour in it takes the kept one's only place in the inventory (switched 3.4 s after keeping, 2026-12-22)
+    store_look_now(model);
     g_random_on = false;
     g_random_loop = false;
     g_random_asked = false;
@@ -350,6 +372,10 @@ int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange
 
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 
+int kept_styles_take_male_makeup_change() { return g_male_makeup_change.exchange(-1); }
+
+Body played_body() { return static_cast<Body>(g_player_body.load(std::memory_order_relaxed)); }
+
 bool female_body_played() { return g_player_body.load(std::memory_order_relaxed) == kFemaleBody; }
 
 bool kept_styles_random_tag(int i) { return tag_on(i); }
@@ -362,6 +388,9 @@ void kept_styles_set_random_tag(int i, bool on)
         const uint32_t bit = 1u << (i - 2);
         g_random.lucia_beard = on ? (g_random.lucia_beard | bit) : (g_random.lucia_beard & ~bit);
         g_lucia_beard_change = static_cast<int>(g_random.lucia_beard);
+    } else if (i == kTagMakeup && !female_body_played()) {
+        g_random.male_makeup = on ? 1u : 0u;
+        g_male_makeup_change = static_cast<int>(g_random.male_makeup);
     } else if (on)
         g_random.tags |= 1u << i;
     else
@@ -370,8 +399,6 @@ void kept_styles_set_random_tag(int i, bool on)
     g_random_include_gen.fetch_add(1);
     play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
 }
-
-void kept_styles_tags_loaded() { sync_inc_from_tags(); }
 
 int kept_styles_loop_seconds() { return std::max(1, g_random.loop_seconds); }
 
@@ -388,10 +415,8 @@ void kept_styles_shutdown()
     // 1.1.0-dev.121 (log 2026-12-15 15:37: a hot reload one second after a purchase lost it from the list, the next
     // copy read the file of before): the list is written every 2 s, so a change not written yet is written now.
     std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_dirty) {
-        g_dirty = false;
+    if (g_dirty)
         save_locked();
-    }
 }
 
 std::vector<uint32_t> kept_style_kits()

@@ -39,7 +39,6 @@ constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;     // STREAMING::_STR
 constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;             // the preset the tattoo chair's script asks for
 
 constexpr double kCheckEvery = 0.5; // how often the worn kits are read
-bool g_was_in_shop = false;         // a shop menu was open at the last check
 constexpr double kStableFor = 2.0;  // a changed look must stay this long before it is drawn
 constexpr double kReadyWait = 8.0;  // longest wait for the preset's assets
 // dev.157: the game can refuse a portrait for good (-> 0, the other character standing by far away); after this many
@@ -86,7 +85,9 @@ Ret call(const vise::Host& host, uint64_t native, std::initializer_list<uint64_t
     return r;
 }
 
-uint64_t look_hash(EntityHandle ped)
+// The kits read as the lead's own also while a character is played, so who is played counts as well: Lucia's portrait
+// stayed the character before, with another skin colour (2026-12-22).
+uint64_t look_hash(EntityHandle ped, uint32_t character)
 {
     std::vector<uint32_t> kits, parts;
     if (!ped.valid() || !ped_worn_kits(ped, kits, parts) || kits.empty())
@@ -95,6 +96,8 @@ uint64_t look_hash(EntityHandle ped)
     uint64_t h = 0xCBF29CE484222325ull;
     for (uint32_t k : kits)
         h = (h ^ k) * 0x100000001B3ull;
+    for (const char letter : play_as_name(model_of(lead_of_character(character))))
+        h = (h ^ static_cast<uint8_t>(letter)) * 0x100000001B3ull;
     return h | 1; // never 0
 }
 
@@ -119,7 +122,7 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
         return {ped.r0, ped.r1};
     }
     if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0) {
-        // 0.32.224 (Nico 2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
+        // 0.32.224 (2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
         // partner, but the other character stands by as a ped the scripts dressed and the mod put their kept
         // styles on. That ped is drawn for their portrait (the game drew it at load, before the styles were on).
         uint32_t model = 0;
@@ -196,8 +199,10 @@ EntityHandle portrait_partner_ped(const vise::Host& host)
 
 void portrait_refresh_redraw(int who)
 {
-    if (who == 0 || who == 1)
-        g_watch[who].drawn = 0;
+    if (who != 0 && who != 1)
+        return;
+    g_watch[who].drawn = 0;
+    g_watch[who].stable = 0.0; // the look asked for has a moment to come on
 }
 
 void portrait_refresh_tick(const vise::Host& host, double dt)
@@ -220,33 +225,12 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
             w = {}; // after a load everything is drawn once more
         return;
     }
-    // In a style shop's menu the game draws the portraits itself (menu and chair exit), so a look changed there
-    // needs no redraw from us: once the menu is closed, the look worn then counts as drawn.
+    // In a style shop's menu nothing is drawn: the look on the ped is a preview. The game draws the portraits itself
+    // on leaving the chair, but the mod still puts styles on after that (a bought variant, what a preview had taken
+    // off), and Lucia's portrait stayed on the variant before (2026-12-22): a changed look is drawn once more.
     if (shop_menu_open() || ms_since_last_preview() < 3000) {
-        g_was_in_shop = true;
         for (Watched& w : g_watch)
             w.stable = 0.0;
-        return;
-    }
-    if (g_was_in_shop) {
-        g_was_in_shop = false;
-        for (int i = 0; i < 2; ++i) {
-            uint32_t character = 0;
-            const EntityHandle ped = ped_of(host, i, character);
-            const uint64_t look = character ? look_hash(ped) : 0;
-            if (!look)
-                continue;
-            if (character != g_watch[i].character) {
-                g_watch[i] = {};
-                g_watch[i].character = character;
-            }
-            g_watch[i].seen = look;
-            if (g_watch[i].drawn != look) {
-                g_watch[i].drawn = look;
-                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character,
-                         0, 0);
-            }
-        }
         return;
     }
     Pending next;
@@ -254,7 +238,7 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
         Watched& w = g_watch[i];
         uint32_t character = 0;
         const EntityHandle ped = ped_of(host, i, character);
-        const uint64_t look = character ? look_hash(ped) : 0;
+        const uint64_t look = character ? look_hash(ped, character) : 0;
         if (!look) {
             w.seen = 0;
             w.stable = 0.0;

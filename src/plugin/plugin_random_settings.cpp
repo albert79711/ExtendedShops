@@ -44,6 +44,17 @@ uint32_t read_keys_off()
     return bits;
 }
 
+// [Random] tags_off: the categories of "Everything" that are off. The beard on women and the make-up on men have keys
+// of their own (lucia_beard, male_makeup) and never count here.
+void write_tags_off_of(uint32_t tags)
+{
+    std::string off;
+    for (int i = 0; i < extshops::kRandomTagCount; ++i)
+        if (!((tags >> i) & 1u))
+            off += (off.empty() ? "" : ",") + std::string(extshops::random_tag_key(i));
+    WritePrivateProfileStringW(L"Random", L"tags_off", std::wstring(off.begin(), off.end()).c_str(), g_ini.c_str());
+}
+
 } // namespace
 
 void write_keys_off()
@@ -58,8 +69,30 @@ void write_keys_off()
 void apply_random_options(const extshops::RuleSettings& s)
 {
     g_random.beard = s.random_beard;
+    hand_over_random_options();
+}
+
+void hand_over_random_options()
+{
+    extshops::kept_styles_read_panel_choices(g_random);
     extshops::kept_styles_set_random(g_random);
 }
+
+namespace {
+// [Convert] report_key_mod / report_key_vk, as the other combos since the menu takes any key (2026-12-22). An ini
+// from before holds report_key: Ctrl + Shift + C, X or V, or off (3).
+void load_report_key()
+{
+    const int before = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    static constexpr int kKeysBefore[] = {'C', 'X', 'V', 'C'};
+    g_random.report_key_mod =
+        std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key_mod", before == 3 ? 5 : 0, g_ini.c_str())), 0, 5);
+    g_random.report_key_vk =
+        int(GetPrivateProfileIntW(L"Convert", L"report_key_vk", kKeysBefore[before], g_ini.c_str()));
+    if (!is_combo_key(g_random.report_key_vk))
+        g_random.report_key_vk = 'C';
+}
+} // namespace
 
 void load_random_options(const extshops::RuleSettings& s)
 {
@@ -74,6 +107,16 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
     g_random.hair_length = num(L"hair_length", 0, 0, 3);          // 0.32.253
+    // One length for both leads until 2026-12-23: Long was meant for Lucia and gave Jason long hair in every look, so
+    // men take over only Short and Medium.
+    g_random.hair_length_men = num(L"hair_length_men", -1, -1, 3);
+    const bool ran_a_test_build = g_random.hair_length_men >= 0;
+    if (g_random.hair_length_men < 0) {
+        g_random.hair_length_men = g_random.hair_length == 3 ? 0 : g_random.hair_length;
+        WritePrivateProfileStringW(L"Random", L"hair_length_men", std::to_wstring(g_random.hair_length_men).c_str(),
+                                   g_ini.c_str());
+    }
+    g_random.womens_hair_on_men = num(L"womens_hair_on_men", 0, 0, 1) != 0;
     g_random.dreads = num(L"dreads", 0, 0, 2);
     g_random.hair_colour = num(L"hair_colour", 0, 0, 7); // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
@@ -129,9 +172,9 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
-    // Report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
+    // Report a wrong style in a shop: R3 + this / a keyboard combo
     g_random.pad_report = buttons(L"pad_report", L"down");
-    g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    load_report_key();
     g_random.keys_off = read_keys_off();
     // The random look's keyboard combo is a setting (Controls tab)
     // The default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
@@ -144,22 +187,20 @@ void load_random_options(const extshops::RuleSettings& s)
     }
     g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
-    if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') ||
-          (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
+    if (!is_combo_key(g_random.key_vk))
         g_random.key_vk = 'R';
     // dev.2001: the combos that open the mod menu ([ExtendedShops] menu_key_mod / menu_key_vk / menu_pad)
     g_random.menu_key_mod =
         std::clamp(int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.menu_key_vk = int(GetPrivateProfileIntW(L"ExtendedShops", L"menu_key_vk", 'M', g_ini.c_str()));
-    if (!((g_random.menu_key_vk >= 'A' && g_random.menu_key_vk <= 'Z') ||
-          (g_random.menu_key_vk >= VK_F1 && g_random.menu_key_vk <= VK_F12)))
+    if (!is_combo_key(g_random.menu_key_vk))
         g_random.menu_key_vk = 'M';
     {
         wchar_t text[16] = {};
         GetPrivateProfileStringW(L"ExtendedShops", L"menu_pad", L"right", text, 16, g_ini.c_str());
         g_random.pad_menu = button_bits(text);
     }
-    // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
+    // 0.32.110 (he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"pad_switch_a_done", L"1", g_ini.c_str());
@@ -277,10 +318,17 @@ void load_random_options(const extshops::RuleSettings& s)
             bits |= 0xCu;
             WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
         }
+        // Test builds from 2026-12-20 on wrote the make-up into tags_off at every start, because it is off for men:
+        // women got none either. Taken out once.
+        if (GetPrivateProfileIntW(L"Random", L"makeup_tag_done", 0, g_ini.c_str()) == 0) {
+            if (ran_a_test_build)
+                bits |= 1u << 4;
+            WritePrivateProfileStringW(L"Random", L"makeup_tag_done", L"1", g_ini.c_str());
+        }
         g_random.lucia_beard = static_cast<uint32_t>(num(L"lucia_beard", 0, 0, 3));
+        g_random.male_makeup = static_cast<uint32_t>(num(L"male_makeup", 0, 0, 1));
         g_random.tags = bits;
-        extshops::kept_styles_tags_loaded();
-        write_tags_off();
+        write_tags_off_of(bits);
     }
     g_random.grill_mouth = num_once(L"grill_mouth", 1, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
@@ -310,7 +358,8 @@ void load_random_options(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(),
                                    g_ini.c_str());
     }
-    apply_random_options(s);
+    g_random.beard = s.random_beard;
+    extshops::kept_styles_set_random(g_random); // the ini's values: the panel has none of its own yet
 }
 
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
@@ -319,7 +368,7 @@ std::atomic<int> g_menu_echo{0};
 void VISE_CALL on_underwear(void*, int32_t on)
 {
     extshops::kept_styles_underwear(on != 0);
-    menu_message(on ? "Underwear only: on" : "Underwear only: off, clothes back", "underwear");
+    menu_message(on ? tr("Underwear only: on") : tr("Underwear only: off, clothes back"), "underwear");
 }
 
 void VISE_CALL on_loop_speed(void*)
@@ -334,16 +383,13 @@ void VISE_CALL on_loop_speed(void*)
         }
     extshops::kept_styles_set_loop_seconds(next);
     WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(next).c_str(), g_ini.c_str());
-    menu_message("Random look loop: every " + std::to_string(next) + " s", "loop-speed");
+    menu_message(tr("Random look loop: every {count} s", {{"count", std::to_string(next)}}), "loop-speed");
 }
 
 void write_tags_off()
 {
-    std::string off;
-    for (int i = 0; i < extshops::kRandomTagCount; ++i)
-        if (!extshops::kept_styles_random_tag(i))
-            off += (off.empty() ? "" : ",") + std::string(extshops::random_tag_key(i));
-    WritePrivateProfileStringW(L"Random", L"tags_off", std::wstring(off.begin(), off.end()).c_str(), g_ini.c_str());
+    extshops::kept_styles_read_panel_choices(g_random);
+    write_tags_off_of(g_random.tags);
 }
 
 void VISE_CALL on_random_tag(void* user, int32_t on)
@@ -358,13 +404,14 @@ void VISE_CALL on_random_tag(void* user, int32_t on)
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
-    menu_message(std::string("Random look style: ") + extshops::kept_styles_random_style_name(), "random-style");
+    menu_message(tr("Random look style: {style}", {{"style", tr(extshops::kept_styles_random_style_name())}}),
+                 "random-style");
 }
 
 void VISE_CALL on_random_look(void*)
 {
     extshops::kept_styles_random_look();
-    menu_message("New random look", "random-new");
+    menu_message(tr("New random look"), "random-new");
 }
 
 // What the debug page's mod info reports.
@@ -379,7 +426,8 @@ void VISE_CALL on_random_loop(void*, int32_t on)
     g_info_random_loop = on != 0;
     extshops::kept_styles_random_loop(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look changes on its own: on" : "Random look changes on its own: off", "random-loop");
+        menu_message(on ? tr("Random look changes on its own: on") : tr("Random look changes on its own: off"),
+                     "random-loop");
 }
 
 void VISE_CALL on_random_mode(void*, int32_t on)
@@ -387,7 +435,7 @@ void VISE_CALL on_random_mode(void*, int32_t on)
     g_info_random_on = on != 0;
     extshops::kept_styles_random_mode(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)",
+        menu_message(on ? tr("Random look: on (your look is saved)") : tr("Random look: off (your look comes back)"),
                      "random-mode");
 }
 

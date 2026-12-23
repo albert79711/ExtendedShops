@@ -11,13 +11,16 @@
 #include <map>
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/look_layers.hpp"
 #include "fit/grill_colours.hpp"
 
 #include "generated/appearance_items.hpp"
 #include "generated/piercing_templates.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
+#include "shop/npc_garments.hpp"
 #include "generated/shop_item_kinds.hpp"
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
@@ -71,6 +74,7 @@ struct TableState {
     const uint8_t* db = nullptr;
     const uint8_t* array = nullptr; // our array (or the game's, when nothing had to be added)
     size_t pairs = 0;               // how many NPC styles with a template were known then
+    size_t held = 0;                // how many of the mod's keys the array held then
     bool failed = false;
 };
 TableState g_tables[std::size(kDbTables)];
@@ -109,11 +113,11 @@ constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
 // A grill tile has two lines: the set ("Full Grill Set") and what it is made of ("Gold & Diamond Bejeweled"). A grill
-// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (Nico 2026-12-18: the
+// of the mod's kept its template's second line, the same "Gold & Pink Bejeweled" on every tile (2026-12-18: the
 // line must fit the grill). The second line shows only texts of the game's own (a name of the mod's stayed empty
 // there, round 24): a grill of the mod has its name on top and its set below. An own colour takes the set of the
 // game grill it is made from; an NPC grill whose model is a full set (docs/styles/style_rigs.csv, "..._full") takes
-// "Full Grill Set" (Nico 2026-12-19: a fitting line instead of none), one whose model is not known has no line.
+// "Full Grill Set" (2026-12-19: a fitting line instead of none), one whose model is not known has no line.
 constexpr uint32_t kFullSetNpcGrills[] = {0x0CB5BAEBu, 0x11E6C54Du, 0x24F6E337u, 0x3B367C8Fu, 0x5E8B3D38u,
                                           0x8BD687E8u, 0x9CB0EAB2u, 0xC9C7686Du, 0xD1ED592Eu, 0xEAD5F724u}; // sorted
 constexpr uint32_t kFullSetGameGrills[] = {0x3FC7A60Fu, 0xE267091Fu, 0x14A3ED98u, 0x27DAF62Eu};
@@ -179,6 +183,37 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
         bool has_title = false;
         for (uint16_t i = 0; i < count; ++i)
             has_title = has_title || own[i].type == kUiTitle;
+        if (is_npc_garment(p.key)) {
+            static int told = 0;
+            if (g_log && told++ < 3) { // which lines a garment's template has (1.2.2-dev.4049: empty rack names)
+                char line[200];
+                int at = std::snprintf(line, sizeof line, "garment UI lines of %08X:", p.key);
+                for (uint16_t i = 0; i < count && at > 0 && at < static_cast<int>(sizeof line) - 24; ++i) {
+                    const bool has = own[i].values && own[i].count && readable(own[i].values, 4);
+                    at += std::snprintf(line + at, sizeof line - at, " %08X=%08X", own[i].type,
+                                        has ? own[i].values[0] : 0u);
+                }
+                g_log(line);
+            }
+            // A garment: its title and line (the template's kind of piece, "Long Sleeve Crop Top") get its own name,
+            // its name label (the template's colour) says which of its cut's colours it is and the keys, or is
+            // emptied. 1.2.2-dev.4049: with the name on the line only, the rack tiles' name field was empty (it shows
+            // the title).
+            const uint32_t colour_line =
+                is_own_text_label(colour_line_label(p.key)) ? colour_line_label(p.key) : kEmptyPromptLabel;
+            for (uint16_t i = 0; i < count; ++i) {
+                // The game's garments carry the same text on title and line (dev.4050: with the line emptied, the
+                // name covered the tile counter).
+                const bool named =
+                    own[i].type == kUiTitle || own[i].type == kUiLine || (own[i].type == kUiName && !has_title);
+                values[i] = named ? name_label_of(p.key) : own[i].type == kUiName ? colour_line : kEmptyPromptLabel;
+                own[i].values = &values[i];
+                own[i].count = own[i].capacity = 1;
+            }
+            *reinterpret_cast<const UiLabel**>(e + 0x10) = own;
+            ++done;
+            continue;
+        }
         for (uint16_t i = 0; i < count; ++i) {
             // With a title (piercings: "Nose Ring"), the name label holds the material ("Silver") and stays.
             const bool named =
@@ -198,6 +233,33 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
 }
 
 std::atomic<bool> g_ui_data_own{false};
+
+// An "A items" entry points at +0x20 to the list of items it stands for ({key, u16 count, ...}, 0x30 bytes each;
+// a game item names itself there). A copy of its template's entry shared the template's list, so an NPC garment
+// stood for its template: the wardrobe left every bought NPC garment out (round 4182: 06FE1C6D named 016E4F77 there
+// while every game shirt names itself). The copy gets a list of its own with its own key. Never freed: the game
+// keeps reading it.
+constexpr size_t kItemListAt = 0x20;
+constexpr size_t kItemListEntry = 0x30;
+
+void give_own_item_list(const DbTable& t, uint8_t* entry, const VirtualPair& p)
+{
+    // Only the "A items" table, and only garments: the other NPC styles sell and dress as they are.
+    if (t.stride != 64 || t.ptr_off != 0x18 || !is_npc_garment(p.key))
+        return;
+    auto*& list = *reinterpret_cast<uint8_t**>(entry + kItemListAt);
+    const uint16_t count = *reinterpret_cast<const uint16_t*>(entry + kItemListAt + 8);
+    if (!list || !count || count > 16 || !readable(list, count * kItemListEntry))
+        return;
+    auto* own = static_cast<uint8_t*>(_aligned_malloc(count * kItemListEntry, 16));
+    if (!own)
+        return;
+    std::memcpy(own, list, count * kItemListEntry);
+    for (size_t b = 0; b + sizeof(uint32_t) <= count * kItemListEntry; b += sizeof(uint32_t))
+        if (std::memcmp(own + b, &p.tmpl, sizeof(uint32_t)) == 0)
+            std::memcpy(own + b, &p.key, sizeof(uint32_t));
+    list = own;
+}
 
 // Returns the array in use afterwards (ours or, when nothing was missing, the game's), nullptr on failure.
 const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<VirtualPair>& pairs, std::string& why)
@@ -254,6 +316,7 @@ const uint8_t* extend_table(uint8_t* db, const DbTable& t, const std::vector<Vir
             for (size_t b = 0; b + sizeof(uint32_t) <= t.stride; b += sizeof(uint32_t))
                 if (std::memcmp(e + b, &add[j].tmpl, sizeof(uint32_t)) == 0)
                     std::memcpy(e + b, &add[j].key, sizeof(uint32_t));
+            give_own_item_list(t, e, add[j]);
             ++j;
         } else {
             std::memcpy(e, arr + i * t.stride, t.stride);
@@ -283,8 +346,13 @@ constexpr uintptr_t kKitLookupRva = 0x65FB0;
 
 bool kit_store_code_matches(uintptr_t image_base)
 {
-    return image_base && std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
-                                     sizeof kKitLookupCheck) == 0;
+    if (!image_base)
+        return false;
+    // Read once, before the hooks: the mod's own jump (fit/copies_hooks.cpp) stands on these bytes afterwards, and
+    // every later check called the game an unknown one (2026-12-23: NPC piercings never got their metal).
+    static const bool matches = std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
+                                            sizeof kKitLookupCheck) == 0;
+    return matches;
 }
 
 namespace {
@@ -445,7 +513,7 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
               " in style categories without item or NPC entry (ExtendedShops_kits.txt)");
 }
 
-// 0.32.149 (Nico 2026-12-12: long grey dreads seen on a street NPC, not in the mod): hairstyle kits (category
+// 0.32.149 (2026-12-12: long grey dreads seen on a street NPC, not in the mod): hairstyle kits (category
 // 864B03AE) in the game's kit store 0 that neither the game sells nor the mod lists. The store holds the kits of the
 // peds streamed around the player, so a hairstyle from a pack the mod's scan never read shows up here while such
 // an NPC is near. Script thread; one memory query per region.
@@ -482,6 +550,27 @@ bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& fo
 
 // rv-f73b9a2b863f
 namespace {
+
+// NPC brows and lashes are sold as brow and lash make-ups (shop/look_layers.hpp): the game has no brow item of its
+// own, so without this they got no template at load, were left out of the item tables and borrowed a game make-up's
+// name and price in the shop ("Subtle Natural", rounds 25-29).
+// The page of brow make-ups has no game item in the item tables either (round 30), so the make-up group's item
+// is the last choice, as for NPC make-up.
+uint32_t template_of_make_up_layer(const AppearanceItem& v, const std::unordered_map<uint32_t, uint32_t>& by_shop_page,
+                                   const std::unordered_map<uint32_t, uint32_t>& by_page,
+                                   const std::unordered_map<uint32_t, uint32_t>& by_group)
+{
+    const AppearanceItem layer = look_layer_of(v);
+    if (layer.group == v.group)
+        return 0;
+    const uint32_t group = static_cast<uint32_t>(layer.group);
+    const uint32_t slot = (group << 8) | layer.sub_page;
+    for (const auto* table : {&by_shop_page, &by_page})
+        if (const auto t = table->find(slot); t != table->end())
+            return t->second;
+    const auto g = by_group.find(group);
+    return g != by_group.end() ? g->second : 0;
+}
 
 // Picks a real item as template for every NPC style. Best: a real item of the same kit category (same body
 // position, so tattoo poses fit). Otherwise one of the same group and page, then of the same group, so every
@@ -555,6 +644,8 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
             const auto q = by_group.find(g);
             tmpl = q != by_group.end() ? q->second : 0;
         }
+        if (!tmpl)
+            tmpl = template_of_make_up_layer(v, by_shop_page, by_page, by_group);
         if (tmpl) {
             force_style_template(i, tmpl);
             ++total;
@@ -628,6 +719,60 @@ bool cost_inputs_unchanged(const CostInputs& now)
     return false;
 }
 
+// Gives an item entry the costs of another one; false when it has them already.
+bool take_over_costs(uint8_t* entry, const uint8_t* from)
+{
+    if (std::memcmp(entry + 0x18, from + 0x18, 16) == 0)
+        return false;
+    // Count 0 first: a reader in between finds no costs rather than a count that does not fit the array.
+    *reinterpret_cast<uint16_t*>(entry + 0x20) = 0;
+    std::memcpy(entry + 0x18, from + 0x18, sizeof(void*));
+    std::memcpy(entry + 0x20, from + 0x20, 8);
+    return true;
+}
+
+// The NPC garments' costs. About 30,000 entries: walked a little per tick, and again only when the prices were
+// switched or the game has a new table.
+constexpr std::chrono::microseconds kGarmentCostBudget{1000};
+
+void sync_garment_costs(const ExtrasArrays& extras, bool enabled)
+{
+    struct Inputs {
+        const uint8_t* table = nullptr;
+        bool enabled = false, prices = false;
+        bool operator==(const Inputs&) const = default;
+    };
+    static Inputs walked;
+    static size_t next = 0, changed = 0, missing = 0;
+    const std::vector<GarmentPair>& garments = garment_pairs();
+    if (const Inputs now{extras.arr[0], enabled, npc_style_prices_on()}; !(now == walked)) {
+        walked = now;
+        next = changed = missing = 0;
+    }
+    if (next >= garments.size())
+        return;
+    const auto until = std::chrono::steady_clock::now() + kGarmentCostBudget;
+    for (; next < garments.size(); ++next) {
+        if (next % 16 == 0 && std::chrono::steady_clock::now() >= until)
+            return;
+        const GarmentPair& g = garments[next];
+        auto* entry = const_cast<uint8_t*>(extras_entry(extras, g.key));
+        if (!entry)
+            continue; // left out of the item tables
+        const uint8_t* from = extras_entry(extras, enabled ? garment_cost_item(next, g.tmpl) : g.tmpl);
+        if (!from)
+            ++missing;
+        else if (take_over_costs(entry, from))
+            ++changed;
+    }
+    if (g_log)
+        g_log("prices: " + std::to_string(changed) + " NPC garments got new costs (" +
+              (!enabled        ? "those of the garment they copy"
+               : walked.prices ? "spread over the prices of the stores' own garments"
+                               : "free") +
+              "), " + std::to_string(missing) + " without a price item");
+}
+
 } // namespace
 
 bool npc_style_has_own_costs(uint32_t key)
@@ -655,18 +800,17 @@ size_t sync_npc_style_costs(bool enabled)
     auto* db = *reinterpret_cast<uint8_t**>(g_image_for_costs + kDbTables[1].global_rva);
     if (db != st.db || !readable(db, 0x58))
         return not_now("the game rebuilt its item database");
+    const ExtrasArrays extras = read_extras_arrays(db);
+    sync_garment_costs(extras, enabled);
     if (cost_inputs_unchanged(
             {db, enabled, npc_style_prices_on(), npc_style_price_range_on(), virtual_templates_generation()}))
         return 0;
-    const ExtrasArrays extras = read_extras_arrays(db);
     size_t changed = 0, missing = 0, entries = 0, same = 0;
     std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
         // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
-        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs like any
-        // NPC beard.
-        if (is_reset_item(p.key) && !is_booked_reset_tile(p.key))
-            continue;
+        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs here like
+        // any NPC beard. All remove tiles get the costs of a free item (price_item).
         auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
         if (!e)
             continue;
@@ -685,10 +829,7 @@ size_t sync_npc_style_costs(bool enabled)
             ++missing;
             continue;
         }
-        // Count 0 first: a reader in between finds no costs rather than a count that does not fit the array.
-        *reinterpret_cast<uint16_t*>(e + 0x20) = 0;
-        std::memcpy(e + 0x18, src + 0x18, sizeof(void*));
-        std::memcpy(e + 0x20, src + 0x20, 8);
+        take_over_costs(e, src);
         if (enabled)
             g_cost_source[p.key] = from;
         else
@@ -738,14 +879,88 @@ bool is_marked_extended(size_t table, const uint8_t* array)
     return std::strcmp(value, mine) == 0;
 }
 
+size_t count_held_keys(const DbTable& t, const uint8_t* db, const std::vector<VirtualPair>& pairs)
+{
+    const uint8_t* arr = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
+    const size_t n = *reinterpret_cast<const uint16_t*>(db + t.count_off);
+    if (!arr || !n || !readable(arr, n * t.stride))
+        return 0;
+    return static_cast<size_t>(std::count_if(pairs.begin(), pairs.end(), [&](const VirtualPair& p) {
+        return find_entry(arr, n, t.stride, p.key) != nullptr;
+    }));
+}
+
+// Another mod's items (VISE::_ITEM_INFO_ADD and the like) come as a new array that holds the mod's entries too:
+// that array is the extended one from now on, also for the next copy after a hot reload, and nothing is inserted
+// into it while the game runs.
+bool takes_over_grown_array(size_t k, const uint8_t* db, const uint8_t* now, const std::vector<VirtualPair>& pairs)
+{
+    TableState& st = g_tables[k];
+    if (db != st.db || !st.held || count_held_keys(kDbTables[k], db, pairs) < st.held)
+        return false;
+    st.array = now;
+    mark_extended(k, now);
+    return true;
+}
+
+// Room the item tables keep free (other mods add items too, and the game's own count may grow).
+constexpr size_t kTableReserve = 256;
+
+// The NPC styles and the NPC garments, sorted by key. The garments are always in the tables (a bought garment stays
+// an item in the save even with the switch off), unless Wardrobe Studio is loaded: it brings the NPC clothing
+// itself. Should they not all fit (a table counts at most 0xFFFF entries), the garments are cut, never the styles,
+// and by the same number in every table, so a garment is in all four or in none.
+std::vector<VirtualPair> with_npc_garments(std::vector<VirtualPair> pairs, uintptr_t image_base, size_t& cut)
+{
+    cut = 0;
+    if (find_wardrobe_studio())
+        return pairs;
+    // Once a table is extended its count holds the garments already: measured only before the first.
+    static size_t take_once = SIZE_MAX;
+    size_t largest = 0;
+    for (const DbTable& t : kDbTables) {
+        const auto* db = *reinterpret_cast<uint8_t* const*>(image_base + t.global_rva);
+        if (db && readable(db, t.count_off + 2))
+            largest = std::max<size_t>(largest, *reinterpret_cast<const uint16_t*>(db + t.count_off));
+    }
+    const std::vector<GarmentPair>& garments = garment_pairs();
+    const size_t used = largest + pairs.size() + kTableReserve;
+    const size_t room = used < 0xFFFF ? 0xFFFF - used : 0;
+    if (take_once == SIZE_MAX && !g_tables[0].db) {
+        take_once = std::min(room, garments.size());
+        cut = garments.size() - take_once;
+    }
+    const size_t take = std::min(take_once, garments.size());
+    std::vector<VirtualPair> out;
+    out.reserve(pairs.size() + take);
+    size_t i = 0, j = 0;
+    while (i < pairs.size() || j < take) {
+        if (j >= take || (i < pairs.size() && pairs[i].key <= garments[j].key)) {
+            if (j < take && pairs[i].key == garments[j].key)
+                ++j; // a style first
+            out.push_back(pairs[i++]);
+        } else {
+            out.push_back({garments[j].key, garments[j].tmpl});
+            ++j;
+        }
+    }
+    return out;
+}
+
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
     start_watch_note("the item tables are being extended (a saved game is loaded)", true);
     bool all_done = true;
-    const std::vector<VirtualPair> pairs = known_virtual_pairs();
+    size_t garments_cut = 0;
+    const std::vector<VirtualPair> pairs = with_npc_garments(known_virtual_pairs(), image_base, garments_cut);
     if (pairs.empty())
         return false;
+    // Only a copy that extends the tables itself counts: after a hot reload they hold the garments already.
+    if (garments_cut && g_log && !g_tables[0].db &&
+        GetEnvironmentVariableA(extended_marker_name(0).c_str(), nullptr, 0) == 0)
+        g_log("item database: " + std::to_string(garments_cut) +
+              " NPC garments left out, the item tables have no room for more");
     for (size_t k = 0; k < std::size(kDbTables); ++k) {
         const DbTable& t = kDbTables[k];
         TableState& st = g_tables[k];
@@ -763,6 +978,8 @@ bool extend_tables_locked(uintptr_t image_base)
         const uint8_t* now = *reinterpret_cast<uint8_t* const*>(db + t.ptr_off);
         if (db == st.db && (now == st.array || st.failed))
             continue;
+        if (takes_over_grown_array(k, db, now, pairs))
+            continue;
         const uint16_t before = *reinterpret_cast<const uint16_t*>(db + t.count_off);
         if (!st.db && now) {
             // A copy of ExtendedShops loaded earlier in this session (before an update) already extended it: leave
@@ -772,6 +989,7 @@ bool extend_tables_locked(uintptr_t image_base)
                 st.db = db;
                 st.array = now;
                 st.pairs = pairs.size();
+                st.held = count_held_keys(t, db, pairs);
                 if (k == kUiTable)
                     g_ui_data_own = true; // an earlier copy named them; its labels are ours too (same hashes)
                 if (g_log)
@@ -793,8 +1011,9 @@ bool extend_tables_locked(uintptr_t image_base)
         std::vector<VirtualPair> added_here;
         if (k == kUiTable && now && readable(now, size_t(before) * t.stride))
             for (const VirtualPair& p : pairs)
-                if (!find_entry(now, before, t.stride, p.key))
-                    added_here.push_back(p);
+                if ((!is_npc_garment(p.key) || is_own_text_label(name_label_of(p.key))) &&
+                    !find_entry(now, before, t.stride, p.key))
+                    added_here.push_back(p); // a garment without a name of its own keeps its template's
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
         if (a)
@@ -810,6 +1029,7 @@ bool extend_tables_locked(uintptr_t image_base)
         st.db = db;
         st.pairs = pairs.size();
         st.array = a;
+        st.held = count_held_keys(t, db, pairs);
         st.failed = !a;
         if (g_log) {
             char line[260];
@@ -1006,6 +1226,87 @@ void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }
 
 // Developer: the UI data of an item (name, image ...) as it lies in object B: +0x110 entries (48 bytes, sorted by
 // key), +0x118 u16 count. Logged as hex, with what its pointers point to.
+void developer_dump_item_entries(uintptr_t image_base, uint32_t key)
+{
+    if (!g_log)
+        return;
+    for (const DbTable& t : kDbTables) {
+        auto* db = *reinterpret_cast<const uint8_t**>(image_base + t.global_rva);
+        if (!db || !readable(db, t.count_off + 2))
+            continue;
+        const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + t.ptr_off);
+        const size_t n = *reinterpret_cast<const uint16_t*>(db + t.count_off);
+        const uint8_t* e = arr && n && readable(arr, n * t.stride) ? find_entry(arr, n, t.stride, key) : nullptr;
+        char head[64];
+        std::snprintf(head, sizeof head, "dev: item table %s of %08X:", t.name, key);
+        std::string line = head;
+        if (!e)
+            line += " none";
+        for (size_t i = 0; e && i < t.stride; i += 4) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", *reinterpret_cast<const uint32_t*>(e + i));
+            line += w;
+        }
+        g_log(line);
+        // What the entry points to (variant lists, label arrays): the first 0x40 bytes behind each pointer.
+        for (size_t i = 0; e && i + 8 <= t.stride; i += 8) {
+            const uint64_t q = *reinterpret_cast<const uint64_t*>(e + i);
+            if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 3) || !readable(reinterpret_cast<const void*>(q), 0x40))
+                continue;
+            char at[64];
+            std::snprintf(at, sizeof at, "dev: item table %s of %08X: +%02zX ->", t.name, key, i);
+            std::string deref = at;
+            for (size_t j = 0; j < 0x40; j += 4) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", *reinterpret_cast<const uint32_t*>(q + j));
+                deref += w;
+            }
+            g_log(deref);
+        }
+    }
+}
+
+// Research (round 4186): the wardrobe lists a shelf's garments from the shop catalog's sorted table item key ->
+// shelf group (catalog_shop_sp: 8-byte pairs, Vintage Alpha Gas F40317DB -> 8ED27279 = Shirts > Casual); a bought
+// NPC garment has no pair there. Looks for that table behind the fields of the two item database objects: an array
+// pointer followed by a count, 8-byte pairs, sorted, holding `key` -> `group`. Logs every place it is found.
+void developer_find_shelf_table(uintptr_t image_base, uint32_t key, uint32_t group)
+{
+    if (!g_log)
+        return;
+    int found = 0;
+    for (const uint32_t global : {0x0ABB9AA8u, 0x0ABB75A0u}) {
+        auto* db = *reinterpret_cast<const uint8_t**>(image_base + global);
+        if (!db || !readable(db, 0x800))
+            continue;
+        for (size_t off = 0; off + 0x10 <= 0x800; off += 8) {
+            const uint64_t q = *reinterpret_cast<const uint64_t*>(db + off);
+            const size_t n = *reinterpret_cast<const uint16_t*>(db + off + 8);
+            if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 3) || n < 100)
+                continue;
+            const auto* arr = reinterpret_cast<const uint8_t*>(q);
+            if (!readable(arr, n * 8))
+                continue;
+            const uint8_t* e = find_entry(arr, n, 8, key);
+            char line[200];
+            std::snprintf(line, sizeof line,
+                          "dev: shelf table? object %08X +%03zX: %zu pairs, %s, %08X -> %08X (looked for %08X)", global,
+                          off, n, sorted(arr, n, 8) ? "sorted" : "not sorted", key,
+                          e ? *reinterpret_cast<const uint32_t*>(e + 4) : 0u, group);
+            if (e && *reinterpret_cast<const uint32_t*>(e + 4) == group) {
+                ++found;
+                g_log(line);
+            }
+        }
+    }
+    if (!found) {
+        char line[120];
+        std::snprintf(line, sizeof line, "dev: shelf table: no pair %08X -> %08X behind the two item objects", key,
+                      group);
+        g_log(line);
+    }
+}
+
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
 {
     auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
@@ -1047,7 +1348,7 @@ void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
     g_log(line);
 }
 
-// 0.32.224 research (Nico 2026-12-13: "do exactly what the game does"; the game's own purchase does not un-wear the
+// 0.32.224 research (2026-12-13: "do exactly what the game does"; the game's own purchase does not un-wear the
 // old NPC make-up nor wear the new one, a game make-up's does): every table entry of the make-up template, of game
 // make-ups and of NPC make-ups as hex, to see which fields the copies share with the template.
 void dump_entry(size_t k, uint32_t key, const char* what)
@@ -1074,7 +1375,7 @@ void dump_entry(size_t k, uint32_t key, const char* what)
     g_log(line);
 }
 
-// 0.32.226 (Nico 07:06: record everything in one go): per kind of style (group and page), up to 3 game items of
+// 0.32.226 (07:06: record everything in one go): per kind of style (group and page), up to 3 game items of
 // that page, the templates the NPC styles of the page use (up to 3) and 3 NPC styles, in all four tables.
 void dump_makeup_entries()
 {
@@ -1122,6 +1423,13 @@ void dump_makeup_entries()
                 dump_entry(t, g, "NPC");
         }
     }
+}
+
+bool item_tables_extended()
+{
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    return std::all_of(std::begin(g_tables), std::end(g_tables),
+                       [](const TableState& st) { return st.verified < 0 || st.db != nullptr; });
 }
 
 void item_tables_tick(uintptr_t image_base)
@@ -1177,7 +1485,39 @@ bool give_game_colouring(uint32_t hash, const uint8_t* rec, uint8_t* at)
         return false;
     return write_game_memory(at + 0x1C, wanted, sizeof wanted);
 }
+
+// The metal and the game's colouring for one record (`rec` its copy, `at` its place in the store). How many changes.
+size_t give_piercing_material(uint32_t hash, const uint8_t* rec, uint8_t* at, uint32_t material)
+{
+    size_t changes = give_game_colouring(hash, rec, at) ? 1 : 0;
+    uint32_t metal = 0;
+    std::memcpy(&metal, rec + 0x24, sizeof metal);
+    if (metal == 0 && write_game_memory(at + 0x24, &material, sizeof material))
+        ++changes;
+    return changes;
+}
+
+// What the tick last gave the piercings; 0 until then, and with piercing_metal=0 for good.
+std::atomic<uint32_t> g_piercing_material{0};
+std::atomic<uintptr_t> g_piercing_image{0};
 } // namespace
+
+bool give_npc_piercing_its_material(uint32_t kit)
+{
+    using KitLookup = uint8_t* (*)(uint32_t store, uint32_t kit);
+    const uint32_t material = g_piercing_material.load(std::memory_order_acquire);
+    const uintptr_t image_base = g_piercing_image.load(std::memory_order_relaxed);
+    if (!material || !kit_store_code_matches(image_base))
+        return false;
+    GameCallMark mark("shop", "kit record of a previewed piercing");
+    uint8_t* const at = reinterpret_cast<KitLookup>(image_base + kKitLookupRva)(0, kit);
+    uint8_t rec[0x58];
+    uint32_t name = 0;
+    if (!at || !copy_game_memory(at, rec, sizeof rec))
+        return false;
+    std::memcpy(&name, rec, sizeof name);
+    return name == kit && give_piercing_material(kit, rec, at, material) != 0;
+}
 
 void npc_piercings_need_metal() { g_piercing_metal_due.store(true, std::memory_order_relaxed); }
 
@@ -1192,6 +1532,8 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         changed = in_store = walk_changed = walk_found = 0;
         return true;
     }
+    g_piercing_image.store(image_base, std::memory_order_relaxed);
+    g_piercing_material.store(material, std::memory_order_release);
     static std::unordered_set<uint32_t> piercings;
     if (piercings.empty())
         for (const AppearanceItem& a : kVirtualStyleKits)
@@ -1201,12 +1543,7 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         if (!piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash)
             return; // not the record layout this was made for
         ++walk_found;
-        if (give_game_colouring(hash, rec, at))
-            ++walk_changed;
-        if (*reinterpret_cast<const uint32_t*>(rec + 0x24) != 0)
-            return;
-        if (write_game_memory(at + 0x24, &material, sizeof material))
-            ++walk_changed;
+        walk_changed += give_piercing_material(hash, rec, at, material);
     });
     if (!done)
         return false;

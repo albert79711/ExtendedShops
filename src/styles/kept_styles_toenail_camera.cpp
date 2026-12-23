@@ -34,6 +34,7 @@ constexpr uint64_t kRenewEveryMs = 250; // the camera is switched on again at mo
 
 int32_t g_toenail_cam = 0;
 std::atomic<uint32_t> g_focused_tile_now{0}; // the tile the menu's focus was on at the last tick
+std::atomic<uint64_t> g_focus_moved_ms{0};   // when it got there
 std::atomic<int32_t> g_held_cam{0};          // the camera the game may not end (read by the hook on the game's threads)
 EntityHandle g_cam_ped{};                    // the ped the camera looks at
 thread_local bool t_own_call = false;
@@ -122,6 +123,27 @@ int32_t foot_bone(const vise::Host& host, EntityHandle ped, bool left)
     return -1;
 }
 
+// Whether the ped sits (the salon's chair): the pelvis is then about a lower leg above the feet, not a whole leg.
+// A ped whose bones cannot be read counts as sitting: it is not to be moved.
+bool is_sitting(const vise::Host& host, EntityHandle ped, float& pelvis_over_feet)
+{
+    static const uint64_t by_name = native_of(host, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME");
+    constexpr float kStandingAtLeast = 0.7f;
+    pelvis_over_feet = 0.0f;
+    if (!by_name)
+        return true;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    c.push_u32(0x8133DE19u); // SKEL_Pelvis
+    vise::Vec3 pelvis{}, l{}, r{};
+    if (invoke_marked(host, "styles", by_name, c) != VISE_OK || !bone_position(host, ped, c.return_i32(), pelvis) ||
+        !bone_position(host, ped, foot_bone(host, ped, true), l) ||
+        !bone_position(host, ped, foot_bone(host, ped, false), r))
+        return true;
+    pelvis_over_feet = pelvis.z - (l.z + r.z) * 0.5f;
+    return pelvis_over_feet < kStandingAtLeast;
+}
+
 // Between the feet; without foot bones a little above the ground under the ped.
 bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const char*& how)
 {
@@ -136,7 +158,7 @@ bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const ch
     return offset_from_ped(host, ped, {0.0f, 0.0f, -0.9f}, out);
 }
 
-// Research (Nico 12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
+// Research (12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
 // the ground under the ped (the ped's origin less its height above the ground), for the salon's ped and the player.
 float feet_above_ground(const vise::Host& host, EntityHandle ped)
 {
@@ -154,8 +176,11 @@ float feet_above_ground(const vise::Host& host, EntityHandle ped)
 
 // Another mod's look can make the lead bigger and lift the played body to stand on the ground (Modmee's Vicki: about
 // 6 % bigger, lifted 5 cm); the salon's copy of the lead gets the size but not the lift, so its toes stand in the floor
-// (Nico 12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
+// (12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
 // raised by the difference while the feet are shown (it is the shop's own ped and goes with the shop).
+// Only a standing copy of the played lead: placing a ped takes it out of the chair it sits in, and the other lead's
+// height says nothing about this one's (2026-12-22: Lucia in the salon, raised 0.092 m to Jason's feet, stood up and
+// the camera showed one foot).
 void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, EntityHandle player)
 {
     static const uint64_t freeze = native_of(host, "ENTITY::FREEZE_ENTITY_POSITION"),
@@ -172,6 +197,20 @@ void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, Enti
     }
     if (tries >= 4)
         return;
+    float pelvis_over_feet = 0.0f;
+    const bool sits = is_sitting(host, ped, pelvis_over_feet);
+    const bool other_lead = entity_model(host, ped) != entity_model(host, player);
+    if (sits && tries == 0 && shop_ped_sits_at_own_height(host, ped)) {
+        tries = 1; // the line below then tells where its feet are now
+        return;
+    }
+    if (sits || other_lead) {
+        log("toenail camera: the salon's ped is left where it is (%s, pelvis %.2f m above the feet, feet %.3f m above "
+            "the ground)",
+            sits ? "it sits" : "the other lead, standing", pelvis_over_feet, feet_above_ground(host, ped));
+        tries = 4;
+        return;
+    }
     const float own = feet_above_ground(host, ped), want = feet_above_ground(host, player);
     if (own < -50.0f || want < -50.0f)
         return;
@@ -216,16 +255,12 @@ bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::
     return true;
 }
 
-} // namespace
-
 EntityHandle ped_of_preview(EntityHandle player)
 {
-    const EntityHandle own = shop_ped();
+    const EntityHandle own = kept_styles_parts::shown_shop_ped();
     const uint64_t alive = g_shop_ped_alive_ms.load(std::memory_order_relaxed);
     return own.valid() && alive && GetTickCount64() - alive < kShopPedFreshMs ? own : player;
 }
-
-namespace {
 
 // The shops that show their menu through a script camera put the camera into scripted scene mode first and stop
 // the cinematic camera (shared.cs func_77DA8F); the salon's own view is a custom camera request (func_6FE56A).
@@ -328,12 +363,26 @@ void keep_showing(const vise::Host& host)
 
 uint32_t focused_tile_this_tick() { return g_focused_tile_now.load(std::memory_order_relaxed); }
 
+bool focus_just_moved_to(uint32_t tile)
+{
+    constexpr uint64_t kJustMovedMs = 100;
+    return tile && focused_tile_this_tick() == tile &&
+           GetTickCount64() - g_focus_moved_ms.load(std::memory_order_relaxed) <= kJustMovedMs;
+}
+
 uint32_t focused_tile(const vise::Host& host, EntityHandle player)
 {
-    vise::NativeCall c;
-    c.push_handle({player.lo, player.hi});
-    c.push_u32(kTileKey);
-    return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+    const auto named_on = [&](EntityHandle ped) -> uint32_t {
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        c.push_u32(kTileKey);
+        return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+    };
+    if (const uint32_t tile = named_on(player))
+        return tile;
+    // A rack open for the lead standing by may name its tile on them
+    const EntityHandle lead = rack_kit_asked_for() ? kept_styles_parts::rack_leads_ped() : EntityHandle{};
+    return lead.valid() && !(lead == player) ? named_on(lead) : 0;
 }
 
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
@@ -348,12 +397,21 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
         }
     }
     const uint32_t tile = in_game && player.valid() ? focused_tile(host, player) : 0;
-    g_focused_tile_now.store(tile, std::memory_order_relaxed);
-    const bool want = is_npc_toenail(tile) && ms_since_last_preview() < 15 * 60 * 1000;
+    if (g_focused_tile_now.exchange(tile, std::memory_order_relaxed) != tile)
+        g_focus_moved_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    // The salon's ped leaves a good three seconds before the menu's focus is cleared. The place of a ped that is gone is
+    // the middle of the world, which is water: the camera looked at the sea there (2026-12-22, twice).
+    static uint32_t left_tile = 0;
+    if (tile != left_tile)
+        left_tile = 0;
+    if (g_toenail_cam && !(g_cam_ped == player) && !entity_model(host, g_cam_ped))
+        left_tile = tile;
+    const bool want = is_npc_toenail(tile) && tile != left_tile && ms_since_last_preview() < 15 * 60 * 1000;
     if (!want) {
         if (g_toenail_cam) {
             toenail_cam_off(host);
-            log("toenail camera: off (tile %08X), the salon's own view is back", tile);
+            log("toenail camera: off (tile %08X%s), the salon's own view is back", tile,
+                left_tile ? ", the salon's ped is gone" : "");
         }
         return;
     }

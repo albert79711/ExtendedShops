@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "ui/input_device.hpp"
 #include "game/game_call_mark.hpp"
+#include "ui/native_view_key.hpp"
 
 #include <windows.h>
 
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 
 namespace extshops {
 namespace {
@@ -151,11 +153,13 @@ unsigned g_trail_n = 0;
 
 std::atomic<unsigned long long> g_mod_key_at{0};        // the mod's own synthetic menu key sent last
 std::atomic<unsigned long long> g_focus_click_at{0};    // the left click that brought the game window back
-std::atomic<unsigned long long> g_player_confirm_at{0}; // pad A, Enter, Space or a left click of the player
+std::atomic<unsigned long long> g_player_confirm_at{0}; // a buy key or a left click of the player
 
+// The keys a shop buys with: confirm (pad A, Enter, Space, a click) and buy and wear (Shift, pad X / Y). Round 4071:
+// a buy and wear with Shift right after a colour step (the mod's own arrow hop) was refused twice, Shift was not read.
 bool is_player_confirm(const char* name)
 {
-    static const char* const kConfirms[] = {"pad A", "Enter", "Space", "mouse L"};
+    static const char* const kConfirms[] = {"pad A", "pad X", "pad Y", "Enter", "Space", "Shift", "mouse L"};
     for (const char* c : kConfirms)
         if (std::strncmp(name, c, std::strlen(c)) == 0)
             return std::strstr(name, "focus click") == nullptr;
@@ -177,6 +181,11 @@ std::atomic<unsigned long long> g_focus_back_at{0}; // The click that brings the
 std::atomic<unsigned long long> g_vise_key_at{0};   // Last key VISE's window callback delivered
 std::atomic<bool> g_vise_keys{false};               // the callback is registered
 
+// View on a pad only the game sees (issue 805), see input_device_take_native_view
+std::atomic<bool> g_xinput_pad{true}; // true until the pad thread found none
+std::atomic<unsigned long long> g_view_key_at{0};
+std::atomic<bool> g_native_view{false};
+
 void trail_tick()
 {
     g_trail_alive = GetTickCount64();
@@ -188,6 +197,9 @@ void trail_tick()
     const bool read = get && get(0, &st) == 0;
     if (read)
         now = st.buttons;
+    g_xinput_pad.store(read, std::memory_order_relaxed);
+    if (GetAsyncKeyState('V') & 0x8000)
+        g_view_key_at.store(GetTickCount64(), std::memory_order_relaxed);
     const bool touched = read && is_pad_touched(st);
     g_trail_pad_touched.store(touched, std::memory_order_relaxed);
     static unsigned calls = 0;
@@ -204,7 +216,7 @@ void trail_tick()
             note_press(b.name);
         }
     pad_was = now;
-    // 0.32.221 (Nico: alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
+    // 0.32.221 (alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
     // the click that brings the window back is caught too (bit 0 = pressed since the last call, between frames).
     static int fg_was = -1;
     const int fg = game_is_foreground() ? 1 : 0;
@@ -238,6 +250,7 @@ void trail_tick()
         const char* name;
     } kKeys[] = {{VK_RETURN, "Enter"},
                  {VK_SPACE, "Space"},
+                 {VK_SHIFT, "Shift"},
                  {VK_BACK, "Backspace"},
                  {VK_ESCAPE, "Esc"},
                  {VK_LEFT, "Left"},
@@ -290,6 +303,7 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
         const char* name;
     } kNames[] = {{VK_RETURN, "Enter (game window)"},
                   {VK_SPACE, "Space (game window)"},
+                  {VK_SHIFT, "Shift (game window)"},
                   {VK_BACK, "Backspace"},
                   {VK_ESCAPE, "Esc"},
                   {VK_LEFT, "Left"},
@@ -306,7 +320,7 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
     for (const auto& k : kNames)
         if (k.vk == vk) {
             // the mod's own synthetic keys (arrows, Insert) arrive here too: note_press marks them "mod key time"
-            if (vk == VK_RETURN || vk == VK_SPACE) {
+            if (vk == VK_RETURN || vk == VK_SPACE || vk == VK_SHIFT) {
                 note_press(k.name);
             }
             return;
@@ -334,6 +348,49 @@ void input_device_detach_vise(const vise_host_api_v1* host)
         return;
     vise::Host(host).unregister_key(g_key_handle);
     g_key_handle = {};
+}
+
+static std::atomic<unsigned long long> g_game_accept_at{0};
+
+unsigned long long input_device_game_accept_ms() { return g_game_accept_at.load(std::memory_order_relaxed); }
+
+namespace {
+
+bool is_control_pressed(const vise::Host& h, uint64_t pressed_fn, uint32_t control)
+{
+    for (const int32_t group : {2, 0}) {
+        vise::NativeCall c;
+        c.push_i32(group);
+        c.push_u32(control);
+        if (invoke_marked(h, "ui", pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0)
+            return true;
+    }
+    return false;
+}
+
+// Only asked while XInput has no pad: with one, nothing here changes.
+void native_view_tick(const vise::Host& h, uint64_t pressed_fn)
+{
+    constexpr uint32_t kFrontendSocialClub = 0x064D1698u; // INPUT_FRONTEND_SOCIAL_CLUB, the colour line's symbol
+    static NativeViewKey key;
+    const bool xinput_pad = g_xinput_pad.load(std::memory_order_relaxed);
+    const bool down = !xinput_pad && is_control_pressed(h, pressed_fn, kFrontendSocialClub);
+    if (key.pressed(down, xinput_pad, GetTickCount64(), g_view_key_at.load(std::memory_order_relaxed)))
+        g_native_view = true;
+}
+
+} // namespace
+
+bool input_device_take_native_view()
+{
+    if (!g_native_view.exchange(false))
+        return false;
+    check_pad_kind();
+    const bool sony = g_playstation.load(std::memory_order_relaxed);
+    static bool told = false;
+    if (sony && !std::exchange(told, true) && g_focus_log)
+        g_focus_log("input: View comes from the game's own control (a PlayStation pad XInput does not show)");
+    return sony;
 }
 
 // The game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
@@ -368,24 +425,18 @@ void input_device_game_tick(const vise_host_api_v1* host)
     static bool was[3] = {};
     const unsigned long long now = GetTickCount64();
     for (int i = 0; i < 3; ++i) {
-        bool down = false;
-        for (const int32_t group : {2, 0}) {
-            vise::NativeCall c;
-            c.push_i32(group);
-            c.push_u32(kAccept[i].hash);
-            if (invoke_marked(h, "ui", pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0) {
-                down = true;
-                break;
-            }
-        }
+        const bool down = is_control_pressed(h, pressed_fn, kAccept[i].hash);
         if (down) {
             const bool focus_click = now - g_focus_back_at.load() < 600;
+            if (!was[i] && !focus_click)
+                g_game_accept_at = now;
             if (!was[i])
                 note_press(focus_click ? (i == 2 ? "game: cursor accept (focus click)" : "game: accept (focus click)")
                                        : kAccept[i].name);
         }
         was[i] = down;
     }
+    native_view_tick(h, pressed_fn);
 }
 
 void input_device_tick()
@@ -417,7 +468,7 @@ void input_device_ignore_keys(unsigned ms)
 
 std::string input_device_unasked_confirm()
 {
-    // 1.1.0-dev.127 (Nico 2026-12-15: tiles bought by themselves while he stayed on them; logs 14:57:08, 14:57:16,
+    // 1.1.0-dev.127 (2026-12-15: tiles bought by themselves while he stayed on them; logs 14:57:08, 14:57:16,
     // 15:24:26): the game's menu took a confirm ~1-2 s after the mod's own arrow-key hop (the redraw after a hot
     // reload or a refit) or after the click that brought the window back, with no press of the player at all.
     constexpr unsigned long long kAfterModKeyMs = 5000, kAfterFocusClickMs = 3000, kPlayerConfirmMs = 1500;

@@ -6,14 +6,14 @@ steps on the left, the page in
 the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
 each with a line about a feature (click for the next one, the mouse on it holds it).
 
-1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.7.1+), where it was tested and
+1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.9.7+), where it was tested and
    that settings are kept.
 2. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Rows are compact (name, Tested/Untested, installed version,
    VISE); **Show details** (top right above the list) adds where the saves are and the whole path (Set or Change save folder is in every row). Each row shows the runner, its path, its VISE version
-   (or "No VISE" / "needs 0.7.1"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
+   (or "No VISE" / "needs 0.9.7"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
    in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
-   When a ticked folder lacks VISE 0.7.1+, a tick box (on by default) installs it too. A VISE older than the newest
+   When a ticked folder lacks VISE 0.9.7+, a tick box (on by default) installs it too. A VISE older than the newest
    on GitHub shows "<newest> is out" next to its version.
 3. **Overview**: before anything changes, per ticked runner:
    - what stops the install, in a red box above the list (apart from the yellow notes): the runner or the converter (`esconvert.exe`) running from the
@@ -29,13 +29,13 @@ each with a line about a feature (click for the next one, the mouse on it holds 
      not tested.
 4. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
    Failed lines say what went wrong.
-5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.7.1+; every file of
+5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.9.7+; every file of
    the installer in place with the right SHA-256; the installed version; other mods known to get in the way
    ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
    Red crosses keep the mod from working, yellow "!" lines are notes. "Install log" goes back to step 4,
    "Save backups" opens the backup folder. **Fit NPC styles** goes on to step 6.
 6. **Fit NPC styles**: the mod's two fitting settings, the same as on its page Fit NPC styles, written into every
-   listed runner's ini: **Fit NPC styles** On/Off (`[Convert] fitting=on|off`) and **Styles other than clothes** On
+   listed runner's ini: **Fit NPC styles** On/Off (`[Convert] fitting=on|off`) and **When to fit** On
    demand (recommended) / All in advance (`[Convert] fit_mode=as_needed|all`). An ini of an earlier version is moved
    over to the switch once (on when any of its kinds `convert_hair`, ... was on). With All in advance, **Fit all now**
    fits every style here, without the game (on a slow PC this takes a long while, and done in the game it costs
@@ -104,7 +104,7 @@ fading to grey (GTA VI's pause menu). The update popup is a lit panel with the E
 [`make_look.py`](make_look.py) makes what this needs from the page's own files: `fonts/` (Roboto, Anton and
 Permanent Marker cut to Latin letters, with their licences), `images/logo.png`, `images/es_icon.png` and
 `images/hero.jpg` (the page's hero street with its person, on the welcome page) and `images/app_icon.png` (the .exe's icon). The fonts are read by GDI+ from the .exe
-itself; nothing is installed on the PC. The screenshots are made by [`make_images.py`](make_images.py) from the 1.2.0 screenshot set: 8 portrait
+itself; nothing is installed on the PC. The screenshots are made by [`make_images.py`](make_images.py) from the 1.3.0 screenshot set: 8 portrait
 crops (600x1104) for the picture column, in the order of `kSlides` in installer.cpp (title + text per picture), and 18
 shop shots for the welcome page (`kShopShots`). They are scaled once per size (object-fit: cover for the column, whole
 for the shop shots, never stretched) and fade into each other.
@@ -122,21 +122,27 @@ uninstaller removes such copies (no hidden `cmd ... del` after the exit: virus s
 Options:
 
 - **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the files listed in
-  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt` and the logs.
-  `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay. Off: `plugins\ExtendedShops\` and
+  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt`, the logs and the
+  folders the mod fills by itself (`logs\`, `cache\`, `reports\`, `dev\`, `update\`). `ExtendedShops.ini`, `data\`
+  and a `logo.png` or `symbol.png` of the player's own stay. Off: `plugins\ExtendedShops\` and
   `mods\stream\ExtendedShops\` go completely.
+- **Keep fitted NPC styles** (on by default, only together with the settings): off removes `converter\` and
+  `mods\stream\ExtendedShops\`, which can hold several hundred MB.
 - **Remove VISE too** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
 
-Everything removed goes to the Recycle Bin, and the Apps & features entry is removed.
+Nothing is removed while a program runs from the folder (the game, `esconvert.exe`, the converter window). The saves are
+backed up first, as before an install; a failed backup is reported but does not stop the removal, since the uninstaller
+does not touch the saves. Everything removed goes to the Recycle Bin. The Apps & features entry and the
+uninstaller stay when something could not be removed, for another try.
 
 ## VISE
 
 VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
-or one older than 0.7.1, it asks the GitHub API for the newest release, downloads the
+or one older than 0.9.7, it asks the GitHub API for the newest release, downloads the
 `VISE-Runner-Bundle-<ver>-windows-x64.zip`, unpacks it (Windows' `tar.exe`, in Windows 10 1803 and later; no PowerShell), checks every
 file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"` in a
 minimized window (not a hidden one). The Overview's **Update VISE** tick does the same for a VISE that works but is
-older than the newest; ExtendedShops needs VISE 0.7.1 or newer.
+older than the newest; ExtendedShops needs VISE 0.9.7 or newer.
 That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
 with `xinput1_4.dll.off` is left alone.
 
@@ -149,7 +155,12 @@ files by hash. Only one Setup window runs at a time; a second start brings it to
 - Writes every payload file next to the runner .exe (the `.asi` last, so a plugin watch never loads it before
   its files are in place): `plugins\ExtendedShops.asi`,
   `plugins\ExtendedShops\logo.png`, `symbol.png`, ... (whatever the release folder holds).
+- Leaves a `logo.png` or `symbol.png` the player replaced: one that is none of the pictures shipped so far (the hashes
+  up to 1.2.1 are in `is_players_own_picture`, later ones in the `picture` lines of `installed.txt`).
+- When a file can't be written, puts every file it had replaced back and stops.
 - Writes `plugins\ExtendedShops\installed.txt` (`ExtendedShops <version>`) so the next installer knows the version.
+- After the game has closed (`--update-after <pid> <folder> <log>`, the mod's auto-update): waits again when the game
+  was started anew, also right before the files change, and shows a small sign while it works.
 - Never touches files the mod writes itself (`ExtendedShops.ini`, logs, lists): they are not in the payload.
 - Moves an old `plugins\AllStyles.asi` (the mod's old name) to `plugins\.disabled\`.
 - A plugin the running game holds is renamed to `.old` and replaced, so with VISE's plugin watch the game picks
@@ -234,5 +245,5 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
 ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # back up saves, install, check (no window)
-ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-vise]
+ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-fitted] [--remove-vise]
 ```

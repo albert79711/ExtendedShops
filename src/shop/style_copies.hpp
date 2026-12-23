@@ -6,10 +6,10 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - NPC styles that are copies of another style: the shops list only one of each look.
 //
-// Two sources (Nico 2026-12-15: "of what is marked as a copy only one may be in the shop, over all tabs, the game's
+// Two sources (2026-12-15: "of what is marked as a copy only one may be in the shop, over all tabs, the game's
 // and ours"):
-// - proven copies (generated/proven_copies.hpp, tools/gen_identical_styles.py): hair and beard colours and
-//   hairstyles whose data makes the same look; they are out of the mod for everyone.
+// - proven copies (generated/proven_copies.hpp, tools/gen_identical_styles.py): hair and beard colours,
+//   hairstyles, piercings and nails whose data makes the same look; they are out of the mod for everyone.
 // - copies marked by the player in the copy check (copy_check.txt beside the ini, groups with the verdict "same"):
 //   the group's first style stays, the others are hidden. Read at start; the shop rows are made once per game, so
 //   a new mark shows after a restart.
@@ -26,7 +26,10 @@ namespace extshops {
 
 // The style `kit` copies (the one the shops keep), or 0 when it is no copy. Any thread.
 uint32_t original_of_copy(uint32_t kit);
-inline bool is_left_out_copy(uint32_t kit) { return original_of_copy(kit) != 0; }
+// The game shop item whose own kit `kit` is, or 0. Such an NPC style is that item's look (Pencil Mustache 013D77F8
+// puts on 9CE0FB76 = "NPC Beard 196"): the shops list the game item only. Bought before, it stays kept as it is.
+uint32_t game_item_of_kit(uint32_t kit);
+inline bool is_left_out_copy(uint32_t kit) { return original_of_copy(kit) != 0 || game_item_of_kit(kit) != 0; }
 // The styles left out as copies of `original` (proven and marked). Any thread. A save of an older version can hold
 // one of them where the mod now keeps the original (1.2.2: 90 piercing copies were left out after 1.2.1).
 std::vector<uint32_t> copies_of_original(uint32_t original);

@@ -54,7 +54,7 @@ im = Image.open(sys.argv[1]).convert("RGBA")
 im.save(sys.argv[2], sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 PY
 
-# The licence and the terms of use travel inside the Setup and the uninstaller too (2026-12-16, Nico), also where
+# The licence and the terms of use travel inside the Setup and the uninstaller too (2026-12-16), also where
 # LICENSE and docs/TERMS*.md were left out of a copy.
 {
     printf 'ExtendedShops licence copy esl-f621c6b3072b. Copyright (c) 2026 iMex6K. All rights reserved.\n\n'
@@ -75,6 +75,8 @@ cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE 
 shared=("$root/src/plugin/release_info.cpp" "$root/src/game/sha256.cpp")
 # the converter's files as the game reads them (fit page: progress, state, game folder)
 shared+=("$root/src/fit/convert_files.cpp" "$root/src/game/state_file.cpp")
+# ... and its texts: the Setup is English, so setup_texts.cpp stands in for the mod's translations (game/language.cpp)
+shared+=("$here/setup_texts.cpp" "$root/src/game/text.cpp")
 # PE header as Microsoft's linker writes it for an app: terminal-server aware and a debug directory (build id);
 # scanners' models learned from such files, and a header that looks unusual counts against a file there.
 ldflags=(-Wl,--tsaware -Wl,--build-id)

@@ -244,7 +244,7 @@ void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now)
     const PackedReport pack = collect_report_files(report_text);
     const std::wstring path = write_zip(pack, now);
     if (path.empty()) {
-        menu_message("The report could not be written to plugins\\ExtendedShops\\reports", "report");
+        menu_message(tr("The report could not be written to plugins\\ExtendedShops\\reports"), "report");
         return;
     }
     const std::string zip_file = extshops::narrow(path.substr(path.find_last_of(L'\\') + 1));
@@ -253,8 +253,8 @@ void pack_problem_report(const std::string& report_text, const SYSTEMTIME& now)
     put_file_on_clipboard(path);
     ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
     ShellExecuteW(nullptr, L"open", extshops::wide(issue_form_address()).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    menu_message("Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into "
-                 "the issue (or paste it with Ctrl+V), describe what happened and submit",
+    menu_message(tr("Report zip saved and GitHub opened in your browser. Nothing was sent: drag the marked zip into "
+                    "the issue (or paste it with Ctrl+V), describe what happened and submit"),
                  "report");
 }
 

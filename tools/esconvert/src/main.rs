@@ -135,7 +135,7 @@ fn f32_to_f16(v: f32) -> u16 {
 /// between the offsets at words 17 and 18 of the physical block; the two boxes at +0x30 and +0x50 move along
 /// (with the plain head move `t`). `fit` moves each point (surface fit, see field.rs); without it `t` does.
 /// Returns the points before and after.
-/// 0.32.327 (Nico: after an update only the styles whose conversion changed or was broken are converted again).
+/// 0.32.327 (after an update only the styles whose conversion changed or was broken are converted again).
 /// Every converted unit (m: model, h: hairstyle strands, a: unnamed strand part) is recorded with the rule version it
 /// was made with and the converter build. A new run uses a recorded unit again only if its rules did not change since;
 /// a unit that failed or whose self-check said OUTLIER is tried again whenever the converter build changed.
@@ -169,10 +169,22 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
+/// A model of jewellery by the kind word its name starts with (after a character prefix such as `s01_`):
+/// watches, bracelets, bangles, rings, necklaces, chains, earrings.
+fn is_jewellery(model: &str) -> bool {
+    const KINDS: [&str; 7] = [
+        "watch", "bracelet", "bangle", "ring", "necklace", "chain", "earring",
+    ];
+    model
+        .split('_')
+        .find(|w| !w.is_empty() && !w.chars().any(|c| c.is_ascii_digit()) && w.len() > 2)
+        .is_some_and(|w| KINDS.iter().any(|k| w.starts_with(k)))
+}
+
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1292;
-// 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start): a full run stops while the player is in a
+const CONVERTER_BUILD: u32 = 1302;
+// 1.2.2-dev.2091 (fit styles on demand, nobody waits at the start): a full run stops while the player is in a
 // shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
 // on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
 const EXIT_PAUSED: i32 = 4;
@@ -227,7 +239,7 @@ fn retarget_strands(
     let n = (b - a) / 8;
     // 0.32.214: word 23 = points per strand (stache 7, stubble 2), root first. With the surface fit a strand moves
     // as a whole with its root: point by point, a mustache's tips took the nose's move and pointed up into the
-    // nose on Lucia (Nico 22:57)
+    // nose on Lucia (22:57)
     let per = w(23).unwrap_or(0);
     let per = if per >= 2 && per <= 256 && n % per == 0 {
         per
@@ -279,7 +291,7 @@ fn retarget_strands(
         // 0.32.335: never deeper inside the played character's head than the point lay inside its own (at most
         // 2 mm below the skin, hair roots). 0.32.343: and as far ABOVE the skin as it lay above its own head, up to
         // 15 mm (a female style moved with its roots onto Jason's bigger skull was pushed flat onto the skin: 60-85%
-        // of a bun's top points within 1 mm, the scalp showed through, Nico 12-13 21:06)
+        // of a bun's top points within 1 mm, the scalp showed through, 12-13 21:06)
         let q = match fit {
             Some(f) => {
                 let own = f.src_signed(&p).unwrap_or(0.0).clamp(-0.002, 0.015);
@@ -1359,7 +1371,7 @@ fn run() -> Result<()> {
         println!("converter build {CONVERTER_BUILD}");
         return Ok(());
     }
-    // 1.2.2 (Nico): started by hand (a double click, no arguments), esconvert opens the converter window next to it,
+    // 1.2.2: started by hand (a double click, no arguments), esconvert opens the converter window next to it,
     // which fits the styles without the game (tools/installer, the Setup's look)
     if args.len() == 1 {
         return open_converter_window();
@@ -2076,7 +2088,7 @@ fn run() -> Result<()> {
         let listed: HashMap<u64, String> =
             jobs.iter().map(|(n, _)| (name64(n), n.clone())).collect();
         let mut added = 0usize;
-        // coverage report (Nico 21:49: everything the mod offers must be converted): one line per part model of
+        // coverage report (21:49: everything the mod offers must be converted): one line per part model of
         // the mod's styles: kit, model, name, body tag, status
         let mut cov =
             String::from("# esconvert coverage: <kit> <model> <name> <status> (mod styles only)\n");
@@ -2155,13 +2167,13 @@ fn run() -> Result<()> {
         let _ = std::fs::write(out.join("convert_coverage.txt"), cov);
         eprintln!("kit models: {added} models not in the list added");
     }
-    // 0.32.348 (Nico: beards don't fit even on Jason, mostly at the upper lip): face pieces fitted to the OWN body's
+    // 0.32.348 (beards don't fit even on Jason, mostly at the upper lip): face pieces fitted to the OWN body's
     // character too - a male beard/brow/lash made for the male base head onto Jason's head (job body 3, file r2), a
     // female one onto Lucia's (body 4, file r1); Jason's head differs from the base head by up to 8 mm at the lips
     {
         let mut extra: Vec<(String, u8)> = Vec::new();
         // 1.2.2-dev.1441: in the set of a face another mod gives a lead, the lead's own piercings too: they sit on the
-        // face, which that mod shapes anew (Nico 12-17: most piercings did nothing on Modmee's Vicki)
+        // face, which that mod shapes anew (12-17: most piercings did nothing on Modmee's Vicki)
         let other_face = arg(&args, "--face").is_some();
         for (n, b) in jobs.iter() {
             // 1.1.0-dev.72: grills too, laid over the own body's teeth (the game's grills sit partly behind them)
@@ -2324,8 +2336,8 @@ fn run() -> Result<()> {
                 given.to_lowercase()
             };
             let model = model.as_str();
-            let res = (|| -> Result<Vec<String>> {
-                if !bodies.contains_key(body) {
+            if !bodies.contains_key(body) {
+                let made = (|| -> Result<(std::collections::HashSet<u32>, reskin::Shift)> {
                     let (k, kv) = read(if body.starts_with('f') {
                         "ambient_femalebody"
                     } else {
@@ -2364,8 +2376,28 @@ fn run() -> Result<()> {
                             eprintln!("{body}: no close-up body ({e:#}), the far one alone counts")
                         }
                     }
-                    bodies.insert(body.to_string(), (bones, by));
+                    Ok((bones, by))
+                })();
+                match made {
+                    Ok((bones, by)) => {
+                        // which of the lead's body zones lie under each zone of the big body: the mod hides the
+                        // big body's zones by it under the lead's garments
+                        let map: Vec<String> = by
+                            .zone_map()
+                            .iter()
+                            .map(|(t, f, n)| format!("{t}:{f}:{n}"))
+                            .collect();
+                        lines.push(format!("zones {body} {}", map.join(" ")));
+                        bodies.insert(body.to_string(), (bones, by));
+                    }
+                    Err(e) => eprintln!("{body}: the body was not read ({e:#})"),
                 }
+            }
+            if given == "zones" {
+                continue; // the body (and its zone map) alone was asked for
+            }
+            let res = (|| -> Result<Vec<String>> {
+                ensure!(bodies.contains_key(body), "no body {body}");
                 let (bones, by) = &bodies[body];
                 let b = by.target();
                 let copy =
@@ -2386,8 +2418,12 @@ fn run() -> Result<()> {
                     // only moves with the surface and keeps its skin: a rigid piece stays rigid. Without its copy the
                     // game draws such a piece in the lead's own shape (the bikini's straps lay in the big back, round 25
                     // of 2026-12-19)
+                    // Jewellery has bones of its own too (about half a watch's weight), but they are what holds it
+                    // at the wrist or neck: reskinned to the body's surface, Lucia's watch on Raina's big body lay at
+                    // the ped's root between the feet (LarpCity 2026-12-21). It keeps its skin like a rigid piece.
                     if s.is_empty() {
-                        cloth = reskin::hangs_on_own_bones(&d, virt, bones)?;
+                        cloth =
+                            !is_jewellery(model) && reskin::hangs_on_own_bones(&d, virt, bones)?;
                     }
                     let far = reskin::shift(&mut d, virt, by)?;
                     let rep = if cloth {
@@ -2594,7 +2630,7 @@ fn run() -> Result<()> {
             .collect();
         let (_, op90, omx) = field::check(f, before, &old);
         // 1.1.0-dev.188: the distances above only cover points within 2 cm of the head; a braid hanging beside a
-        // narrow face lies inside a wider one further down (Nico 12-15, NPC Hairstyle 245 on Jason): every point counts here
+        // narrow face lies inside a wider one further down (12-15, NPC Hairstyle 245 on Jason): every point counts here
         let step = (after.len() / 400).max(1);
         let (sa, sb): (Vec<V3>, Vec<V3>) = (
             after.iter().step_by(step).cloned().collect(),
@@ -2613,7 +2649,7 @@ fn run() -> Result<()> {
     let total = jobs.len() + hair.len();
     // the strand parts of each style, looked up once (about 800 names tried per style)
     let hair_parts: Vec<Vec<String>> = hair.iter().map(|(b, _)| strand_parts(b)).collect();
-    // 1.2.2 (Nico: the counter must be exact and full only when the run is done): the progress counts the units, the
+    // 1.2.2 (the counter must be exact and full only when the run is done): the progress counts the units, the
     // unnamed strand parts of the pass after them (estimated now, exact when that pass starts) and one last step for
     // the list, so "x of x" comes only with the end of the run
     let all88_on = fits.is_some()
@@ -2720,7 +2756,7 @@ fn run() -> Result<()> {
                 jdone.len()
             );
         } else {
-            // 0.32.320 (Nico): switched off and on again = the files of the last COMPLETE run with the same settings
+            // 0.32.320: switched off and on again = the files of the last COMPLETE run with the same settings
             // (convert_done.txt, same head: fit version, kinds) are used again, only parts whose files are missing
             // are converted. A converter update raises the fit version -> everything is converted anew; --fresh
             // (menu "Delete and convert again") ignores it.
@@ -2847,7 +2883,7 @@ fn run() -> Result<()> {
                 let _ = live.write_all(v.as_bytes());
             }
         };
-    // 0.32.210 (Nico): styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
+    // 0.32.210: styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
     let nj = jobs.len();
     // a model name stands for several units (the other body's fit and the own body's fit of a face piece)
     let mut model_unit: HashMap<u64, Vec<usize>> = HashMap::new();
@@ -2929,7 +2965,7 @@ fn run() -> Result<()> {
         .chain(female.keys().copied())
         .collect();
     let no_remap: HashMap<u32, u32> = HashMap::new();
-    // 1.2.2 (Nico: fitted styles should come fast and many at once): the styles go from the least game data to fit to
+    // 1.2.2 (fitted styles should come fast and many at once): the styles go from the least game data to fit to
     // the most, each style's model right before its strand parts, so a style is whole as early as it can be. The work of
     // a unit is its game data plus a fixed part per file read; a unit taken from an earlier run has none.
     const WORK_PER_FILE: u64 = 8 * 1024;
@@ -3131,7 +3167,7 @@ fn run() -> Result<()> {
             for s in ["", "+hi", "+lo"] {
                 let full = format!("{n}{s}");
                 // 0.32.212: a name that is a strand part (type 88, e.g. "hairpixie_..._base_full") is done by the strand
-                // pass; read as a model it failed with "bad pointer" (5 parts in Nico's 22:43 run, all converted as strands)
+                // pass; read as a model it failed with "bad pointer" (5 parts in the maintainer's 22:43 run, all converted as strands)
                 match index.get(&name64(&full)) {
                     None => continue,
                     Some(f) if arcs[f.arc].entries[f.entry].ty == Some(88) => continue,
@@ -3334,7 +3370,7 @@ fn run() -> Result<()> {
             }
         }
     }
-    // 0.32.206: strand parts the names list does not know (about 4,000: braids, coils, ties of NPC hair; Nico saw
+    // 0.32.206: strand parts the names list does not know (about 4,000: braids, coils, ties of NPC hair; the maintainer saw
     // them 9 cm too low on Jason): every other type 88 resource is placed by its points - the base head they lie on
     // decides the body - and converted for the other body. Off with --no-all88.
     if let (Some((fm, ff, _, _)), false) = (
@@ -3379,7 +3415,7 @@ fn run() -> Result<()> {
         // 1.1.0-dev.137: the known parts (named ones and those placed before) and the model each belongs to. An
         // unnamed part is written as "<model base>__<hash>.strands" when a known part of its model covers it, so the
         // mod finds it among that model's parts: since the mod streams fitted files only for the styles the player
-        // wears or looks at, an unnamed part that belonged to no model never got its fitted file (Nico 12-15: NPC
+        // wears or looks at, an unnamed part that belonged to no model never got its fitted file (12-15: NPC
         // Hairstyle 340/578 on Jason with curls in the face = the female top fill, 9 cm too low).
         let owner_base = |stem: &str| -> Option<String> {
             if let Some((b, _)) = stem.split_once("__") {
@@ -3541,7 +3577,7 @@ fn run() -> Result<()> {
                 df.sort_by(|x, y| x.partial_cmp(y).unwrap());
                 let (qm, qf) = (dm[dm.len() / 10], df[df.len() / 10]);
                 // 0.32.260: near both heads (Lucia's upper skull lies where Jason's jaw is) the old median rule put big
-                // female hair on the male body (Nico 12-13: an NPC's red box braids broke while Lucia was played, 12 of
+                // female hair on the male body (12-13: an NPC's red box braids broke while Lucia was played, 12 of
                 // 50 new parts lay 1-2 cm inside her head). Now: hair never lies inside its OWN head; tested against
                 // the other body's head, a part sinks into it (female scalp inside his skull, male beard inside her face).
                 let sample: Vec<V3> = probe.iter().step_by(step).cloned().collect();
@@ -3552,7 +3588,7 @@ fn run() -> Result<()> {
                     2u8
                 }
                 // 0.32.335: deep points counted too; a clear gap (3 points of 100) on a part that hardly sinks
-                // into one head decides (Nico 12-13: a few hairs of NPC Hairstyle 559 stayed 9 cm high on Lucia)
+                // into one head decides (12-13: a few hairs of NPC Hairstyle 559 stayed 9 cm high on Lucia)
                 else if qm.min(qf) < 0.035 && im < 0.05 && if_ >= im + 0.03 {
                     1u8
                 } else if qm.min(qf) < 0.035 && if_ < 0.05 && im >= if_ + 0.03 {
@@ -3608,7 +3644,7 @@ fn run() -> Result<()> {
         }
         // 1.1.0-dev.73: parts no head places (both heads near, or both far) are mostly further pieces of a style
         // whose name the converter does not know - napes, lower edges, dread ends of male NPC hair - and stayed
-        // 9 cm too high on Lucia as floating plates (Nico 12-15). Such a part lies where its LOD siblings or the
+        // 9 cm too high on Lucia as floating plates (12-15). Such a part lies where its LOD siblings or the
         // known parts of its style lie, so it takes the body of the known part it covers (named parts by their rig,
         // placed parts by their body). Tested first on named parts with their own body hidden: if that test picks
         // the wrong body too often, nothing is placed this way.

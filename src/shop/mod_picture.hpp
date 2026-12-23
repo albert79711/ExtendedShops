@@ -52,12 +52,7 @@ void* mod_picture_asset(void* context, void* data, void* place);
 // The logo texture's size in pixels (0 while unknown, e.g. after a reload of the mod in a running game).
 void mod_picture_size(uint32_t& width, uint32_t& height);
 
-// Whether red and blue are swapped before the pixels go to the game (default yes, see mod_picture.cpp).
-void mod_picture_swap_red_blue(bool on);
-// Whether logo pixels get red and blue swapped (same switch for the tiles and the mod's own windows).
-bool mod_picture_swaps_red_blue();
-
-// ---- the same route for the pictures of single styles (shop/style_pictures.cpp) ----
+// ---- the same route for the numbered logos of the tiles (shop/tile_numbers.cpp) ----
 // The game's image base and the log, once; mod_picture_load sets them too. Any thread.
 void mod_picture_start(uintptr_t image_base, void (*log)(const std::string&));
 // The game's texture code is the one this build knows and its texture store is set up (`log` may be null).
@@ -66,7 +61,7 @@ struct StoredPicture {
     void* texture = nullptr;
     void* dictionary = nullptr;
 };
-// A texture of `pixels` (width x height, 4 bytes each in the order the game draws, see mod_picture_swaps_red_blue)
+// A texture of `pixels` (width x height, red, green, blue, alpha)
 // in a dictionary of its own under `name`, registered under `key` and held by the mod for the session. Script thread;
 // `what` names it in the log.
 bool mod_picture_store(uint64_t key, uint32_t name, const uint8_t* pixels, uint32_t width, uint32_t height,
@@ -77,8 +72,11 @@ bool mod_picture_in_store(uint64_t key);
 void* mod_picture_look_up(void* context, void* data, void* place, uint64_t key, uint32_t name);
 // Users of a texture the mod made (-1 unknown).
 int mod_picture_users_of(const void* texture);
-// Writes rows of blue, green, red, alpha bytes as a PNG (through a .part file). Any thread.
-bool encode_png(const std::wstring& file, const std::vector<uint8_t>& bgra, uint32_t width, uint32_t height);
+
+// The tile picture as the logo's texture has it (logo, fill, symbol), made `side` x `side`: rows of red, green, blue,
+// alpha. Any thread.
+bool mod_picture_tile_pixels(const std::wstring& file, const std::wstring& symbol_file, uint32_t side,
+                             std::vector<uint8_t>& pixels);
 
 // How much of a tile the logo fills, in percent (20 to 100); the rest is a clear margin. Set before the load.
 void mod_picture_fill(int percent);

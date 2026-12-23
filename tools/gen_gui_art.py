@@ -41,7 +41,7 @@ from gen_site_numbers import number_svg  # noqa: E402
 
 LOGO = os.path.join(ROOT, "docs", "images", "site", "logo")
 SITE = os.path.join(ROOT, "docs", "images", "site")
-PAUSE_ICON = "A"  # Nico picks A or B; changing it here and running the script is the whole switch
+PAUSE_ICON = "A"  # the maintainer picks A or B; changing it here and running the script is the whole switch
 
 RENDER_JS = r"""
 const { chromium } = require('playwright');
@@ -115,7 +115,7 @@ def white_marker_svg():
 
 
 def save_png(im, path):
-    # The licence travels in the picture files too (2026-12-16, Nico): text chunks, the pixels stay the same.
+    # The licence travels in the picture files too (2026-12-16): text chunks, the pixels stay the same.
     info = PngImagePlugin.PngInfo()
     info.add_text("Copyright", "Copyright (c) 2026 iMex6K. All rights reserved. https://github.com/iMex6K/ExtendedShops")
     info.add_text("Comment", "ExtendedShops, PolyForm Strict License 1.0.0 and terms of use (docs/TERMS.md). "

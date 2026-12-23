@@ -41,14 +41,14 @@ struct ResetAction {
 constexpr uint32_t group_bit(StyleGroup g) { return 1u << static_cast<unsigned>(g); }
 
 inline constexpr ResetAction kResetActions[] = {
-    // 1.1.0-dev.92 (Nico 2026-12-15: beards and make-up separately, the tile becomes Remove Mod Hairstyles): the
+    // 1.1.0-dev.92 (2026-12-15: beards and make-up separately, the tile becomes Remove Mod Hairstyles): the
     // barber's first tile takes hair only; beards and make-up have tiles of their own in its entry (rows below).
     {0xE57D5A30u, 0xE57D5A31u, group_bit(StyleGroup::Hair), ResetShop::Barber},
     {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), ResetShop::Studio, 0xE57D5A3Cu},
     {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio, 0xE57D5A3Du},
     {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), ResetShop::Studio},
     {0xE57D5A3Bu, 0xE57D5A37u, group_bit(StyleGroup::Nails), ResetShop::NailSalon},
-    // 0.32.196 (Nico 20:22: no way to take an NPC beard off in the beard menu, Lucia's game has no shave tile):
+    // 0.32.196 (20:22: no way to take an NPC beard off in the beard menu, Lucia's game has no shave tile):
     // no menu entry of its own (node 0), the tile stands first in the barbers' NPC beard tab.
     {0u, 0xE57D5A3Eu, group_bit(StyleGroup::FacialHair), ResetShop::Barber},
     {0u, 0xE57D5A3Fu, group_bit(StyleGroup::FacialHair), ResetShop::Barber, 0u, 0xE57D5A30u},
@@ -57,7 +57,7 @@ inline constexpr ResetAction kResetActions[] = {
 };
 inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
 inline constexpr uint32_t kBarberOffTile = 0xE57D5A31u; // Remove Mod Styles in the barbers' main list
-// 0.32.376 (Nico 2026-12-14: Remove Mod Styles gives no tick, no sign that it was bought): these tiles are bought
+// 0.32.376 (2026-12-14: Remove Mod Styles gives no tick, no sign that it was bought): these tiles are bought
 // for real like a hairstyle or beard of the game. The game books the tile into its slot, takes the worn item of that
 // slot out and ticks the tile ("Applied" = the inventory holds it and it is equipped); the mod then takes its styles
 // off. The other tiles are refused at the purchase and done by the mod alone.

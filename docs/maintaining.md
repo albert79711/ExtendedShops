@@ -27,10 +27,10 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   with a higher number (compare by that order, not as text). On a `kVersion` merge conflict keep one line with the
   higher build number and change nothing else in that file.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, written like game patch notes
-  (Nico 2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
+  (2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
   `### Updates and Setup` (a new area only when none fits), then `### Bug Fixes` with bold area bullets and the fixes
   indented under them ("Fixed ..."). Each entry is a few factual words, no catchy names or slogans; where it needs
-  more, the explanation is folded under it, smaller and in italics (Nico 2026-12-19):
+  more, the explanation is folded under it, smaller and in italics (2026-12-19):
   `- <details><summary>Short</summary>`, then `  <sub><i>Explanation.</i></sub>` and `  </details>` on their own
   indented lines (plain text inside, no Markdown links). GitHub folds it, the game's changelog window shows the
   explanation small under the entry (`ui/markdown.cpp`), the page folds it (`tools/build_site.py`), the update
@@ -47,6 +47,10 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `1.1.0`, or a higher MINOR/MAJOR the maintainer picks) and turns `[Unreleased]` into its section, then `release.yml` (manual, a
   draft by default), the maintainer publishes it, `virustotal.yml` adds the scan results to the notes on the tag. The
   next shipped change sets `kVersion` to `X.Y.(Z+1)-dev.N+1`.
+- Before a release one unchanged build passes a last round in the game; nothing is merged after it but docs and
+  pictures. It holds, besides buying, removing, saving and loading with both leads: a look through a barber's tabs with
+  one lead, then a load of a save that plays the other, and a purchase there within 40 s (both ways). The mod took looks
+  of before the load for the new ones (2026-12-23), a sequence no round had held.
 
 ## Converter and installer
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
@@ -61,22 +65,38 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   it was tried together with ExtendedShops). The
   mod has `conflicts.ini` built in for its Install page (`.incbin` in `plugin/install_check_lists.cpp`; `build.sh`
   compiles a file again when a file it `.incbin`s changed): one list for both, never a copy.
+- The Setup and the converter window compile a few of the mod's units (`shared` in `tools/installer/build.sh`). After a
+  change to one of them run `tools/installer/build.sh` too: nothing on `dev` builds the Setup, so a broken one shows
+  only at the release.
 - The Setup and the uninstaller start no hidden shell to do a job Windows' API does (no `cmd ... del`, no
   `powershell -Command`; VISE's own installer runs in a minimized window, not a hidden one), carry no second .exe
   inside (the uninstaller is a copy of the Setup), stay unpacked and unobfuscated and keep their version info
   complete: virus scanners count those patterns (`docs/false-positives.md`, with the texts for false-positive reports).
 ## Keeping the rest in step
+- Players' texts (README, guide, page, changelog) are written like a support page or official patch notes: whole
+  sentences that say what happens and under which condition ("Play as is disabled while Modmee is loaded."), steps in
+  the imperative, one word per thing. No asides, slogans, rhetorical questions or features that "rest" or "look after"
+  something.
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
   `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` points people to `CLAUDE.md` and this page (it repeats no rules).
-- Known issues are listed in the README and in the guide (both languages): change all four together.
+- Known issues are listed in the README and in the guide (both languages): change all four together. Only confirmed
+  faults of this mod that are still there; faults of other mods and single unproven reports stay out.
 - Planned features stand in the README's "Upcoming features" (`README.md` / `docs/README.de.md`, both together), marked
   as planned, without dates; the mod's page takes the English list. A feature that ships leaves the list.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
+- The guide's tables of NPC clothing racks (between the `npc-racks` marks, both languages) are written by
+  `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
+  The stores' English names there are in `tools/store_names.tsv`.
+- After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
+  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files) and
+  `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last
+  `gen_garment_prices.py` (what each piece costs, after who wears it; it also reads the cuts).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
-  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
-  toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
+  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, a
+  screenshot of an empty place toned in sunset colours over the whole width, a person from another screenshot cut out in
+  front of it: `place-*.jpg` and `person-*.jpg` in `docs/images/shots/`, never a place with someone painted out of it; the logo parts are the maintainer's
   own in `docs/images/site/logo/`, the numbers in their look come from `tools/gen_site_numbers.py`) is built by `pages.yml` with
   `tools/build_site.py` on every push to `main`: version, highlights, known issues
   and upcoming features come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
@@ -86,6 +106,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   come from `tools/gen_github_art.py` (what goes where: `tools/github_art.json`) in the page's look: people and
   backgrounds are the page's scenes, so a new screenshot reaches page, README and wiki the same way. Change the json
   or the script, never a picture by hand; the social preview is uploaded in the repository's settings.
+- Languages: `languages/<code>.po`, one file each, built into the mod by `tools/update_languages.py`; the CI checks that
+  they match the code. How to translate and how to mark texts: [translating.md](translating.md).
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md`, `docs/notes/log-codes.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - `CLAUDE.md`, this file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
@@ -179,7 +201,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   instead of a log of its own.
 - A developer tool that lives beside the feature it checks is switched off in `plugin/config.cpp` unless
   `developer=1`, is described in its own page under `docs/` and never in the player's guide or the changelog: it is
-  not part of a release. (The copy check started as one; since dev.150 it is the players' Sort & check page.)
+  not part of a release. (The copy check started as one; since dev.150 it is the players' page Styles.)
 - A style that looks exactly like another is offered once (`shop/style_copies.hpp`): proven copies leave the mod
   through `tools/gen_identical_styles.py` (`generated/proven_copies.hpp`, only where the data proves the look), groups
   marked "same" in `copy_check.txt` are cut to their first style, a game item always stays. Code that offers or rolls

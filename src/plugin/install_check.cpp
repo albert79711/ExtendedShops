@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The install check: looks at the runner folder once per game start (and on "Check again"), a little per tick.
 #include "plugin/install_check.hpp"
+#include "game/language.hpp"
 
 #include "fit/convert.hpp"
 #include "game/log.hpp"
@@ -25,7 +26,7 @@ namespace extshops {
 
 namespace {
 
-constexpr const char* kMinVise = "0.7.1"; // the oldest VISE the mod is tested on (the setup asks the same)
+constexpr const char* kMinVise = "0.9.7"; // the oldest VISE the mod is tested on (the setup asks the same)
 constexpr size_t kFilesPerTick = 400;     // fitted files looked at per tick, at most
 constexpr double kBudgetMs = 1.0;
 
@@ -224,9 +225,17 @@ void list_other_mods()
     for (const char* kind : {"*.dll", "*.asi"})
         for (const std::string& file : files_matching("mods", kind)) {
             const bool loaded = module_loaded(file);
-            g_report.mods.push_back(
-                InstallFinding{true, file, loaded ? "loaded" : "not loaded",
-                               "In the runner's own mods folder: the runner loads it itself, without VISE."});
+            // ViceHook runs a mods\\*.asi under another file name, so not finding it by this one proves nothing (619)
+            const bool may_run_as_copy = !loaded && kind == std::string("*.asi");
+            g_report.mods.push_back(InstallFinding{
+                true, file,
+                loaded            ? "loaded"
+                : may_run_as_copy ? "found"
+                                  : "not loaded",
+                may_run_as_copy ? "In the runner's own mods folder. The runner or a loader there, such as "
+                                  "ViceHook, loads it; the loader's own log says whether it did."
+                                : "In the runner's own mods folder: the runner loads it itself, without "
+                                  "VISE."});
         }
 }
 
@@ -367,8 +376,9 @@ void alert_new_conflicts()
     }
     if (fresh.empty())
         return;
-    g_setup.alert("install_conflict", "ExtendedShops found mods that get in its way:" + fresh +
-                                          "\n\nThe mod window's Help page lists them (pause menu > ExtendedShops).");
+    g_setup.alert("install_conflict", tr("ExtendedShops found mods with known conflicts:{mods}\n\nThey are listed on "
+                                         "the Help page of the mod's menu (pause menu > ExtendedShops).",
+                                         {{"mods", fresh}}));
     if (FILE* f = open_new_version(seen_path)) {
         fputs(all.c_str(), f);
         put_new_version(f, seen_path);
@@ -381,9 +391,9 @@ void alert_old_vise()
     if (g_vise_too_old.empty() || !g_setup.alert)
         return;
     g_setup.alert("install_old_vise",
-                  "VISE " + g_vise_too_old + " is too old: ExtendedShops needs VISE " + kMinVise +
-                      " or newer. Run the ExtendedShops setup again (it updates VISE) or get VISE from "
-                      "github.com/letilav0/VISE.");
+                  tr("VISE {version} is too old: ExtendedShops needs VISE {needed} or newer. Run the ExtendedShops "
+                     "setup again (it updates VISE) or get VISE from github.com/letilav0/VISE.",
+                     {{"version", g_vise_too_old}, {"needed", kMinVise}}));
 }
 
 } // namespace

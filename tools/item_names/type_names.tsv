@@ -1,0 +1,426 @@
+# Model type (the first word of a model name, without a wearer in front) -> the name the shops give it.
+# Read by tools/gen_item_names.py. English, the way the game names its own items.
+# type	name
+hairafro	Afro
+hairafropuff	Afro Puff
+hairbob	Bob
+hairbouffant	Bouffant
+hairboxbraid	Box Braids
+hairbun	Bun
+hairbuzzcut	Buzz Cut
+haircaesar	Caesar Cut
+haircombover	Comb Over
+haircornrows	Cornrows
+haircrew	Crew Cut
+haircurtains	Curtains
+hairdreadlocks	Dreadlocks
+hairdutchbraid	Dutch Braid
+haireartuck	Ear Tuck
+hairfingerwave	Finger Waves
+hairflattop	Flat Top
+hairflow	Flow
+hairfohawk	Faux Hawk
+hairfrenchbraid	French Braid
+hairhalfbun	Half Bun
+hairhightop	High Top
+hairknot	Knot
+hairlob	Lob
+hairmohawk	Mohawk
+hairmullet	Mullet
+hairpigtails	Pigtails
+hairpixie	Pixie Cut
+hairpompadour	Pompadour
+hairponytail	Ponytail
+hairquiff	Quiff
+hairreceding	Receding Hair
+hairspiky	Spiky Hair
+hairtopknot	Topknot
+beardbox	Boxed Beard
+bearddutch	Dutch Beard
+beardfull	Full Beard
+beardgoatee	Goatee
+beardimperial	Imperial
+beardstache	Beard and Moustache
+beardstubble	Stubble
+beardvandyke	Van Dyke
+mustachechevron	Chevron Moustache
+browsflat	Flat Brows
+browsround	Round Brows
+lashesnatural	Natural Lashes
+lashesdoll	Doll Lashes
+lashesopen	Open Lashes
+lashescat	Cat Lashes
+fingernailsnatural	Nails
+fingernailsbeauty	Beauty Nails
+toenailsnatural	Toenails
+teethaccsgrills	Grillz
+piercingsmulti	Piercing Set
+piercingsstud	Studs
+piercingshoop	Hoop Earrings
+piercingsdrop	Drop Earrings
+piercingsdangle	Dangle Earrings
+piercinginvearlobeshoop	Lobe Hoops
+piercinginvearlobesmulti	Lobe Piercings
+piercinginvearlobesstud	Lobe Studs
+piercinginvnosehoop	Nose Hoop
+piercinginvnosemulti	Nose Piercings
+piercinginvnosestud	Nose Stud
+piercinginvliphoop	Lip Hoop
+piercinginvlipmulti	Lip Piercings
+piercinginvbrowltbar	Left Brow Bar
+piercinginvbrowrtbar	Right Brow Bar
+piercinginvbrowlthoop	Left Brow Hoop
+piercinginvbrowrthoop	Right Brow Hoop
+piercinginvupearltmulti	Left Ear Piercings
+piercinginvupearltstud	Left Ear Stud
+piercinginvupearrtmulti	Right Ear Piercings
+piercinginvupearrtstud	Right Ear Stud
+piercinginvupearrtbar	Right Ear Bar
+piercinginvupearrthoop	Right Ear Hoop
+apronbib	Bib Apron
+apronwaist	Waist Apron
+armortorsobase	Body Armor
+armortorsolaw	Police Vest
+armortorsomilitary	Body Armor
+armortorsomotorcross	Chest Guard
+armortorsoswat	SWAT Vest
+bandanaheadband	Headband
+bandanapirate	Headscarf
+basebottomssports	Sports Shorts
+basebottomstights	Tights
+basetopscrew	Base Layer Top
+basetopssports	Sports Top
+basetopstights	Base Layer Top
+bodicebustier	Bustier
+bodicecorset	Corset
+bootsankle	Ankle Boots
+bootsbiker	Biker Boots
+bootscasual	Boots
+bootschelsea	Chelsea Boots
+bootscombat	Combat Boots
+bootscowboy	Cowboy Boots
+bootskneehigh	Knee High Boots
+bootslogger	Logger Boots
+bootslong	Tall Boots
+bootsmotorcross	Motocross Boots
+bootsriding	Riding Boots
+bootstactical	Tactical Boots
+bootswinter	Winter Boots
+bootswork	Work Boots
+brabalcony	Balcony Bra
+brabikini	Bikini Top
+brabondage	Harness Bra
+brabustier	Bustier Bra
+braceletbangle	Bangle
+braceletbeaded	Beaded Bracelet
+braceletchain	Chain Bracelet
+braceletcuff	Cuff Bracelet
+braceletdiamond	Diamond Bracelet
+braceletdisposable	Wristband
+braceletmulti	Bracelet Set
+braceletprison	Prison Wristband
+braceletwoven	Woven Bracelet
+brafullcup	Full Cup Bra
+brasports	Sports Bra
+brastrapless	Bandeau
+bratriangle	Triangle Bra
+coatmedical	Lab Coat
+coatrain	Raincoat
+coatturnout	Firefighter Coat
+dressblouson	Blouson Dress
+dresscocktail	Cocktail Dress
+dresshospital	Hospital Gown
+dressjumpsuit	Jumpsuit
+dressmini	Mini Dress
+dressnightgown	Nightgown
+dressplaysuit	Playsuit
+dresssun	Sundress
+dresstunic	T-Shirt Dress
+dressuniform	Uniform Dress
+dresswrap	Wrap Dress
+fullbodybodysuit	Bodysuit
+fullbodyboilersuit	Coveralls
+fullbodyflightsuit	Flight Suit
+fullbodyoveralls	Overalls
+fullbodyromper	Romper
+fullbodyscuba	Wetsuit
+fullbodysport	Sports Suit
+giletbiker	Biker Vest
+giletcasual	Gilet
+gilethivis	Hi-Vis Vest
+giletlifevest	Life Vest
+giletpadded	Padded Gilet
+gilettactical	Tactical Vest
+glovescasual	Gloves
+gloveschemical	Chemical Gloves
+glovesdisposable	Disposable Gloves
+glovesheatresistant	Heat Gloves
+glovesnovelty	Novelty Gloves
+glovessports	Sports Gloves
+glovestactical	Tactical Gloves
+gloveswork	Work Gloves
+gloveswrap	Hand Wraps
+gogglesbiker	Biker Goggles
+gogglesnovelty	Novelty Goggles
+gogglessafety	Safety Goggles
+gogglessports	Sports Goggles
+gogglestactical	Tactical Goggles
+gogglestech	VR Headset
+hatbeanie	Beanie
+hatboater	Boater Hat
+hatbucket	Bucket Hat
+hatcampaign	Campaign Hat
+hatcaparmy	Army Cap
+hatcapcasual	Cap
+hatcowboy	Cowboy Hat
+hatfedora	Fedora
+hatflatcap	Flat Cap
+hatnovelty	Novelty Hat
+hatsun	Sun Hat
+hattophat	Top Hat
+hatuniform	Uniform Cap
+hatvisor	Visor
+headphonesinner	Earbuds
+headphonesover	Headphones
+helmetcycle	Bicycle Helmet
+helmetfirefighter	Firefighter Helmet
+helmetfootball	Football Helmet
+helmetmotor	Motorcycle Helmet
+helmetsafety	Hard Hat
+helmettactical	Tactical Helmet
+hoodiepullover	Pullover Hoodie
+hoodiezip	Zipped Hoodie
+jacketbaseball	Baseball Jacket
+jacketbiker	Biker Jacket
+jacketblazer	Blazer
+jacketblouson	Blouson Jacket
+jacketbomber	Bomber Jacket
+jacketcardigan	Cardigan
+jacketchore	Chore Jacket
+jacketcoaching	Coach Jacket
+jacketdenim	Denim Jacket
+jacketfur	Fur Jacket
+jacketharrington	Harrington Jacket
+jacketracer	Racer Jacket
+jacketrobe	Robe
+jacketshacket	Shacket
+jacketsuit	Suit Jacket
+jackettrack	Track Jacket
+lingeriebodysuit	Lingerie Bodysuit
+lingerieteddy	Teddy
+masksdiving	Diving Mask
+masksdust	Dust Mask
+masksgas	Gas Mask
+masksmasquerade	Masquerade Mask
+masksnovelty	Novelty Mask
+masksrespirator	Respirator
+maskssurgical	Surgical Mask
+maskstactical	Tactical Mask
+necklacebead	Bead Necklace
+necklacechain	Chain Necklace
+necklacechoker	Choker
+necklacecustom	Name Necklace
+necklacefestoon	Festoon Necklace
+necklacemulti	Layered Necklace
+necklacependant	Pendant
+necklaceriviere	Riviere Necklace
+necklacewoven	Woven Necklace
+neckwearbowtie	Bow Tie
+neckwearcravat	Cravat
+neckwearpussybow	Pussy Bow
+neckwearsailortie	Sailor Tie
+neckwearstethoscope	Stethoscope
+neckweartie	Tie
+pantsbiker	Biker Pants
+pantscargo	Cargos
+pantschinos	Chinos
+pantscropped	Cropped Pants
+pantsdress	Dress Pants
+pantsduty	Duty Pants
+pantsjeans	Jeans
+pantsleggings	Leggings
+pantspyjama	Pajama Pants
+pantsscrubs	Scrub Pants
+pantstactical	Tactical Pants
+pantstrack	Joggers
+pantsturnout	Firefighter Pants
+pantswingsuit	Wingsuit Pants
+pantswork	Work Pants
+ringsassort	Rings
+ringsbiker	Biker Rings
+ringsice	Iced Rings
+ringsmulti	Ring Set
+ringssignet	Signet Ring
+shadesaviators	Aviators
+shadesbutterfly	Butterfly Shades
+shadescateye	Cat Eye Shades
+shadesnovelty	Novelty Shades
+shadesrectangle	Rectangle Shades
+shadesround	Round Shades
+shadessafety	Safety Shades
+shadesshield	Shield Shades
+shadessports	Sports Shades
+shadessquare	Square Shades
+shadeswrap	Wrap Shades
+shirtblouse	Blouse
+shirtcasual	Shirt
+shirtcrop	Crop Shirt
+shirtcuban	Cuban Shirt
+shirtdress	Dress Shirt
+shirtduty	Duty Shirt
+shirtpajama	Pajama Shirt
+shirttactical	Tactical Shirt
+shoesboat	Boat Shoes
+shoesbrogues	Brogues
+shoescanvas	Canvas Shoes
+shoesclogs	Clogs
+shoescourts	Heels
+shoescovers	Shoe Covers
+shoesderby	Derby Shoes
+shoesflipflops	Flip Flops
+shoesflippers	Flippers
+shoesloafers	Loafers
+shoesmoccasin	Moccasins
+shoesnovelty	Novelty Shoes
+shoesoxford	Oxfords
+shoessandals	Sandals
+shoesslippers	Flats
+shoessneakers	Sneakers
+shoestactical	Tactical Shoes
+shortsboard	Board Shorts
+shortscargo	Cargo Shorts
+shortscasual	Shorts
+shortschinos	Chino Shorts
+shortshotpants	Hot Pants
+shortsjeans	Denim Shorts
+shortspajama	Pajama Shorts
+shortssports	Sports Shorts
+shortsswim	Swim Shorts
+shortstactical	Tactical Shorts
+shortstrack	Track Shorts
+shortswork	Work Shorts
+skirtboho	Boho Skirt
+skirtpencil	Mini Skirt
+skirttube	Maxi Skirt
+sockssports	Sports Socks
+specialcasegeneric	Special Piece
+specsaviators	Aviator Glasses
+specsbutterfly	Butterfly Glasses
+specscateye	Cat Eye Glasses
+specsrectangle	Rectangle Glasses
+specsround	Round Glasses
+specssafety	Safety Glasses
+specssquare	Square Glasses
+sweatshirtcrewneck	Sweatshirt
+sweatshirtturtleneck	Turtleneck
+sweatshirtvneck	V Neck Sweater
+sweatshirtzipneck	Zip Neck Sweater
+swimsuithalter	Halter Swimsuit
+swimsuitlongsleeve	Long Sleeve Swimsuit
+swimsuitplunge	Plunge Swimsuit
+swimsuitsport	Swimsuit
+swimsuittankini	Tankini
+tanktopcasual	Tank Top
+tanktopcropped	Cropped Tank
+tanktopsports	Jersey
+tshirtcrewneck	T-Shirt
+tshirtcrop	Crop Top
+tshirthenley	Henley
+tshirtoffshoulder	Off Shoulder Top
+tshirtpolo	Polo Shirt
+tshirtraglan	Raglan Top
+tshirtscoop	Scoop Neck T-Shirt
+tshirtscrubs	Scrubs Top
+tshirtsports	Sports Jersey
+tshirtvneck	V Neck T-Shirt
+undiesboxers	Boxers
+undiesbriefs	Briefs
+undiesgstring	G-String
+undieshipshorts	Hipster Briefs
+undiesjammers	Jammers
+undiesswimming	Bikini Bottoms
+undiestanga	Tanga
+undiesthong	Thong
+vestnolapel	Waistcoat
+vestshawlcollar	Shawl Waistcoat
+watchblancgiroux	B&G Watch
+watchcasual	Watch
+watchcrowex	Crowex Watch
+watchdress	Dress Watch
+watchmedici	Medici Watch
+watchnovak	Novak Laurent Watch
+watchsmart	Smartwatch
+watchsports	Sports Watch
+wrapbalaclava	Ski Mask
+wrapbandana	Bandana
+wraphood	Hood
+wrapneckgaiter	Neck Gaiter
+wrapscuba	Scuba Hood
+ankletschain	Chain Anklet
+ankletscuff	Cuff Anklet
+ankletsdiamond	Diamond Anklet
+ankletsprison	Ankle Monitor
+ankletsweights	Ankle Weights
+armorarmmotorcross	Elbow Guards
+armorarmswat	SWAT Arm Guards
+armorlegfootball	Football Leg Pads
+armorlegmotorcross	Knee Guards
+armorlegswat	SWAT Leg Guards
+armorloadoutswat	SWAT Gear
+backpacksling	Sling Backpack
+backpacktank	Tank Backpack
+badgehighwaypatrolsheriff	Sheriff Badge
+badgepolicegeneric	Police Badge
+badgepoliceofficer	Officer Badge
+bagstrapbackpack	Backpack
+bagstrapcanvas	Canvas Bag
+bagstraptote	Tote Bag
+beltattachmentconstruction	Tool Belt
+beltattachmentfannypack	Fanny Pack
+beltattachmentharness	Belt Harness
+beltattachmentmilitary	Military Belt Gear
+beltattachmentnovelty	Novelty Belt Piece
+beltattachmentoutdoors	Outdoor Belt Gear
+beltattachmentpolice	Police Belt Gear
+beltbucklesframe	Frame Belt Buckle
+beltbucklesplate	Plate Belt Buckle
+bodychainsjeweled	Body Chain
+bodysuitsport	Sports Bodysuit
+camerahelmet	Helmet Camera
+capehero	Hero Cape
+costumeanimal	Animal Costume
+costumebondage	Bondage Costume
+costumetail	Costume Tail
+fittedheadlamp	Head Lamp
+fittedshowercap	Shower Cap
+gunstrapswoven	Gun Strap
+hairaccessoriescuff	Hair Cuff
+hairaccsband	Hair Band
+holsterslegtactical	Tactical Leg Holster
+holsterslegutility	Utility Leg Holster
+holstersshoulderpolice	Police Shoulder Holster
+holstersshouldertactical	Tactical Shoulder Holster
+holsterswaistpolice	Police Holster
+lightssports	Sports Light
+medicaldressing	Bandage
+patchpolicegeneric	Police Patch
+patchswatgeneric	SWAT Patch
+pinsbadge	Badge Pin
+pinsmilitary	Military Pin
+schelmetdemon	Demon Helmet
+schelmetgeneric	Costume Helmet
+schornsdemon	Demon Horns
+scloweraccsdemon	Demon Costume Legs
+sc_boss_demon_scmouth	Demon Mouth
+scupperaccsdemon	Demon Costume Piece
+scupperaccsgeneric	Costume Piece
+scuppergarmentdemon	Demon Costume Top
+skirtcustom	Custom Skirt
+slingsmedical	Arm Sling
+suspendersclip	Suspenders
+tagname	Name Tag
+tapepasties	Pasties
+towelneck	Neck Towel
+towelshower	Shower Towel
+wigsbob	Bob Wig
+wigslob	Lob Wig

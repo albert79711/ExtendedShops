@@ -6,23 +6,29 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "dev/wide_trace.hpp"
-#include "dev/anim_probe.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/shop_trigger_probe.hpp"
 #include "dev/recorder.hpp"
+#include "shop/native_hooks.hpp"
 
 #include <windows.h>
 
 #include <MinHook.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <mutex>
+#include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "generated/alias_sites.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 #include "generated/wide_sites.hpp"
 
 namespace extshops {
@@ -31,6 +37,8 @@ namespace {
 constexpr size_t kSites = std::size(kWideSites);
 constexpr size_t kAliases = std::size(kAliasSites);
 constexpr int kMostLines = 3000;
+// The natives the shop trigger probe (dev/shop_trigger_probe.hpp) is handed.
+bool g_probe_site[kSites] = {};
 
 enum Phase : int { kOff = 0, kBaseline = 1, kWatch = 2 };
 
@@ -126,12 +134,35 @@ struct BoxEntry {
     uint64_t result;
     bool have_result;
 };
-constexpr size_t kBoxSize = 8192;
+constexpr size_t kBoxSize = 16384;
 BoxEntry g_box[kBoxSize];
 std::atomic<uint64_t> g_box_head{0};
 std::mutex g_box_mutex;
 std::atomic<uint64_t> g_box_last_ms[kSites + kAliases] = {};
 std::atomic<uint64_t> g_box_last_res[kSites + kAliases] = {};
+std::atomic<uint64_t> g_box_last_args[kSites + kAliases] = {};
+std::atomic<int8_t> g_box_keeps_args[kSites + kAliases] = {}; // 0 not asked yet, 1 yes, -1 no
+
+// Natives that start or hand over things (interactions, activities, script events, script starts): for these a call
+// with other arguments is an event too, so the black box shows every one of them, not one per second.
+bool keeps_every_argument(const char* name)
+{
+    static const char* const kParts[] = {
+        "INTERACTION",     "ACTIVITY", "SUBMIT_SCRIPT_EVENT", "GET_EVENT_DATA", "SCRIPT_WITH_NAME",
+        "SCRIPT_INSTANCE", "SHOP"};
+    for (const char* part : kParts)
+        if (std::strstr(name, part))
+            return true;
+    return false;
+}
+
+uint64_t args_sum(const uint64_t* args, int n)
+{
+    uint64_t sum = 1469598103934665603ull;
+    for (int i = 0; i < n && i < 4; ++i)
+        sum = (sum ^ args[i]) * 1099511628211ull;
+    return sum;
+}
 
 const char* slot_name(size_t slot)
 {
@@ -145,9 +176,17 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
     const uint64_t prev_res = g_box_last_res[slot].exchange(result, std::memory_order_relaxed);
     // events only: first call after a quiet second, or a small answer (a state, a flag) that changed; pointers,
     // vectors and quaternions change every call and would flood the ring
-    if (!(now - prev > 1000 || (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
-        return;
     const char* nm = slot_name(slot);
+    int8_t keeps = g_box_keeps_args[slot].load(std::memory_order_relaxed);
+    if (!keeps) {
+        keeps = keeps_every_argument(nm) ? 1 : -1;
+        g_box_keeps_args[slot].store(keeps, std::memory_order_relaxed);
+    }
+    const uint64_t sum = args_sum(args, n);
+    const bool other_args = keeps > 0 && g_box_last_args[slot].exchange(sum, std::memory_order_relaxed) != sum;
+    if (!(now - prev > 1000 || other_args ||
+          (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
+        return;
     if (std::strncmp(nm, "MISC::_QUATERNION", 17) == 0 || std::strncmp(nm, "MISC::_VECTOR", 13) == 0)
         return;
     if (!g_box_mutex.try_lock())
@@ -166,16 +205,94 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
 // Whether a call of native I from the game's code is wanted by any of the traces or the recorder.
 bool watched(size_t i)
 {
-    return g_box_on.load(std::memory_order_relaxed) || g_focus_armed.load(std::memory_order_relaxed) ||
+    return g_probe_site[i] || g_box_on.load(std::memory_order_relaxed) ||
+           g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
-           recorder_on() || anim_probe_on();
+           recorder_on() || item_lookup_watch_running();
+}
+
+// While lookup_callers.request watches (round 4171: the wardrobe drops a bought NPC garment it read from the
+// inventory without a call the recorder kept): every call of a traced native whose arguments, or the first 0x20
+// bytes an argument points to, hold one of the watched words. At most 400 lines a session.
+// The watched word an argument holds as a value or in the first 0x20 bytes it points to (an out record after the
+// call), 0 for none.
+uint32_t watched_word_in(uint64_t arg)
+{
+    for (const uint32_t w : {static_cast<uint32_t>(arg), static_cast<uint32_t>(arg >> 32)})
+        if (is_watched_lookup_key(w))
+            return w;
+    if (arg < 0x10000 || arg > 0x7FFFFFFFFFFFull || (arg & 7) ||
+        !readable_remembered(reinterpret_cast<void*>(arg), 0x20))
+        return 0;
+    uint32_t words[8];
+    std::memcpy(words, reinterpret_cast<const void*>(arg), sizeof words);
+    for (uint32_t w : words)
+        if (is_watched_lookup_key(w))
+            return w;
+    return 0;
+}
+
+// Research (rounds 4172-4178, the wardrobe): a call whose arguments hold a watched word, with the word, the
+// argument it sat in and, after the call, the answer and the 0x20 bytes that argument points to. Collection reads
+// have their own lines (native_aliases). A line already written is not written again (round 4185: repeats of the
+// game shirts' lines filled the 1500 before the wardrobe's later shelves); at most 5000 lines per loaded copy.
+SafeMutex g_watched_lines_mutex;
+std::unordered_set<size_t> g_watched_lines_written;
+
+bool is_new_watched_line(const std::string& line)
+{
+    std::lock_guard<SafeMutex> g(g_watched_lines_mutex);
+    return g_watched_lines_written.insert(std::hash<std::string>{}(line)).second;
+}
+
+void note_watched_word_call(const char* name, const uint64_t* a, int n, bool after, uint64_t result)
+{
+    static std::atomic<int> lines{0};
+    if (!g_log || !item_lookup_watch_running() || lines.load(std::memory_order_relaxed) >= 5000 ||
+        std::strstr(name, "GET_ITEM_FROM_COLLECTION_INDEX"))
+        return;
+    uint32_t word = 0;
+    int at_arg = 0;
+    for (int i = 0; i < n && i < 6 && !word; ++i)
+        if ((word = watched_word_in(a[i])) != 0)
+            at_arg = i;
+    if (!word)
+        return;
+    std::string line = "dev: watched word " + std::string(name) + "(";
+    char part[64];
+    for (int i = 0; i < n && i < 6; ++i) {
+        std::snprintf(part, sizeof part, "%s%llX", i ? "," : "", static_cast<unsigned long long>(a[i]));
+        line += part;
+    }
+    if (after)
+        std::snprintf(part, sizeof part, ") -> %llX, word %08X in arg %d", static_cast<unsigned long long>(result),
+                      word, at_arg);
+    else
+        std::snprintf(part, sizeof part, ") (before it ran), word %08X in arg %d", word, at_arg);
+    line += part;
+    const uint64_t arg = a[at_arg];
+    if (after && arg >= 0x10000 && arg <= 0x7FFFFFFFFFFFull && !(arg & 7) &&
+        readable_remembered(reinterpret_cast<void*>(arg), 0x20)) {
+        uint32_t words[8];
+        std::memcpy(words, reinterpret_cast<const void*>(arg), sizeof words);
+        line += ", points to";
+        for (uint32_t w : words) {
+            std::snprintf(part, sizeof part, " %08X", w);
+            line += part;
+        }
+    }
+    if (!is_new_watched_line(line))
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    g_log(line);
 }
 
 void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
 {
+    note_watched_word_call(kWideSites[i].name, a, n, true, result);
     recorder_call(i, kWideSites[i].name, a, n, true, result);
-    if (anim_probe_on())
-        anim_probe_note(kWideSites[i].name, a, n);
+    if (g_probe_site[i])
+        shop_trigger_probe_note(kWideSites[i].name, a, n, result, g_game_lo, g_game_hi);
     const bool focus = g_focus_armed.load(std::memory_order_relaxed);
     const bool phase_on = g_phase.load(std::memory_order_relaxed) != kOff;
     if (g_box_on.load(std::memory_order_relaxed) && !focus && !phase_on) {
@@ -210,6 +327,18 @@ void detour(NativeCallContext* c)
     trace_site(I, c, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
+// VISE 0.9.5 and newer hook these at the first call of its store counter functions, and only on the game's untouched
+// code: a trace on them would keep VISE's store menu for other mods' clothing shut.
+bool g_leave_rack_natives = false;
+
+bool is_rack_native(const char* name)
+{
+    static const char* const kNames[] = {"PLAYER::_REGISTER_INTERACTION_GROUP", "PLAYER::_UNREGISTER_INTERACTION_GROUP",
+                                         "PLAYER::_ADD_INTERACTION_OPTION", "PLAYER::_SET_PLAYER_ACTION_PROMPT_LABEL"};
+    return std::any_of(std::begin(kNames), std::end(kNames),
+                       [name](const char* n) { return std::strcmp(n, name) == 0; });
+}
+
 template <size_t... I>
 constexpr auto make_detours(std::index_sequence<I...>)
 {
@@ -217,6 +346,8 @@ constexpr auto make_detours(std::index_sequence<I...>)
 }
 
 } // namespace
+
+void wide_trace_leave_rack_natives(bool leave) { g_leave_rack_natives = leave; }
 
 int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::string& details)
 {
@@ -228,6 +359,8 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
     g_game_hi = base + nt->OptionalHeader.SizeOfImage;
     int hooked = 0;
     for (size_t i = 0; i < kSites; ++i) {
+        if (g_leave_rack_natives && is_rack_native(kWideSites[i].name))
+            continue;
         const uintptr_t target = base + kWideSites[i].rva;
         if (!is_native_handler(target, kWideSites[i].hash))
             continue;
@@ -235,6 +368,7 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
         if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline) != MH_OK)
             continue;
         g_orig[i] = reinterpret_cast<Handler>(trampoline);
+        g_probe_site[i] = shop_trigger_probe_wants(kWideSites[i].name);
         if (MH_QueueEnableHook(reinterpret_cast<void*>(target)) == MH_OK)
             ++hooked;
     }
@@ -262,10 +396,61 @@ void wide_trace_arm_focus(const std::wstring& dir)
         g_log("focus trace: armed for 20 minutes (studio tile focus -> natives of the next 1.5 s)");
 }
 
+namespace {
+
+// Research (round 4188): the wardrobe walks a fixed list of item keys per shelf and asks the inventory for each;
+// a bought NPC garment is in no list. The lists may come from the item database's bundles (each garment answers
+// _ITEMDATABASE_IS_BUNDLE_VALID): every bundle call of the game's scripts while lookup_callers watches, with its
+// arguments, answer and the 0x40 bytes behind each pointer argument. Each line once, at most 3000.
+void note_bundle_call(const char* name, const NativeCallContext* c)
+{
+    static std::atomic<int> lines{0};
+    if (!g_log || !std::strstr(name, "BUNDLE") || lines.load(std::memory_order_relaxed) >= 3000)
+        return;
+    char part[64];
+    std::snprintf(part, sizeof part, ") -> %llX", static_cast<unsigned long long>(c->result ? c->result[0] : 0));
+    std::string line = "dev: bundle call " + std::string(name) + "(";
+    for (int i = 0; i < c->arg_count && i < 6; ++i) {
+        char arg[24];
+        std::snprintf(arg, sizeof arg, "%s%llX", i ? "," : "", static_cast<unsigned long long>(c->args[i]));
+        line += arg;
+    }
+    line += part;
+    for (int i = 0; i < c->arg_count && i < 6; ++i) {
+        const uint64_t q = c->args[i];
+        if (q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 7) || !readable_remembered(reinterpret_cast<void*>(q), 0x40))
+            continue;
+        uint32_t words[16];
+        std::memcpy(words, reinterpret_cast<const void*>(q), sizeof words);
+        std::snprintf(part, sizeof part, "; arg %d ->", i);
+        line += part;
+        for (const uint32_t w : words) {
+            std::snprintf(part, sizeof part, " %08X", w);
+            line += part;
+        }
+    }
+    if (!is_new_watched_line(line))
+        return;
+    lines.fetch_add(1, std::memory_order_relaxed);
+    g_log(line);
+}
+
+} // namespace
+
+void wide_trace_alias_answered(const char* name, const NativeCallContext* c, uintptr_t caller)
+{
+    if (c && c->args && c->arg_count > 0 && caller >= g_game_lo && caller < g_game_hi) {
+        note_watched_word_call(name, c->args, c->arg_count, true, c->result ? c->result[0] : 0);
+        note_bundle_call(name, c);
+    }
+}
+
 bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kOff; }
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
+    if (c && c->args && caller >= g_game_lo && caller < g_game_hi && !item_lookup_watch_running())
+        note_watched_word_call(name, c->args, c->arg_count, false, 0);
     if (recorder_on() && alias_index < kAliases && caller >= g_game_lo && caller < g_game_hi) {
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
         recorder_call(kSites + alias_index, name, c && c->args ? c->args : nullptr, n, false, 0);
@@ -383,14 +568,11 @@ namespace extshops {
 void wide_trace_set_purchase_box(bool on) { g_box_on = on; }
 bool wide_trace_purchase_box() { return g_box_on.load(std::memory_order_relaxed); }
 
-void wide_trace_purchase_started(const std::string& why)
+namespace {
+
+// The box's entries of the last WINDOW_MS, the newest MOST of them, as lines titled TITLE.
+void write_box(const std::string& title, const std::string& why, uint64_t window_ms, size_t most)
 {
-    recorder_trigger("purchase", 0);
-    if (!g_box_on.load() || !g_log)
-        return;
-    static std::atomic<int> dumps{0};
-    if (dumps.fetch_add(1) >= 40)
-        return;
     const uint64_t now = GetTickCount64();
     std::vector<BoxEntry> got;
     {
@@ -399,15 +581,15 @@ void wide_trace_purchase_started(const std::string& why)
         const uint64_t first = head > kBoxSize ? head - kBoxSize : 0;
         for (uint64_t i = first; i < head; ++i) {
             const BoxEntry& e = g_box[i % kBoxSize];
-            if (now - e.ms <= 5000)
+            if (now - e.ms <= window_ms)
                 got.push_back(e);
         }
     }
-    g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" + std::to_string(got.size()) +
-          "):");
-    const size_t skip = got.size() > 800 ? got.size() - 800 : 0; // the newest 800 when there are more
+    g_log(title + ": " + why + " -- the game's native events of the last " + std::to_string(window_ms / 1000) + " s (" +
+          std::to_string(got.size()) + "):");
+    const size_t skip = got.size() > most ? got.size() - most : 0;
     if (skip)
-        g_log("purchase black box: the oldest " + std::to_string(skip) + " events left out");
+        g_log(title + ": the oldest " + std::to_string(skip) + " events left out");
     for (size_t i = skip; i < got.size(); ++i) {
         const BoxEntry& e = got[i];
         char line[420];
@@ -421,7 +603,20 @@ void wide_trace_purchase_started(const std::string& why)
                           static_cast<unsigned long long>(e.result));
         g_log(line);
     }
-    g_log("purchase black box: end");
+    g_log(title + ": end");
+}
+
+} // namespace
+
+void wide_trace_purchase_started(const std::string& why)
+{
+    recorder_trigger("purchase", 0);
+    if (!g_box_on.load() || !g_log)
+        return;
+    static std::atomic<int> dumps{0};
+    if (dumps.fetch_add(1) >= 40)
+        return;
+    write_box("purchase black box", why, 5000, 800);
 }
 
 } // namespace extshops

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
+#include "game/language.hpp"
 
 #include "fit/face_sets.hpp"
 #include <unordered_map>
@@ -30,9 +31,12 @@ std::atomic<uint64_t> g_shop_ped_gone_ms{0};
 
 void watch_shop_ped()
 {
-    if (ms_since_last_preview() >= kShopQuietMs)
+    // Watched until it is gone, not only while previews come (round 4149: a rack left 8 s after WEAR was seen closed
+    // only when the next menu opened, so the check after a shop never ran), at most as long as the purchase guard.
+    const uint64_t quiet = ms_since_last_preview();
+    if (quiet >= 15 * 60 * 1000 || (quiet >= kShopQuietMs && !g_shop_ped_alive_ms.load(std::memory_order_relaxed)))
         return;
-    const EntityHandle other = shop_ped();
+    const EntityHandle other = kept_styles_parts::shown_shop_ped();
     if (!other.valid())
         return;
     std::vector<uint32_t> on, parts;
@@ -45,13 +49,13 @@ void watch_shop_ped()
         forget_bought_nails();
         {
             // Styles the shop removed stay out of its looks for this visit only: one removed earlier and worn again
-            // later (the random look, the Help page) was left out of every preview after (Nico 2026-12-16 16:43:
+            // later (the random look, the Help page) was left out of every preview after (2026-12-16 16:43:
             // the hair colour missing in the Remove Mod Make-up tile's preview).
             std::lock_guard<SafeMutex> g(g_removed_mutex);
             g_removed_in_shop.clear();
         }
         if (g_grill_previewed.exchange(false))
-            g_grill_check_due = true;
+            g_grill_check_since = now;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
             static_cast<unsigned long long>(now - alive));
     }
@@ -67,7 +71,7 @@ bool shop_closed_since_preview()
 
 // For the purchase guard - the shop's ped is still there since the last preview (any time in the last
 // 15 min). shop_menu_open() wants a preview in the last 8 s: the game bought NPC beard 00CFFADC at 23:30:29 with no
-// press, 11 s after the last preview (Nico stood on the tile), and the guard did not look.
+// press, 11 s after the last preview (the maintainer stood on the tile), and the guard did not look.
 bool shop_menu_open_for_guard()
 {
     const uint64_t at = g_last_kit_ms.load(std::memory_order_relaxed);
@@ -109,7 +113,7 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
         std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
         g_other_mod.store(true, std::memory_order_release);
         // Its look stays as it is; bought styles go into the spots it leaves empty (issue 309), and the mod goes on
-        // dressing at its own events (Nico 2026-12-17: no stepping back for the rest of the session any more).
+        // dressing at its own events (2026-12-17: no stepping back for the rest of the session any more).
         log("another mod (%s) put a look on the player; bought styles go where its look leaves their spot empty",
             other_mod);
     }
@@ -163,7 +167,21 @@ void log_used_up_styles()
 
 } // namespace
 
-bool g_take_off_now = false; // g_take_off holds styles to take off the player's look at the next tick
+namespace {
+std::vector<TakeOffWatch> g_out_of_inventory; // removed for good: off their lead's look at the next tick
+}
+
+// A lead that is not there any more is dressed by the game from the inventory, which has them unequipped.
+void take_off_styles_out_of_the_inventory()
+{
+    if (g_out_of_inventory.empty())
+        return;
+    g_dressing = true;
+    for (const TakeOffWatch& w : std::exchange(g_out_of_inventory, {}))
+        if (const EntityHandle ped = kept_styles_parts::ped_of_lead(w.model); ped.valid())
+            take_style_off_ped(ped, w.item);
+    g_dressing = false;
+}
 
 namespace {
 
@@ -184,18 +202,17 @@ void check_removals()
         return;
     const uint64_t now = GetTickCount64();
     g_removal_check_at = now + 2000;
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     const bool mirroring = inventory_mirrors_transactions();
     for (auto it = g_removal_check.begin(); it != g_removal_check.end();) {
+        const uint32_t inventory = it->inventory;
         const double since = static_cast<double>(now - it->asked_at) / 1000.0;
         const uint32_t held = inventory_item_count(inventory, it->item);
         if (!held || !inventory_item_worn(inventory, it->item)) {
             log("the mod's styles removed in a shop: item %08X: no longer worn %.0f s after the first of %d requests "
                 "(the inventory holds %u, mirroring %s)",
                 it->item, since, it->asks, held, mirroring ? "on" : "off");
-            // The player still shows it until someone dresses them again: taken off the look by the mod.
-            g_take_off.push_back(it->item);
-            g_take_off_now = true;
+            // The lead still shows it until someone dresses them again: taken off the look by the mod.
+            g_out_of_inventory.push_back(*it);
             it = g_removal_check.erase(it);
             continue;
         }
@@ -203,7 +220,7 @@ void check_removals()
             warn(LogArea::Styles, "STYL-W04",
                  "the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
                  it->item, since, it->asks);
-            notify(Notice::Problem, "remove-failed", "A style could not be removed. Try again or reload the save.");
+            notify(Notice::Problem, "remove-failed", tr("A style could not be removed. Try again or reload the save."));
             it = g_removal_check.erase(it);
             continue;
         }
@@ -383,7 +400,7 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
         return;
     if (!is_lead_model(model))
         return;
-    // A swap mod's character (another head kit) wears their own hair, not the lead's (Nico 12-17: Brian's hair was
+    // A swap mod's character (another head kit) wears their own hair, not the lead's (12-17: Brian's hair was
     // remembered as Jason's and a remove tile gave it to Raul)
     if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model)))
         return;
@@ -579,7 +596,7 @@ void remember_own_hair_item(uint32_t model, uint32_t item)
 
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
 {
-    // The game's inventory first (Nico 12-17): a hairstyle it wears is the character's own, whatever was seen before
+    // The game's inventory first (12-17): a hairstyle it wears is the character's own, whatever was seen before
     if (std::vector<uint32_t> kits = inventory_hair_kits(model); !kits.empty()) {
         if (where)
             *where = "the game hairstyle the inventory wears";
@@ -672,7 +689,7 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
         log("the mod's styles removed in a shop: no own hairstyle known for model %08X", model);
         return;
     }
-    if (const uint32_t stored = stored_outfit_of_player())
+    if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model))
         for (uint32_t k : kits)
             insert_kit(stored, k);
     g_owed_hair = {model, kits, GetTickCount64() + 60000};
@@ -820,7 +837,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                                             : "inventory calls missing",
                 static_cast<long long>(answer));
             // A piercing or grill of the mod's is owned once bought and put on with EQUIP: the remove tile takes off
-            // the ones worn and they stay owned; one that is owned but not worn is left alone (Nico 2026-12-18).
+            // the ones worn and they stay owned; one that is owned but not worn is left alone (2026-12-18).
             AppearanceItem layer{};
             const bool is_owned_kind = i >= others && item != tile && !own_styles.count(item) &&
                                        is_virtual_item(item) && describe_layer(item, layer) &&
@@ -832,9 +849,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 const uint64_t now = GetTickCount64();
                 bool watched = false;
                 for (const TakeOffWatch& w : g_removal_check)
-                    watched = watched || w.item == item;
+                    watched = watched || (w.item == item && w.inventory == inventory);
                 if (!watched)
-                    g_removal_check.push_back({item, now, now, 1});
+                    g_removal_check.push_back({item, inventory, model, now, now, 1});
             }
             g_take_off.push_back(item); // an item's kit has the item's key
             // dev.88: a booked NPC style leaves this save's inventory as the game's own remove does it (the use
@@ -853,6 +870,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             }
         }
     }
+    if (const uint32_t alone = facial_colour_left_alone(model, g_take_off); alone && inventory) {
+        log("the mod's styles removed in a shop: facial hair colour %08X was worn beside one of them, it takes the "
+            "inventory's place now",
+            alone);
+        kept_styles_parts::book_into_save(model, inventory, {alone});
+    }
     if (!g_removal_check.empty() && !g_removal_check_at)
         g_removal_check_at = GetTickCount64() + 2000;
     if (g_options.developer)
@@ -870,8 +893,13 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         std::vector<uint32_t> on, parts;
         if (ped_worn_kits(ped, on, parts)) {
             const std::unordered_set<uint32_t> worn(on.begin(), on.end());
+            // A game beard is made of kits NPCs wear too: Remove Mod Beards took half of the Half Horseshoe Mustache
+            // off (2026-12-22). Clean Shaven takes the game's beard as well.
+            const std::vector<uint32_t> game_beard =
+                tile == kBeardOffTile || f.all ? std::vector<uint32_t>{} : worn_game_beard_kits();
             const auto add = [&](uint32_t kit) {
                 if (is_reset_item(kit) || is_base_face_kit(kit) || !worn.count(kit) ||
+                    std::find(game_beard.begin(), game_beard.end(), kit) != game_beard.end() ||
                     std::find(g_take_off.begin(), g_take_off.end(), kit) != g_take_off.end())
                     return;
                 g_take_off.push_back(kit);
@@ -904,11 +932,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         for (uint32_t kit : g_take_off)
             g_previewed_ms.erase(kit);
     }
-    if (const EntityHandle other = shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
+    if (const EntityHandle other = kept_styles_parts::shown_shop_ped();
+        g_options.menu_look_fix && other.valid() && !(other == ped)) {
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
         // Taking kits off changes what the ped wears, not what it shows: tattoos stayed on the studio's ped until
-        // the player stood up (Nico 2026-12-14, log 07:05:23: 70 styles read "off", still seen). Its look is
+        // the player stood up (2026-12-14, log 07:05:23: 70 styles read "off", still seen). Its look is
         // loaded again, as when the script put a removed style back (reload_shop_peds_look_after_removal).
         g_shop_ped_refresh = true;
         log("the mod's styles removed in a shop: taken off the shop's own ped too, its look is loaded again next");
@@ -916,8 +945,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     // The shop's script puts the character's stored outfit back on after its next purchase and reads from it what
     // is applied: the removed styles leave it too.
     if (g_options.menu_look_fix) {
-        uint32_t who = 0, outfit = 0;
-        if (const uint32_t stored = stored_outfit_of_player(&who, &outfit)) {
+        const uint32_t who = character_of_model(model);
+        if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model)) {
             size_t asked = 0;
             for (uint32_t kit : g_take_off) {
                 remove_collection_item(stored, kit);
@@ -927,12 +956,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                         remove_collection_item(stored, real);
             }
             log("the mod's styles removed in a shop: %zu styles taken out of the character's stored outfit (character "
-                "%08X, outfit %08X, collection %08X)",
-                asked, who, outfit, stored);
+                "%08X, collection %08X)",
+                asked, who, stored);
         } else {
-            log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X, "
-                "outfit %08X): the shop may put the styles back on",
-                who, outfit);
+            log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X): "
+                "the shop may put the styles back on",
+                who);
         }
     }
     g_dressing = false;
@@ -958,11 +987,11 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     });
     const bool slot_taken = tile == kBarberOffTile;
     bool put_hair = action->shop == ResetShop::Barber && (hair_taken || slot_taken);
-    // A swap mod's character gets their own hair, beard and make-up back (Nico 12-17), the lead's own hair is not theirs
+    // A swap mod's character gets their own hair, beard and make-up back (12-17), the lead's own hair is not theirs
     const std::vector<uint32_t> character =
         character_look_kits(ped, model, action->groups | (put_hair ? group_bit(StyleGroup::Hair) : 0u));
     if (!character.empty()) {
-        if (const uint32_t stored = stored_outfit_of_player())
+        if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model))
             for (uint32_t k : character)
                 insert_kit(stored, k);
         g_put_on_extra.insert(g_put_on_extra.end(), character.begin(), character.end());
@@ -976,7 +1005,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (put_hair)
         put_own_hair_back(ped, model, inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed),
                           action->shop, f.who, slot_taken);
-    // 1.1.0-dev.97 (Nico 2026-12-15: Remove Mod Make-up took the eyebrows off): NPC brows or a make-up that
+    // 1.1.0-dev.97 (2026-12-15: Remove Mod Make-up took the eyebrows off): NPC brows or a make-up that
     // brought brows or lashes leave the character's own base brows and lashes, as without the mod.
     const std::vector<uint32_t> face = base_face_kits_for(model, g_take_off);
     if (!face.empty() && (action->groups & (group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup)))) {
@@ -984,7 +1013,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         log("the mod's styles removed in a shop: %zu own base kits (brows, lashes) go back on", face.size());
     }
     g_take_off.clear();
-    if ((put_hair || !face.empty() || !character.empty()) && !g_put_on_extra.empty())
+    // a style only another tile's preview took off goes back on with it, not only once the shop has closed
+    if (((put_hair || !face.empty() || !character.empty()) && !g_put_on_extra.empty()) ||
+        a_preview_took_a_kept_style(model))
         start_dressing(ped, model, true);
     if (quiet)
         return;
@@ -1014,6 +1045,8 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     const ResetAction* action = reset_action_of_item(tile);
     if (!action)
         return;
+    // a shop's tile, while the shop serves the lead standing by
+    kept_styles_parts::purchase_was_for_lead_standing_by(kept_styles_parts::shop_lead_model(), ped, model);
     RemoveFilter f;
     f.groups = action->groups;
     f.all = reset_item_takes_all(tile);
@@ -1041,6 +1074,7 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
                                  group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup);
     constexpr uint32_t kStudio =
         group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Grills);
+    constexpr uint32_t kEveryKind = kBarber | kStudio | group_bit(StyleGroup::Nails);
     const struct {
         uint32_t mask;
         const ResetAction* action;
@@ -1057,10 +1091,19 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
         remove_styles_of(host, ped, model, *p.action, f, 0, inventory, true);
         ++done;
     }
+    // Only with "Remove all styles of the mod"; after the passes, which work off g_take_off themselves
+    const bool all = (groups & kEveryKind) == kEveryKind;
+    const bool dressed_by_game = !all || take_npc_garments_off(ped, model, inventory);
     g_redress_asked = true;
-    if (done)
-        show_message(host, g_options.mod_name, "The mod's styles were taken off. The game's own styles you own stay.",
-                     6.0f, g_log);
+    if (!done)
+        return;
+    show_message(host, g_options.mod_name,
+                 !all ? tr("The mod's styles were taken off. The game's own styles are kept.")
+                 : dressed_by_game
+                     ? tr("The mod's styles and NPC clothing were taken off. The game's own styles are kept.")
+                     : tr("The mod's styles were taken off. Some NPC clothing stays on because you own no matching "
+                          "clothing of the game. Put on a piece of the game from a store or the wardrobe."),
+                 dressed_by_game ? 6.0f : 9.0f, g_log);
 }
 
 void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 0x80000000u); }
@@ -1073,7 +1116,7 @@ std::atomic<uint32_t> g_owned_styles_changed{0};
 
 void note_owned_styles_changed() { g_owned_styles_changed.fetch_add(1, std::memory_order_relaxed); }
 
-// 1.1.0-dev.121 (Nico 2026-12-15: bought a mod hairstyle, Remove Mod Hairstyles stayed "Sold Out"; the previews of
+// 1.1.0-dev.121 (2026-12-15: bought a mod hairstyle, Remove Mod Hairstyles stayed "Sold Out"; the previews of
 // the remove tiles took other kinds off or missed a style bought in the same visit): one answer to "which of the
 // mod's styles of a tile's kinds does the character own", for the tile's Sold Out, its preview and its purchase
 // alike. Owned = on the mod's list, or held in the inventory (the game books a bought NPC style like its own items,
@@ -1148,7 +1191,7 @@ std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& act
 
 bool player_owns_mod_style_for_tile(uint32_t tile)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = kept_styles_parts::shop_lead_model();
     const ResetAction* action = reset_action_of_item(tile);
     if (!model || !action || !inventory_of_model(model) || !inventory_calls_ready())
         return true; // not known yet: shown

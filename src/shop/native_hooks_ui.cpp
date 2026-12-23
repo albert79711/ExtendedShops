@@ -9,7 +9,13 @@
 #include "shop/native_hooks_internal.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
 #include "dev/recorder.hpp"
+#include "dev/ui_research.hpp"
+#include "styles/kept_styles.hpp"
+#include <algorithm>
+#include <atomic>
+#include <cstring>
 #include <optional>
 
 namespace extshops::shop_hooks {
@@ -34,9 +40,52 @@ constexpr uint32_t kRemoveMakeupLabel = 0xF8C0D865u; // "Remove Makeup"
 
 constexpr uint32_t kRemovePolishLabel = 0xEF364213u; // "Remove Polish"
 
+// Developer research (2026-12-20: the colour keys with the game's own key symbol): the words of the game's
+// texts that carry markup (the racks' wear prompt "SHOW TANK TOP (1/2)" gets its key symbol from an argument), each
+// label once, so the symbol's syntax can be read from the log.
+void note_marked_up_text(uint32_t label, const TextEntry* e)
+{
+    constexpr uint32_t kWearPromptLabels[] = {0xDE0AEB07u, 0x1F0A02D6u, 0xA6082603u, 0x1C9F5A83u};
+    static std::atomic<uint32_t> seen[64];
+    static std::atomic<int> count{0};
+    if (count.load(std::memory_order_relaxed) >= 64)
+        return;
+    for (const auto& s : seen)
+        if (s.load(std::memory_order_relaxed) == label)
+            return;
+    char words[97] = {};
+    SIZE_T got = 0;
+    if (!e->words || !ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got))
+        return;
+    const bool wear =
+        std::find(std::begin(kWearPromptLabels), std::end(kWearPromptLabels), label) != std::end(kWearPromptLabels);
+    if (!wear && !std::strpbrk(words, "~<{[$%"))
+        return;
+    const int at = count.fetch_add(1);
+    if (at >= 64)
+        return;
+    seen[at].store(label);
+    for (char& ch : words)
+        if (ch && (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) > 0x7E))
+            ch = '?';
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: marked-up game text %08X: \"%s\"", label, words);
+    g_log(line);
+}
+
 using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
 
 TextLookupFn g_orig_text_lookup = nullptr;
+
+// A tab of the mod's own or the other character's tab: their titles are the text of the node's key
+bool is_own_tab_label(uint32_t label)
+{
+    if (is_mod_row_tab(label))
+        return true;
+    std::lock_guard<SafeMutex> g(g_partner_mutex);
+    return std::any_of(g_partner_tabs.tabs.begin(), g_partner_tabs.tabs.end(),
+                       [label](const PartnerTab& t) { return t.key == label; });
+}
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
@@ -70,6 +119,8 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         }
         before[at.fetch_add(1) % 4].store(label);
     }
+    if (developer() && e)
+        note_marked_up_text(label, e);
     if (uint32_t watched = 0; developer() && item_calls_watched(&watched)) {
         // The texts the menu fetches while a watched style is highlighted (its price line, "sold out" ...).
         static std::atomic<int> lines{0};
@@ -97,7 +148,9 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     if (own) {
         // The alert screen takes a text only from a table it counts as loaded: the game's "any table" id says so
         // (VISE's text hook does the same for its pages).
-        if (is_alert_label(label)) {
+        // A tab's title above the list ("PIERCINGS / ...") is the same label, and stayed empty after the slash on
+        // the mod's tabs (self-test 2026-12-21: Piercing Sets, Lucia's "Jason" tab) while the tab row showed it.
+        if (is_alert_label(label) || is_own_tab_label(label)) {
             constexpr uint64_t kAnyTable = 0xFFFFFFFEA5B67FD4ull;
             if (selector)
                 *selector = kAnyTable;
@@ -224,7 +277,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
                 const HookTimer tile_timer(Timed::MenuBindingTile);
                 const int tile =
                     mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
-                                      size, mod_picture_key());
+                                      size, mod_picture_key(), g_rules && g_rules->settings().tile_numbers);
                 static std::atomic<int> lines{0};
                 if (tile && lines.fetch_add(1) < 12)
                     g_log(tile == 1   ? "remove tile: logo set as its picture"
@@ -318,9 +371,11 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
     const GameCallMark mark("shop hook", "detour_layout_parse_pause");
     // The parser calls itself for nested lists: only the outermost call's tree is the whole screen.
     static thread_local int depth = 0;
-    if (depth == 0)
+    if (depth == 0) {
+        tile_row_note_outer_call(parser, destination);
         shop_layout_research(element);
-    tile_row_before_parse(element, depth == 0);
+    }
+    tile_row_before_parse(element);
     pause_icon_before_parse(element);
     pause_research(element, false);
     ++depth;
@@ -331,9 +386,226 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
 
 } // namespace
 
+namespace {
+
+// ---- the grid's wrap panel (ui_research.cpp, [Developer] tile_grid_test) --------------------------------------------
+
+// The game's wrapping panel (rage__fwuiVirtualizingWrapPanel) counts its columns as the viewer's width over the width
+// of a tile it last measured, which it keeps as the measured width over the tiles it measured (+0x1C4). When it has
+// measured none (a new category's tiles, not made yet) the tile width is 0 and so are the columns; its row count then
+// divides by them (C0000094 at +0x2A38B55) and the game stops itself (80000003 at +0x22106E0) when a second category
+// opens with five columns (rounds 29, 30, 4081). One column until it has measured again keeps it going.
+constexpr uint32_t kWrapPanelColumnsRva = 0x02A38B70u;
+constexpr uint8_t kWrapPanelColumnsCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30,
+                                             0x8B, 0xB1, 0xE0, 0x01, 0x00, 0x00}; // push..; mov esi, [rcx+0x1E0]
+constexpr size_t kWrapPanelItemCount = 0x1E0;                                     // u32, the tiles in its list
+
+using WrapPanelColumnsFn = uint64_t (*)(void* panel);
+WrapPanelColumnsFn g_orig_wrap_panel_columns = nullptr;
+bool g_wrap_panel_guard = false;
+std::atomic<unsigned> g_wrap_panel_lines{0};
+
+// The panel's own box (x, y, width, height); the column count divides its width (+8).
+constexpr uint32_t kPanelBoxRva = 0x00591260u;
+constexpr uint8_t kPanelBoxCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x89, 0xCF};
+using PanelBoxFn = void (*)(void* panel, float* box);
+PanelBoxFn g_panel_box = nullptr;
+
+// Round 4082: with five columns, down went a page (15) instead of a row: the panel's tile width is an average it
+// estimates (the measured width over the tiles it counts as measured, +0x1C4), and it came out a third of the real
+// one. The mod's own grid knows its columns from its width, so its panel is told them; every other wrap panel keeps
+// the game's count, except none for a list that has tiles (see above).
+// The panel's estimate of one tile (width, height) and how many tiles it counted as measured for it. Rounds 4102 and
+// 4122: down went a page at the page's end, did nothing after a category switch and the third row was half made;
+// the panel finds and makes its rows from these. With [Developer] tile_grid_fix_sizes the grid's panel gets the real
+// tile (its width over its columns, 236 px high) before it counts.
+constexpr size_t kWrapPanelTileWidth = 0x1D8; // float
+constexpr size_t kWrapPanelTileHeight = 0x1DC;
+constexpr size_t kWrapPanelMeasured = 0x1C4; // u32
+bool g_fix_tile_sizes = false;
+std::atomic<int> g_tile_size_lines{0};
+std::atomic<uint64_t> g_tile_size_told{0};
+
+void tell_and_fix_tile_size(void* panel, float width, int columns)
+{
+    auto* const p = static_cast<uint8_t*>(panel);
+    if (!readable(p + kWrapPanelMeasured, 0x1C, true))
+        return;
+    float* const tile_width = reinterpret_cast<float*>(p + kWrapPanelTileWidth);
+    float* const tile_height = reinterpret_cast<float*>(p + kWrapPanelTileHeight);
+    const uint32_t measured = *reinterpret_cast<const uint32_t*>(p + kWrapPanelMeasured);
+    const uint64_t key =
+        (static_cast<uint64_t>(*tile_width) << 40) ^ (static_cast<uint64_t>(*tile_height) << 16) ^ measured;
+    if (g_tile_size_told.exchange(key) != key && g_tile_size_lines++ < 12 && g_log)
+        g_log("dev: grid: the wrap panel's tile " + std::to_string(static_cast<int>(*tile_width)) + " x " +
+              std::to_string(static_cast<int>(*tile_height)) + " from " + std::to_string(measured) + " measured, " +
+              std::to_string(static_cast<int>(width)) + " px for " + std::to_string(columns) + " columns" +
+              (g_fix_tile_sizes ? ", set to the real tile" : ""));
+    if (g_fix_tile_sizes) {
+        *tile_width = width / static_cast<float>(columns);
+        *tile_height = tile_grid_tile_step();
+    }
+}
+
+// Developer research (barber, 2026-12-20): up / down do nothing in the second category opened in one visit, the
+// one whose panel counted 0 columns at first. Its members +0x100..+0x240 are written when that happens, once it has
+// measured again, and 3 s later, and those of a panel that never counted 0 once, to find what stays wrong.
+void dump_wrap_panel(const void* panel, const char* when)
+{
+    const auto* p = static_cast<const uint8_t*>(panel);
+    if (!g_log || !readable(p + 0x100, 0x140))
+        return;
+    std::string line = std::string("dev: grid: wrap panel ") + when + ":";
+    for (size_t at = 0x100; at < 0x240; at += 4) {
+        char word[20];
+        std::snprintf(word, sizeof word, "%s%zX=%08X", at % 0x40 == 0 ? " | +" : " ", at,
+                      *reinterpret_cast<const uint32_t*>(p + at));
+        line += word;
+    }
+    g_log(line);
+}
+
+void research_dead_panel(const void* panel, uint64_t columns)
+{
+    static const void* dead = nullptr;
+    static const void* reference = nullptr;
+    static int step = 0;
+    static uint64_t due = 0;
+    if (!developer())
+        return;
+    if (columns == 0 && panel != dead) {
+        dead = panel;
+        step = 1;
+        dump_wrap_panel(panel, "counted 0 columns");
+    } else if (panel == dead && columns > 0 && step == 1) {
+        step = 2;
+        due = GetTickCount64() + 3000;
+        dump_wrap_panel(panel, "measured again");
+    } else if (panel == dead && step == 2 && GetTickCount64() >= due) {
+        step = 3;
+        dump_wrap_panel(panel, "3 s later");
+    } else if (!reference && panel != dead && columns > 0) {
+        reference = panel;
+        dump_wrap_panel(panel, "that counted its columns (reference)");
+    }
+}
+
+uint64_t detour_wrap_panel_columns(void* panel)
+{
+    const GameCallMark mark("shop hook", "detour_wrap_panel_columns");
+    float box[4]{};
+    g_panel_box(panel, box);
+    const int own = tile_grid_columns(box[2]);
+    if (own > 0)
+        tell_and_fix_tile_size(panel, box[2], own);
+    const uint64_t columns = g_orig_wrap_panel_columns(panel);
+    const auto* at = static_cast<const uint8_t*>(panel) + kWrapPanelItemCount;
+    if (!readable(at, sizeof(uint32_t)))
+        return columns;
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(at);
+    if (count == 0)
+        return columns;
+    research_dead_panel(panel, columns);
+    const uint64_t answer = own > 0 ? std::min<uint64_t>(static_cast<uint64_t>(own), count) : columns ? columns : 1;
+    if (answer != columns && g_wrap_panel_lines++ < 6 && g_log)
+        g_log("dev: grid: the wrap panel counted " + std::to_string(columns) + " columns for " + std::to_string(count) +
+              " tiles in " + std::to_string(static_cast<int>(box[2])) + " px, told " + std::to_string(answer));
+    return answer;
+}
+
+// ---- up / down in the grid from the second opening of a category on (2026-12-20) -----------------------------
+// The shop menu's vertical adjust hotkey (vertAdjButton, class vtable 61B99F0: how the original cycles a tile's
+// variants with up / down, on only with ShowVertAdjustableButton) binds up / down at every register (+0x2332FF0) and
+// hands its Enabled on afterwards. At the first opening of a category it registers on and is switched off at once; from
+// the second opening in a visit it registers off, the off never takes, and its binding swallows up / down before the
+// grid's navigation (rounds 4151-4157, docs/notes/shops.md). In the game's one-row list up / down had no other use. A
+// vertical adjust hotkey that registers off is unregistered again (+0x2332F20); one that is on stays.
+constexpr uint32_t kHotkeyRegisterRva = 0x02332FF0u;
+constexpr uint8_t kHotkeyRegisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48,
+                                           0x8B, 0x79, 0x48, 0x48, 0x85, 0xFF, 0x74, 0x4B};
+constexpr uint32_t kHotkeyUnregisterRva = 0x02332F20u;
+constexpr uint8_t kHotkeyUnregisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x71, 0x48};
+constexpr uint32_t kAdjustableHotkeyVtableRva = 0x061B99F0u;
+using HotkeyRegisterFn = uint64_t (*)(void*, void*, void*, void*);
+using HotkeyUnregisterFn = uint64_t (*)(void*);
+HotkeyRegisterFn g_orig_hotkey_register = nullptr;
+HotkeyUnregisterFn g_hotkey_unregister = nullptr;
+uintptr_t g_ui_image_base = 0;
+std::atomic<int> g_hotkey_lines{0};
+
+template <typename T>
+T field(const void* object, size_t at)
+{
+    const auto* p = static_cast<const uint8_t*>(object) + at;
+    return readable(p, sizeof(T)) ? *reinterpret_cast<const T*>(p) : T{};
+}
+
+// The hotkey's own "on" test (+0x2329DC0): [+0x3C] bit 0 and ([+0x50] bit 1 or its owner's +0x153).
+bool is_hotkey_off(const uint8_t* hotkey)
+{
+    const auto* owner = field<const uint8_t*>(hotkey, 0x30);
+    const bool owner_on = owner && readable(owner + 0x153, 1) && owner[0x153] != 0;
+    return !((field<uint32_t>(hotkey, 0x3C) & 1) && ((field<uint32_t>(hotkey, 0x50) & 2) || owner_on));
+}
+
+// An adjust hotkey of up / down: orientation +0x90 set and +0x94 bit 0 (its message type, read in +0x2333060).
+bool is_vertical_adjust_hotkey(const uint8_t* hotkey)
+{
+    const uintptr_t table = field<uintptr_t>(hotkey, 0);
+    return table == g_ui_image_base + kAdjustableHotkeyVtableRva && field<uint32_t>(hotkey, 0x90) != 0 &&
+           (field<uint32_t>(hotkey, 0x94) & 1) != 0;
+}
+
+uint64_t detour_hotkey_register(void* hotkey, void* a2, void* a3, void* a4)
+{
+    const GameCallMark mark("shop hook", "detour_hotkey_register");
+    const uint64_t answer = g_orig_hotkey_register(hotkey, a2, a3, a4);
+    const auto* h = static_cast<const uint8_t*>(hotkey);
+    if (!is_vertical_adjust_hotkey(h) || !is_hotkey_off(h) || !shop_menu_open_for_guard())
+        return answer;
+    g_hotkey_unregister(hotkey);
+    if (g_log && g_hotkey_lines++ < 3)
+        g_log("shop grid: the menu's vertical adjust key registered while off, unregistered (up / down stay the "
+              "grid's)");
+    return answer;
+}
+
+void hook_grid_up_down(uintptr_t image_base, HookReport& r)
+{
+    const auto* unregister = reinterpret_cast<const uint8_t*>(image_base + kHotkeyUnregisterRva);
+    if (!readable(unregister, sizeof kHotkeyUnregisterCode) ||
+        std::memcmp(unregister, kHotkeyUnregisterCode, sizeof kHotkeyUnregisterCode) != 0) {
+        r.details += "shop grid up / down: left alone, the hotkey unregister function is not as expected\n";
+        return;
+    }
+    g_ui_image_base = image_base;
+    g_hotkey_unregister = reinterpret_cast<HotkeyUnregisterFn>(image_base + kHotkeyUnregisterRva);
+    r.count(hook_code(image_base, kHotkeyRegisterRva, kHotkeyRegisterCode, sizeof kHotkeyRegisterCode,
+                      &detour_hotkey_register, &g_orig_hotkey_register, "shop grid up / down (adjust key)", r.details));
+}
+
+void hook_wrap_panel_guard(uintptr_t image_base, HookReport& r)
+{
+    if (!g_wrap_panel_guard)
+        return;
+    const auto* box = reinterpret_cast<const uint8_t*>(image_base + kPanelBoxRva);
+    if (!readable(box, sizeof kPanelBoxCode) || std::memcmp(box, kPanelBoxCode, sizeof kPanelBoxCode) != 0) {
+        r.details += "shop grid wrap panel columns: left alone, the panel box function is not as expected\n";
+        return;
+    }
+    g_panel_box = reinterpret_cast<PanelBoxFn>(image_base + kPanelBoxRva);
+    r.count(hook_code(image_base, kWrapPanelColumnsRva, kWrapPanelColumnsCode, sizeof kWrapPanelColumnsCode,
+                      &detour_wrap_panel_columns, &g_orig_wrap_panel_columns, "shop grid wrap panel columns",
+                      r.details));
+    hook_grid_up_down(image_base, r);
+}
+
+} // namespace
+
 // install_hooks: the developer research on the menu layout parser, when one of the two is switched on.
 void hook_layout_research(uintptr_t image_base, HookReport& r)
 {
+    hook_wrap_panel_guard(image_base, r);
     if (g_layout_research) {
         r.count(hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode, &detour_layout_parse,
                           &g_orig_layout_parse, "menu layout parser (developer)", r.details));
@@ -371,6 +643,12 @@ bool game_text(uint32_t label, std::string& out)
 }
 
 void set_layout_research(bool on) { g_layout_research = on; }
+
+void set_wrap_panel_guard(bool on, bool fix_tile_sizes)
+{
+    g_wrap_panel_guard = on;
+    g_fix_tile_sizes = fix_tile_sizes;
+}
 
 void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 

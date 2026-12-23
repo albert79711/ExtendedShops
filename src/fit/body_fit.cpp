@@ -154,8 +154,8 @@ uintptr_t kit_record(uint32_t kit)
 
 // One kit's record found the way the game finds it. Store 0 is a table of groups (16 control bytes, then 16 slots
 // {hash, record index, third}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
-// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251 (Nico
-// 2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
+// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251
+// (2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
 // and once per kit of a list, 8-30 ms frames and 60-75 ms after a load.
 uintptr_t probe_kit_record(uint32_t kit)
 {
@@ -292,6 +292,20 @@ uint32_t register_model_file(const char* path, uint32_t& raw)
         reinterpret_cast<uint32_t* (*)(uint32_t*, uint32_t)>(g_base + 0x258E220)(&str, raw);
     return str;
 }
+// Whether a file store (a pool of a fixed size) has room for another file. Its first free place is at +0x58, -2 when
+// there is none, the size at +0x44, the used places at +0x48. AddSlot 0x639710 on a full store stops the game (its own
+// int3 at +0x6397B6, 2026-12-23): the strand store holds 45000 files, some 40000 of them the game's, and a place is
+// never given back. The last places stay for the game.
+constexpr uint32_t kPlacesLeftToTheGame = 64;
+bool store_has_room(const void* module)
+{
+    const uintptr_t at = reinterpret_cast<uintptr_t>(module);
+    uint32_t size = 0, used = 0, first_free = 0;
+    if (!rd(at + 0x44, size) || !rd(at + 0x48, used) || !rd(at + 0x58, first_free))
+        return false;
+    return first_free != 0xFFFFFFFEu && used < size && size - used > kPlacesLeftToTheGame;
+}
+
 // 1.1.3 copy research: a hair strand file (store 88) gets a slot of its own under a new hash, as
 // RegisterStreamingFile does for the types it knows (.strands is not one of them): the store's AddSlot (vtbl +0xE0)
 // with the file's name key from its device, then SetObjectHandle 0x5561790 and SetResourceFlag 0x55AEC40.
@@ -303,7 +317,7 @@ uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
     void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
     uintptr_t devices = 0, vt = 0, add = 0, name_fn = 0;
     if (str != 0xFFFFFFFF || raw == 0xFFFF || !module || !rd(g_base + 0x98D4B30, devices) || !devices ||
-        !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0xE0, add))
+        !store_has_room(module) || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0xE0, add))
         return str;
     void* dev = reinterpret_cast<void* (*)(uintptr_t, uint32_t)>(g_base + 0x4EFC9F0)(devices, raw);
     uintptr_t dvt = 0;
@@ -321,6 +335,12 @@ uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
     return str;
 }
 } // namespace
+
+bool body_fit_strand_store_full()
+{
+    const void* module = g_base ? reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88) : nullptr;
+    return module && !store_has_room(module);
+}
 
 uint32_t body_fit_register_copy_file(const std::string& relative_path, uint64_t hash, uint32_t type)
 {
@@ -357,7 +377,7 @@ bool patch_words(uintptr_t at, const uint64_t (&mine)[4], uint32_t kit)
 
 // A grill part about to be worn as `n` (model, material set): a set the model cannot draw becomes its real set; a
 // palette part names the palette of its model and gets the colour a game kit gives it when the worn kit leaves it
-// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, Nico 2026-12-15). Returns the patches it wrote.
+// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, 2026-12-15). Returns the patches it wrote.
 int fit_grill_look(uint32_t kit, uintptr_t at, uint64_t (&n)[4])
 {
     const GrillLook* look = grill_look(n[0]); // null for a copy: it keeps its original's sets and palette
@@ -699,8 +719,8 @@ bool body_fit_model_seen(uint32_t model)
 }
 
 // Whether the kit draws a model made for the other body that has no fitted copy or stand-in for the played body yet
-// (Nico 2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
-// Nico 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
+// (2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
+// 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
 // has its own set: a part with a copy needs that face's copy too (the run fits them one by one).
 namespace {
 // The played body (1 Lucia, 2 Jason), 0 while unknown or the list is busy
@@ -738,7 +758,8 @@ std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit)
 {
     std::vector<uint64_t> out;
     const int rig = played_rig_now();
-    if (!rig)
+    // a face whose set is fitted as needed takes them (below): fitted once, to that face, by one run
+    if (!rig || face_sets_worn_state(rig) == 2)
         return out;
     for (uint64_t m : body_fit_kit_models(kit))
         if (needs_fitted_copy(m, rig))
@@ -752,8 +773,10 @@ std::vector<uint64_t> body_fit_unfitted_face_models(uint32_t kit)
     const int rig = played_rig_now();
     if (!rig || face_sets_worn_state(rig) != 2)
         return out;
+    // 12-19 (Cal at the barber): a style not fitted to the body yet goes straight to the face's set too; a run of
+    // the normal set first kept the face's run waiting while short runs followed one another in the shop
     for (uint64_t m : body_fit_kit_models(kit))
-        if (copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig))
+        if (needs_fitted_copy(m, rig) || (copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig)))
             out.push_back(m);
     return out;
 }

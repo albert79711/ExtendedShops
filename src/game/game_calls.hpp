@@ -38,6 +38,9 @@ struct NativeSite {
 
 // Finds the handlers below; returns false (and says why in `details`) for any that does not match the build.
 bool resolve_game_calls(uintptr_t image_base, std::string& details);
+// SCRIPT::GET_HASH_OF_THIS_SCRIPT_NAME: called from a native hook, the program that called that native; 0 without
+// the handler.
+uint32_t hash_of_running_script();
 // The VISE host, for VISE::_LOAD_OUTFIT_COLLECTION. Set before resolve_game_calls.
 void set_game_calls_host(const vise_host_api_v1* host);
 
@@ -48,6 +51,9 @@ struct EntityHandle {
     bool valid() const { return lo != 0 || hi != 0; }
     bool operator==(const EntityHandle& o) const { return lo == o.lo && hi == o.hi; }
 };
+
+// The item of the tile a shop menu's focus is on, read now (0 without one). Script thread.
+uint32_t focused_shop_tile(EntityHandle player);
 
 // An outfit request (MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION): 12 bytes in two cells.
 struct OutfitRequest {
@@ -65,7 +71,9 @@ uint32_t request_outfit_collection(); // MISC::_REQUEST_OUTFIT_COLLECTION
 // MISC::_COPY_PED_OUTFIT_TO_COLLECTION: clothes and appearance (hair, tattoos ...). _COPY_APPEARANCE_OF_PED_...
 // copies the appearance only, and a look made from that leaves the ped naked.
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
-bool insert_kit(uint32_t coll, uint32_t kit);              // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+bool insert_kit(uint32_t coll, uint32_t kit); // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+// The same with the kit's variant tag in place of kKitRefTag (a garment's wear style: knotted, open ...).
+bool insert_kit_with_tag(uint32_t coll, uint32_t kit, uint32_t tag);
 bool remove_collection_item(uint32_t coll, uint32_t item); // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
 // The outfit collection the game stores the player character's look in (PERSCHAR), 0 when it cannot be told.
 // `character` and `outfit` get the character's and the active outfit's hash.
@@ -140,6 +148,9 @@ bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
 // The same as the ped's look names them: a kit that draws the mod's copies under its own hash (fit/copies.hpp).
 bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
+// Developer research (round 4165: a garment's wear style lost in the stored look): the 0x28 bytes of the ped's list
+// entry of a kit it draws under `kit`. False: ped or kit not found.
+bool ped_kit_entry_bytes(EntityHandle ped, uint32_t kit, uint8_t (&out)[0x28]);
 // A ped's body controls: the shape values (keyed by hash) that make one face or body out of the shared base head and
 // body, e.g. a story character's face on the lead's head. Read only. False: ped, its body or the code not found.
 struct BodyControl {
@@ -147,6 +158,8 @@ struct BodyControl {
     float value = 0.0f;
 };
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
+// The game's object that holds them (what its setter is called with, body_control_hook.cpp). nullptr: not found.
+const void* ped_body_of_controls(EntityHandle ped);
 // Developer research (skin probe): writes the given values into the ped's controls of those hashes. Returns how many
 // it wrote, -1 when the table was not found or not writable.
 int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& wanted);

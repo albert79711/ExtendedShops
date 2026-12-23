@@ -10,6 +10,7 @@
 #include "dev/ui_research.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
+#include "game/vise_game_ui.hpp"
 
 namespace es_plugin {
 
@@ -35,15 +36,15 @@ std::atomic<uint64_t> g_pause_release_at{0};
 std::atomic<bool> g_window_seen{
     false}; // the window was seen up since the row's select (pause commands, UI thread) // window closed: commands still swallowed until then (the closing press)
 
-// 0.32.239 (Nico 08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
+// 0.32.239 (08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
 // "row chosen" while a shop menu was open, none before the pause menu was first used that session): VISE reports an
 // Accept in a shop's menu as a selection of this row. With a shop menu open the selection is not this row's: passed
 // on to VISE and the game untouched.
 std::atomic<int> g_pause_foreign{0};
 
-// dev.171 (Nico 2026-12-15: "Sort styles" opened the side panel but the pause menu stayed): a tool chosen in the
+// dev.171 (2026-12-15: "Sort styles" opened the side panel but the pause menu stayed): a tool chosen in the
 // window opened from the pause row is used in the game, so the pause menu must go. dev.171/172 sent an Esc key
-// (SendInput): the game does not take injected keys (Vodka log 20:14: 2 Esc sent, still paused after 3 s; Nico 20:15
+// (SendInput): the game does not take injected keys (Vodka log 20:14: 2 Esc sent, still paused after 3 s; 20:15
 // "schliessen klappt nicht, oeffnen auch nicht"). dev.176 closes the pause menu as a UI app instead: the pause menu
 // is UI app 0x8646B488 (the game's scripts ask UIAPPS::_UIAPP_GET_HANDLE_BY_HASH(0x8646B488) whether it is open),
 // and UIAPPS::_CLOSE_ALL_UIAPPS closes every open UI app (VISE's game_ui notes the same). The tool starts when the
@@ -57,7 +58,7 @@ void (*g_after_leave)() = nullptr; // the tool waiting for the game to run again
 uint64_t g_leave_since = 0;        // window closed for the tool (0: nothing waits)
 int g_close_calls = 0;
 
-// dev.172 (Nico 2026-12-15: closing the tool should land "wieder ... in unserem Menue in dem Menuepunkt in dem man
+// dev.172 (2026-12-15: closing the tool should land "wieder ... in unserem Menue in dem Menuepunkt in dem man
 // auch gewesen ist"): the window's page when the tool started, to open it there again when the tool is closed.
 int g_tool_page = -1;                  // each page keeps its cursor row while the window is closed
 std::atomic<bool> g_back_asked{false}; // the tool was closed (script thread): back to the window
@@ -111,7 +112,7 @@ void leave_pause_menu_tick(const vise::Host& host)
     }
 }
 
-// dev.2001 (Nico 2026-12-18: "Pausenmenü soll dann zu gehen"): the mod menu opened from the pause row closes the
+// dev.2001 (2026-12-18: "Pausenmenü soll dann zu gehen"): the mod menu opened from the pause row closes the
 // pause menu under it, the same way as for a tool (UIAPPS::_CLOSE_ALL_UIAPPS, dev.176). Once the game runs, the
 // window shows the game in its middle with its own pause look; the row gives the pause commands back. Where the
 // mod's tick stands still in the pause menu (LarpCity) this waits until it runs, and the window stays covered.
@@ -149,7 +150,7 @@ void close_pause_menu_under_window(const vise::Host& h)
 
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
-    // 0.32.295 (Nico 18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
+    // 0.32.295 (18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
     // there up to 15 min after its last preview) also held after leaving the shop, so the pause row's own select was
     // passed on and the game ran the copied Settings action. The pause menu is built anew each time it opens (the
     // layout parser sees VISE put the row in): a select after that and after the shop's last preview is this row's.
@@ -204,6 +205,29 @@ void give_pause_commands_back()
 
 } // namespace
 
+namespace {
+
+// VISE 0.9.8 gathers the plugins' entries in one row "VISE Plugins" unless an entry asks for a row of its own. VISE
+// up to 0.9.7 gives every entry its own row and refuses a flag it does not know.
+constexpr uint32_t kOwnRowFlag = 1; // VISE_PAUSE_ENTRY_FLAG_TOP_LEVEL
+
+vise_status_t register_own_row(const vise::Host& h, const std::string& label)
+{
+    vise_pause_entry_desc_v1 entry{};
+    entry.size = sizeof entry;
+    entry.flags = kOwnRowFlag;
+    entry.label = vise::view(label);
+    entry.on_select = &on_pause_select;
+    entry.on_command = &on_pause_command;
+    const vise_status_t status = h.register_pause_entry(&entry, &g_pause_entry);
+    if (status != VISE_ERR_INVALID_ARG)
+        return status;
+    entry.flags = 0;
+    return h.register_pause_entry(&entry, &g_pause_entry);
+}
+
+} // namespace
+
 void register_pause_entry(const vise_host_api_v1* host)
 {
     extshops::gui_on_closed_while_tick_stands(&give_pause_commands_back);
@@ -213,12 +237,16 @@ void register_pause_entry(const vise_host_api_v1* host)
         return;
     }
     const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
-    const vise_status_t st =
-        h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
-    log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
-                           : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
-    if (st == VISE_OK)
-        extshops::pause_row_configure(extshops::find_game_image()); // the row beside other mods' rows (dev.711)
+    const vise_status_t st = register_own_row(h, label);
+    if (st != VISE_OK) {
+        log_line(std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+        return;
+    }
+    const uint32_t row_id = extshops::vise_id_of_last_pause_row();
+    char id[16];
+    std::snprintf(id, sizeof id, "%08X", row_id);
+    log_line("pause menu: row \"" + label + "\" added (id " + (row_id ? id : "not known") + ")");
+    extshops::pause_row_configure(extshops::find_game_image(), row_id); // beside other mods' rows (dev.711)
 }
 
 void close_window_into_game(void (*then)())
@@ -258,7 +286,7 @@ void pause_entry_tick()
         const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
         log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
                  std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
-        // dev.711 (a player via Nico 2026-12-17, no log: the row was chosen, nothing opened, the window came only
+        // dev.711 (a player's report, 2026-12-17, no log: the row was chosen, nothing opened, the window came only
         // when the pause menu was left): the row's select comes on the game's UI thread, the window opens on the
         // mod's tick. A tick that does not run while the pause menu is open would give exactly that; this line says
         // so in a player's log.
@@ -274,7 +302,7 @@ void pause_entry_tick()
         g_pause_owned = false;
         h.set_pause_page_active(g_pause_entry, false); // also when the row's select made it active (dev.1111)
         page_active = false;
-        // 0.32.275 (Nico 13:15: after one visit the row stayed drawn as highlighted, also once left): the row never
+        // 0.32.275 (13:15: after one visit the row stayed drawn as highlighted, also once left): the row never
         // opened a page of its own (the select is answered as handled), so VISE's "back to the entry" put the row's
         // focus on a second time. The pause menu still has its focus on the row; nothing more is done.
         // [Developer] pause_return=1 = the old call.

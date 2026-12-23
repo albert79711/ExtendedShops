@@ -33,7 +33,7 @@ extern "C" {
 
 #define ES_API_MAGIC 0x49504553u /* "SEPI" */
 #define ES_API_MAJOR 1
-#define ES_API_MINOR 1
+#define ES_API_MINOR 3
 #define ES_API_ENV "EXTENDEDSHOPS_API"
 
 /* The kind of a style (the shops' kind of tab). */
@@ -53,7 +53,7 @@ enum ES_Kind {
 #define ES_STYLE_COPY 0x2u     /* looks the same as `same_as`, which the shops list instead */
 #define ES_STYLE_VARIANT 0x4u  /* a hairstyle with variants on one tile; `same_as` is the tile's kit */
 #define ES_STYLE_MOD_MADE                                                                                              \
-    0x8u /* a kit ExtendedShops makes itself (grill colours, special hairstyles): it exists only \
+    0x8u /* a kit ExtendedShops makes itself (grill colours): it exists only \
                                   while ExtendedShops runs */
 
 /* style_state() (1.1). Leave a style with ES_STATE_ACTIVE alone: ExtendedShops puts it on at its events, and a look
@@ -71,9 +71,33 @@ typedef struct ES_StyleInfo {
     uint32_t page;      /* the style page within the kind (docs/mod-api.md) */
     uint32_t flags;     /* ES_STYLE_* */
     uint32_t same_as;   /* see the flags; 0 = none */
-    char name[96];      /* UTF-8, as the shops show it: "NPC Hairstyle 17", "NPC Beard 4", "White Panels" */
+    char name[96];      /* UTF-8, as the shops show it: "Wavy Lob", "Curly Goatee 3", "White Panels" */
     char kind_name[32]; /* UTF-8: "NPC Hairstyle", "NPC Hair Color", "NPC Tattoo", ... */
 } ES_StyleInfo;
+
+/* ES_GarmentInfo.flags (1.3) */
+#define ES_GARMENT_IN_SHOPS 0x1u /* a clothing rack can list it; without: another one shows its look, or none can */
+
+/* ES_GarmentInfo.body (1.3): the lead whose body the piece is made for */
+#define ES_BODY_FEMALE 1u /* Lucia */
+#define ES_BODY_MALE 2u   /* Jason */
+
+/* A piece of NPC clothing (1.3): clothes, shoes, hats and accessories the clothing stores sell through ExtendedShops. */
+typedef struct ES_GarmentInfo {
+    uint32_t size;      /* set by the caller: sizeof(ES_GarmentInfo) */
+    uint32_t kit;       /* the kit hash; also the item key in the shops and the save */
+    uint32_t body;      /* ES_BODY_* */
+    uint32_t flags;     /* ES_GARMENT_* */
+    uint32_t game_item; /* the game's own garment it is sold and filed like (a shirt for a shirt) */
+    char name[96];      /* UTF-8, as the shops show it: "Office Loafers" */
+} ES_GarmentInfo;
+
+/* look_state() (1.3) */
+#define ES_LOOK_RANDOM 0x1u  /* the Random Look runs on the lead played now: what they wear is not theirs */
+#define ES_LOOK_PLAY_AS 0x2u /* the lead plays as another character (played_character) */
+
+/* bought_garments() (1.3): not read yet, ask again when change_count changed */
+#define ES_NOT_KNOWN 0xFFFFFFFFu
 
 typedef struct ES_Api {
     uint32_t magic;         /* ES_API_MAGIC */
@@ -97,7 +121,7 @@ typedef struct ES_Api {
      * ENTITY::GET_ENTITY_MODEL gives it: Jason 0x1545B75D, Lucia 0x3F959856). Writes up to `capacity` kits into
      * `kits` (may be NULL) and returns how many there are. */
     uint32_t (*bought_styles)(uint32_t model, uint32_t* kits, uint32_t capacity);
-    /* 1 while a style shop's menu is open (a barber, a tattoo studio, ...). */
+    /* 1 while a shop's menu is open (a barber, a tattoo studio, a clothing rack, ...), from the first tile it shows. */
     int32_t (*is_shop_open)(void);
 
     /* Version 1.1: check api->size >= ES_API_SIZE_1_1 before calling these. */
@@ -112,7 +136,8 @@ typedef struct ES_Api {
      * hairstyles, or two styles of the same kind and page (a beard and a beard, two make-ups of one category). Kits
      * of the game work too. Tattoos and piercings take no place of their own (they stack): 0. */
     int32_t (*same_slot)(uint32_t a, uint32_t b);
-    /* Goes up whenever bought_styles, active_styles or a style_state may have changed (a purchase, a removal, a slot
+    /* Goes up whenever bought_styles, active_styles, a style_state or (1.3) bought_garments, look_state or
+     * played_character may have changed (a purchase, a removal, a slot
      * given to or taken back from another mod, a loaded save, a character switch). Read it every few seconds or at
      * your own events and read the lists again only when it differs from the last value; it starts at 0 again when
      * ExtendedShops is reloaded, so compare for "not equal", not "greater". */
@@ -123,12 +148,41 @@ typedef struct ES_Api {
      * after loading) until the player chooses a style for it in a shop again; they stay owned. Returns how many bought
      * styles that are. The only call that changes anything; it calls the game later, on the game's script thread. */
     uint32_t (*release_slot)(uint32_t model, uint32_t kit);
+
+    /* Version 1.2: check api->size >= ES_API_SIZE_1_2 before calling it. */
+
+    /* A piece fitted to the lead's body is worn under a hash of ExtendedShops' own, which exists only while it runs.
+     * Gives the game's kit that hash stands for, or `kit` itself for every other kit. Pass each kit you read off a
+     * ped or a look through it before you ask about it, compare it or save it. */
+    uint32_t (*original_kit)(uint32_t kit);
+
+    /* Version 1.3: check api->size >= ES_API_SIZE_1_3 before calling these. */
+
+    /* The NPC clothing, as style_count, style_at and find_style are for the styles (clothing is in none of those). It
+     * answers also while the player has NPC clothing switched off: a bought piece stays an item. */
+    uint32_t (*garment_count)(void);
+    int32_t (*garment_at)(uint32_t index, ES_GarmentInfo* out);
+    int32_t (*find_garment)(uint32_t kit, ES_GarmentInfo* out);
+    /* The NPC clothing the lead of `model` owns in the save that is loaded now, worn or not. Arguments as for
+     * bought_styles. ES_NOT_KNOWN (and nothing written) until it is read: the first call asks for that, which takes
+     * some seconds of play; change_count goes up when the answer is there and when it changed. */
+    uint32_t (*bought_garments)(uint32_t model, uint32_t* kits, uint32_t capacity);
+    /* ES_LOOK_* of the lead `model`; 0: their own look. change_count goes up when it changes. */
+    uint32_t (*look_state)(uint32_t model);
+    /* Who the lead `model` plays as (Play as): the character's 64-bit model hash, 0 when they are themselves. The
+     * character's name goes into `name` (may be NULL; cut to `size` bytes, always 0-terminated). The ped keeps the
+     * lead's model, inventory and bought styles. */
+    uint64_t (*played_character)(uint32_t model, char* name, uint32_t size);
 } ES_Api;
 
 /* The size of version 1.0's table: functions past it are there only when api->size is larger. */
 #define ES_API_SIZE_1_0 ((uint32_t)(offsetof(ES_Api, active_styles)))
 /* The size of version 1.1's table. */
 #define ES_API_SIZE_1_1 ((uint32_t)(offsetof(ES_Api, release_slot) + sizeof(void*)))
+/* The size of version 1.2's table. */
+#define ES_API_SIZE_1_2 ((uint32_t)(offsetof(ES_Api, original_kit) + sizeof(void*)))
+/* The size of version 1.3's table. */
+#define ES_API_SIZE_1_3 ((uint32_t)(offsetof(ES_Api, played_character) + sizeof(void*)))
 
 #ifdef _WIN32
 /* The running ExtendedShops' table, or NULL. Cheap enough to call each time. */

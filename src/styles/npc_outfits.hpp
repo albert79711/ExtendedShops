@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -48,9 +49,14 @@ void npc_outfit_wanted(uint32_t kit);
 void npc_outfit_wanted_first(uint32_t kit);
 
 // A character the lead plays as: the first outfit of its model is asked for and held for the session, so that its
-// face and body kits stay in the kit store without the character around. Script thread.
-void npc_outfit_hold_model(uint64_t model);
+// face and body kits (`kits`) stay in the kit store without the character around. A load empties the store: the outfit
+// is asked for anew when one of them left. Script thread.
+void npc_outfit_hold_model(uint64_t model, const std::vector<uint32_t>& kits);
 
+// An NPC garment on a clothing store's rack is previewed (or bought: `for_session`): the outfit of an NPC model that
+// wears it is asked for. At most two such outfits are held; one is given back once its garment was not previewed
+// for a while, never one held for the session. Any thread.
+void npc_garment_holder_wanted(uint64_t model, uint32_t kit, bool for_session);
 // Where the mod keeps its files (held_outfits.txt). Before the first tick.
 void npc_outfits_configure(const std::wstring& dir);
 // From the plugin tick (game script thread).

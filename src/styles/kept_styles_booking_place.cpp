@@ -8,9 +8,16 @@
 // appearance parent or not), and the test of refused tattoos put on alone (tattoo_alone.request).
 #include "styles/kept_styles_internal.hpp"
 
+#include "game/played_body.hpp"
 #include "game/mod_files.hpp"
+#include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "shop/native_aliases.hpp"
+#include "shop/native_hooks.hpp"
+#include "shop/item_tables.hpp"
+#include "shop/npc_garments.hpp"
+#include "styles/npc_outfits.hpp"
 
 #include <windows.h>
 
@@ -116,7 +123,7 @@ struct TattooTest {
 
 TattooTest g_tattoo_test;
 
-std::vector<uint32_t> read_request_kits(const wchar_t* name)
+std::vector<uint32_t> read_request_kits(const wchar_t* name, bool keep_file = false)
 {
     const std::wstring path = mod_folder() + name; // developer request files stay at the top
     std::vector<uint32_t> kits;
@@ -128,7 +135,8 @@ std::vector<uint32_t> read_request_kits(const wchar_t* name)
         if (v)
             kits.push_back(v);
     std::fclose(f);
-    DeleteFileW(path.c_str());
+    if (!keep_file)
+        DeleteFileW(path.c_str());
     return kits;
 }
 
@@ -244,6 +252,156 @@ void remove_item_probe_tick()
     }
     items = asked;
     check_at = now + 1500;
+}
+
+// Developer: plugins\ExtendedShops\hold_owned_garments.request (any content): the outfits that bring the kits of
+// every NPC garment the played character owns are held for the session. Answers whether the wardrobe leaves out
+// bought garments only because their kits are not in the kit store (round 4165: owned, not worn, not listed).
+void hold_owned_garments_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    const std::wstring path = mod_folder() + L"hold_owned_garments.request";
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return;
+    DeleteFileW(path.c_str());
+    const uint32_t inventory = inventory_of_model(g_player_model.load());
+    if (!inventory || !inventory_calls_ready())
+        return;
+    int held = 0;
+    for (const GarmentPair& p : garment_pairs())
+        if (inventory_item_equipped(inventory, p.key) >= 0) {
+            npc_garment_holder_wanted(garment_holder_model(p.key), p.key, true);
+            log("hold probe: owned NPC garment %08X, its outfit is held for the session (kit in store now: %s)", p.key,
+                kit_in_store_now(p.key) ? "yes" : "no");
+            ++held;
+        }
+    log("hold probe: %d owned NPC garments held", held);
+}
+
+// Research (round 4179: the wardrobe walks the children of the slots below, and a bought NPC garment is not among
+// them): where each watched item sits, and what those slots hold under the parent of the first item placed.
+void log_wardrobe_slots(const std::vector<uint32_t>& keys)
+{
+    const uint32_t inventory = known_inventory() ? known_inventory() : kLuciaInventory;
+    log_item_places(inventory, keys);
+    BookPlace any;
+    bool found = false;
+    for (const uint32_t key : keys)
+        if ((found = booking_place_of(inventory, key, virtual_template(key), any)))
+            break;
+    if (!found)
+        return;
+    for (const uint32_t slot : {0xA037E99Fu, 0x31EF8D0Cu, 0x671DF70Du, 0x1078A25Fu, any.slot}) {
+        std::string line;
+        for (const auto& record : children_in_slot(inventory, any.parent, slot)) {
+            uint32_t words[5];
+            std::memcpy(words, record.data() + 0x8, sizeof words);
+            char b[48];
+            std::snprintf(b, sizeof b, " %08X:%08X:%08X", words[2], words[1], words[0]);
+            line += b;
+        }
+        log("dev: wardrobe slot %08X under %s holds (item:id:space):%s", slot, guid_text(any.parent).c_str(),
+            line.empty() ? " none" : line.c_str());
+    }
+}
+
+// Developer: plugins\ExtendedShops\lookup_callers.request with item keys (hex): see watch_item_lookup_callers.
+namespace {
+
+// Developer (2026-12-21: Lucia's G-String 41102F7B showed on Jason's chest; the game put it into his look while a
+// save was loaded, and the recorder missed those calls): look_trail.request with up to eight kits (hex) runs the
+// lookup_callers watch for as long as the file is there, so it also covers a game start and a load. A collection a
+// watched kit goes into is watched from then on (on_preview_collection): its copy into a character's stored outfit
+// and its apply to a ped are written too.
+void look_trail_probe_step()
+{
+    static std::vector<uint32_t> watching;
+    std::vector<uint32_t> keys = read_request_kits(L"look_trail.request", true);
+    if (keys.size() > 8)
+        keys.resize(8);
+    if (keys == watching)
+        return;
+    watching = keys;
+    constexpr uint64_t kWholeSessionMs = 24ull * 3600 * 1000;
+    watch_item_lookup_callers(keys, keys.empty() ? 0 : kWholeSessionMs);
+    log("dev: look trail: %s", keys.empty() ? "off (the file is gone)" : "on until look_trail.request is deleted");
+}
+
+} // namespace
+
+void lookup_callers_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    look_trail_probe_step();
+    const std::vector<uint32_t> keys = read_request_kits(L"lookup_callers.request");
+    if (!keys.empty()) {
+        watch_item_lookup_callers(keys);
+        log_wardrobe_slots(keys);
+        if (const uintptr_t base = find_game_image()) {
+            for (const uint32_t key : keys)
+                developer_dump_item_entries(base, key);
+            developer_find_shelf_table(base, 0xF40317DB, 0x8ED27279); // Vintage Alpha Gas -> Shirts > Casual
+        }
+    }
+    const std::wstring as_template = mod_folder() + L"fillout_as_template.request";
+    if (GetFileAttributesW(as_template.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        DeleteFileW(as_template.c_str());
+        set_fillout_as_template(true);
+        log("dev: fillout as template: on for this session");
+    }
+}
+
+// Developer (2026-12-21: a white piece through Jason's shirt that no inventory item explains): kits (hex) in
+// look_without.request leave the played lead's look at once and stay out of every look the mod dresses this session,
+// to find the kit that draws something by taking it off.
+// A kit of an earlier list that the new one leaves out goes back into the look at the next dressing.
+SafeMutex g_kept_out_mutex;
+std::vector<uint32_t> g_kept_out; // under g_kept_out_mutex
+std::vector<uint32_t> g_put_back; // under g_kept_out_mutex
+
+std::vector<uint32_t> kits_kept_out_by_request()
+{
+    std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+    return g_kept_out;
+}
+
+std::vector<uint32_t> take_kits_put_back_by_request()
+{
+    std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+    return std::exchange(g_put_back, {});
+}
+
+void look_without_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 1000)
+        return;
+    last = now;
+    const std::vector<uint32_t> kits = read_request_kits(L"look_without.request");
+    if (kits.empty())
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_kept_out_mutex);
+        for (uint32_t kit : g_kept_out)
+            if (std::find(kits.begin(), kits.end(), kit) == kits.end() &&
+                std::find(g_put_back.begin(), g_put_back.end(), kit) == g_put_back.end())
+                g_put_back.push_back(kit);
+        std::erase_if(g_put_back, [&](uint32_t kit) { return std::find(kits.begin(), kits.end(), kit) != kits.end(); });
+        g_kept_out = kits;
+    }
+    log("dev: look without: %zu kits stay out of the looks the mod dresses this session, first %08X (a kit of the list "
+        "before that is not in it goes back on); dressing now",
+        kits.size(), kits[0]);
+    start_dressing(current_player_ped(), g_player_model.load(), true);
 }
 
 } // namespace extshops

@@ -17,20 +17,26 @@
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
-#include "dev/sound_probe.hpp"
+#include "dev/shop_trigger_probe.hpp"
+#include "dev/test_state.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/play_stats.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
+#include "shop/rack_colours.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
-#include "dev/anim_probe.hpp"
+#include "shop/vise_clothing.hpp"
+#include "shop/wardrobe_shelves.hpp"
 #include "dev/start_watch.hpp"
 #include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
@@ -42,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4012";
+constexpr const char* kVersion = "1.3.0";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -66,7 +72,8 @@ bool g_tattoo_hair = true; // [ExtendedShops] tattoo_hair=0
 
 uint32_t g_tattoo_hair_jason = 0x1DB87671u, g_tattoo_hair_lucia = 0xBF6FF707u; // tattoo_hair_jason / _lucia (hex)
 
-bool g_applied_fix = true; // [Developer] applied_fix=0
+bool g_applied_fix = true;   // [Developer] applied_fix=0
+int g_makeup_mark_probe = 0; // [Developer] makeup_mark_probe (kept_styles.hpp)
 
 bool g_wheel_look = true; // [Developer] wheel_look=0
 
@@ -103,7 +110,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             s.enabled && s.cross_character && s.missing_tabs,
             s.play_as_body,
             s.developer && g_play_as_beside_modmee,
-            s.play_as_met_only};
+            s.play_as_met_only,
+            s.developer ? g_makeup_mark_probe : 0};
 }
 
 namespace {
@@ -190,7 +198,7 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
-// 1.1.0 (Nico 2026-12-15: dozens of loose .txt files in the mod's folder): the files of earlier versions move into
+// 1.1.0 (2026-12-15: dozens of loose .txt files in the mod's folder): the files of earlier versions move into
 // data\, converter\, cache\, reports\ and dev\ (plugin/folder_migration.hpp) before anything reads them. The
 // converter's files stay where they are on a hot reload (the old copy's converted files are held by the game) and
 // while an esconvert runs. Before open_log: the log's own files are not touched. Returns the line for the log.
@@ -249,7 +257,7 @@ int g_outfits_max = 60;
 
 } // namespace
 
-// Every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
+// Every use of the mod's vise-menu entries gets a word in the small window. Any thread.
 void menu_message(const std::string& line, const std::string& key)
 {
     extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
@@ -257,7 +265,7 @@ void menu_message(const std::string& line, const std::string& key)
 
 namespace {
 
-bool g_hot_reloaded = false; // Loaded again into a running game (Nico: say when it is ready again)
+bool g_hot_reloaded = false; // Loaded again into a running game (say when it is ready again)
 
 namespace {
 
@@ -281,12 +289,23 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
         WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
+    if (const int mm = extshops::kept_styles_take_male_makeup_change(); mm >= 0)
+        WritePrivateProfileStringW(L"Random", L"male_makeup", std::to_wstring(mm).c_str(), g_ini.c_str());
     if (const std::string ss = extshops::kept_styles_take_style_settings_change(); !ss.empty())
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
-        WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
-        WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
+        g_random.hair_length = hp & 15;
+        g_random.dreads = (hp >> 4) & 15;
+        g_random.hair_length_men = (hp >> 8) & 15;
+        g_random.womens_hair_on_men = (hp >> 12) != 0;
+        const auto write = [](const wchar_t* key, int value) {
+            WritePrivateProfileStringW(L"Random", key, std::to_wstring(value).c_str(), g_ini.c_str());
+        };
+        write(L"hair_length", g_random.hair_length);
+        write(L"hair_length_men", g_random.hair_length_men);
+        write(L"womens_hair_on_men", g_random.womens_hair_on_men ? 1 : 0);
+        write(L"dreads", g_random.dreads);
     }
     if (const int hc = extshops::kept_styles_take_hair_colour_change(); hc >= 0)
         WritePrivateProfileStringW(L"Random", L"hair_colour", std::to_wstring(hc).c_str(), g_ini.c_str());
@@ -338,7 +357,7 @@ void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt
 // NPC piercings get a metal once their kits are in the store. The game builds a kit's record anew from its file each
 // time an outfit loads (metal 0 again), so this is redone, but only when a piercing may be seen: the mod's outfits
 // changed the store (a shop tab's tiles), a piercing is previewed, or a kept style came back into the store.
-// 1.0.36 (Nico 2026-12-15: why repeat it at all): no rounds on a timer any more (was every 2 s, then 30 s).
+// 1.0.36 (2026-12-15: why repeat it at all): no rounds on a timer any more (was every 2 s, then 30 s).
 void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
     if (!npc_styles || !s.piercing_metal)
@@ -395,7 +414,7 @@ void refresh_convert_page_sizes()
         register_convert_items(); // the measured sizes arrived
 }
 
-// Hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
+// Hairstyles of NPCs near the player that the mod does not list yet (long grey dreads seen on
 // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
 void note_unlisted_hair_nearby(bool npc_styles, double dt)
 {
@@ -442,7 +461,7 @@ void note_unlisted_hair_nearby(bool npc_styles, double dt)
     }
 }
 
-// 0.32.206 (Nico 21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
+// 0.32.206 (21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
 // self-check. A style no model file of the mod brings that is missing from the kit store has no load path:
 // listed in no_load_path.txt (one line per style, rewritten when the list grows) and counted in the log.
 void check_load_paths(bool npc_styles, double dt)
@@ -517,7 +536,7 @@ void watch_logo(const extshops::RuleSettings& s, double dt)
                                    "logo: no longer in the game's texture store, tiles and messages go without it");
                 extshops::notify(
                     extshops::Notice::Problem, "logo",
-                    "The mod's logo was dropped by the game. If the game gets unstable, save and restart.");
+                    tr("The mod's logo was dropped by the game. If the game gets unstable, save and restart."));
             }
             static int last_users = INT32_MIN;
             const int users = extshops::mod_picture_texture_users();
@@ -581,14 +600,14 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
             since = 0.0;
             ++shown;
             log_line("self-test 7: card " + std::to_string(shown));
-            extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f,
-                                   &log_ui);
+            extshops::show_message(vise::Host(g_host), g_start_title,
+                                   ("Self-test card " + std::to_string(shown)).c_str(), 4.0f, &log_ui);
         }
     }
 }
 
 // A shop menu that was open during a hot reload keeps what it drew while neither copy's hooks were in: tiles
-// without ticks and badges until the player moved through the list or left the shop (Nico 2026-12-14). Once the
+// without ticks and badges until the player moved through the list or left the shop (2026-12-14). Once the
 // new copy runs, one hop right and back makes the menu bind the tile and its neighbours again (the same hop the
 // converter uses after a new file). Only when the handed-over visit says the shop's own ped is still there.
 bool g_redraw_shop_menu = false;
@@ -626,7 +645,16 @@ void say_reload_is_done(double dt)
     }
 }
 
-// "Version X loaded" once per game start. Not on the first start with the mod (1.0.2, Nico): the setup window
+// VISE's clothing function for other mods, as soon as the item tables are ready (or at once when the mod adds no styles
+// to them): shop/vise_clothing.hpp.
+void make_room_for_vise_clothing(const extshops::RuleSettings& s)
+{
+    const bool extends_tables = s.enabled && s.npc_styles && s.book_npc_styles;
+    if (g_hooked && !extshops::is_vise_clothing_settled() && (!extends_tables || extshops::item_tables_extended()))
+        extshops::vise_clothing_tick(g_host);
+}
+
+// "Version X loaded" once per game start. Not on the first start with the mod (1.0.2): the setup window
 // opens at the same moment and says it all.
 void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
 {
@@ -689,7 +717,9 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
             dumped = true;
             // the hair and face tattoo templates, an NPC hairstyle, one real piercing per piercing category
             for (uint32_t key : {0x89A8D826u, 0x803DEA88u, 0x5A5DFD5Bu, 0x1A6C4856u, 0x02D135CBu, 0x3F900803u,
-                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u})
+                                 0x1CFB2342u, 0x2FED94F6u, 0x1A212810u, 0x0DCFC490u, 0x01C26B79u,
+                                 // NPC brows that show "Subtle Natural" (rounds 25-27) and an NPC make-up named right
+                                 0x00A135EFu, 0x016ABF48u, 0x00436A15u})
                 extshops::developer_dump_ui_entry(g_image_base, key);
         }
     }
@@ -733,6 +763,12 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("NPC outfits");
     extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
     run_npc_outfits(s, npc_styles, dt);
+    extshops::tick_step("NPC garments");
+    extshops::set_garment_settings({s.enabled && s.npc_clothing, s.all_styles_everywhere, s.own_range});
+    extshops::set_rack_settings({s.clothing_sort_by_cut, s.clothing_colours_in_tile, s.clothing_look_tabs});
+    extshops::item_marks_research(s.developer, &log_shop);
+    extshops::other_mods_tick();
+    extshops::garments_tick(&log_styles);
     give_npc_piercings_their_metal(s, npc_styles, dt);
     extshops::tick_step("kept styles");
     extshops::kept_styles_tick(vise::Host(g_host), dt);
@@ -743,20 +779,20 @@ void VISE_CALL on_tick(void*, double dt)
     log_whether_own_window_is_up(dt);
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
-    extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::model_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
     extshops::recorder_tick(vise::Host(g_host), dt);
-    extshops::anim_probe_tick();
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
     extshops::game_dump_tick(dt);
     extshops::tick_step("menu sounds");
     extshops::menu_sound_tick(g_dir, dt);
-    extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
+    extshops::test_state_tick(vise::Host(g_host));
+    extshops::rack_colours_tick(vise::Host(g_host));
+    extshops::shop_trigger_probe_tick(vise::Host(g_host), dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
@@ -768,6 +804,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    extshops::tick_step("VISE clothing");
+    make_room_for_vise_clothing(s);
     extshops::tick_step("hair variants");
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
@@ -804,6 +842,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (g_since_tables >= 1.0 && s.enabled && s.npc_styles && s.book_npc_styles) {
         g_since_tables = 0.0;
         extshops::item_tables_tick(g_image_base);
+        extshops::wardrobe_shelves_tick(g_image_base);
     }
     if (g_dump_requested) {
         g_dump_requested = false;
@@ -869,27 +908,52 @@ namespace {
 // own), so the text an earlier version wrote into the ini as the default goes too.
 std::string barber_hair_tile_text()
 {
-    constexpr const wchar_t* kText = L"Remove Mod Hairstyles";
+    constexpr const char* kText = tr_later("Remove Mod Hairstyles");
     if (extshops::load_text(g_ini, L"remove_tile", kText) == "Remove all mod styles")
-        WritePrivateProfileStringW(L"Texts", L"remove_tile", kText, g_ini.c_str());
+        WritePrivateProfileStringW(L"Texts", L"remove_tile", extshops::wide(kText).c_str(), g_ini.c_str());
     return extshops::load_text(g_ini, L"remove_tile", kText);
+}
+
+// [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 columns that scrolls down, or 0 for the game's one
+// row. Five columns lost Up/Down across pages and after a category switch (the game's wrap panel makes only about 17
+// tiles), so any other number is the 3-column grid (12-20); [Developer] tile_grid_width can still try 1200.
+// Read at the start: the menu's layout is changed for the whole session.
+int shop_grid_columns()
+{
+    const int columns = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_grid", 3, g_ini.c_str()));
+    return columns > 0 ? 3 : 0;
+}
+
+// The parts of the grid (dev/ui_research.hpp): all with the setting on; [Developer] tile_grid_test (developer=1) picks
+// single parts for research.
+int tile_grid_test(const extshops::RuleSettings& s)
+{
+    if (s.developer)
+        if (const int parts =
+                static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str())))
+            return parts & 1023;
+    return shop_grid_columns() ? 1022 : 0;
 }
 
 // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
 void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
     extshops::item_texts_add(extshops::kAlertHeadingLabel, g_mod_name);
-    extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", L"OK"));
-    g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
+    extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", "OK"));
+    g_removed_text = extshops::load_text(g_ini, L"removed_message", "The mod's styles were taken off this character.");
     {
         // Each entry's title; its tile reads the same, the barbers' has a text of its own.
         const struct {
             const wchar_t* key;
-            const wchar_t* text;
-        } titles[] = {{L"remove_entry", L"Remove Mod Styles"},        {L"remove_tattoos", L"Remove Mod Tattoos"},
-                      {L"remove_piercings", L"Remove Mod Piercings"}, {L"remove_grillz", L"Remove Mod Grillz"},
-                      {L"remove_nails", L"Remove Mod Nails"},         {L"remove_beard_tile", L"Clean Shaven"},
-                      {L"remove_beards_tile", L"Remove Mod Beards"},  {L"remove_makeup_tile", L"Remove Mod Make-up"}};
+            const char* text;
+        } titles[] = {{L"remove_entry", tr_later("Remove Mod Styles")},
+                      {L"remove_tattoos", tr_later("Remove Mod Tattoos")},
+                      {L"remove_piercings", tr_later("Remove Mod Piercings")},
+                      {L"remove_grillz", tr_later("Remove Mod Grillz")},
+                      {L"remove_nails", tr_later("Remove Mod Nails")},
+                      {L"remove_beard_tile", tr_later("Clean Shaven")},
+                      {L"remove_beards_tile", tr_later("Remove Mod Beards")},
+                      {L"remove_makeup_tile", tr_later("Remove Mod Make-up")}};
         static_assert(std::size(titles) == std::size(extshops::kResetActions));
         size_t i = 0;
         for (const extshops::ResetAction& a : extshops::kResetActions) {
@@ -902,32 +966,42 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
                 extshops::item_texts_add(
                     extshops::name_label_of(a.all_item),
                     a.item == 0xE57D5A32u
-                        ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")
-                        : extshops::load_text(g_ini, L"remove_all_piercings", L"Remove All Piercings"));
+                        ? extshops::load_text(g_ini, L"remove_all_tattoos", "Remove All Tattoos")
+                        : extshops::load_text(g_ini, L"remove_all_piercings", "Remove All Piercings"));
             ++i;
         }
     }
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
-    g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
-    g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
+    g_start_title = extshops::load_text(g_ini, L"mod_name", "ExtendedShops");
+    g_start_text = extshops::load_text(g_ini, L"start_message", "Version {version} loaded");
     // The start message was already shown in this game session, so this load is a hot reload.
     g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
     // At game start the "loaded" message comes first, every other message of the mod after it
     extshops::overlay_hold(!g_hot_reloaded);
     g_info_hot_loaded = g_hot_reloaded;
     GetLocalTime(&g_info_loaded_at);
-    g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
+    g_ready_text = extshops::load_text(g_ini, L"ready_message", "All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
-    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_shop);
-    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
-                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
-                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical);
+    extshops::set_games_tabs_first(GetPrivateProfileIntW(L"ExtendedShops", L"game_tabs_first", 0, g_ini.c_str()) != 0);
+    // 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
+    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
+                                      &log_shop);
+    if (s.developer) {
+        // Research: the game's own key symbols in a text (the colour line), tried without a new build.
+        wchar_t keys[120] = {};
+        GetPrivateProfileStringW(L"Developer", L"colour_keys", L"", keys, static_cast<DWORD>(std::size(keys)),
+                                 g_ini.c_str());
+        extshops::item_texts_set_colour_keys(extshops::narrow(keys));
+    }
+    extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", "ExtendedShops"),
+                                   extshops::load_text(g_ini, L"npc_tab", "NPCs"), s.compare_hair,
+                                   extshops::load_text(g_ini, L"hair_variant", "Variant"), s.compare_identical,
+                                   s.npc_clothing && s.clothing_colours_in_tile);
     extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
-    extshops::item_texts_add(extshops::kNpcHairVariantTabNode,
-                             extshops::load_text(g_ini, L"variants_tab", L"Variants"));
+    extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", "Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
-        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
+        extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", "Standard"));
 }
 
 // developer=1 only: the recorder of the game's native calls, shop tile data and scenes (dev/recorder.hpp)
@@ -963,25 +1037,23 @@ void read_developer_switches()
         g_tattoo_hair_lucia = hex(L"tattoo_hair_lucia", 0xBF6FF707u);
     }
     g_applied_fix = GetPrivateProfileIntW(L"Developer", L"applied_fix", 1, g_ini.c_str()) != 0;
+    g_makeup_mark_probe = static_cast<int>(GetPrivateProfileIntW(L"Developer", L"makeup_mark_probe", 0, g_ini.c_str()));
     g_wheel_look = GetPrivateProfileIntW(L"Developer", L"wheel_look", 1, g_ini.c_str()) != 0;
     g_makeup_replace = GetPrivateProfileIntW(L"Developer", L"makeup_replace", 1, g_ini.c_str()) != 0;
     extshops::set_use_up_enabled(GetPrivateProfileIntW(L"Developer", L"use_up_old", 1, g_ini.c_str()) != 0);
     extshops::set_logo_fallback(GetPrivateProfileIntW(L"Developer", L"logo_fallback", 1, g_ini.c_str()) != 0);
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
-    extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
     // Purchase black box (what the game did in the 5 s before each purchase), on with developer=1
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
-    // Research probe of the game's expressions and animations (dev/anim_probe.hpp), through the wide trace's hooks
-    extshops::anim_probe_configure(g_rules.settings().developer &&
-                                       GetPrivateProfileIntW(L"Developer", L"anim_probe", 0, g_ini.c_str()) != 0,
-                                   extshops::mod_file(extshops::ModPlace::Dev, L"anim_seen.tsv"), &log_shots);
+    uint64_t racks_watch = 0;
+    extshops::wide_trace_leave_rack_natives(
+        vise::Host(g_host).resolve_native_name("VISE::_STORE_RACKS_WATCH", &racks_watch) == VISE_OK && racks_watch);
     // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on() ||
-                             extshops::anim_probe_on());
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
@@ -1019,25 +1091,52 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
     }
 }
 
+std::atomic<bool> g_grid_developer_sizes{false}; // developer=1: [Developer] tile_grid_* may set the sizes
+
+// The grid's sizes, read at every shop open: from the setting's columns, or [Developer] tile_grid_width / _height /
+// _ahead where set (a test round changes them between visits)
+extshops::TileGridSizes read_tile_grid_sizes()
+{
+    extshops::TileGridSizes sizes;
+    sizes.width = 712;  // three tiles of about 236 px
+    sizes.height = 708; // three rows
+    sizes.ahead = 6;    // tiles made ahead, as the game's own grid: with 30 Down jumped from tile 15 to 30
+    if (g_grid_developer_sizes.load()) {
+        const auto developer = [](const wchar_t* key, int value) {
+            const int set = static_cast<int>(GetPrivateProfileIntW(L"Developer", key, 0, g_ini.c_str()));
+            return set > 0 ? set : value;
+        };
+        sizes.width = developer(L"tile_grid_width", sizes.width);
+        sizes.height = developer(L"tile_grid_height", sizes.height);
+        sizes.ahead = developer(L"tile_grid_ahead", sizes.ahead);
+    }
+    return sizes;
+}
+
 // Research into the menus' layout and colours: files only, nothing in the game is changed.
 void configure_layout_research(const extshops::RuleSettings& s)
 {
     const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
     extshops::ui_research_configure(research ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_layout_research(research);
-    // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+    // 0.32.240 (own icon on the pause row): the pause menu's list, read only
     const bool pause =
         !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
     extshops::pause_research_configure(pause ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_pause_research(pause);
-    // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
+    // dev.2141 (12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
-    extshops::tile_row_configure(
-        trees,
-        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 63)
-                    : 0,
-        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())));
+    g_grid_developer_sizes = s.developer;
+    extshops::tile_row_configure(trees, tile_grid_test(s), &read_tile_grid_sizes);
+    extshops::log_watch_game_traps(s.developer);
+    // Developer: how a rack colour goes on the preview ped ([Developer] rack_dress_way, read at every dress)
+    extshops::rack_colours_read_dress_way(
+        s.developer ? +[]() { return static_cast<int>(GetPrivateProfileIntW(L"Developer", L"rack_dress_way", 5, g_ini.c_str())); }
+                    : nullptr);
+    extshops::set_wrap_panel_guard( // part 2: the row becomes a wrap panel
+        (tile_grid_test(s) & 2) != 0,
+        s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_fix_sizes", 0, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
@@ -1051,9 +1150,9 @@ void configure_layout_research(const extshops::RuleSettings& s)
 // game has one (grills, some piercings and hairstyles)
 // 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) left body fit
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
-// 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
+// 1.1.3 (2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
 // session is told in the small window with what happened, and a pause says how to switch them on again.
-// 1.2.2-dev.1911 (Nico): a crash in the copies' way no longer pauses them; the pause file of an older version goes.
+// 1.2.2-dev.1911: a crash in the copies' way no longer pauses them; the pause file of an older version goes.
 void forget_copies_pause(const std::wstring& dir) { DeleteFileW((dir + L"copies_paused.txt").c_str()); }
 
 void pause_body_fit_after_a_crash()
@@ -1069,7 +1168,7 @@ void pause_body_fit_after_a_crash()
     if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
     const std::string line = extshops::body_fit_end_log_line(last);
-    if (last.end == extshops::BodyFitEnd::InCopies) { // only logged (Nico 2026-12-18)
+    if (last.end == extshops::BodyFitEnd::InCopies) { // only logged (2026-12-18)
         extshops::log_warn(extshops::LogArea::Fit, "FIT-W06", "body fit: " + line);
         return;
     }
@@ -1087,7 +1186,7 @@ void pause_body_fit_after_a_crash()
 
 void configure_body_fit_and_converter()
 {
-    // 1.2.2 (Nico 12-19): no switch any more, the game's own model for the body is always used first; an earlier
+    // 1.2.2 (12-19): no switch any more, the game's own model for the body is always used first; an earlier
     // version's [ExtendedShops] body_fit goes (a crash pause still turns it off for one session)
     g_body_fit = 1;
     WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", nullptr, g_ini.c_str());
@@ -1095,15 +1194,16 @@ void configure_body_fit_and_converter()
         // 1.0.34 (audit item 1): another game build; the reason is in the log line before
         g_body_fit = 0;
         extshops::notify_alert("body_fit_game_code",
-                               "Converted styles are off: this game version is not the one ExtendedShops knows. "
-                               "Styles made for the other body sit at that body's height.");
+                               tr("Converted styles are off: this game version is not the one ExtendedShops knows. "
+                                  "Styles made for the other body sit at that body's height."));
     }
     pause_body_fit_after_a_crash();
     // 1.1.0: the converter's files are in converter\ (at the top for a session they could not be moved)
     const std::wstring converter = extshops::mod_place(extshops::ModPlace::Converter);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(converter, &log_convert);
-    extshops::face_sets_configure(converter, &log_convert); // the faces the leads wore last: their sets go on now
+    extshops::face_sets_configure(converter, &log_convert,
+                                  !g_hot_reloaded); // the faces the leads wore last: their sets go on now
     extshops::body_fit_load_converted(converter + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
@@ -1185,10 +1285,6 @@ void configure_menu_sounds(const extshops::RuleSettings& s)
     if (m.on)
         extshops::own_tones_prepare(volume);
     extshops::menu_sound_configure(m, &log_ui);
-    // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
-    extshops::sound_probe_enable(
-        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0,
-        s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the
@@ -1331,21 +1427,17 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
 // The usual cause is another mod on the same game function, so the message says so.
 void warn_about_failed_hooks(const extshops::HookReport& r)
 {
-    const std::string count =
-        std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) + " hooks failed";
     const std::string what = r.not_working.empty() ? "some features are off" : "not working: " + r.not_working;
     extshops::notify(extshops::Notice::Problem, "hooks",
-                     count + ", another mod may be in the way. " + what + " (see ExtendedShops.log)");
+                     tr("{count} of {all} hooks failed. Another mod may be the cause.",
+                        {{"count", std::to_string(r.wanted - r.installed)}, {"all", std::to_string(r.wanted)}}) +
+                         " " +
+                         (r.not_working.empty()
+                              ? tr("Some features are off (see ExtendedShops.log).")
+                              : tr("Not working: {features} (see ExtendedShops.log)", {{"features", r.not_working}})));
     host_log(VISE_LOG_WARN, "CORE-W01",
              std::to_string(r.installed) + " of " + std::to_string(r.wanted) + " hooks installed, " + what +
                  "; the lines above name the hook, another mod on the same game code is the usual cause");
-}
-
-// "Show a sample message" of the developer screenshot panel: the message a hot reload shows, for its picture
-void show_shot_sample_message()
-{
-    extshops::notify(extshops::Notice::Action, "shot_sample",
-                     std::string("Reloaded: version ") + kVersion + " is ready");
 }
 
 } // namespace
@@ -1380,18 +1472,18 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_fresh_ini = is_new_install_ini(g_ini);
     extshops::worn_styles_configure(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"),
                                     &log_styles);
-    extshops::wheel_probe_configure(g_dir, &log_dev);
     extshops::model_probe_configure(&log_dev);
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
     extshops::g_dev_triggers = s.developer;
+    load_language();
     g_rules.set_logger(&log_shop);
     extshops::input_device_set_log(&log_ui);
-    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
-                                     extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
-    g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
+    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", "Jason"),
+                                     extshops::load_text(g_ini, L"lucia_tab", "Lucia"));
+    g_mod_name = extshops::load_text(g_ini, L"mod_name", "ExtendedShops");
     // Kinds corrected by hand (Fix categories, developer=1): the shop tabs, the hair variant groups (made in
     // read_texts_of_the_shop_entries) and the random look file styles by them.
     extshops::category_fixes_load(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"), &log_shop);
@@ -1401,17 +1493,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     // The template is an item hash of the game, the same in every game and for both characters: the barber's first
-    // hairstyle (Voluminous Curly Lob 89A8D826, in Nico's ini for days, both characters booked with it). Known from the
-    // start, a fresh install books kept NPC hairstyles without a barber visit first (Nico 2026-12-14 12:48); a barber
+    // hairstyle (Voluminous Curly Lob 89A8D826, in one ini for days, both characters booked with it). Known from the
+    // start, a fresh install books kept NPC hairstyles without a barber visit first (2026-12-14 12:48); a barber
     // still sets the one it lists.
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
     extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);
     extshops::set_npc_style_prices(s.prices, s.price_range);
-    configure_style_pictures(s);
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
-    extshops::kept_styles_set_shot_sample(&show_shot_sample_message);
     extshops::kept_styles_configure(kept_options(s), extshops::mod_file(extshops::ModPlace::Data, L"KeptStyles.txt"),
                                     &log_styles);
     load_random_options(s);
@@ -1450,10 +1540,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"tattoo_camera_mode", 1, g_ini.c_str())));
     extshops::tattoo_camera_set_title(g_start_title);
     extshops::set_logo_file(g_dir + L"logo.png", s.mod_symbol ? g_dir + L"symbol.png" : std::wstring());
-    extshops::mod_picture_swap_red_blue(GetPrivateProfileIntW(L"Developer", L"logo_swap_red_blue", 1, g_ini.c_str()) !=
-                                        0);
+    configure_tile_numbers(s);
     extshops::mod_picture_fill(
-        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 75, g_ini.c_str())));
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"logo_size", 100, g_ini.c_str())));
     g_outfit_keep_seconds =
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));

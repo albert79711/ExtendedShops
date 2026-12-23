@@ -8,7 +8,7 @@
 // slots and the logo's own answers.
 #include "shop/native_hooks_internal.hpp"
 #include "game/game_call_mark.hpp"
-#include "shop/style_pictures.hpp"
+#include "shop/tile_numbers.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -233,12 +233,12 @@ bool g_logo_own_entry = true;
 
 std::atomic<unsigned> g_own_answers[3] = {};
 
-// The logo's key while it is in the store, or the key of a style picture that is (shop/style_pictures.hpp).
+// The logo's key while it is in the store, or the key of a numbered logo that is (shop/tile_numbers.hpp).
 bool is_own_picture(uint64_t key)
 {
     if (key == kModPictureKey)
         return mod_picture_key() != 0;
-    return is_style_picture_key(key) && style_picture_loaded(key);
+    return is_tile_number_key(key) && tile_number_loaded(key);
 }
 
 void note_own_answer(int which)
@@ -306,7 +306,7 @@ void detour_picture_size(float* size, uint64_t key)
 {
     const GameCallMark mark("shop hook", "detour_picture_size");
     if (g_logo_own_entry && size && is_own_picture(key)) {
-        uint32_t w = kStylePictureSide, h = kStylePictureSide;
+        uint32_t w = kTileNumberSide, h = kTileNumberSide;
         if (key == kModPictureKey)
             mod_picture_size(w, h);
         size[0] = static_cast<float>(w ? w : 256);
@@ -352,7 +352,7 @@ void* detour_asset_entry(uint64_t key)
 {
     const GameCallMark mark("shop hook", "detour_asset_entry");
     const HookTimer timer(Timed::Pictures);
-    if (is_style_picture_key(key) && g_logo_own_entry && style_picture_loaded(key))
+    if (is_tile_number_key(key) && g_logo_own_entry && tile_number_loaded(key))
         return nullptr; // like the logo: no entry in the game's asset list, the own answers below
     if (key != kModPictureKey || !mod_picture_key()) {
         void* const entry = g_orig_asset_entry(key);
@@ -450,8 +450,8 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
                          : "dev: logo asked for at the picture lookup, NO answer (store lookup or wrap failed)");
         return answer;
     }
-    if (is_style_picture_key(key) && g_logo_own_entry) {
-        void* const answer = style_picture_asset(key, context, data, place);
+    if (is_tile_number_key(key) && g_logo_own_entry) {
+        void* const answer = tile_number_asset(key, context, data, place);
         if (answer)
             return answer;
     }
@@ -481,7 +481,7 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 void hook_logo_pictures(uintptr_t image_base, StyleRules& rules, HookReport& r)
 {
     // The logo: both or none (a tile must not be promised a picture that cannot be answered).
-    if (rules.settings().logo || rules.settings().style_pictures || developer()) {
+    if (rules.settings().logo || developer()) {
         const bool logo = hook_code(image_base, kAssetEntryRva, kAssetEntryCode, sizeof kAssetEntryCode,
                                     &detour_asset_entry, &g_orig_asset_entry, "picture asset list", r.details) &&
                           hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,

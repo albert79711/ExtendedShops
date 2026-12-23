@@ -16,13 +16,21 @@ The same table is in `src/game/log_codes.hpp`.
 | `CORE-W05` | a lock was asked for again by the thread holding it: the mod went on instead of waiting | a hook called back into the mod while it held its lock | `src/game/safe_lock.cpp` |
 | `CORE-W06` | a thread of the mod did not stop in time at the unload: the unload went on without it | the thread waits on the network, a file or the game (named in the line) | `src/game/thread_stop.cpp` |
 | `CORE-W07` | a file of an earlier version could not be moved into the mod's folders: it is used where it is | the file is open in another program, or no rights to write there | `src/plugin/folder_migration.cpp` |
+| `CORE-W08` | a file with the player's own things (kept styles, look before a random one, play-as characters, play time, sorting) is there but could not be read; it is copied to `<name>.unread` before a new version replaces it | another program holds it, or no rights to read it | `src/game/saved_state.cpp` |
+| `CORE-W09` | such a file could not be written: its last change is not on disk (told once per file; the kept styles are tried again every half minute) | the disk is full, the file is read-only or another program holds it | `src/game/saved_state.cpp` |
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
-| `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
+| `SHOP-W03` | no longer written (up to 1.2.2-dev.4264: the shop menu could not be moved off a tile) | kept so the code is never used again | - |
 | `SHOP-W04` | NPC styles were left out of a shop row: their kind does not match the game's items of their kit category | a style filed under the wrong group, or a kit category the mod reads wrong | `src/shop/native_hooks_lists.cpp` |
 | `SHOP-W05` | a purchase the shop started without a press of the player was refused | the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back | `src/shop/native_aliases.cpp` |
-| `SHOP-W06` | style pictures: the game's window read as one colour, no more pictures this session | the game in exclusive full screen or minimised | `src/styles/style_picture_capture.cpp` |
-| `SHOP-W07` | style pictures: a picture could not be put into the game's picture store | the game's texture code or memory | `src/shop/style_pictures.cpp` |
+| `SHOP-W06` | no longer written (up to 1.2.2-dev.4030: style pictures, the game's window read as one colour) | kept so the code is never used again | - |
+| `SHOP-W07` | no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store) | kept so the code is never used again | - |
+| `SHOP-W08` | tile numbers: a numbered logo could not be put into the game's picture store; tiles from that number on show the plain logo | the game's texture code or memory | `src/shop/tile_numbers.cpp` |
+| `SHOP-W09` | rack colours: the store script's copy of the rack list was not found; the tile keeps its colour | the store script keeps its tiles elsewhere (game update) or the rack closed during the search | `src/shop/rack_colours.cpp` |
+| `SHOP-W10` | clothing rack: too little free script memory for a very long rack; it showed only its first tiles instead of stopping the game | a rack of over 1,317 tiles (each colour its own tile) while the game's 13 MB script memory is in use | `src/shop/native_hooks_lists.cpp` |
+| `SHOP-W11` | wardrobe shelves: the game's shop catalog is not loaded; bought NPC clothing stays out of the wardrobe | the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it | `src/shop/wardrobe_shelves.cpp` |
+| `SHOP-W12` | the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after a load until the next game start | another mod changed the same place at the same moment | `src/shop/vise_clothing.cpp` |
+| `SHOP-W13` | a hairstyle's variant could not be put on the barber's preview, the tile keeps the one before | the variant's kit or look did not load in time | `src/styles/hair_variants.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |
@@ -39,6 +47,9 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W14` | the loaded save plays a lead as a character the mod's file does not hold: the lead plays as itself | `data\play_as.txt` was deleted or comes from another PC; pick the character again | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W15` | the character picked (or the way back) could not be put into the save's data: the next save keeps the pick it had | VISE refused it (a save was being read, or its save data is off) | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W16` | a character was picked to play as, but VISE offers no save data: no pick is kept | VISE older than 0.5.2 (update it), or VISE could not wrap the game's save API | `src/styles/kept_styles_play_as.cpp` |
+| `STYL-W17` | after a load, worn NPC garments were not put on again: their kits did not come | the outfit of an NPC that wears them was not loaded within 10 s (the game busy, or the garment table changed) | `src/styles/kept_styles_character_steps.cpp` |
+| `STYL-W18` | a lead without a head or body did not get the own base kits back | the game did not take the kits, or another mod takes them off again | `src/styles/kept_styles_missing_body.cpp` |
+| `STYL-W19` | the styles worn could not be put into the save's data: that save shares the list of all saves | VISE refused it, or one save wears more than fits into its 4096 bytes | `src/styles/kept_styles_per_save.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
@@ -53,11 +64,12 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W07` | fitting styles to a face stood still for 15 minutes and was ended (not started again this session; its row in the mod's menu starts it again) | a damaged game file, a blocked disk or a converter bug: send convert_errors.txt in `converter\faces\<head kit>\` | `src/fit/face_sets.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
 | `FIT-W01` | converted styles are off for this version: the last session crashed while a converted file was loading | a crash while the game loaded a converted file (up to 30 s after the mod switched one on, or inside one of the mod's converted-file hooks), or two sessions in a row that ended without a close or crash the mod saw | `src/plugin/plugin_main.cpp` |
-| `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are checked with Windows' own CreateFileW | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
+| `FIT-W02` | no longer written (up to 1.2.2-dev.4196: the game's file opening was not found; now an info line in the Fit log, converted files are checked with Windows' own CreateFileW) | kept so the code is never used again | `src/fit/body_fit_guard.cpp` |
 | `FIT-W03` | a copy of a converted style for the other character could not be registered: that character shows the game's own model of it | the original model has no entry in the game's asset list, or the game did not take the file | `src/fit/copies.cpp` |
 | `FIT-W04` | the last session crashed or ended unseen, not while a converted file was loading: converted styles stay on | a crash elsewhere in the game or the mod, or the game was ended from outside (the second such unseen end in a row gives FIT-W01) | `src/plugin/plugin_main.cpp` |
 | `FIT-W05` | no longer written (up to 1.2.2-dev.1892: per-character copies were paused after a crash in them) | - | `src/plugin/plugin_main.cpp` |
 | `FIT-W06` | the last session crashed inside a per-character copies hook: nothing is switched off | a crash of the game while it registered or drew a copy of a fitted style (send the logs) | `src/plugin/plugin_main.cpp` |
+| `FIT-W07` | the game's store of hair strand files is full: hair not shown yet this session keeps the game's shape | a long session with very many different hairstyles (45000 places, some 40000 used by the game, none given back): start the game again | `src/fit/copies.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UI-W03` | the mod's row could not be put into the pause menu beside the rows of another mod | another mod or runner (LarpCity) changed the pause list in a way not known, or a game update | `src/dev/ui_research.cpp` |

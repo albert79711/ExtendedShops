@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace extshops {
 
@@ -64,12 +65,60 @@ constexpr Lead other_lead(Lead lead)
 }
 // The leads' own head kits (category 378AD10C, docs/notes/dressing.md); a look mod's face is another head kit
 constexpr uint32_t kHeadKitCategory = 0x378AD10Cu;
+constexpr uint32_t kOtherHeadKitCategory = 0xF87BA513u; // the heads of other people
 constexpr uint32_t kJasonOwnHead = 0x1FFA54DCu;
 constexpr uint32_t kLuciaOwnHead =
     0x144E6EE3u; // the head Lucia wears in the game (not E76EE9CC, a woman of the story with the same base head)
 constexpr uint32_t own_head_of(Lead lead)
 {
     return lead == Lead::Jason ? kJasonOwnHead : lead == Lead::Lucia ? kLuciaOwnHead : 0;
+}
+// The leads' own base kits besides the head (read from clean looks of both leads, 2026-12-18 to 12-21): eyes
+// (category EA24B45E), torso and arms (3817131D), legs (44925BFD). A look of one lead must never hold the other's: in
+// a save of 2026-12-21 Lucia wore Jason's eyes, which floated above her head.
+struct LeadBase {
+    uint32_t head, eyes, torso, legs;
+};
+constexpr LeadBase kJasonBase{kJasonOwnHead, 0x90355D25u, 0xB9BAB173u, 0x25789079u};
+constexpr LeadBase kLuciaBase{kLuciaOwnHead, 0x9B098D4Eu, 0x492EEE75u, 0x07D27AF3u};
+constexpr LeadBase base_of(Lead lead)
+{
+    return lead == Lead::Jason ? kJasonBase : lead == Lead::Lucia ? kLuciaBase : LeadBase{};
+}
+// The lead's own base kits whose place on the body no kit of `worn` takes (head first), by the kits' categories
+template <class CategoryOf>
+std::vector<uint32_t> missing_base_kits(Lead lead, const std::vector<uint32_t>& worn, CategoryOf category_of)
+{
+    const LeadBase base = base_of(lead);
+    const struct {
+        uint32_t kit, category, other_category;
+    } places[] = {{base.head, kHeadKitCategory, kOtherHeadKitCategory},
+                  {base.eyes, 0xEA24B45Eu, 0},
+                  {base.torso, 0x3817131Du, 0},
+                  {base.legs, 0x44925BFDu, 0}};
+    std::vector<uint32_t> missing;
+    for (const auto& p : places) {
+        bool there = !p.kit;
+        for (uint32_t kit : worn) {
+            const uint32_t category = category_of(kit);
+            there = there || kit == p.kit || category == p.category || (category && category == p.other_category);
+        }
+        if (!there)
+            missing.push_back(p.kit);
+    }
+    return missing;
+}
+// `kit` is a base kit of the other lead: the lead's own kit of that place, else 0
+constexpr uint32_t own_base_in_place_of(Lead lead, uint32_t kit)
+{
+    const LeadBase own = base_of(lead), other = base_of(other_lead(lead));
+    if (!kit || lead == Lead::None)
+        return 0;
+    return kit == other.head    ? own.head
+           : kit == other.eyes  ? own.eyes
+           : kit == other.torso ? own.torso
+           : kit == other.legs  ? own.legs
+                                : 0;
 }
 constexpr const char* lead_name(Lead lead)
 {

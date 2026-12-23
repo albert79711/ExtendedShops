@@ -44,7 +44,7 @@ using ScriptCamFilter = bool (*)(const char* native, const uint64_t* args, int a
 void set_script_cam_filter(ScriptCamFilter filter);
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
-// NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
+// NPC styles and NPC clothing cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
 // range: an NPC style costs what one fixed game style of its kind costs (else: what the item it stands on costs).
 void set_npc_style_prices(bool on, bool range = false);
 // For `ms` the shop's question whether this item instance is equipped is answered with no.
@@ -61,10 +61,51 @@ bool npc_style_price_range_on();
 
 // The one cash price the shops show for an item, 0 when it has none or several.
 uint32_t shown_cash_price(uint32_t item);
+// An item with one cash price that asks for no unlock (magazine, edition ...). Script thread.
+bool has_open_cash_price(uint32_t item);
+// The item whose price an NPC garment has (`place` as in garment_pairs()): one of the stores' own garments, or one that
+// costs nothing with prices off. `tmpl`, the garment it copies, when there is none. Script thread.
+uint32_t garment_cost_item(size_t place, uint32_t tmpl);
 
 // The NPC tattoo whose kit properties (camera, pose) a studio read last, and when: the tile the player is on.
 uint32_t last_camera_tattoo(uint64_t* at_ms);
 // The kit (or item) whose kit properties any script read last, and when (GetTickCount64 ms).
 uint32_t last_kit_property_read(uint64_t* at_ms);
+// A clothing rack's preview of an NPC garment held back while its kit was missing: forgotten now that the kit is
+// there, true when one was held (then the tile must be shown anew: the call made again by the mod showed nothing,
+// round 4069). Game script thread.
+// `built_since`: the rack built that look again since its kit came.
+bool take_held_garment_preview(uint32_t kit, bool& built_since);
+bool garment_preview_is_held(uint32_t kit); // left where it is
+// Held again: it could not be put on in place yet (another colour is being put on). Game script thread.
+void hold_garment_preview_again(uint32_t kit);
+// The NPC garment the last rack preview put on the preview ped (a held one left it there), 0 before any; the mod's
+// own dressing of that ped notes what it put on.
+uint32_t last_rack_preview_kit();
+// The mod's loaded look `coll` put on the rack's preview ped with the store's own last preview call (its arguments,
+// the look and the garment `kit` replaced): a preview the store undoes when the menu closes. `plain`: with
+// _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED instead (without the overrides). `answer`: what the native returned.
+// False before any rack preview. Game script thread.
+bool put_rack_look_on(uint32_t coll, uint32_t kit, bool plain = false, uint64_t* answer = nullptr);
+void note_rack_preview_kit(uint32_t kit);
+// The way of wearing the open rack or wardrobe named `kit` with last, else the one of `was` (the garment it replaces, a
+// colour of the same cut) if `kit` has a part for it, else the plain way.
+uint32_t rack_way_of(uint32_t kit, uint32_t was);
+// The ped the last rack preview went on (the two cells after the look and item), 0, 0 before any.
+void last_rack_preview_ped(uint64_t* lo, uint64_t* hi);
+// The rack menu closed: the held previews are dropped (their looks may be gone).
+void forget_held_garment_previews();
+// Every tick while a shop is open: which tile (`focused`) the look is for that the rack put on its ped last.
+// True when it put one on since the last tick.
+bool note_rack_look_of_tile(uint32_t focused);
+// The garment the open rack's last preview call names (a held call too; the tiles beside the focused one are built
+// ahead, so it may be a neighbour's), 0 without an open rack. Any thread.
+uint32_t rack_kit_asked_for();
+// The store put a look on the lead itself since the last call: only its "buy and wear", "wear" and "take off" do (a
+// tile dresses the store's own ped, a plain buy nobody).
+bool take_rack_dressed_lead();
+
+// Developer (fillout_as_template.request): an NPC garment's item info carries its template's cell 2.
+void set_fillout_as_template(bool on);
 
 } // namespace extshops

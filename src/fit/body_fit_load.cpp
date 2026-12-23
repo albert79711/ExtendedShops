@@ -8,6 +8,7 @@
 #include "fit/body_fit_internal.hpp"
 
 #include "fit/face_sets.hpp"
+#include "fit/list_line.hpp"
 
 namespace extshops {
 
@@ -45,22 +46,20 @@ std::vector<uint32_t> g_played_kept;  // the played character's kept styles (g_m
 // other line
 std::string listed_key(const char* line, uint64_t* model_out = nullptr, unsigned* rig_out = nullptr)
 {
-    unsigned long long a = 0;
-    unsigned rig = 0, type = 0;
-    char path[300] = {};
-    if (sscanf(line, "replacet %u %llx %u %299[^\r\n]", &type, &a, &rig, path) == 4 && (rig == 1 || rig == 2) &&
-        (type == 4 || type == 88)) {
-    } else if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2)) {
-        type = 4;
-    } else {
+    ListLine l(line);
+    const std::string_view word = l.word();
+    uint64_t a = 0;
+    unsigned rig = 0, type = 4;
+    if (word != "replace" && (word != "replacet" || !l.number(type) || (type != 4 && type != 88)))
         return {};
-    }
+    if (!l.number(a, 16) || !l.number(rig) || (rig != 1 && rig != 2) || l.rest().empty())
+        return {};
     if (model_out)
         *model_out = type == 4 ? a : 0;
     if (rig_out)
         *rig_out = rig;
     char key[40];
-    snprintf(key, sizeof key, "%u %016llX %u", type, a, rig);
+    snprintf(key, sizeof key, "%u %016llX %u", type, static_cast<unsigned long long>(a), rig);
     return key;
 }
 } // namespace
@@ -221,7 +220,7 @@ std::vector<uint32_t> body_fit_played_kept()
     std::lock_guard<std::mutex> l(g_mx);
     return g_played_kept;
 }
-// 0.32.338 (Nico: how do I know a style is done?): worn styles and the one looked at in the shop whose models were
+// 0.32.338 (how do I know a style is done?): worn styles and the one looked at in the shop whose models were
 // fitted since the last call: (kit, worn)
 std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles()
 {

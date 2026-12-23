@@ -60,10 +60,10 @@ bool g_first_came = false;               // UI thread: the start message arrived
 constexpr UINT_PTR kWaitTimer = 3;       // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;             // UI thread only
-constexpr ULONGLONG kCooldownMs = 10000; // The same message at most every 10 s (Nico: a small cooldown)
+constexpr ULONGLONG kCooldownMs = 10000; // The same message at most every 10 s (a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-// While the mod's own menu or the random look panel is up, the conversion's messages are held back (Nico, 0.32.401
+// While the mod's own menu or the random look panel is up, the conversion's messages are held back (0.32.401
 // and 0.32.403: its progress disturbs there, every other message belongs there). Held messages wait like behind
 // another program, old ones are dropped. The note in the middle of the screen stays hidden behind both.
 std::atomic<bool> g_side_up{false};
@@ -79,7 +79,7 @@ Picture g_icon, g_mark_icon; // the round ES icon (gui_art.hpp) at the sizes dra
 HBITMAP g_bitmap = nullptr;  // build()'s result
 SIZE g_size{};
 
-// Up to four messages at once, stacked from the corner (Nico); one window each.
+// Up to four messages at once, stacked from the corner; one window each.
 struct Slot {
     HWND window = nullptr;
     HBITMAP bitmap = nullptr;
@@ -139,8 +139,8 @@ void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF 
 }
 
 // A title that is the mod's name shows it as the page's wordmark (marker letters, white with the ink outline, over the
-// pink brush) instead of small orange capitals, which were hard to read over the game (Nico 2026-12-17). Players see
-// only the name there: whatever a title adds after it (a version, "mod info") is left out (Nico 2026-12-17). Other
+// pink brush) instead of small orange capitals, which were hard to read over the game (2026-12-17). Players see
+// only the name there: whatever a title adds after it (a version, "mod info") is left out (2026-12-17). Other
 // titles stay condensed capitals in the message's colour.
 constexpr wchar_t kModName[] = L"ExtendedShops";
 
@@ -155,9 +155,7 @@ SIZE draw_title(Canvas& c, int x, int y, const std::wstring& title, int label_te
         size.cy += c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
         return size;
     }
-    std::wstring caps = title;
-    for (wchar_t& ch : caps)
-        ch = static_cast<wchar_t>(std::towupper(ch));
+    const std::wstring caps = to_upper_text(title);
     HFONT f = c.label_font(label_tenths);
     if (draw)
         c.text(f, tone, x, y, caps);
@@ -311,7 +309,7 @@ void hide(Slot& sl)
 void show_in(Slot& sl, const Text& t, bool replace)
 {
     // A new line of the same busy message (progress) keeps the spinner where it is and its timer running: restarting
-    // both at every line made it jump back and stall while lines came faster than a step (Nico 12-17)
+    // both at every line made it jump back and stall while lines came faster than a step (12-17)
     const bool keeps_spinning = sl.spinning && t.busy && t.spinner;
     if (!keeps_spinning)
         sl.spin = 0;
@@ -475,7 +473,7 @@ void build_panel(const Text& t)
     g_panel_place = {area.right - screen_w / 40 - g_size.cx, area.top + top};
 }
 
-// ---- 0.32.171: one centered window (Nico: the restart hint must not go by itself) ----
+// ---- 0.32.171: one centered window (the restart hint must not go by itself) ----
 constexpr UINT kCenterMsg = WM_APP + 0x55; // lParam = new Text, 0 = hide
 HWND g_center_window = nullptr;
 HBITMAP g_center_bitmap = nullptr;
@@ -560,8 +558,9 @@ void side_push(bool show)
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
-// The panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
-//   ~+text / ~-text  a chip under the title (teal / grey)   =TEXT     small section label
+// The panel is drawn from a small markup, one entry per line (the panel can look better):
+//   ~+text / ~-text  a chip under the title, further down a plain line (teal / grey)
+//   =TEXT     small section label
 //   ^text            the big current value                  *i|a|b|c  chips, chip i lit
 //   >KEY|label       a key cap and what it does             -         a thin separator line
 //   %n               a bar (0..1000)                        ?text     the bubble beside the row above
@@ -616,9 +615,7 @@ void side_build()
             right = std::max<int>(right, head_x + ts.cx);
             hy += ts.cy - u / 2;
         } else {
-            std::wstring caps = g_side_title;
-            for (wchar_t& ch : caps)
-                ch = static_cast<wchar_t>(std::towupper(ch));
+            const std::wstring caps = to_upper_text(g_side_title);
             HFONT tf = c.label_font(24);
             const SIZE ts = c.measure(tf, caps);
             if (draw)
@@ -731,9 +728,10 @@ void side_build()
                 }
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
-                const bool big = type == L'b' && label.rfind(L"Randomize", 0) == 0;
-                HFONT lf = big ? f_big : type == L'b' ? f_button : group ? f_group : f_line;
-                const std::wstring shown = big ? L"RANDOMIZE" + label.substr(9) : label;
+                const bool big = type == L'B';
+                const bool button = big || type == L'b';
+                HFONT lf = big ? f_big : button ? f_button : group ? f_group : f_line;
+                const std::wstring shown = big ? to_upper_text(label) : label;
                 const SIZE ls0 = c.measure(lf, shown), vs = c.measure(f_value, value);
                 const int row = big ? u * 58 / 10 : std::max<int>(ls0.cy, vs.cy) + u * 13 / 10;
                 const int box = u * 16 / 10, px = u * 14 / 10;
@@ -754,9 +752,9 @@ void side_build()
                 const int full = std::max(row_w, w - pad - u / 3 - rx);
                 if (draw) {
                     const int cy = y + row / 2;
-                    if (type == L'b') {
+                    if (button) {
                         // A slanted plate, pink under the cursor. "Randomize" stays pink when the cursor is
-                        // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484, Nico: a white line at its
+                        // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484: a white line at its
                         // top was all that changed).
                         const int slant = row / 4;
                         const COLORREF dim_pink =
@@ -810,7 +808,7 @@ void side_build()
                 }
                 right = std::max<int>(right, rx + row_w);
                 last_row_cy = y + row / 2;
-                y += row + (type == L'b' ? u * 7 / 10 : u / 5);
+                y += row + (button ? u * 7 / 10 : u / 5);
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
@@ -827,9 +825,12 @@ void side_build()
                 right = std::max<int>(right, x0 + key_col + u * 12 / 10 + ls.cx);
                 y += row + u * 6 / 10;
             } else {
-                const SIZE s2 = c.measure(f_line, l);
+                // Below the header a "~" line is no chip but a plain line, teal or grey
+                const bool toned = k == L'~' && l.size() > 1;
+                const std::wstring t = toned ? l.substr(2) : l;
+                const SIZE s2 = c.measure(f_line, t);
                 if (draw)
-                    c.text(f_line, look::kText, x0, y, l);
+                    c.text(f_line, !toned ? look::kText : l[1] == L'+' ? look::kTeal : look::kText2, x0, y, t);
                 right = std::max<int>(right, x0 + s2.cx);
                 y += s2.cy + u / 6;
             }
@@ -845,7 +846,7 @@ void side_build()
         layout(m, false); // again with the final width (rows and bars reach to the right edge)
     }
 
-    // 0.32.280 (Nico: the tooltip as a speech bubble right of the panel, at the height of its row): the "?text" line.
+    // 0.32.280 (the tooltip as a speech bubble right of the panel, at the height of its row): the "?text" line.
     // The picture gets wider by the bubble; only the panel and the bubble are shown.
     int bub_w = 0, bub_h = 0, bub_x = 0, bub_y = 0;
     const int bub_gap = u * 3 / 2, bub_pad = u * 3 / 2;
@@ -911,9 +912,11 @@ void side_build()
         DeleteObject(g_side_bitmap);
     g_side_bitmap = bmp;
     g_side_size = {tw, th};
-    // 0.32.185 (Nico 19:13, screenshot): the shop menus put their tag, price and item name in the lower left from
-    // about 62 % of the height down: the panel ends above 59 % (and starts below the menu title, 11 %).
-    const int bottom_max = screen_h * 59 / 100, top_min = screen_h * 11 / 100;
+    // The panel sits between the menu title (it starts below 11 %) and the item's price, name and tiles. With the
+    // tiles as a grid the price starts at 43.7 % of the height and the name and tiles follow below it (self-test
+    // 2026-12-21, 3840 x 2159: price from y 944, the tattoo panel at 770-1274 hid price, name and the first row), so a
+    // panel in a shop ends above 42 %. The random look's panel (marker title) is no shop panel and keeps 59 %.
+    const int bottom_max = screen_h * (g_side_marker ? 59 : 42) / 100, top_min = screen_h * 11 / 100;
     const int y = std::max(top_min, std::min((screen_h - h) / 2, bottom_max - h));
     g_side_place = {area.left + screen_w / 40, area.top + y};
 }

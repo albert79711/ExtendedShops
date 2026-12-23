@@ -361,7 +361,22 @@ bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint6
     return true;
 }
 
+// The script that runs a native the mod hooks (research: which program builds a list). Optional.
+constexpr NativeSite kScriptHashSite = {"SCRIPT::GET_HASH_OF_THIS_SCRIPT_NAME", 0xA3D9B69F43D36D80ull, 0x0445E0B0u};
+Handler g_script_hash_handler = nullptr;
+
 } // namespace
+
+uint32_t hash_of_running_script()
+{
+    if (!g_script_hash_handler)
+        return 0;
+    uint64_t res[4] = {};
+    NativeCallContext c{nullptr, res, 0, 0};
+    const GameCallMark mark("game", kScriptHashSite.name);
+    g_script_hash_handler(&c);
+    return static_cast<uint32_t>(res[0]);
+}
 
 std::atomic<uint64_t> g_add_record_type{0};
 
@@ -635,6 +650,27 @@ bool ped_drawn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<u
     return read_worn_kits(ped, kits, parts, false);
 }
 
+bool ped_kit_entry_bytes(EntityHandle ped, uint32_t kit, uint8_t (&out)[0x28])
+{
+    const Wearer w = wearer_of(ped);
+    if (!w.wearer || !kit)
+        return false;
+    const uint8_t* list = w.wearer + 0xC8;
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(list + 0x98);
+    for (uint32_t i = 0; i < count && i < 1024; ++i) {
+        const uint8_t* chunk = *reinterpret_cast<uint8_t* const*>(list + 0xA0 + (i / 3) * 8);
+        if (!chunk)
+            break;
+        const uint8_t* entry = chunk + (i % 3) * 0x28;
+        const uint8_t* object = *reinterpret_cast<uint8_t* const*>(entry);
+        if (object && *reinterpret_cast<const uint32_t*>(object + 0x50) == kit && readable(entry, sizeof out)) {
+            std::memcpy(out, entry, sizeof out);
+            return true;
+        }
+    }
+    return false;
+}
+
 namespace {
 // Body controls, found through the offsets another mod (Modmee) uses for its "body controls" (credited in
 // THIRD_PARTY_NOTICES): id (+0x9C) -> 0x4D9FA40 -> the entity's object. Three slot bytes at 0xABC3B18, 0x99A9FE8 and
@@ -707,22 +743,39 @@ bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<B
 namespace {
 // A ped's control table: its entries (hash, kind, value index; 12 bytes each, copied) and its value array.
 struct ControlTable {
+    const uint8_t* body = nullptr;
+    const uint8_t* entries = nullptr;
     std::vector<uint8_t> list;
     uint8_t* values = nullptr;
     uint32_t count = 0, value_count = 0;
 };
 
-bool control_table_of(EntityHandle ped, ControlTable& t)
+const uint8_t* body_of_ped(EntityHandle ped)
 {
     const Wearer w = wearer_of(ped);
     if (!w.ped ||
         std::memcmp(reinterpret_cast<const void*>(w.base + kObjectOfId), kObjectOfIdCode, sizeof kObjectOfIdCode) != 0)
-        return false;
+        return nullptr;
     const GameCallMark mark("game", "body controls: object of id");
     const auto* object = reinterpret_cast<const uint8_t* (*)(uint32_t)>(w.base + kObjectOfId)(w.id);
-    const uint8_t* body = object ? body_of_object(w.base, object) : nullptr;
-    const uint8_t* entries = nullptr;
-    if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) || !t.count || t.count > 50000)
+    return object ? body_of_object(w.base, object) : nullptr;
+}
+
+// The game clears the second flag when a look changes the body's parts and sets it once the table is built anew;
+// between the two its own setter (0x4F95310) leaves the table alone, and so does the mod: the old list's places in the
+// new value array belong to other controls.
+bool control_table_is_built(const uint8_t* body)
+{
+    uint8_t flags[2] = {};
+    return read_at(body + 0xE8, flags) && flags[0] == 1 && flags[1] == 1;
+}
+
+bool control_table_of(EntityHandle ped, ControlTable& t)
+{
+    const uint8_t* const body = t.body = body_of_ped(ped);
+    const uint8_t*& entries = t.entries;
+    if (!body || !control_table_is_built(body) || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) ||
+        !t.count || t.count > 50000)
         return false;
     // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
     // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
@@ -739,6 +792,16 @@ bool control_table_of(EntityHandle ped, ControlTable& t)
     return read_at(body + 0x68, t.values) && t.values && readable_remembered(t.values, size_t(t.value_count) * 4);
 }
 
+// Whether the body still has the table that was read: a rebuild meanwhile gives it another list and value array.
+bool is_still_the_table(const ControlTable& t)
+{
+    const uint8_t* entries = nullptr;
+    uint8_t* values = nullptr;
+    uint32_t count = 0;
+    return control_table_is_built(t.body) && read_at(t.body + 0x20, entries) && read_at(t.body + 0x50, count) &&
+           read_at(t.body + 0x68, values) && entries == t.entries && count == t.count && values == t.values;
+}
+
 // Entry i: its hash, whether it is a float control, and its value's place.
 float* control_value(const ControlTable& t, uint32_t i, uint32_t& hash, bool& is_float)
 {
@@ -752,6 +815,8 @@ float* control_value(const ControlTable& t, uint32_t i, uint32_t& hash, bool& is
     return reinterpret_cast<float*>(t.values + index * 4);
 }
 } // namespace
+
+const void* ped_body_of_controls(EntityHandle ped) { return ped.valid() ? body_of_ped(ped) : nullptr; }
 
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
 {
@@ -780,6 +845,8 @@ int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& want
     if (!VirtualQuery(t.values, &mbi, sizeof mbi) || !(mbi.Protect & kWritable) ||
         reinterpret_cast<uintptr_t>(t.values) + size_t(t.value_count) * 4 >
             reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize)
+        return -1;
+    if (!is_still_the_table(t)) // last: the checks above can take milliseconds
         return -1;
     int written = 0;
     for (uint32_t i = 0; i < t.count; ++i) {
@@ -1173,6 +1240,7 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
     resolve_sites(image_base, kCharacterSites, kCharacterCallCount, g_character_handlers, details);
     resolve_sites(image_base, kInventorySites, kInventoryCallCount, g_inventory_handlers, details);
     resolve_sites(image_base, kBookingSites, kBookingCallCount, g_booking_handlers, details);
+    resolve_sites(image_base, &kScriptHashSite, 1, &g_script_hash_handler, details);
     resolve_discovery_calls(image_base, details);
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {
@@ -1241,6 +1309,11 @@ bool insert_kit(uint32_t coll, uint32_t kit)
     return kit && call_bool(kInsertItem, {coll, (uint64_t(kKitRefTag) << 32) | kit});
 }
 
+bool insert_kit_with_tag(uint32_t coll, uint32_t kit, uint32_t tag)
+{
+    return kit && call_bool(kInsertItem, {coll, (uint64_t(tag ? tag : kKitRefTag) << 32) | kit});
+}
+
 bool remove_collection_item(uint32_t coll, uint32_t item)
 {
     uint32_t kits[1 + kMostOwnKits];
@@ -1300,6 +1373,18 @@ uint32_t stored_outfit_of_player(uint32_t* character, uint32_t* outfit)
 }
 
 void set_game_calls_host(const vise_host_api_v1* host) { g_host = host; }
+
+uint32_t focused_shop_tile(EntityHandle player)
+{
+    constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
+    constexpr uint32_t kTileKey = 0xCC31EF4Au;
+    if (!g_host || !player.valid())
+        return 0;
+    vise::NativeCall c;
+    c.push_handle({player.lo, player.hi});
+    c.push_u32(kTileKey);
+    return invoke_marked(vise::Host(g_host), "game", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+}
 
 bool load_outfit_collection(uint32_t coll)
 {

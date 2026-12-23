@@ -80,3 +80,45 @@ void player_chose_slot(uint32_t model, uint32_t kit)
     if (api && api->size >= ES_API_SIZE_1_1)
         api->release_slot(model, kit);
 }
+
+// API 1.2: a kit read off a ped or a look, as the kit to look up, compare and save (a piece ExtendedShops fitted to the
+// lead's body is worn under a hash of its own).
+uint32_t kit_to_save(uint32_t worn_kit)
+{
+    const ES_Api* api = es_api_get();
+    return api && api->size >= ES_API_SIZE_1_2 ? api->original_kit(worn_kit) : worn_kit;
+}
+
+// API 1.3: a name for a piece of NPC clothing ("Office Loafers"), as name_of_kit above for a style.
+std::string name_of_garment(uint32_t kit, const std::string& fallback)
+{
+    const ES_Api* api = es_api_get();
+    ES_GarmentInfo info = {};
+    info.size = sizeof info;
+    return api && api->size >= ES_API_SIZE_1_3 && api->find_garment(kit, &info) ? std::string(info.name) : fallback;
+}
+
+// API 1.3: the NPC clothing a lead owns. False while it is not read yet: ask again when change_count() changed.
+bool bought_garments(uint32_t model, std::vector<uint32_t>& kits)
+{
+    const ES_Api* api = es_api_get();
+    kits.clear();
+    if (!api || api->size < ES_API_SIZE_1_3)
+        return false;
+    uint32_t count = api->bought_garments(model, nullptr, 0);
+    while (count != ES_NOT_KNOWN && count > kits.size()) { // it can grow between two calls
+        kits.resize(count);
+        count = api->bought_garments(model, kits.data(), static_cast<uint32_t>(kits.size()));
+    }
+    if (count == ES_NOT_KNOWN)
+        return false;
+    kits.resize(count);
+    return true;
+}
+
+// API 1.3: whether the lead wears their own look now; do not save one the Random Look rolled.
+bool is_own_look(uint32_t model)
+{
+    const ES_Api* api = es_api_get();
+    return !api || api->size < ES_API_SIZE_1_3 || !(api->look_state(model) & ES_LOOK_RANDOM);
+}

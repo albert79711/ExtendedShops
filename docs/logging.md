@@ -5,9 +5,8 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | File | What is in it |
 |---|---|
 | `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
-| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check), `start` (the developer start watch, [start-watch.md](start-watch.md)), `shots` (the developer screenshot scenes, [screenshot-scenes.md](screenshot-scenes.md)) |
+| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check), `start` (the developer start watch, [start-watch.md](start-watch.md)) |
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
-| `dev\anim_seen.tsv` | Developer anim probe (`developer=1` and `[Developer] anim_probe=1`): the game's facial clips, moods, animation dictionaries and scenarios, each once ([screenshot-scenes.md](screenshot-scenes.md)) |
 | `dev\model_probe.txt` | Developer model probe (`developer=1`): what a mod that swaps the player's look, head or model changed on the played ped, one block per change ([model-probe.md](model-probe.md)) |
 | `dev\model_probe_bones.txt` | Developer model probe (`developer=1`): the played ped's skeleton, rest and current pose of the bones its body controls move ([model-probe.md](model-probe.md)) |
 | `dev\ExtendedShops_ui_trees.txt` | Developer menu trees (`developer=1`): every menu layout tree the game reads, to find the shop's tile row ([ui-trees.md](ui-trees.md)) |
@@ -70,6 +69,13 @@ sizes, open the folder, remove old logs, clear all logs).
 ## Why bought styles left the look
 
 Moved to [notes/look-loss-log.md](notes/look-loss-log.md).
+
+## The test state line (developer=1 only)
+
+`logs\dev.log` gets `dev: test state: loading=0 model=3F959856 shop=1 tile=451662A6 kind=npc count=0 worn=0` whenever
+one of these changes: loading screen, played model, a shop's menu open, the tile with the focus, what it is (`npc`,
+`garment`, `remove`, `game`, `none`) and whether the played inventory holds and wears it. Test scripts wait for that line
+instead of a fixed time (`src/dev/test_state.cpp`).
 
 ## The developer recorder (developer=1 only)
 

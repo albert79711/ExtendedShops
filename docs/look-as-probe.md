@@ -48,6 +48,13 @@ them from its next build, `off` ends that.
 lead's inventory holds and wears; `wear <item> ...` also asks the game to put the held ones on (other garments to
 fit, without the wardrobe).
 
+Body zones in big-body looks: `show <layer hex> ...` (`show` alone ends it) lets no garment hide those layers (the
+body layer is `B4D9D470`); `zones <n> ...` hides zones n of the body under every garment that hides some of it,
+`zones -<n> ...` lets no garment hide zone n (zone 0 cannot be named so); `zones` alone ends both. Each part's body
+zones, as the garment has them and as drawn on the big body, are in fit.log ("dev: copies: part model ... hides
+zones"), once per list. The lead's garments are drawn by the map of the lead's zones onto the big body (the line
+`zones fb1 ...` in `body_copies.txt`, from esconvert).
+
 ## Handing a character to the feature
 
 `look_as_keep.request` with the character's name in it (state Dumped, the character spawned with `hidden`): the
@@ -65,17 +72,16 @@ kits in place of the mod's own kits (`fit/copies_hooks.cpp`, "looks copied into 
 made while playing as someone loads with the lead's own face, body and clothes without the mod.
 
 The feature rests while Modmee or Protagonist Swap is loaded (`protagonist-swap.dll`, or a `winmm.dll` with
-`protagonist-swap.ini` beside it); the PLAY AS page names the mod. On a test machine with Modmee,
+its log or ini beside it, see `src/game/other_mods.cpp`); the PLAY AS page names the mod. On a test machine with Modmee,
 `[Developer] play_as_beside_modmee=1` (with `developer=1`) lets it work all the same. Beside Protagonist Swap it always
 rests: both changed the clothes shop's preview look at once and the game crashed (2026-12-19).
 
-## The PLAY AS page (before the release)
+## The PLAY AS page
 
-`[Developer] play_as_page=1` shows the PLAY AS page in the mod menu (after Start; read at game start or hot reload,
-works without `developer=1`). It lists the played lead first, then the characters of the lead's body (met ones by
+The page stands in the mod menu after Start, for every player. It lists the played lead first, then the characters of the lead's body (met ones by
 name, the others as "? ? ?"; a Search row filters the met ones: typed letters on the keyboard, first letters
 with left / right on a controller), and on the right what changes, with the switch `play_as_body`. Picking a character
 closes the menu; once no dressing, shop menu or test ped is busy, `styles/kept_styles_play_as_pick.cpp` spawns that
 character hidden under the lead, reads its look 4 s later (up to four tries, 2 s apart) through the same
 `play_as_keep` as `look_as_keep.request`, and deletes it. The lead's own row gives the lead its own face and body
-back. The page stays hidden until the feature is released.
+back.

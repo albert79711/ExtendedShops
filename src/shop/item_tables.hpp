@@ -45,6 +45,8 @@ bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // From the item definition lookup, before the game's own lookup: once the start thread is ready, extends the tables
 // on the thread that looks items up (the one reading a save at the title), never beside it. True when it did.
 bool extend_tables_on_game_thread(uintptr_t image_base);
+// True once every item table the mod knows is extended (or was by an earlier copy). Any thread.
+bool item_tables_extended();
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 // Hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
@@ -53,29 +55,37 @@ void set_kit_dump_path(const std::wstring& path);
 bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& found);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
+// Developer: an item's entry in each item table the mod extends, as hex (wardrobe research).
+void developer_dump_item_entries(uintptr_t image_base, uint32_t key);
+// Research: where the shop catalog's table item key -> wardrobe shelf group sits (developer).
+void developer_find_shelf_table(uintptr_t image_base, uint32_t key, uint32_t group);
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);
-// The game's kit store lookup is the code the mod knows (the stores' layout and address hold).
+// The game's kit store lookup is the code the mod knows (the stores' layout and address hold). Read once: the first
+// call must come before the mod's hooks (install_hooks makes it).
 bool kit_store_code_matches(uintptr_t image_base);
 
 // NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
 // studios sell has one (2CD39019 = Silver), and the shop shows them black. Gives the NPC piercings in the game's kit
 // stores `material` where theirs is 0, and those coloured unlike every piercing the game sells the game's colouring
-// of their material (generated/piercing_templates.hpp kPiercingColours; Nico 2026-12-18: many sets black). Walks about 1 ms per call and goes on where it stopped; true once the walk is
+// of their material (generated/piercing_templates.hpp kPiercingColours; 2026-12-18: many sets black). Walks about 1 ms per call and goes on where it stopped; true once the walk is
 // through: `changed` then holds how many records it changed, `in_store` how many NPC piercing records the stores
 // hold. Script thread.
 bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, size_t& changed, size_t& in_store);
 // A piercing is about to be seen (a shop preview, a kept style back in the kit store): the next tick gives the NPC
 // piercings their metal. Any thread.
 void npc_piercings_need_metal();
+// The same for one piercing whose preview look is built next: the walk of the next ticks comes too late for that look.
+// True: its record was changed. Script thread.
+bool give_npc_piercing_its_material(uint32_t kit);
 // Taken once by the tick: whether npc_piercings_need_metal() was called since.
 bool take_npc_piercings_metal_due();
 
 // Prices: writes into each NPC style's own item entry the costs of the item whose price it shows (see
 // native_aliases price_item), so that the game's own purchase code and the menu's scripts read the same price.
 // Call it in game from the tick; it only writes what changed. With enabled false the entries get the template's
-// costs back. Returns how many entries changed.
+// costs back. The NPC clothing gets its costs the same way, a little per call. Returns how many styles changed.
 size_t sync_npc_style_costs(bool enabled);
 bool npc_style_has_own_costs(uint32_t key);
 

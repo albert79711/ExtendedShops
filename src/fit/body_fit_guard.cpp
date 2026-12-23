@@ -269,9 +269,10 @@ bool body_fit_guard_game_opens(const std::string& utf8_path)
             g_test_state_logged = true;
             own_log("the game's CreateFileW and CreateFile2 were not found in its import table: converted files are "
                     "tested with Windows' own CreateFileW");
-            log_warn(LogArea::Fit, "FIT-W02",
-                     "the game's CreateFileW and CreateFile2 were not found in its import table: converted files are "
-                     "tested with Windows' own file opening");
+            // An info line, no warning: Vodka and CNF load the game this way at every start, and Windows' own file
+            // opening tests the files as well (self-test 2026-12-21: FIT-W02 at every start, no fault behind it).
+            log_info(LogArea::Fit, "the game's CreateFileW and CreateFile2 were not found in its import table: "
+                                   "converted files are tested with Windows' own file opening");
         }
     }
     const std::wstring path = wide(utf8_path);

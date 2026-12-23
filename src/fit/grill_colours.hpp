@@ -27,9 +27,8 @@ const GrillColour* grill_colour_of(uint32_t kit);
 uint8_t* grill_colour_record(uint32_t store, uint32_t kit, KitRecordLookup lookup);
 // The record made last for own colour `kit` in store `store` (0 while none was asked for), without asking the game.
 const uint8_t* grill_colour_record_made(uint32_t store, uint32_t kit);
-// Left out of the shops and the random look: a palette test colour (developer) while developer=1 is off, or a colour
-// of the other body's grill while a lead is played (Lucia's palette grills all look alike on Jason, Nico
-// 2026-12-17; each body has the same five designs of its own).
+// Left out of the shops and the random look: a colour of the other body's grill while a lead is played (Lucia's palette
+// grills all look alike on Jason, 2026-12-17; each body has the same five designs of its own).
 bool is_hidden_grill_colour(uint32_t kit);
 // The body played now (1 female, 2 male, 0 none known), from the body fit's look at the played model.
 void grill_colours_set_played_body(int body);

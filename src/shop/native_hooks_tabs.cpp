@@ -8,6 +8,7 @@
 // entry) and the answers for them.
 #include "shop/native_hooks_internal.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/rack_overview.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -37,7 +38,7 @@ bool is_npc_hair_kind_tab(uint32_t node)
     return std::find(std::begin(kNpcHairKindTabs), std::end(kNpcHairKindTabs), node) != std::end(kNpcHairKindTabs);
 }
 
-// 0.32.180 (Nico 17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
+// 0.32.180 (17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
 // 2587FED1 below the tab, holding the group's hairstyles; the tattoo studios' Standard tabs and Lucia's Signature tab
 // have them): the menu shows one tile per group and steps through its hairstyles with up / down itself.
 std::atomic<bool> g_hair_groups{false};
@@ -48,21 +49,32 @@ bool hair_group_node(uint32_t node)
            node - kHairGroupNodeBase < hair_variant_group_count();
 }
 
+// The hair tab a variant group's tile is in: a group's hairstyles share one 3D model, so its first one names it.
+uint32_t tab_of_hair_group(const std::vector<uint32_t>& group)
+{
+    return g_variant_tab.load() && is_hair_variant(group[0]) ? kNpcHairVariantTabNode : hair_kind_tab_of(group[0]);
+}
+
+uint32_t tab_of_list(uint32_t node)
+{
+    if (!hair_group_node(node))
+        return node;
+    const std::vector<uint32_t>* group = hair_variant_group(node - kHairGroupNodeBase);
+    return group && !group->empty() ? tab_of_hair_group(*group) : node;
+}
+
 namespace {
 
 void add_hair_group_nodes()
 {
     if (!hair_variants_native() || !g_npc_tab.load())
         return;
-    const bool split = g_variant_tab.load();
-    // A group's hairstyles share one 3D model, so its first one names the group's tab.
     std::map<uint32_t, std::vector<uint32_t>> keys; // tab -> its group nodes
     for (size_t i = 0; i < hair_variant_group_count(); ++i) {
         const std::vector<uint32_t>* g = hair_variant_group(i);
         if (!g || g->empty())
             continue;
-        const uint32_t tab = split && is_hair_variant((*g)[0]) ? kNpcHairVariantTabNode : hair_kind_tab_of((*g)[0]);
-        keys[tab].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
+        keys[tab_of_hair_group(*g)].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
     }
     bool any = false;
     for (uint32_t type : {kBarberJason, kBarberLucia})
@@ -113,7 +125,7 @@ void add_npc_tab()
         return;
     bool ready = true, added = true;
     for (uint32_t type : {kBarberJason, kBarberLucia}) {
-        const TabResult r = add_tab_after(g_game_base, type, kHairstyleSignatureNode, kNpcTabNode);
+        const TabResult r = add_first_mod_tab(g_game_base, type, kHairstyleSignatureNode, kNpcTabNode);
         ready = ready && r != TabResult::NotReady;
         added = added && r != TabResult::NotFound;
         if (g_log && r != TabResult::NotReady) {
@@ -121,7 +133,7 @@ void add_npc_tab()
             std::snprintf(line, sizeof line, "NPC tab of barber %08X: %s", type,
                           r == TabResult::Added          ? "added"
                           : r == TabResult::AlreadyThere ? "there already"
-                          : r == TabResult::Moved        ? "moved behind Signature"
+                          : r == TabResult::Moved        ? "moved to its place"
                                                          : "no place found");
             g_log(line);
         }
@@ -175,7 +187,7 @@ void add_npc_nails_tab()
         return;
     }
     const TabResult r =
-        add_tab_after(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // second, behind Short Nails
+        add_first_mod_tab(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // made like Short Nails
     if (r == TabResult::NotReady)
         return; // the shop catalog is not loaded yet
     tried = true;
@@ -225,7 +237,7 @@ void add_npc_kind_tabs()
             }
             const TabResult r = t.own_tab ? split_list(g_game_base, type, t.row, t.own_tab, t.node)
                                 : t.after ? add_tab_after(g_game_base, type, t.after, t.node)
-                                          : add_tab_in_row(g_game_base, type, t.row, t.node, t.at_end);
+                                          : add_tab_in_row(g_game_base, type, t.row, t.node);
             if (r == TabResult::NotReady)
                 return; // the shop catalog is not loaded yet
             if (r != TabResult::NotFound) {
@@ -317,9 +329,10 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
         // barbers' main list, Grillz in the studios', the last tab in the nail salon (or the mod's NPC tab there).
-        uint32_t behind = shop == ResetShop::Barber   ? kBeardColorNode
-                          : shop == ResetShop::Studio ? kGrillzNode
-                                                      : kNailsLastTab;
+        uint32_t behind = shop == ResetShop::Barber               ? kBeardColorNode
+                          : shop == ResetShop::Studio             ? kGrillzNode
+                          : g_npc_nails_tab && games_tabs_first() ? kNpcToenailsTabNode
+                                                                  : kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
             if (!a.node || a.shop != shop || !reset_entry_ready(a))
                 continue;
@@ -540,6 +553,20 @@ private:
     std::string text_;
 };
 
+// Developer: the clothing trees as the game made them (once, before the mod changes them), for the racks' research
+// (1.2.2-dev.4049: tabs on a rack crashed the game, colour groups were not drawn).
+void describe_clothing_trees_once()
+{
+    static bool described = false;
+    if (described)
+        return;
+    const std::string trees = describe_clothing_trees(g_game_base);
+    if (trees.find(" kind ") == std::string::npos)
+        return;
+    described = true;
+    g_log("dev: clothing store trees:\n" + trees);
+}
+
 } // namespace
 
 // The shop trees are the game's own data, and more than one script asks for them at a time (the barber's and the
@@ -559,6 +586,9 @@ void prepare_shop_trees()
     times.run("NPC nails tab", add_npc_nails_tab); // before the entry that stands behind it
     times.run("remove entry", add_reset_entry);
     times.run("logo", load_logo_now);
+    if (g_log && developer())
+        times.run("trees written to the log", describe_clothing_trees_once);
+    times.run("clothing racks", [] { prepare_racks(g_game_base, g_log); });
     if (g_log && times.total_ms() >= 5.0)
         g_log("dev: shop trees prepared at a menu's tabs in " + times.text());
 }
@@ -762,7 +792,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // The beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
-        // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
+        // 0.32.234 (08:22): not in the beard colours tab (same group, pages 4 and 6).
         if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
             (t->pages & (1ull << 3)) && t->filter != KindFilter::Moustaches && g_rules->settings().remove_entry) {
             static bool templated = false;
@@ -780,7 +810,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     g_log(line);
                 }
             }
-            // 0.32.250 (Nico 09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
+            // 0.32.250 (09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
             // own check of the purchase answers 59CD03F1 for the mod's tile E57D5A3E - no kit of that name exists -
             // so nothing is booked and the shop never moves its tick). The barber's own "Shaves" list (node
             // 6683B22B, Jason's shop; Lucia's shows it too) holds the game's real shave items: the one named clean
@@ -935,7 +965,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     }
     on_style_shop_visit();
     set_current_studio(studio ? type : 0);
-    // Research (Nico 2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
+    // Research (2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
     // tab's first style are written down, anew every 30 s the tab is asked.
     if (static uint64_t last = 0; g_log && g_rules->settings().developer && node == kNpcBeardColorTabNode &&
                                   !made.list.empty() && GetTickCount64() - last > 30000) {

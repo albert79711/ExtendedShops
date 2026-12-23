@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -44,7 +45,8 @@ void pause_icon_configure(bool on, void (*log)(const std::string&),
 void pause_icon_before_parse(void* element);   // from the layout parser detour, before the game reads `element`
 // dev.711: where the game's element copy and insert-after are (checked by their first bytes); with them the mod puts
 // its pause row in itself when rows of another mod make VISE pass the list by. Call once the row is registered.
-void pause_row_configure(uintptr_t image_base);
+// `vise_row_id`: VISE's id of the mod's row (vise_id_of_last_pause_row), by which the row for the icon is found.
+void pause_row_configure(uintptr_t image_base, uint32_t vise_row_id);
 } // namespace extshops
 
 namespace extshops {
@@ -57,8 +59,33 @@ void shop_layout_research(void* element);               // from the parser detou
 namespace extshops {
 // Research (developer): the style shops' tile row. `dump` writes its elements raw to ExtendedShops_ui_trees.txt,
 // `grid_test` ([Developer] tile_grid_test, parts or-ed: 1 side scroll off, 2 panel, 4 parameters, 8 fixed width,
-// 16 panel stretched, 31 all; 32 alone: the game's full-list grid viewer takes the row's place) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
-void tile_row_configure(bool dump, int grid_test, int grid_width); // grid_width: px of the row, 0 = default
-void tile_row_before_parse(void* element, bool top); // from the parser detour, before the game reads `element`
-                                                     // (`top`: a whole tree, not a part inside one)
+// 16 panel stretched, 32 fixed height, 64 up/down to the tile below, 128 counter above the grid, 256 scroll down instead of 1, 512 more tiles made ahead, 1023 all) turns it into a wrapping grid that scrolls down (docs/ui-trees.md).
+// The grid's sizes, read anew at every shop open so a test round can try values without a restart: width and height
+// in px (0 = default), `ahead` the tiles the panel keeps made ahead with part 512 (0 = default).
+struct TileGridSizes {
+    int width = 0;
+    int height = 0;
+    int ahead = 0;
+};
+using TileGridSizesReader = TileGridSizes (*)();
+void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes);
+void tile_row_before_parse(void* element);
+bool menu_is_wardrobe(); // the menu that opens or is open is a wardrobe: it keeps the row
+// Whose list was asked for. A shop that asked keeps the menu until it closes: about 2 s after a purchase the game walks
+// the wardrobe's lists in the background (shared.cs func_85F83A). False: not taken for the wardrobe's menu.
+void tile_row_shop_asked();
+bool tile_row_wardrobe_asked();
+void tile_row_menu_closed();
+void tile_row_no_menu(); // every tick without a focused tile: a shop that asked but opened no menu lets go
+// The two answers above for the next copy of the mod (hot reload in the middle of a shop visit).
+std::vector<uint64_t> tile_row_menu_hand_over();
+void tile_row_menu_take_over(const std::vector<uint64_t>& from);
+// The columns of the mod's grid for a wrap panel `width` px wide, 0 when that is not the grid's width (another panel).
+int tile_grid_columns(float width);
+float tile_grid_tile_step(); // one tile with its padding, px // from the parser detour, before the game reads `element`
+// Research for switching list and grid while a shop is open: the layout is read only when the shop opens, so the
+// question is which game code builds the menu screen and whether it can be built anew while the shop stays. At the
+// parse that holds the tile row, ui.log gets once per shop open the outermost call's caller chain (game offsets), its
+// thread and the vtables of the parser and of what it fills.
+void tile_row_note_outer_call(void* parser, void* destination); // the parser detour's outermost call, before the game
 } // namespace extshops
