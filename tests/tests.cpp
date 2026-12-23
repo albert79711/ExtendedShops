@@ -16,6 +16,7 @@
 #include "fit/body_fit_crash.hpp"
 #include "game/language.hpp"
 #include "game/language_files.hpp"
+#include "game/pointer_path.hpp"
 #include "plugin/config.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -2304,6 +2305,27 @@ void a_face_read_too_early_is_not_used()
     fs::remove_all(faces);
 }
 
+// A place in the game's memory is written only while the pointers it was found by still lead to it
+void a_pointer_path_ends_with_its_block()
+{
+    static uint8_t ped[64], look[64], part[64], other[64];
+    const auto put = [](uint8_t* slot, const uint8_t* to) { std::memcpy(slot, &to, sizeof to); };
+    put(ped + 8, look);
+    put(look + 16, part);
+    const PointerPath way = PointerPath{.root = ped}.with(ped + 8, look).with(look + 16, part);
+    CHECK(way.count == 2);
+    CHECK(way.still_leads(ped));
+    CHECK(!way.still_leads(other)); // another ped
+    CHECK(!way.still_leads(nullptr));
+    put(look + 16, other); // the block was made anew
+    CHECK(!way.still_leads(ped));
+    put(look + 16, part);
+    CHECK(way.still_leads(ped));
+    put(ped + 8, nullptr); // the look was taken down
+    CHECK(!way.still_leads(ped));
+    CHECK(!PointerPath{}.still_leads(nullptr));
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2370,6 +2392,7 @@ int main()
     a_played_body_keeps_its_controls();
     a_character_leaves_the_games_own_controls_alone();
     a_face_read_too_early_is_not_used();
+    a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);

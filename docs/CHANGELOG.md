@@ -332,6 +332,7 @@ Restart needed: yes
     </details>
   - Fixed crashes in shops on runners such as CNF
   - Fixed a rare crash while the game shows a menu or list, also outside shops
+  - Fixed a possible crash while playing as another character and changing looks often
   - <details><summary>Fixed a crash after very many different hairstyles in one session</summary>
     <sub><i>For example an hour of Random Look. In such a session the hairstyles shown last can keep the game's own
     shape until the next start.</i></sub>
