@@ -1,9 +1,8 @@
 {
-  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner figures left/right = [scene, height px, distance from the side px, bottom px].",
+  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner person = [scene, height px, left px, bottom px], the social preview's figure = [scene, height px, distance from the right px, bottom px].",
   "banner": {
     "background": "hero",
-    "left": ["hero", 780, 60, -300],
-    "right": ["beach-day", 405, 40, 80],
+    "person": ["hero", 1010, 720, -522],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
@@ -22,8 +21,7 @@
   },
   "portwatch": {
     "background": "hero",
-    "left": ["hero", 1120, 50, -330],
-    "right": ["beach-day", 630, -15, 145],
+    "person": ["hero", 1540, 925, -615],
     "title": [
       "All of Leonida's styles",
       "in its own shops"
