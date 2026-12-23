@@ -211,6 +211,15 @@ int npc_garment_body(uint32_t key)
     return g ? (g->female ? 1 : 2) : 0;
 }
 
+bool is_hairstyle_headband(uint32_t key)
+{
+    constexpr uint32_t kHeadbandTemplates[] = {0x00DA247Cu, 0xE5F3BFCFu};
+    const NpcGarment* g = find_garment(key);
+    return g && g->holder >= std::size(kGarmentHolders) &&
+           std::find(std::begin(kHeadbandTemplates), std::end(kHeadbandTemplates), g->tmpl) !=
+               std::end(kHeadbandTemplates);
+}
+
 bool is_npc_garment(uint32_t key) { return find_garment(key) != nullptr; }
 
 uint32_t garment_template(uint32_t key)

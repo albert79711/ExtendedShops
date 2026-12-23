@@ -27,6 +27,14 @@ constexpr float kControlOff = 0.05f;   // the setter itself takes steps under 0.
 constexpr float kHeightOff = 0.003f;   // about 5 mm of a grown person
 constexpr size_t kFewestControls = 50; // a body has about 190; fewer: the ped was not there yet
 
+// A character's height factor minus one as the lead gets it: at most 0.6 mm a metre from its own and never a round
+// number. The stance places are told by their value, and the factors of most characters (0.95, 1.0) stand near a ped in
+// blocks that have nothing to do with it (kept_styles_play_as_stance.cpp).
+inline float marked_height(float size)
+{
+    return float((std::floor((double(size) + 1.0) * 1000.0 + 0.01) + 0.437) / 1000.0 - 1.0);
+}
+
 struct BodyDifference {
     size_t compared = 0;
     std::vector<BodyControl>

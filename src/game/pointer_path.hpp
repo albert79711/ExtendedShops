@@ -17,8 +17,11 @@
 
 namespace extshops {
 
+// Whether a dword can be the upper half of a pointer the game holds (user space, above the first 4 GB)
+constexpr bool is_upper_half_of_pointer(uint32_t upper) { return upper >= 1 && upper <= 0x7FFF; }
+
 struct PointerPath {
-    static constexpr size_t kMostSteps = 3;
+    static constexpr size_t kMostSteps = 5;
     struct Step {
         const uint8_t* slot = nullptr; // where the pointer lies
         const uint8_t* to = nullptr;   // the block it named
@@ -36,21 +39,28 @@ struct PointerPath {
         return longer;
     }
 
-    // Whether the way still starts at `root_now` and every pointer on it still names the same block
-    bool still_leads(const uint8_t* root_now) const
+    // The same way as it leads now: each pointer is read at the same place of its block, wherever the blocks lie by now
+    // (the game makes many anew, or keeps two and swaps them). Its root is null where the way ends.
+    PointerPath followed(const uint8_t* root_now) const
     {
-        if (!root || root != root_now)
-            return false;
-        for (size_t i = 0; i < count; ++i) {
+        PointerPath now;
+        now.root = root_now;
+        for (size_t i = 0; i < count && now.root; ++i) {
+            const uint8_t* const was = i ? steps[i - 1].to : root;
+            const uint8_t* const slot = now.end() + (steps[i].slot - was);
             const uint8_t* to = nullptr;
-            if (!readable_now(steps[i].slot, sizeof to))
-                return false;
-            std::memcpy(&to, steps[i].slot, sizeof to);
-            if (to != steps[i].to)
-                return false;
+            if (!readable_now(slot, sizeof to))
+                return {};
+            std::memcpy(&to, slot, sizeof to);
+            if (!to)
+                return {};
+            now = now.with(slot, to);
         }
-        return true;
+        return now;
     }
+
+    // The block the way ends at
+    const uint8_t* end() const { return count ? steps[count - 1].to : root; }
 };
 
 } // namespace extshops

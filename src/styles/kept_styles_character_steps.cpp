@@ -621,7 +621,8 @@ void keep_owned_garment_the_lead_wears(uint32_t model, uint32_t inv)
 
 // 2026-12-21: Lucia's NPC G-String 41102F7B came into Jason's look at a save load (it is no item of his inventory, so no
 // removal reaches it). A lead's look draws the lead's own body even while it plays as someone (a big body is of the
-// lead's sex too), so a garment of the other body never belongs there.
+// lead's sex too), so a garment of the other body never belongs there. The headband of a barber hairstyle is one of
+// those garments and stays: the shop sells such a hairstyle to both leads, and Jason's was bare after a load.
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn)
 {
     std::vector<uint32_t> out;
@@ -629,7 +630,7 @@ std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<u
         return out;
     const int other = is_lucia_model(model) ? 2 : 1;
     for (uint32_t kit : worn)
-        if (npc_garment_body(kit) == other) {
+        if (npc_garment_body(kit) == other && !is_hairstyle_headband(kit)) {
             out.push_back(kit);
             log("dressing: NPC garment %08X is made for the other body, it leaves the look of model %08X", kit, model);
         }

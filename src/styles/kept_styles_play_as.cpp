@@ -249,7 +249,7 @@ void read()
             entry->character = character;
             entry->big_body = big_body;
             entry->has_size = has_size != 0;
-            entry->size = size;
+            entry->size = marked_height(size);
             entry->own_size = own_size;
             entry->name.assign(rest + used, std::strcspn(rest + used, "\r\n"));
             if (!leaving)
@@ -1010,6 +1010,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     ped_body_controls(character, p.controls);
     leave_out_controls_the_game_moves(p.controls);
     p.has_size = read_size(character, p.size);
+    p.size = marked_height(p.size);
     for (uint32_t k : p.face)
         if (place_of(k) == kHeadCategory)
             face_sets_teach_name(k, p.name);
@@ -1062,6 +1063,12 @@ BodyReading read_body(EntityHandle ped)
     return body;
 }
 
+std::vector<BodyControl> play_as_learnt_controls(uint32_t model)
+{
+    const Played* p = played(model);
+    return p ? p->controls : std::vector<BodyControl>{};
+}
+
 bool play_as_body_is_on(uint32_t model)
 {
     const Played* p = played(model);
@@ -1088,7 +1095,11 @@ std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHa
         const uint32_t place = place_of(k);
         if ((place == kEyesCategory || place == kHeadCategory || place == kHandsCategory || place == kFeetCategory) &&
             !has(on_lead, k)) {
-            std::snprintf(word, sizeof word, " %08X", k);
+            std::snprintf(word, sizeof word, " %08X (%s)", k,
+                          place == kEyesCategory    ? "eyes"
+                          : place == kHeadCategory  ? "head"
+                          : place == kHandsCategory ? "torso"
+                                                    : "legs");
             missing += word;
         }
         if (const int big = copies_big_body_of_kit(k); big && big != p->big_body)

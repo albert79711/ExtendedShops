@@ -266,6 +266,10 @@ void body_of_a_character_is_compared()
     keep_what_stays_off(d, compare_bodies(later, character));
     CHECK(d.off.size() == 1 && d.off[0].hash == 190 && d.left.size() == 1);
 
+    const float marked = marked_height(-0.055f);
+    CHECK(std::fabs(marked + 0.055f) < 0.0007f && marked != -0.055f);
+    CHECK(std::fabs(marked_height(marked) - marked) < 1e-6f); // read back from the file it stays
+
     BodyReading tall = lead; // the lead's own height
     tall.height = 1.0f;
     CHECK(!compare_bodies(tall, character).same());
@@ -2562,16 +2566,18 @@ void a_pointer_path_ends_with_its_block()
     put(look + 16, part);
     const PointerPath way = PointerPath{.root = ped}.with(ped + 8, look).with(look + 16, part);
     CHECK(way.count == 2);
-    CHECK(way.still_leads(ped));
-    CHECK(!way.still_leads(other)); // another ped
-    CHECK(!way.still_leads(nullptr));
+    CHECK(way.followed(ped).end() == part);
+    CHECK(way.followed(other).end() == nullptr); // another ped, whose pointer there is none
+    CHECK(way.followed(nullptr).end() == nullptr);
     put(look + 16, other); // the block was made anew
-    CHECK(!way.still_leads(ped));
+    CHECK(way.followed(ped).end() == other);
+    CHECK(way.followed(ped).steps[1].slot == look + 16);
     put(look + 16, part);
-    CHECK(way.still_leads(ped));
     put(ped + 8, nullptr); // the look was taken down
-    CHECK(!way.still_leads(ped));
-    CHECK(!PointerPath{}.still_leads(nullptr));
+    CHECK(way.followed(ped).end() == nullptr);
+    CHECK(PointerPath{}.followed(nullptr).end() == nullptr);
+    CHECK(is_upper_half_of_pointer(1) && is_upper_half_of_pointer(0x7FFB));
+    CHECK(!is_upper_half_of_pointer(0) && !is_upper_half_of_pointer(0x3F800000u)); // a float beside it
 }
 
 int main()
