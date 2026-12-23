@@ -39,8 +39,9 @@ struct BodyCheck {
     uint64_t since = 0, busy_at = 0, read_at = 0;
     int readings = 0;
     BodyDifference difference;
-    size_t against_one = 0; // off against the first ped alone
-    std::string kits;       // the character's kits the lead does not draw
+    size_t against_one = 0;   // off against the first ped alone
+    BodyReading lead, theirs; // the last ones, the first ped's
+    std::string kits;         // the character's kits the lead does not draw
 };
 BodyCheck g_check;
 
@@ -142,6 +143,27 @@ std::string controls_text(const char* what, std::vector<BodyControl> controls)
     return controls.empty() ? text : text + ")";
 }
 
+std::string value_text(const std::vector<BodyControl>& controls, uint32_t hash)
+{
+    for (const BodyControl& c : controls)
+        if (c.hash == hash)
+            return format_text("%.2f", c.value);
+    return "none";
+}
+
+// Each control that is off: what the lead has, what was read from the character at the pick, what its ped has now
+std::string off_text(const BodyCheck& c, const std::vector<BodyControl>& learnt)
+{
+    std::string text = format_text("%zu off", c.difference.off.size());
+    for (size_t i = 0; i < c.difference.off.size() && i < 40; ++i) {
+        const uint32_t hash = c.difference.off[i].hash;
+        text += format_text("%s%08X %s/%s/%s", i ? ", " : " (lead/learnt/theirs: ", hash,
+                            value_text(c.lead.controls, hash).c_str(), value_text(learnt, hash).c_str(),
+                            value_text(c.theirs.controls, hash).c_str());
+    }
+    return c.difference.off.empty() ? text : text + ")";
+}
+
 void tell_result(const vise::Host& host, uint64_t now)
 {
     BodyCheck& c = g_check;
@@ -149,14 +171,9 @@ void tell_result(const vise::Host& host, uint64_t now)
     const bool same = d.same() && c.kits.empty();
     ++(!d.read ? c.not_read : same ? c.same : c.different);
     const std::vector<BodyControl> learnt = play_as_learnt_controls(c.model);
-    const size_t never_learnt = size_t(std::count_if(d.off.begin(), d.off.end(), [&](const BodyControl& o) {
-        return std::none_of(learnt.begin(), learnt.end(), [&](const BodyControl& l) { return l.hash == o.hash; });
-    }));
     const std::string details = format_text(
-        "%zu controls compared, %s, %zu of them not learnt, %zu off against one ped alone, %s; height %+.4f; "
-        "body parts: %s",
-        d.compared, controls_text("off", d.off).c_str(), never_learnt, c.against_one,
-        controls_text("left from the lead", d.left).c_str(), d.height,
+        "%zu controls compared, %s, %zu off against one ped alone, %s; height %+.4f; body parts: %s", d.compared,
+        off_text(c, learnt).c_str(), c.against_one, controls_text("left from the lead", d.left).c_str(), d.height,
         c.kits.empty() ? "all drawn" : ("not drawn" + c.kits).c_str());
     next_person(host, !d.read ? "NOT READ" : same ? "SAME" : "DIFFERENT", details, now);
 }
@@ -172,7 +189,8 @@ void reading_step(const vise::Host& host, EntityHandle player, uint64_t now)
         next_person(host, "NOT READ", "the character's ped went away", now);
         return;
     }
-    const BodyReading lead = read_body(player);
+    const BodyReading lead = c.lead = read_body(player);
+    c.theirs = read_body(peds.front());
     for (size_t i = 0; i < peds.size(); ++i) {
         const BodyDifference d = compare_bodies(lead, read_body(peds[i]));
         if (!c.readings && !i) {

@@ -495,6 +495,14 @@ bool restore_look(EntityHandle ped, uint32_t model)
                 if (!g_rolled.count(k) && std::find(b.kept.begin(), b.kept.end(), k) == b.kept.end() &&
                     inventory_item_count(inventory, k) > 0)
                     b.kept.push_back(k);
+        // A kept style this save did not hold (count 0, of another save) got a count by the roll that gave it: the lead
+        // owned it then, and every dressing put it on for good (2026-12-23, two make-ups after 20 rolls). It leaves this
+        // list; a save that holds and wears it brings it back onto the list at its load.
+        const LookBackup before = b; // asked while its list shrinks
+        const size_t of_rolls = std::erase_if(b.kept, [&](uint32_t k) { return !kept_in_look_before(before, k); });
+        if (of_rolls)
+            log_random("random look: %zu kept styles were not worn before the rolls gave them: kept no longer",
+                       of_rolls);
         set_list(g_kept, model, b.kept);
         set_list(g_free, model, b.free);
         set_list(g_off, model, b.off);

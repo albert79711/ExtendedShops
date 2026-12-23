@@ -745,9 +745,10 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
     return true;
 }
 
-// Items of the barbers that are no hair themselves and bring a hairstyle, as their looks showed them.
+// Items of the barbers that are no hair themselves and bring a hairstyle, as the shop's looks showed them: item ->
+// {hairstyle, garment (not all have one), the item}.
 SafeMutex g_hairstyle_items_mutex;
-std::unordered_set<uint32_t> g_hairstyle_items;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_hairstyle_items;
 
 bool is_kept_for(uint32_t model, uint32_t kit)
 {
@@ -756,17 +757,62 @@ bool is_kept_for(uint32_t model, uint32_t kit)
     return it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
 }
 
-// A hairstyle with a headband or a tie is an item of its own without hair: the shop fills its look with the worn look,
-// then in one go with the hairstyle (the game's or an NPC's), for most a garment, and the item again. The worn NPC styles
-// come after that, the worn hairstyle too, as the item is no hair to the game either: it hid the one looked at
-// (2026-12-23, 20 tiles) and stays out (leave_worn_hair_out).
-void note_accessory_kits(uint32_t kit, FilledCollection& filled)
+std::vector<uint32_t> kits_of_hairstyle_item(uint32_t item)
+{
+    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+    const auto it = g_hairstyle_items.find(item);
+    return it != g_hairstyle_items.end() ? it->second : std::vector<uint32_t>{};
+}
+
+// The look brings the hairstyle of such an item: the kept hairstyle goes out, also where the mod put it in itself.
+void bring_hairstyle_of_item(uint32_t coll, const std::vector<uint32_t>& kits, FilledCollection& filled)
+{
+    filled.accessory_kits = kits;
+    filled.hairstyle = kits.front();
+    const auto worn_hair = [&](uint32_t k) {
+        return k != filled.hairstyle && style_of_kind(k, group_bit(StyleGroup::Hair), 0);
+    };
+    std::vector<uint32_t> out = filled.put_in;
+    out.insert(out.end(), filled.npc_in.begin(), filled.npc_in.end());
+    g_dressing = true;
+    for (uint32_t k : out)
+        if (worn_hair(k))
+            remove_collection_item(coll, k);
+    g_dressing = false;
+    std::erase_if(filled.put_in, worn_hair);
+    std::erase_if(filled.kept_in, worn_hair);
+}
+
+// The item of a hairstyle with a headband or a tie: no list knows it and it has no kit category
+bool is_unknown_item(uint32_t kit)
+{
+    AppearanceItem known{};
+    return !is_virtual_item(kit) && !is_reset_item(kit) && !describe(kit, known) && !kit_category(kit);
+}
+
+bool is_worn_by_lead(uint32_t model, uint32_t kit)
+{
+    std::vector<uint32_t> on, parts;
+    return ped_worn_kits(ped_of_lead(model), on, parts) && std::find(on.begin(), on.end(), kit) != on.end();
+}
+
+// A hairstyle with a headband or a tie is an item of its own without hair (2026-12-23, 20 tiles and more). The shop makes
+// two looks for its tile: a small one that starts with the item, where the mod put the kept NPC hairstyle in because it
+// saw no hair, and 5 ms later a whole one: the worn look, then the hairstyle (the game's or an NPC's), for most a
+// garment, and the item. The worn hairstyle hid the one looked at, and a purchase was undone. Which hairstyle an item
+// brings is read from the whole look; the small ones made before that are put right then. g_filled_mutex held.
+void note_accessory_kits(uint32_t coll, uint32_t kit, FilledCollection& filled)
 {
     constexpr size_t kMostAfterIt = 1;
-    if (!filled.first_kit || is_hair_kit(filled.first_kit))
+    if (!filled.first_kit) {
+        if (const std::vector<uint32_t> kits = kits_of_hairstyle_item(kit); !kits.empty())
+            bring_hairstyle_of_item(coll, kits, filled);
+        return;
+    }
+    if (is_hair_kit(filled.first_kit))
         return;
     if (kit != filled.first_kit && is_hair_kit(kit)) {
-        if (!is_kept_for(filled.model, kit)) { // a kept one is the worn hair, which the shop puts in last
+        if (!is_kept_for(filled.model, kit)) { // a kept one is the worn hair
             filled.hairstyle = kit;
             filled.after_hairstyle.clear();
         }
@@ -774,16 +820,29 @@ void note_accessory_kits(uint32_t kit, FilledCollection& filled)
     }
     if (!filled.hairstyle || filled.after_hairstyle.size() > kMostAfterIt)
         return;
-    if (kit != filled.first_kit) {
+    if (kit != filled.first_kit && !is_unknown_item(kit)) {
         filled.after_hairstyle.push_back(kit);
         return;
     }
-    filled.accessory_kits = {filled.hairstyle};
-    filled.accessory_kits.insert(filled.accessory_kits.end(), filled.after_hairstyle.begin(),
-                                 filled.after_hairstyle.end());
-    filled.accessory_kits.push_back(kit);
-    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
-    g_hairstyle_items.insert(kit);
+    // The hair the lead wears comes with the worn look: the item after it (a colour) does not bring it
+    if (is_worn_by_lead(filled.model, filled.hairstyle)) {
+        filled.after_hairstyle.resize(kMostAfterIt + 1);
+        return;
+    }
+    std::vector<uint32_t> kits{filled.hairstyle};
+    kits.insert(kits.end(), filled.after_hairstyle.begin(), filled.after_hairstyle.end());
+    kits.push_back(kit);
+    filled.accessory_kits = kits;
+    filled.after_hairstyle.resize(kMostAfterIt + 1); // the look is through: what follows is no part of it
+    {
+        std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+        if (!g_hairstyle_items.insert_or_assign(kit, kits).second)
+            return;
+    }
+    log("shop look %08X: item %08X brings hairstyle %08X (%zu kits)", coll, kit, kits.front(), kits.size());
+    for (auto& [other, look] : g_filled)
+        if (other != coll && look.first_kit == kit)
+            bring_hairstyle_of_item(other, kits, look);
 }
 
 // The look brings a hairstyle through an item that is no hair: every other NPC hairstyle in it goes. True: `kit` was one.
@@ -839,11 +898,7 @@ void forget_oldest_filled_look()
 }
 } // namespace
 
-bool brings_a_hairstyle(uint32_t item)
-{
-    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
-    return g_hairstyle_items.count(item) != 0;
-}
+bool brings_a_hairstyle(uint32_t item) { return !kits_of_hairstyle_item(item).empty(); }
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
@@ -893,7 +948,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     filled.filled_ms = GetTickCount64();
     if (!filled.model)
         filled.model = shop_lead_model();
-    note_accessory_kits(kit, filled);
+    note_accessory_kits(coll, kit, filled);
     if (filled.npc_in.size() < 64 && is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
         filled.npc_in.push_back(kit);
     // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below

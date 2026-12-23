@@ -882,7 +882,7 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
             log("dev: dressing: NPC style %08X on model %08X not kept: own inventory %u, other lead kept %d, "
                 "inventory %u",
                 k, model, own_count, int(has(other_kept, k)), other_count);
-        if (own_count)
+        if (own_count && !g_rolled.count(k)) // a random look's comes off again (kept_styles_look_backup.cpp)
             keep_owned_style_again(model, k);
         if (own_count || !others)
             continue;

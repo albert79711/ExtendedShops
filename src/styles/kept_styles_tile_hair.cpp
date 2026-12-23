@@ -55,7 +55,9 @@ std::vector<uint32_t> accessory_kits_due(uint32_t coll, uint32_t tile)
 {
     std::lock_guard<SafeMutex> g(g_filled_mutex);
     const auto it = g_filled.find(coll);
-    return it != g_filled.end() && it->second.first_kit == tile ? it->second.accessory_kits : std::vector<uint32_t>{};
+    if (it == g_filled.end() || it->second.accessory_kits.empty() || it->second.accessory_kits.back() != tile)
+        return {};
+    return it->second.accessory_kits;
 }
 
 // The hairstyle the focused tile stands for, 0 where the look on the ped is not that tile's. `with`: what belongs to it.
