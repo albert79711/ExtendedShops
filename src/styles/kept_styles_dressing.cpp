@@ -776,19 +776,25 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
 // Kept styles are no such pieces while a character picked in Play as waits to be drawn: a tattoo no outfit of the mod's
 // table brings (02CFD548) was out of the store for minutes, and every character picked on Jason did nothing
 // (2026-12-23). They stay out of that look and go on again once their kit is back; hair is still waited for. The same
-// holds where the dressing brings more kept styles back than it leaves out: for that tattoo Jason left the barber
-// without hair and beard, which a remove tile only looked at had taken off (last round before 1.3.0).
+// holds where the dressing brings hair, a beard or more kept styles back than it leaves out: for that tattoo Jason left
+// the barber without hair and beard, which a remove tile only looked at had taken off (last round before 1.3.0).
 bool look_load_would_lose_worn_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
                                     const std::vector<uint32_t>& take_off, const std::vector<uint32_t>& kept)
 {
     std::vector<uint32_t> lost = kits_a_look_copy_would_lose(on_ped, 0);
     std::erase_if(lost, [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
     g_out_of_store = {model, lost};
-    const auto is_missing = [&](uint32_t k) {
-        return std::find(on_ped.begin(), on_ped.end(), k) == on_ped.end() && kit_in_store_now(k);
-    };
-    const size_t missing = size_t(std::count_if(kept.begin(), kept.end(), is_missing));
-    if (play_as_change_waits(model) || missing > lost.size())
+    size_t missing = 0;
+    bool head_bare = false; // hair or beard among them: worth more than any tattoo
+    for (uint32_t k : kept) {
+        if (std::find(on_ped.begin(), on_ped.end(), k) != on_ped.end() || !kit_in_store_now(k))
+            continue;
+        ++missing;
+        AppearanceItem a{};
+        head_bare =
+            head_bare || (describe_layer(k, a) && (a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair));
+    }
+    if (play_as_change_waits(model) || head_bare || missing > lost.size())
         std::erase_if(
             lost, [&](uint32_t k) { return std::find(kept.begin(), kept.end(), k) != kept.end() && !is_hair_kit(k); });
     static std::vector<uint32_t> told;
