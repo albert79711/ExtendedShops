@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "ui/input_device.hpp"
 #include "game/game_call_mark.hpp"
+#include "ui/native_view_key.hpp"
 
 #include <windows.h>
 
@@ -17,6 +18,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <utility>
 
 namespace extshops {
 namespace {
@@ -179,6 +181,11 @@ std::atomic<unsigned long long> g_focus_back_at{0}; // The click that brings the
 std::atomic<unsigned long long> g_vise_key_at{0};   // Last key VISE's window callback delivered
 std::atomic<bool> g_vise_keys{false};               // the callback is registered
 
+// View on a pad only the game sees (issue 805), see input_device_take_native_view
+std::atomic<bool> g_xinput_pad{true}; // true until the pad thread found none
+std::atomic<unsigned long long> g_view_key_at{0};
+std::atomic<bool> g_native_view{false};
+
 void trail_tick()
 {
     g_trail_alive = GetTickCount64();
@@ -190,6 +197,9 @@ void trail_tick()
     const bool read = get && get(0, &st) == 0;
     if (read)
         now = st.buttons;
+    g_xinput_pad.store(read, std::memory_order_relaxed);
+    if (GetAsyncKeyState('V') & 0x8000)
+        g_view_key_at.store(GetTickCount64(), std::memory_order_relaxed);
     const bool touched = read && is_pad_touched(st);
     g_trail_pad_touched.store(touched, std::memory_order_relaxed);
     static unsigned calls = 0;
@@ -344,6 +354,45 @@ static std::atomic<unsigned long long> g_game_accept_at{0};
 
 unsigned long long input_device_game_accept_ms() { return g_game_accept_at.load(std::memory_order_relaxed); }
 
+namespace {
+
+bool is_control_pressed(const vise::Host& h, uint64_t pressed_fn, uint32_t control)
+{
+    for (const int32_t group : {2, 0}) {
+        vise::NativeCall c;
+        c.push_i32(group);
+        c.push_u32(control);
+        if (invoke_marked(h, "ui", pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0)
+            return true;
+    }
+    return false;
+}
+
+// Only asked while XInput has no pad: with one, nothing here changes.
+void native_view_tick(const vise::Host& h, uint64_t pressed_fn)
+{
+    constexpr uint32_t kFrontendSocialClub = 0x064D1698u; // INPUT_FRONTEND_SOCIAL_CLUB, the colour line's symbol
+    static NativeViewKey key;
+    const bool xinput_pad = g_xinput_pad.load(std::memory_order_relaxed);
+    const bool down = !xinput_pad && is_control_pressed(h, pressed_fn, kFrontendSocialClub);
+    if (key.pressed(down, xinput_pad, GetTickCount64(), g_view_key_at.load(std::memory_order_relaxed)))
+        g_native_view = true;
+}
+
+} // namespace
+
+bool input_device_take_native_view()
+{
+    if (!g_native_view.exchange(false))
+        return false;
+    check_pad_kind();
+    const bool sony = g_playstation.load(std::memory_order_relaxed);
+    static bool told = false;
+    if (sony && !std::exchange(told, true) && g_focus_log)
+        g_focus_log("input: View comes from the game's own control (a PlayStation pad XInput does not show)");
+    return sony;
+}
+
 // The game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
 // the control names (VISE's vise-menu uses the same: joaat("INPUT_GAME_MENU_UP") = 911CB09E is what the game's
 // scripts ask for). A press within 600 ms after the focus came back is logged but not counted.
@@ -376,16 +425,7 @@ void input_device_game_tick(const vise_host_api_v1* host)
     static bool was[3] = {};
     const unsigned long long now = GetTickCount64();
     for (int i = 0; i < 3; ++i) {
-        bool down = false;
-        for (const int32_t group : {2, 0}) {
-            vise::NativeCall c;
-            c.push_i32(group);
-            c.push_u32(kAccept[i].hash);
-            if (invoke_marked(h, "ui", pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0) {
-                down = true;
-                break;
-            }
-        }
+        const bool down = is_control_pressed(h, pressed_fn, kAccept[i].hash);
         if (down) {
             const bool focus_click = now - g_focus_back_at.load() < 600;
             if (!was[i] && !focus_click)
@@ -396,6 +436,7 @@ void input_device_game_tick(const vise_host_api_v1* host)
         }
         was[i] = down;
     }
+    native_view_tick(h, pressed_fn);
 }
 
 void input_device_tick()

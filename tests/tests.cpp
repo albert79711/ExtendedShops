@@ -25,6 +25,7 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "ui/native_view_key.hpp"
 #include "shop/hair_bodies.hpp"
 #include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
@@ -1743,6 +1744,23 @@ uint64_t played_character(uint32_t model, std::string& name)
     return 0x123456789ABCDEFull;
 }
 
+void the_native_view_key_counts_no_press_twice()
+{
+    NativeViewKey pad;
+    CHECK(!pad.pressed(true, false, 1000, 0)); // held since the start
+    CHECK(!pad.pressed(false, false, 1010, 0));
+    CHECK(pad.pressed(true, false, 1020, 0));
+    CHECK(!pad.pressed(true, false, 1030, 0)); // still held
+    CHECK(!pad.pressed(false, false, 1040, 0));
+    CHECK(!pad.pressed(true, false, 2000, 1900)); // the keyboard's V
+    CHECK(!pad.pressed(true, false, 2900, 1900)); // the same press, later
+    CHECK(!pad.pressed(false, false, 3000, 1900));
+    CHECK(!pad.pressed(true, true, 4000, 0));  // a pad on XInput is read elsewhere
+    CHECK(!pad.pressed(true, false, 4010, 0)); // it went away with the button held
+    CHECK(!pad.pressed(false, false, 4020, 0));
+    CHECK(pad.pressed(true, false, 4030, 0));
+}
+
 } // namespace mod_api_test
 
 void mod_api_answers_and_hands_over_after_a_reload()
@@ -2657,6 +2675,7 @@ int main()
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
+    the_native_view_key_counts_no_press_twice();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

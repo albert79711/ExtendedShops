@@ -231,6 +231,7 @@ void pad_thread_main()
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
         Sleep(8); // 125 checks a second: a press lasts 30 ms or more (audit item 12, was 4 ms)
         input_device_press_tick();
+        const bool native_view = input_device_take_native_view(); // taken each time: none is kept for later
         const RandomLookOptions o = g_random;
         PadState st{};
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
@@ -368,7 +369,7 @@ void pad_thread_main()
                 held_since = last_repeat = GetTickCount64();
             }
         }
-        rack_colour_pad(pressed, o.pad_hold);
+        rack_colour_pad(native_view && o.pad_hold ? static_cast<WORD>(0x0020) : pressed, o.pad_hold);
         // A button hidden from the game stays hidden until it is let go (the closing press itself)
         if (now & 0x0080)
             l3_alone = false;
