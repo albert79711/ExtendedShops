@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=9" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=10" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 200 story characters. No trainer menu.</h3>
@@ -39,7 +39,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=18" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
+  <img src="docs/images/readme/features.jpg?v=19" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
 </p>
 
 **ExtendedShops** adds styles to the shops that only NPCs or the other lead wear in GTA VI, or that are tied to
@@ -70,7 +70,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 
 <a name="install"></a>
 
-<img src="docs/images/readme/section-installation.jpg?v=4" alt="Installation" width="100%">
+<img src="docs/images/readme/section-installation.jpg?v=5" alt="Installation" width="100%">
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Run it.** The setup finds your runner (LarpCity, Vodka or another larp fork), installs
@@ -112,7 +112,7 @@ If something does not work, see [Troubleshooting](https://github.com/iMex6K/Exte
 
 <a name="your-choice"></a>
 
-<img src="docs/images/readme/section-choice.jpg?v=5" alt="Your choice" width="100%">
+<img src="docs/images/readme/section-choice.jpg?v=6" alt="Your choice" width="100%">
 
 At the first game start you choose a preset. You can change it later in the mod's menu.
 
@@ -136,7 +136,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <a name="screenshots"></a>
 
-<img src="docs/images/readme/section-screenshots.jpg?v=6" alt="Screenshots" width="100%">
+<img src="docs/images/readme/section-screenshots.jpg?v=7" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -174,7 +174,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <a name="other-mods"></a>
 
-<img src="docs/images/readme/section-other-mods.jpg?v=4" alt="Other mods" width="100%">
+<img src="docs/images/readme/section-other-mods.jpg?v=5" alt="Other mods" width="100%">
 
 Most mods work together with ExtendedShops without further settings. ExtendedShops does not overwrite a look that
 another mod gives your character.
@@ -191,7 +191,7 @@ another mod gives your character.
 
 <a name="known-issues"></a>
 
-<img src="docs/images/readme/section-known-issues.jpg?v=4" alt="Known issues" width="100%">
+<img src="docs/images/readme/section-known-issues.jpg?v=5" alt="Known issues" width="100%">
 
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
   Please [report](#found-a-bug) styles that do not fit.
@@ -204,14 +204,14 @@ another mod gives your character.
 
 <a name="upcoming"></a>
 
-<img src="docs/images/readme/section-upcoming.jpg?v=4" alt="Upcoming features" width="100%">
+<img src="docs/images/readme/section-upcoming.jpg?v=5" alt="Upcoming features" width="100%">
 
 - **No features are announced at the moment.** You can suggest a feature in the [feature request
   form](https://github.com/iMex6K/ExtendedShops/issues/new?template=feature_request.yml).
 
 <a name="found-a-bug"></a>
 
-<img src="docs/images/readme/section-bug.jpg?v=4" alt="Found a bug?" width="100%">
+<img src="docs/images/readme/section-bug.jpg?v=5" alt="Found a bug?" width="100%">
 
 In the mod's menu, choose **Help → Report a problem on GitHub**.
 

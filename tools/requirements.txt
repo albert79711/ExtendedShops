@@ -4,6 +4,7 @@ mmh3            # the game's hashes (gen_* tables)
 numpy           # gen_site_art.py
 scipy           # gen_site_art.py
 rembg           # gen_site_art.py (cut-out figures)
+pymatting       # gen_site_art.py (colours of the hair without the old background)
 onnxruntime     # rembg's model runner
 opencv-python-headless  # gen_site_art.py (fills the place of the person in a background)
 fonttools       # gen_ui_font.py (adds the symbols Roboto lacks), gen_site_numbers.py (chapter and step numbers as SVG paths), installer/make_look.py (the Setup's fonts)
