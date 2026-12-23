@@ -50,6 +50,7 @@
 #include <cstdio>
 #include <atomic>
 #include <cstring>
+#include <cwchar>
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
@@ -311,6 +312,7 @@ int g_rack_call_count = 0;
 std::atomic<uint32_t> g_rack_shown_kit{0};
 std::atomic<uint32_t> g_rack_asked_kit{0}; // the garment the last preview call names (a neighbour's too), held or not
 std::atomic<bool> g_rack_dressed_lead{false}; // see take_rack_dressed_lead
+std::atomic<uint64_t> g_rack_preview_ms{0}; // when the store last applied a rack preview look to its ped
 
 void note_rack_dresses_lead(const NativeCallContext* c)
 {
@@ -324,6 +326,7 @@ void note_rack_preview_ped(const NativeCallContext* c)
 {
     if (c->arg_count < 4 || !c->args || (c->args[1] >> 32) != kKitRefTag)
         return;
+    g_rack_preview_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_rack_ped_lo.store(c->args[2], std::memory_order_relaxed);
     g_rack_ped_hi.store(c->args[3], std::memory_order_relaxed);
     if (c->arg_count > 8)
@@ -928,6 +931,35 @@ const char* other_caller(void* return_address)
     return name;
 }
 
+// Whether a VISE plugin (another mod's .asi) is on the call stack. VISE invokes natives through vise_core.dll, the
+// same module game scripts call through, so the immediate caller alone cannot tell a plugin from a script.
+bool caller_from_other_plugin()
+{
+    void* frames[32] = {};
+    const USHORT n = RtlCaptureStackBackTrace(1, 32, frames, nullptr);
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&caller_from_other_plugin), &self);
+    for (USHORT i = 0; i < n; ++i) {
+        HMODULE module = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                static_cast<LPCWSTR>(frames[i]), &module) ||
+            !module || module == self)
+            continue;
+        wchar_t path[MAX_PATH] = {};
+        if (!GetModuleFileNameW(module, path, MAX_PATH))
+            continue;
+        const wchar_t* name = std::wcsrchr(path, L'\\');
+        std::wstring lower = name ? name + 1 : path;
+        for (wchar_t& c : lower)
+            if (c >= L'A' && c <= L'Z')
+                c = static_cast<wchar_t>(c - L'A' + L'a');
+        if (lower.size() > 4 && lower.compare(lower.size() - 4, 4, L".asi") == 0)
+            return true;
+    }
+    return false;
+}
+
 // Items a remove tile just took off. The game unequips by a request it works off a moment later, but the shop's
 // menu asks what is equipped right after the purchase and would keep the style in the look it goes back to.
 struct Unworn {
@@ -1297,10 +1329,12 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
-    // Another mod filling an outfit collection outside a style shop (Soul Swapper's donor collection) is not a shop
-    // preview: leave its kits alone and do not let them mark the shop as open.
+    // Another mod filling an outfit collection outside a style shop (a body mod's donor or its own look) is not a shop
+    // preview: leave its kits alone and do not let them mark the shop as open. Only a plugin's own code, not a game
+    // script's shop preview that VISE calls through the same core module.
     const bool other_mod_outside_shop =
-        I == g_insert_outfit_item && !is_own_code(caller) && other_caller(caller) != nullptr && !in_style_shop();
+        I == g_insert_outfit_item && !is_own_code(caller) && other_caller(caller) != nullptr && !in_style_shop() &&
+        caller_from_other_plugin();
     if (I == g_add_to_ped || I == g_apply_with_overrides)
         play_as_note_look_put_on();
     if (I == g_insert_outfit_item || I == g_apply_with_overrides)
@@ -2065,6 +2099,12 @@ void note_rack_preview_kit(uint32_t kit)
 }
 
 uint32_t rack_kit_asked_for() { return g_rack_asked_kit.load(std::memory_order_relaxed); }
+
+bool rack_preview_lately()
+{
+    const uint64_t at = g_rack_preview_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < 8000;
+}
 
 bool take_rack_dressed_lead() { return g_rack_dressed_lead.exchange(false, std::memory_order_relaxed); }
 

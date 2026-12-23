@@ -159,7 +159,11 @@ uint64_t played_character_of_model(uint32_t model, std::string& name)
 
 // shop_menu_open() ends 8 s after the last preview. Here the menu also counts as open while it has its focus on a
 // tile and the shop's own ped is there: either alone can outlast the menu.
-bool shop_menu_open_for_mods() { return shop_menu_open() || (shop_menu_open_for_guard() && focused_tile_this_tick()); }
+bool shop_menu_open_for_mods()
+{
+    return shop_menu_open() || rack_preview_lately() || rack_kit_asked_for() != 0 ||
+           (shop_menu_open_for_guard() && focused_tile_this_tick());
+}
 
 namespace {
 

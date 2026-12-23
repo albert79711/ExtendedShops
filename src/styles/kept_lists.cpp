@@ -118,13 +118,19 @@ std::string kept_lists_text(const KeptLists& lists)
         std::snprintf(line, sizeof line, "colours %08X %08X %08X\n", model, pair.beard, pair.moustache);
         text += line;
     }
-    if (!lists.worn_garment.empty())
-        text += "; \"garment\": the NPC garment the lead wears since buying it (put on again after a load; the game "
-                "drops its "
-                "mark while its kit is not there yet).\n";
-    for (const auto& [model, kit] : lists.worn_garment) {
-        std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
-        text += line;
+    if (!lists.worn_garment.empty() || !lists.worn_garments.empty())
+        text += "; \"garment\": the NPC garments the lead wears (put on again after a load; the game drops their "
+                "marks while their kits are not there yet).\n";
+    {
+        KitLists all = lists.worn_garments;
+        for (const auto& [model, kit] : lists.worn_garment)
+            if (std::find(all[model].begin(), all[model].end(), kit) == all[model].end())
+                all[model].push_back(kit);
+        for (const auto& [model, kits] : all)
+            for (uint32_t kit : kits) {
+                std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
+                text += line;
+            }
     }
     if (!lists.elsewhere.empty())
         text += "; \"else\": styles only other saves wear (each save keeps its own list).\n";
@@ -158,7 +164,8 @@ KeptLists kept_lists_from(const std::string& text)
             continue;
         }
         if (std::sscanf(line.c_str(), "garment %x %x", &model, &kit) == 2 && model && kit) {
-            lists.worn_garment[model] = kit;
+            lists.worn_garment[model] = kit; // the last line is the newest (older files hold one)
+            add_kit(lists.worn_garments, model, kit, 64);
             continue;
         }
         if (std::sscanf(line.c_str(), "%11s %x %x", word, &model, &kit) == 3 && model && kit) {
@@ -187,8 +194,15 @@ std::string save_lists_text(const KeptLists& lists)
                 add_save_line(text, what, model, kits);
     for (const auto& [model, pair] : lists.facial_colours)
         add_save_line(text, 'c', model, {pair.beard, pair.moustache});
-    for (const auto& [model, kit] : lists.worn_garment)
-        add_save_line(text, 'g', model, {kit});
+    {
+        KitLists all = lists.worn_garments;
+        for (const auto& [model, kit] : lists.worn_garment)
+            if (std::find(all[model].begin(), all[model].end(), kit) == all[model].end())
+                all[model].push_back(kit);
+        for (const auto& [model, kits] : all)
+            for (uint32_t kit : kits)
+                add_save_line(text, 'g', model, {kit});
+    }
     return text;
 }
 
@@ -223,7 +237,10 @@ bool save_lists_from(const std::string& text, KeptLists& lists)
                 read.facial_colours[model] = {numbers[1], numbers[2]};
             break;
         case 'g':
-            read.worn_garment[model] = numbers[1];
+            for (size_t i = 1; i < numbers.size(); ++i) {
+                add_kit(read.worn_garments, model, numbers[i], 64);
+                read.worn_garment[model] = numbers[i];
+            }
             break;
         default:
             break; // of a later version
@@ -248,6 +265,7 @@ void take_lists_of_save(KeptLists& now, const KeptLists& save)
     now.other_mod_slots = save.other_mod_slots;
     now.facial_colours = save.facial_colours;
     now.worn_garment = save.worn_garment;
+    now.worn_garments = save.worn_garments;
 }
 
 void take_lists_for_older_save(KeptLists& now)

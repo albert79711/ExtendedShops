@@ -122,6 +122,8 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 // garment at a load while its kit is not in the kit store yet (round 4141): the mod puts it on again after the load.
 // g_mutex held.
 extern std::map<uint32_t, uint32_t> g_worn_garment;
+// Every NPC garment seen worn on each lead (all are held and put on again after a load). g_mutex held.
+extern KitLists g_worn_garments_all;
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
 // The inventory has one place for both: the save holds one of the two, the other one reads count 0.
 extern std::map<uint32_t, FacialColours> g_facial_colours;    // per model, KeptStyles.txt "colours"; g_mutex held

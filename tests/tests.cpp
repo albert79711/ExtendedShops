@@ -202,6 +202,7 @@ void kept_lists_round_trip()
     lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
     lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    lists.worn_garments = {{kLuciaLine, {0xB2613700u, 0xB2613701u}}};
     lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
     CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
     CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
@@ -287,6 +288,7 @@ void each_save_keeps_its_own_lists()
     newer.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
     newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
+    newer.worn_garments = {{kJasonLine, {0x1A971AFAu}}};
     const std::string in_newer = save_lists_text(newer);
     KeptLists read;
     CHECK(save_lists_from(in_newer, read) && read == newer);
@@ -298,6 +300,7 @@ void each_save_keeps_its_own_lists()
     take_lists_for_older_save(now);
     now.kept[kJasonLine].push_back(0x5572C232u);
     now.worn_garment.clear();
+    now.worn_garments.clear();
     const std::string in_older = save_lists_text(now);
 
     KeptLists save;

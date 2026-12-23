@@ -973,6 +973,11 @@ void note_worn_garment(uint32_t model, uint32_t kit)
     std::lock_guard<SafeMutex> g(g_mutex);
     if (std::exchange(g_worn_garment[model], kit) != kit)
         g_dirty = true;
+    auto& all = g_worn_garments_all[model];
+    if (std::find(all.begin(), all.end(), kit) == all.end()) {
+        all.push_back(kit);
+        g_dirty = true;
+    }
 }
 
 // The same for a garment of the game's put on in place of the NPC one: once the lead wears it and the NPC one is off,
@@ -1388,6 +1393,26 @@ bool wait_for_worn_garments(uint32_t model)
                 g_worn_garments.push_back(kit);
                 log("after the load: NPC garment %08X was worn before the save, put on again", kit);
             }
+        }
+        // Every NPC garment the lead wore before the save, as the mod last saw it on the ped (the game drops the
+        // worn marks of virtual garments at a load while their kits are not in the store yet, and its own look
+        // leaves them out): those still in the inventory go back on with the rest.
+        std::vector<uint32_t> remembered;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_worn_garments_all.find(model); it != g_worn_garments_all.end())
+                remembered = it->second;
+        }
+        const uint32_t inv = inventory_of_model(model);
+        for (uint32_t kit : remembered) {
+            if (!is_npc_garment(kit) || !garment_holder_model(kit) || is_virtual_item(kit))
+                continue;
+            if (inv && inventory_item_count(inv, kit) == 0)
+                continue;
+            if (std::find(g_worn_garments.begin(), g_worn_garments.end(), kit) != g_worn_garments.end())
+                continue;
+            g_worn_garments.push_back(kit);
+            log("after the load: NPC garment %08X was worn before the save, put on again", kit);
         }
         for (uint32_t kit : g_worn_garments)
             npc_garment_holder_wanted(garment_holder_model(kit), kit, true);

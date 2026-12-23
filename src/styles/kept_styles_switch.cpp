@@ -73,20 +73,75 @@ void note_played_lead(uint32_t before, uint32_t now)
 
 void hold_worn_garments_of_both_leads()
 {
-    static uint32_t held[2] = {};
     const uint32_t leads[2] = {kJasonModel, kLuciaModel};
+    // The newest worn garment (older KeptStyles.txt files hold only it) joins the list of all of them.
     for (int i = 0; i < 2; ++i) {
         const uint32_t kit = worn_garment_of(leads[i]);
-        if (kit == held[i])
-            continue;
-        held[i] = kit;
         if (!kit)
             continue;
-        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
-        char line[140];
-        std::snprintf(line, sizeof line, "%s wears NPC garment %08X: its outfit is held for the session",
-                      is_lucia_model(leads[i]) ? "Lucia" : "Jason", kit);
-        log(line);
+        std::lock_guard<SafeMutex> g(g_mutex);
+        auto& all = g_worn_garments_all[leads[i]];
+        if (std::find(all.begin(), all.end(), kit) == all.end()) {
+            all.push_back(kit);
+            g_dirty = true;
+        }
+    }
+    // Every NPC garment the lead wears keeps its holder's outfit loaded, also across a load (the game builds its
+    // look from the inventory at a load, before a garment whose kit is out of the store can be drawn).
+    static KitLists held;
+    KitLists all;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        all = g_worn_garments_all;
+    }
+    for (int i = 0; i < 2; ++i) {
+        const uint32_t lead = leads[i];
+        const std::vector<uint32_t>& was = held[lead];
+        for (uint32_t kit : all[lead]) {
+            if (std::find(was.begin(), was.end(), kit) != was.end())
+                continue;
+            if (!is_npc_garment(kit) || !garment_holder_model(kit) || is_virtual_item(kit))
+                continue;
+            npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+            char line[140];
+            std::snprintf(line, sizeof line, "%s wears NPC garment %08X: its outfit is held for the session",
+                          is_lucia_model(lead) ? "Lucia" : "Jason", kit);
+            log(line);
+        }
+    }
+    held = std::move(all);
+    if (g_in_loading || g_after_load || g_state != Dress::Idle || g_random_on.load() || g_dressing.load())
+        return;
+    // What the lead really wears, when it stays the same for two rounds (a dressing in between is no removal):
+    // the look after a purchase or in the wardrobe keeps this list the save's next load is put on from.
+    static KitLists seen;
+    for (uint32_t lead : leads) {
+        const EntityHandle ped = ped_of_lead(lead);
+        if (!ped.valid())
+            continue;
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(ped, on, parts))
+            continue;
+        std::vector<uint32_t> worn;
+        for (uint32_t kit : on)
+            if (is_npc_garment(kit) && garment_holder_model(kit) && !is_virtual_item(kit))
+                worn.push_back(kit);
+        std::lock_guard<SafeMutex> g(g_mutex);
+        auto& known = g_worn_garments_all[lead];
+        if (known == worn) {
+            seen.erase(lead);
+            continue;
+        }
+        auto& once = seen[lead];
+        if (once != worn) {
+            once = worn;
+            continue;
+        }
+        known = worn;
+        if (known.empty())
+            g_worn_garments_all.erase(lead);
+        seen.erase(lead);
+        g_dirty = true;
     }
 }
 

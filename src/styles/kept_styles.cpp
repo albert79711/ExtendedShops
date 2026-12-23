@@ -173,6 +173,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_off;
 // off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 std::map<uint32_t, uint32_t> g_worn_garment;
+KitLists g_worn_garments_all;
 
 // ped model -> the kits of the game's own hairstyle the character wore last (seen on the ped outside the shops), so
 // a remove tile can give the character its own hair back. Guarded by g_mutex.
@@ -302,6 +303,7 @@ KeptLists kept_lists_now_locked()
     lists.other_mod_slots = g_other_mod_slots;
     lists.facial_colours = g_facial_colours;
     lists.worn_garment = g_worn_garment;
+    lists.worn_garments = g_worn_garments_all;
     lists.elsewhere = g_kept_elsewhere;
     return lists;
 }
@@ -359,6 +361,11 @@ void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
     g_own_face = std::move(lists.own_face);
     g_other_mod_slots = std::move(lists.other_mod_slots);
     g_worn_garment = std::move(lists.worn_garment);
+    g_worn_garments_all = std::move(lists.worn_garments);
+    for (const auto& [model, kit] : g_worn_garment)
+        if (kit && std::find(g_worn_garments_all[model].begin(), g_worn_garments_all[model].end(), kit) ==
+                      g_worn_garments_all[model].end())
+            g_worn_garments_all[model].push_back(kit);
     g_facial_colours = std::move(lists.facial_colours);
 }
 
@@ -1036,7 +1043,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     mark_bought_piercing_or_grill_worn(model);
     tick_step("look: stored look, companion");
     store_look_refused_before();
-    if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
+    if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open_for_mods()) {
         g_store_due = 0;
         store_players_look(ped, model);
     }

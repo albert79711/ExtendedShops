@@ -101,6 +101,8 @@ bool note_rack_look_of_tile(uint32_t focused);
 // The garment the open rack's last preview call names (a held call too; the tiles beside the focused one are built
 // ahead, so it may be a neighbour's), 0 without an open rack. Any thread.
 uint32_t rack_kit_asked_for();
+// A clothing rack put a preview look on its ped in the last 8 s (the stock and the mod's clothes alike). Any thread.
+bool rack_preview_lately();
 // The store put a look on the lead itself since the last call: only its "buy and wear", "wear" and "take off" do (a
 // tile dresses the store's own ped, a plain buy nobody).
 bool take_rack_dressed_lead();

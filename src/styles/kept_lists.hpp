@@ -32,7 +32,8 @@ struct KeptLists {
     KitLists kept, off, own_hair, character_look, own_face, other_mod_slots;
     KitLists free; // "free" lines of 0.32.13 to 0.32.19: read, never written
     std::map<uint32_t, FacialColours> facial_colours;
-    std::map<uint32_t, uint32_t> worn_garment;
+    std::map<uint32_t, uint32_t> worn_garment; // newest worn NPC garment per lead (older KeptStyles.txt "garment")
+    KitLists worn_garments; // every NPC garment the lead wears (all are put on again after a load)
     // "else" lines: kept styles only other saves wear. A save without lists of its own (made before saves had them)
     // takes them back onto `kept`.
     KitLists elsewhere;
