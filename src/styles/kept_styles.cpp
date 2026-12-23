@@ -19,6 +19,7 @@
 #include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
+#include "styles/piercing_places.hpp"
 
 namespace extshops {
 
@@ -261,14 +262,14 @@ std::vector<uint32_t> game_hairstyles()
 }
 
 // Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
-// Tattoos and piercings go by their kit category (the exact body position), the rest by group and page.
+// Tattoos and piercings go by their kit category (the exact body position; piercing_places.hpp), the rest by group and page.
 uint64_t slot_of(uint32_t kit)
 {
     AppearanceItem a{};
     if (!describe(kit, a))
         return 0;
     if (a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings) {
-        const uint32_t cat = kit_category(kit);
+        const uint32_t cat = a.group == StyleGroup::Piercings ? piercing_place(kit_category(kit)) : kit_category(kit);
         return cat ? (1ull << 40) | cat : 0;
     }
     return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;

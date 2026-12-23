@@ -296,4 +296,5 @@ but "Currently sold out" with BUY greyed, with the price modifiers of 8FFBF352 (
 those of the stand-in (result 1). The cause is the one found for NPC hair before: `ITEMDATABASE_FILLOUT_ITEM_BY_NAME`
 hands the menu a record with the costs in it, and it was still answered for the stand-in (cash) while the cost natives
 said free; the purchase check found no cost of the kind it asked for. These tiles now have the free item's costs in
-their own item entry and are asked by their own key, as every NPC style is when prices are off.
+their own item entry and are asked by their own key, as every NPC style is when prices are off. Since 2026-12-23 the two
+tiles the game does book (Remove Mod Hairstyles, Remove Mod Beards) are free the same way.

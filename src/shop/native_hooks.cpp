@@ -730,6 +730,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     HookReport r;
     g_rules = &rules;
     g_log = log;
+    kit_store_code_matches(image_base); // read while the game's own bytes still stand there
     if (!g_minhook_ready) {
         const MH_STATUS st = MH_Initialize();
         if (st != MH_OK && st != MH_ERROR_ALREADY_INITIALIZED) {

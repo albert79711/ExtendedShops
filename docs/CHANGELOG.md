@@ -297,6 +297,8 @@ Restart needed: yes
     </details>
   - Fixed the shop title staying empty after the slash on the mod's tabs (for example "PIERCINGS / ")
   - Fixed remove tiles showing "Currently sold out"
+  - Fixed Remove Mod Hairstyles costing money
+  - Fixed Remove Mod Make-up changing the hair color in its preview
 - **Tattoo studio**
   - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
     <sub><i>Own hair and beard popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the
@@ -317,7 +319,10 @@ Restart needed: yes
     <sub><i>Mod grillz all read "Gold & Pink Bejeweled"; Lucia's Panels, Bejeweled, Window Frame and Canine Panels all
     looked the same gold.</i></sub>
     </details>
-  - Fixed piercing sets that showed nothing, and NPC piercings showing black
+  - <details><summary>Fixed piercing sets that showed nothing, and NPC piercings showing black</summary>
+    <sub><i>The game never shows an NPC ear lobe piercing and an NPC piercing set together. They now replace each
+    other; the replaced one stays owned.</i></sub>
+    </details>
   - Fixed the other character's grillz and piercings sitting off close up
   - Fixed a bought piercing coming off when buying clothes
 - **Hair**

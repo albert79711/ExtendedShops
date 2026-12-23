@@ -9,6 +9,8 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
 
+#include "dev/accessory_look_probe.hpp"
+#include "dev/dev_triggers.hpp"
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
 #include "fit/copies.hpp"
@@ -362,6 +364,7 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll)
         return;
+    note_accessory_look_put_on(coll);
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     g_shown_coll = coll;
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
@@ -482,6 +485,8 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
 {
     want_focused_garment(host, player);
+    if (dev_triggers() && in_style_shop() && shop_menu_open() && player.valid())
+        tell_accessory_look(focused_tile(host, player));
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
@@ -744,6 +749,21 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
             filled.first_kit);
     return true;
 }
+
+// The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
+std::vector<uint32_t> kept_styles_for_look(uint32_t model)
+{
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_options.redress_after_load)
+            return kits;
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    filter_by_last_check(model, kits);
+    return kits;
+}
 } // namespace
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
@@ -758,7 +778,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
         g_grill_previewed = true;
     } else if (g.group == StyleGroup::Piercings && is_virtual_item(kit)) {
-        npc_piercings_need_metal(); // an NPC piercing in the preview: silver, not black
+        give_npc_piercing_its_material(kit); // silver, not black, in the look built next
+        npc_piercings_need_metal();          // and the others its tab brought into the store
     } else if (kit && !is_virtual_item(kit)) {
         const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
                                          [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
@@ -844,6 +865,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
+    if (!first_style)
+        note_accessory_look(coll, filled.first_kit, kit, is_hair_kit(kit));
     if (!first_style && leave_own_face_kit_out(coll, kit, filled))
         return;
     if (!first_style && is_virtual_item(kit)) {
@@ -1035,16 +1058,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 out);
     }
     [&] {
-        std::vector<uint32_t> kits;
-        {
-            std::lock_guard<SafeMutex> g(g_mutex);
-            if (!g_options.redress_after_load)
-                return;
-            const auto it = g_kept.find(filled.model);
-            if (it != g_kept.end())
-                kits = it->second;
-        }
-        filter_by_last_check(filled.model, kits);
+        const std::vector<uint32_t> kits = kept_styles_for_look(filled.model);
         if (kits.empty())
             return;
         const uint64_t previewed = slot_of(kit);
@@ -2369,14 +2383,18 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     // 1.1.0-dev.122 (2026-12-15 16:14: the game lagged going from tile to tile): what the tile looked at before
     // took off the player and this one does not goes back through this look, which the shop puts on the player
     // anyway. Before, the whole player was dressed anew at every switch (a full look load each time).
+    // The kept styles of the other kinds go in too, as into every other tile's look: the game builds its look without
+    // an NPC hair colour, and Remove Mod Make-up showed the hair in its plain colour (2026-12-23).
     {
-        std::vector<uint32_t> back;
+        std::vector<uint32_t> back = kept_styles_for_look(model);
         {
             std::lock_guard<SafeMutex> g(g_preview_off_mutex);
             for (uint32_t kit : g_preview_off)
-                if (std::find(keep_out.begin(), keep_out.end(), kit) == keep_out.end())
+                if (std::find(back.begin(), back.end(), kit) == back.end())
                     back.push_back(kit);
         }
+        std::erase_if(back,
+                      [&](uint32_t kit) { return std::find(keep_out.begin(), keep_out.end(), kit) != keep_out.end(); });
         if (!back.empty())
             drop_removed(back, removed_styles_and_kits(model));
         for (uint32_t kit : back)
