@@ -60,7 +60,7 @@ saved with your game. You can also play as one of over 200 story characters.
 - **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Features#play-as)** one of more than 200 story characters: their face and body, your clothes, styles, money and save
 - **A new menu** with your character in the middle, a page for what each shop sells, and keys you can change
 - **Shop tiles in a 3 x 3 grid**, and names like "Wavy Lob" instead of "NPC Hairstyle 17"
-- **Brows and lashes** of all NPCs, and 32 two-tone grillz
+- **Brows and lashes** of all NPCs, and two-tone grillz in 8 colour combinations
 - **Menu in English, German or French**, and you can add your own language
 - **NPC styles are fitted to your character** when you wear or preview them, instead of all at once
 - **Repair for an invisible character after loading:** runs automatically. If needed, use **Repair invisible
