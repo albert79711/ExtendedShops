@@ -596,7 +596,7 @@ void save_needed_models()
     if (!g_needed_dirty && before == g_needed.size())
         return;
     g_needed_dirty = false;
-    const std::string path = g_dir_utf8 + "needed_models.txt";
+    const std::wstring path = wide(g_dir_utf8 + "needed_models.txt");
     if (FILE* f = open_new_version(path)) {
         fputs("# ExtendedShops: models of the characters' styles with copies (registered at the next game start)\n", f);
         for (const auto& [key, at] : g_needed)
@@ -953,7 +953,7 @@ void copies_early()
         return;
     start_watch_note("copies: the game reads a saved game (first item definition lookup)");
     // the models the characters' styles used last session (save_needed_models: "<type> <hash> <rig>")
-    FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "r");
+    FILE* f = _wfopen(wide(g_dir_utf8 + "needed_models.txt").c_str(), L"r");
     if (!f)
         return;
     std::unique_lock<SafeMutex> g(g_register_mutex, std::try_to_lock);

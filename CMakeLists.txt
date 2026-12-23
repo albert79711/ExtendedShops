@@ -33,10 +33,12 @@ target_link_libraries(ExtendedShops PRIVATE minhook windowscodecs ole32 uuid gdi
 target_link_options(ExtendedShops PRIVATE -static -static-libgcc -static-libstdc++ -Wl,--kill-at)
 
 enable_testing()
-add_executable(es_tests tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/plugin/config.cpp
-    src/plugin/install_check_lists.cpp src/game/zip_file.cpp src/plugin/mod_api.cpp)
-target_include_directories(es_tests PRIVATE src sdk)
+file(STRINGS tests/sources.txt ES_TEST_SOURCES) # the same list as tests/run.sh
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/sources.txt)
+add_executable(es_tests ${ES_TEST_SOURCES})
+target_include_directories(es_tests PRIVATE src sdk third_party/vise)
 target_compile_definitions(es_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 target_compile_options(es_tests PRIVATE -Wall -Wextra -Wa,-I${CMAKE_SOURCE_DIR})
+target_link_libraries(es_tests PRIVATE bcrypt)
 target_link_options(es_tests PRIVATE -static)
 add_test(NAME es_tests COMMAND es_tests)

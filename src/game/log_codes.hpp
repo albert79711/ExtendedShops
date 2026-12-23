@@ -44,6 +44,8 @@ inline constexpr LogCode kLogCodes[] = {
      "another program holds it, or no rights to read it", "game/saved_state.cpp"},
     {"CORE-W09", "a file with the player's own things could not be written: its last change is not on disk",
      "the disk is full, the file is read-only or another program holds it", "game/saved_state.cpp"},
+    {"CORE-W10", "a file with the player's own things was empty: it was put back from its copy of an earlier start",
+     "a power cut or a crash of Windows while it was being written", "game/saved_state.cpp"},
     {"SHOP-W01", "a style asks the shop for its own kits in a loop", "how that style is sorted in the game's tables",
      "shop/native_aliases.cpp"},
     {"SHOP-W02", "the mod's logo was dropped from the game's picture store", "memory pressure in the game",

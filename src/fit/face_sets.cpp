@@ -478,12 +478,14 @@ void finish_run()
     g_run_only = false;
 }
 
-void stop_run(const char* why)
+// The game stands still while this waits. A run of esconvert that has not ended by then only puts the next one off:
+// that one finds the mutex still held and is tried again.
+void stop_run(const char* why, DWORD wait_ms = 1000)
 {
     if (!g_run)
         return;
     TerminateProcess(g_run, 1);
-    WaitForSingleObject(g_run, 5000);
+    WaitForSingleObject(g_run, wait_ms);
     CloseHandle(g_run);
     g_run = nullptr;
     overlay_busy_clear(kProgressKey);
@@ -963,7 +965,7 @@ size_t face_sets_take_over(const std::vector<uint64_t>& in)
 
 void face_sets_stop_run()
 {
-    stop_run("a run of all styles goes first");
+    stop_run("a run of all styles goes first", 2000); // that run starts right after and is not tried again by itself
     g_settled = false;
 }
 
