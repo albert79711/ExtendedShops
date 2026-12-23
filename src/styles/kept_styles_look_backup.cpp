@@ -672,7 +672,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
     g_no_store = g_underwear_on;
     if (g_restore_after_reload) {
         g_restore_after_reload = false;
-        notify(Notice::Action, "random-reload", tr("Random look ended by the mod's reload: your look is back"));
+        notify(Notice::Action, "random-reload",
+               tr("Random look was ended because the mod reloaded. Your look is restored"));
     }
     log_random(
         "random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
@@ -731,7 +732,7 @@ bool other_leads_look_waits(uint32_t model)
     log_random("random look: not started on model %08X, the look of model %08X still waits to be put back", model,
                waits);
     notify(Notice::Action, "random-other-lead",
-           tr("Play {lead} first: their look from before the random look still has to come back",
+           tr("Play {lead} first: their own look has not been restored yet after the random look",
               {{"lead", lead_name(lead_of_model(waits))}}));
     return true;
 }

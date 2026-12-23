@@ -709,14 +709,15 @@ void convert_wipe(bool redo)
         // a delete asked for earlier in this session would take the new files at the next start
         DeleteFileW((g_dir + L"converted_delete.request").c_str());
         log("fitted styles deleted, converting anew");
-        notify(Notice::Action, "convert", tr("Fitted styles deleted: converting everything anew in the background"));
+        notify(Notice::Action, "convert", tr("Fitted styles deleted: all styles are fitted again in the background"));
         convert_start(true);
     } else {
         if (FILE* f = _wfopen((g_dir + L"converted_delete.request").c_str(), L"w"))
             fclose(f);
         log("fitted styles deleted (files are removed at the next game start)");
         notify(Notice::Action, "convert",
-               tr("Fitted styles deleted: the game's own models are used; the files go at the next game start"));
+               tr("Fitted styles switched off: the game's own models are used. The files are deleted at the next game "
+                  "start"));
     }
 }
 
@@ -1069,14 +1070,14 @@ static void forget_conversion_of_lost_folder()
         DeleteFileW((g_dir + n).c_str());
     log("converted styles are listed but the folder \"converted\" is missing: the list and the last run's journal "
         "are cleared, everything is converted anew");
-    notify_alert("converted_missing",
-                 cut_off_without_folder && !listed
-                     ? tr("The fitted styles are off for now: their folder \"converted\" is not there yet, the last "
-                          "fitting was cut off when the game closed. The mod fits them again in the background; they "
-                          "come on by themselves when that is done.")
-                     : tr("The folder \"converted\" with the fitted styles is missing, so the fitted styles are off "
-                          "for now and the game's own models are used. The mod fits them again in the background; they "
-                          "come back on their own when that is done."));
+    notify_alert(
+        "converted_missing",
+        cut_off_without_folder && !listed
+            ? tr("The fitted styles are off because their folder \"converted\" is not complete: the last fitting was "
+                 "interrupted when the game closed. The mod fits them again in the background and then switches them "
+                 "on.")
+            : tr("The fitted styles are off because their folder \"converted\" is missing. The game's own models are "
+                 "used. The mod fits the styles again in the background and then switches them on."));
 }
 
 // The older files stay in use, but 1.2.1 made no per-character copies of the close-up models. Every short run writes
@@ -1145,7 +1146,7 @@ static void refresh_old_conversion()
             return;
         redone = checked = true;
         log("the last conversion did not finish: it goes on where it stopped");
-        notify(Notice::Action, "convert", tr("Fitting all NPC styles goes on where it stopped (in the background)"));
+        notify(Notice::Action, "convert", tr("Fitting all NPC styles continues in the background"));
         convert_start();
         return;
     }
@@ -1203,7 +1204,7 @@ static void show_progress(bool have, const ConvertProgress& p)
     // 1.2.2-dev.2091: styles worn or looked at in a shop are fitted first, the run stops while the player is in a shop
     const std::string line = g_only ? tr("Fitting the reported style") + "\x01" + tr("You can keep playing")
                                     : fitting_progress_line(have, p, g_time_left) + "\x01" +
-                                          tr("Styles you wear or look at in a shop come first");
+                                          tr("Styles you wear or look at in a shop are fitted first");
     overlay_busy(kProgressKey, g_only ? tr("Fitting the reported style") : tr("Fitting NPC styles for Jason and Lucia"),
                  line); // both bodies in one run
 }
@@ -1223,7 +1224,7 @@ static bool restart_stuck_run(bool have, const ConvertProgress& p)
              {{"minutes", std::to_string(int(kStallSeconds / 60.0))},
               {"at", std::to_string(p.done) + " of " + std::to_string(p.total) + " " + p.current}});
     if (++g_hang_restarts > 2) {
-        notify(Notice::Problem, "convert", tr("Fitting NPC styles stood still and was stopped (see the log)"));
+        notify(Notice::Problem, "convert", tr("Fitting NPC styles did not respond and was stopped (see the log)"));
         return true;
     }
     if (short_run)

@@ -1429,7 +1429,7 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
 {
     const std::string what = r.not_working.empty() ? "some features are off" : "not working: " + r.not_working;
     extshops::notify(extshops::Notice::Problem, "hooks",
-                     tr("{count} of {all} hooks failed, another mod may be in the way.",
+                     tr("{count} of {all} hooks failed. Another mod may be the cause.",
                         {{"count", std::to_string(r.wanted - r.installed)}, {"all", std::to_string(r.wanted)}}) +
                          " " +
                          (r.not_working.empty()

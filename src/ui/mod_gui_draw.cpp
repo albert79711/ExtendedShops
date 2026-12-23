@@ -79,28 +79,24 @@ std::wstring upper(std::wstring t) { return to_upper_text(std::move(t)); }
 
 // Short tips on the Start page, each stays a few seconds, then the next one
 const char* const kTips[] = {
-    tr_later("Random look is great for screenshots: roll until you like it, take the picture, and your own look comes "
-             "back when you close the panel."),
-    tr_later("Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever "
-             "you like. Nothing is bought."),
-    tr_later("Like a random look? \"Save this look\" in the panel keeps it as your own."),
+    tr_later("Random look can hide its panel for screenshots. Your own look is restored when you close the panel."),
+    tr_later("Random look has 15 style presets, for example Max ink. Nothing is bought, and your own look is restored "
+             "when you end it."),
+    tr_later("To keep a random look as your own, choose \"Save this look\" in the panel."),
     tr_later(
         "Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls page."),
-    tr_later(
-        "In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them."),
+    tr_later("At the barber, all variants of an NPC hairstyle share one tile. V or View switches between them."),
     tr_later("In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad."),
-    tr_later(
-        "A style looks wrong or will not go away? The Styles page takes the mod's styles off at once, no shop needed."),
-    tr_later("Every shop has tiles to remove the mod's styles of that kind again."),
-    tr_later("Something broken? Help > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug "
-             "report form. Nothing is sent until you submit it."),
+    tr_later("You can take off all styles of the mod on the Styles page without visiting a shop."),
+    tr_later("Every shop has tiles that take off the mod's styles of its kind."),
+    tr_later("To report a problem, choose Help > \"Report a problem on GitHub\". It saves the logs in a zip and opens "
+             "the bug report form. Nothing is sent until you submit the form."),
     tr_later("This menu opens anywhere with its own key combo and controller combo (see the Controls page), and from "
              "the pause menu."),
-    tr_later("Presets are only a start: every switch on the Shops and Settings pages can be changed at any time."),
-    tr_later(
-        "One shop should sell everything and another not? On the Shops page LB / RB (or Tab) opens each kind of shop."),
+    tr_later("After choosing a preset you can still change every setting on the Shops and Settings pages."),
+    tr_later("Each kind of shop can have its own settings. On the Shops page, LB / RB (or Tab) opens them."),
     tr_later("NPC hair, beards, piercings and grillz are fitted to Jason or Lucia when you wear or look at them. \"All "
-             "in advance\" on the page Fit NPC styles does every style at once."),
+             "in advance\" on the page Fit NPC styles fits all of them once."),
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
@@ -857,8 +853,8 @@ void draw_start_side(Canvas& c, uint8_t* px, const State& s, const PageLayout& l
 {
     const int u = l.u, x = l.right_x, w = l.right_w;
     HFONT hf = c.label_font(24), tf = c.text_font(14, FW_NORMAL), kf = c.label_font(13), vf = c.text_font(15, FW_BOLD);
-    const std::wstring note =
-        tr_wide("A random look from every style in the game, free. Your own look comes back when you close it.");
+    const std::wstring note = tr_wide(
+        "A random combination of all styles in the game, free of charge. Your own look is restored when you close it.");
     const int note_h = c.wrapped(tf, kText2, RECT{0, 0, w - u * 4, 10000}, note, false);
     const int ph = u * 9;
     const int line = c.measure(kf, L"X").cy + c.measure(vf, L"X").cy;
@@ -987,7 +983,7 @@ void draw_page_controls(Canvas& c, const State& s, const PageLayout& l, const Gu
     }
     const std::wstring foot = page && !page->foot.empty()
                                   ? wide(page->foot)
-                                  : tr_wide("A plate does something at once. An arrow opens something.");
+                                  : tr_wide("A button runs an action. An arrow opens a page or list.");
     c.text(f, kText2, l.left_x, l.foot_y + (l.cap_h - line_h) / 2, c.fitted(f, foot, room_to - l.left_x));
 }
 
