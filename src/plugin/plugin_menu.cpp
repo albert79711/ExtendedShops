@@ -159,18 +159,17 @@ constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
 
 const GuiPreset kPresets[] = {
     {tr_later("Immersive"),
-     tr_later("Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop "
-              "sells its own part of them, like in the game. No styles of the other character, NPC hairstyles only for "
-              "your body. Play as only characters you have met."),
+     tr_later("Closer to the original game. Each shop sells its own part of the styles, only your character's styles "
+              "and NPC hairstyles for your body. Play as only lists characters you have met. NPC styles are fitted to "
+              "your character. Styles cost money."),
      true, true, false, true, false, true, true, true},
     {tr_later("Complete"),
-     tr_later("Everything on, NPC styles fitted to your character as you need them. Every shop sells everything and "
-              "the other character's styles are in the shops too. NPC styles cost money, as much as the game's own "
-              "style they are based on."),
+     tr_later("Every shop sells everything, including the other character's styles. NPC styles are fitted to your "
+              "character. An NPC style costs as much as the game style it is based on."),
      true, true, true, true, true, true, false, false},
     {tr_later("Lite"),
-     tr_later("Without fitting NPC styles (nothing is fitted, no extra disk space). Everything in every shop, free, "
-              "the other character's styles included."),
+     tr_later("Every shop sells everything for free, including the other character's styles. NPC styles are not fitted "
+              "and need no extra disk space."),
      true, true, true, false, true, false, false, false},
 };
 
@@ -375,8 +374,8 @@ extshops::GuiPage game_folder_popup_page()
                   "could not find the folder they are in.")
              : tr("There is no packs.rpf in {folder} or in the folders around it.", {{"folder", g_wrong_folder}})) +
         " " +
-        tr("Pick the folder GTA VI is installed in: the one with packs.rpf or the folder \"game\" in it. It is "
-           "kept, and fitting starts right after.");
+        tr("Choose the folder GTA VI is installed in. It contains packs.rpf or the folder \"game\". The folder is "
+           "saved and fitting starts immediately.");
     page.rows.push_back(t);
     page.rows.push_back(
         action_row("game_folder_pick", tr("Pick the game folder"),
@@ -457,10 +456,10 @@ extshops::GuiPage update_popup_page()
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
     t.label = u.hot_reload && !u.needs_restart
-                  ? tr("The update installs while you play: the mod reloads by itself, no restart needed. Your "
-                       "settings, kept styles and saves stay; your present files are backed up first.")
-                  : tr("The update installs when you close the game: the Setup waits in the background. Your settings, "
-                       "kept styles and saves stay; your present files and saves are backed up first.");
+                  ? tr("The update is installed while you play. The mod reloads automatically, no restart needed. Your "
+                       "settings, bought styles and saves are kept. The current files are backed up first.")
+                  : tr("The update is installed when you close the game. The Setup waits in the background. Your "
+                       "settings, bought styles and saves are kept. The current files and saves are backed up first.");
     page.rows.push_back(t);
     switch (u.stage) {
     case extshops::UpdateStage::Downloading: {
@@ -473,7 +472,7 @@ extshops::GuiPage update_popup_page()
         break;
     }
     case extshops::UpdateStage::Installing:
-        page.rows.push_back(info_row(tr("Installing"), tr("the mod reloads by itself in a moment")));
+        page.rows.push_back(info_row(tr("Installing"), tr("the mod reloads automatically in a moment")));
         break;
     case extshops::UpdateStage::Armed:
         page.rows.push_back(info_row(tr("Update started"), tr("installs when you close the game")));
@@ -489,9 +488,9 @@ extshops::GuiPage update_popup_page()
         page.rows.push_back(
             action_row("upd_start", tr("Start update"),
                        u.hot_reload && !u.needs_restart
-                           ? tr("Downloads the Setup from this mod's GitHub releases, checks it against GitHub's "
-                                "SHA-256 and installs it now: the mod reloads by itself, no restart needed. Your files "
-                                "are backed up first; if it fails they are put back.")
+                           ? tr("Downloads the Setup from this mod's GitHub releases, checks its SHA-256 and installs "
+                                "it now. The mod reloads automatically, no restart needed. Your files are backed up "
+                                "first and restored if the installation fails.")
                            : tr("Downloads the Setup from this mod's GitHub releases, checks it against GitHub's "
                                 "SHA-256 and installs it when you close the game (this release needs a restart, or "
                                 "VISE's plugin watch is off).")));
@@ -502,8 +501,8 @@ extshops::GuiPage update_popup_page()
         break;
     }
     page.rows.push_back(action_row("upd_later", u.stage == extshops::UpdateStage::Armed ? tr("Close") : tr("Later"),
-                                   tr("Closes this window. Without \"Start update\" you are asked again at the next "
-                                      "game start; the page Settings has the same buttons under Updates.")));
+                                   tr("Closes this window. If you do not start the update, the window appears again at "
+                                      "the next game start. The page Settings has the same buttons under Updates.")));
     page.rows.push_back(changelog_row(u.version));
     page.rows.back().kind = extshops::GuiKind::Action; // a button beside the popup's others
     return page;
@@ -527,11 +526,11 @@ void set_update_mode(int mode)
 void add_update_rows(extshops::GuiPage& page, bool setup)
 {
     page.rows.push_back(section_row(tr("Updates")));
-    page.rows.push_back(
-        choice_row("updates", tr("New versions"),
-                   tr("Tell me: asks GitHub at game start and says so when there is a newer version. Download: also "
-                      "gets its Setup and checks it. Nothing is installed until you pick it. Off: never asks."),
-                   tr(kUpdateModeNames[update_mode()]), tr("Tell me")));
+    page.rows.push_back(choice_row(
+        "updates", tr("New versions"),
+        tr("Tell me: checks GitHub at game start and shows a message if a newer version is available. Download: also "
+           "downloads and checks its Setup. Updates are only installed after you confirm. Off: does not check."),
+        tr(kUpdateModeNames[update_mode()]), tr("Tell me")));
     if (setup)
         return;
     const extshops::UpdateState u = extshops::auto_update_state();
@@ -560,15 +559,16 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
         break;
     }
     case extshops::UpdateStage::Installing:
-        page.rows.push_back(
-            info_row(tr("Version {version}", {{"version", u.version}}), tr("installing, the mod reloads by itself")));
+        page.rows.push_back(info_row(tr("Version {version}", {{"version", u.version}}),
+                                     tr("installing, the mod reloads automatically")));
         break;
     case extshops::UpdateStage::Downloaded:
         if (u.hot_reload && !u.needs_restart)
-            page.rows.push_back(
-                action_row("update_install_now", tr("Install version {version} now", {{"version", u.version}}),
-                           tr("Checks the downloaded Setup again, backs up the present files and installs while you "
-                              "play: the mod reloads by itself. If it fails, the old files are put back.")));
+            page.rows.push_back(action_row("update_install_now",
+                                           tr("Install version {version} now", {{"version", u.version}}),
+                                           tr("Checks the downloaded Setup again, backs up the current files and "
+                                              "installs the update while you play. The mod reloads automatically. If "
+                                              "the installation fails, the previous files are restored.")));
         page.rows.push_back(action_row(
             "update_install", tr("Install version {version} when the game closes", {{"version", u.version}}),
             tr("Checks the downloaded Setup again, copies the present files to "
@@ -623,8 +623,8 @@ void add_message_rows(extshops::GuiPage& page)
 {
     page.rows.push_back(section_row(tr("Messages")));
     page.rows.push_back(choice_row("notify", tr("Messages"),
-                                   tr("Off: no messages. Problems only: when something did not work. Problems and "
-                                      "actions: also what the mod did (styles put back, a style bought ...)."),
+                                   tr("Off: no messages. Problems only: messages about errors. Problems and actions: "
+                                      "also messages about what the mod did, for example when you buy a style."),
                                    tr(kNotifyNames[std::clamp(g_notify_level, 0, 2)]), tr("Problems and actions")));
     page.rows.push_back(choice_row("corner", tr("Message corner"),
                                    tr("Where the small messages show up on the screen."),
@@ -656,15 +656,16 @@ void add_fitting_rows(extshops::GuiPage& page, const std::string& head)
 {
     const bool on = extshops::convert_fitting_on();
     page.rows.push_back(section_row(head));
-    page.rows.push_back(toggle_row(
-        "fitting", tr("Fit NPC styles"),
-        tr("Many NPC styles are made for the other body and float or clip without fitting. Not for clothes."), on,
-        true));
+    page.rows.push_back(toggle_row("fitting", tr("Fit NPC styles"),
+                                   tr("Many NPC styles are made for another body and float or clip if they are not "
+                                      "fitted. This setting does not affect clothes."),
+                                   on, true));
     if (on)
-        page.rows.push_back(choice_row(
-            "fit_mode", tr("When to fit"),
-            tr("On demand: when you wear or look at a style. All in advance: all at once, in the background."),
-            extshops::convert_fit_all() ? tr("All in advance") : tr("On demand"), tr("On demand")));
+        page.rows.push_back(choice_row("fit_mode", tr("When to fit"),
+                                       tr("On demand: a style is fitted when you wear it or look at it. All in "
+                                          "advance: all styles are fitted once in the background."),
+                                       extshops::convert_fit_all() ? tr("All in advance") : tr("On demand"),
+                                       tr("On demand")));
 }
 
 // The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: 12-19, it is no clothes fitting). Left the
@@ -711,9 +712,9 @@ extshops::GuiPage start_page(bool setup)
     const int active = matching_preset();
     static const char* const lines[4] = {
         tr_later("All NPC styles, fitted to your body. Each shop sells its own part, only your character's styles."),
-        tr_later("Everything on. Every shop sells everything, styles cost money, Jason's and Lucia's styles."),
-        tr_later("No conversion, no extra disk space. NPC styles are free, every shop sells everything."),
-        tr_later("Every setting your way. The next pages explain each one."),
+        tr_later("Every shop sells everything, including Jason's and Lucia's styles. Styles cost money."),
+        tr_later("Every shop sells everything. NPC styles are free but not fitted."),
+        tr_later("You choose every setting. The next pages explain each one."),
     };
     extshops::GuiRow cards;
     cards.kind = extshops::GuiKind::Cards;
@@ -725,7 +726,7 @@ extshops::GuiPage start_page(bool setup)
         c.bullets = {tr(lines[i])};
         c.picture = i;
         if (i == 2)
-            c.warning = tr("Many more hairstyles, piercings and grillz look broken (floating or in the wrong place)");
+            c.warning = tr("More hairstyles, piercings and grillz float or are in the wrong place");
         c.active = i < kPresetCount ? i == active : active < 0;
         c.help = i < kPresetCount
                      ? tr(kPresets[i].help)
@@ -744,7 +745,7 @@ extshops::GuiRow reset_row()
 {
     return action_row(
         "reset_all", tr("Reset everything on every page"),
-        tr("Every setting on every page goes back to its recommended value, the keys too. Your styles stay."));
+        tr("Resets every setting on every page to its recommended value, including the keys. Your styles are kept."));
 }
 
 // The mod itself, its messages and the updates on the left, this menu on the right. What the shops sell has the page
@@ -755,8 +756,8 @@ extshops::GuiPage settings_page(bool setup)
     page.foot = tr("What the shops sell is on the page Shops.");
     page.rows.push_back(section_row(tr("The mod")));
     page.rows.push_back(toggle_row("enabled", tr("ExtendedShops is on"),
-                                   tr("The main switch. Off: the shops sell only what the game sells, and bought NPC "
-                                      "styles are not put back on after loading a save."),
+                                   tr("Turns the whole mod on or off. If it is off, the shops only sell the game's own "
+                                      "items, and bought NPC styles are not put back on after loading a save."),
                                    g_rules.settings().enabled, true));
     add_message_rows(page);
     add_update_rows(page, setup);
@@ -778,10 +779,10 @@ extshops::GuiPage styles_page()
 {
     extshops::GuiPage page{tr_later("Styles"), tr("Take the mod's styles off, and sort or check them."), {}};
     page.rows.push_back(section_row(tr("Remove from this character")));
-    page.rows.push_back(action_row("help_all", tr("Remove all styles of the mod"),
-                                   tr("Everything of the mod comes off the current character at once and stays off: "
-                                      "NPC styles, the other character's styles and NPC clothing. Clothing of the game "
-                                      "you own goes on in its place, and NPC clothing stays yours.")));
+    page.rows.push_back(action_row(
+        "help_all", tr("Remove all styles of the mod"),
+        tr("Takes all NPC styles, all styles of the other character and all NPC clothing off the current character. "
+           "NPC clothing is replaced with clothes of the game that you own. You keep the NPC clothing you bought.")));
     page.rows.push_back(section_row(tr("Or only one kind")));
     for (const GuiHelpKind& k : kGuiHelpKinds)
         page.rows.push_back(half_button(k.id, tr(k.button), tr(k.help)));
@@ -790,8 +791,8 @@ extshops::GuiPage styles_page()
     page.rows.insert(page.rows.end(), tools.rows.begin(), tools.rows.end());
     page.rows.push_back(section_row(tr("Random look")));
     page.rows.push_back(action_row("random_start", tr("Start Random look"),
-                                   tr("Closes this menu, saves your look and puts on a random one, free, with its "
-                                      "panel. Your own look comes back when you end it.")));
+                                   tr("Closes this menu, saves your look and puts on a random one, free of charge. "
+                                      "Your own look is restored when you end it.")));
     return page;
 }
 
@@ -800,19 +801,17 @@ extshops::GuiPage styles_page()
 extshops::GuiPage help_page()
 {
     const extshops::RuleSettings& s = g_rules.settings();
-    extshops::GuiPage help{
-        tr_later("Help"), tr("Something wrong? Report it, read the guide, or look at the logs."), {}};
+    extshops::GuiPage help{tr_later("Help"), tr("Report a problem, read the guide or view the logs."), {}};
     help.rows.push_back(section_row(tr("Get help")));
     help.rows.push_back(
         action_row("report", tr("Report a problem on GitHub"),
                    tr("Packs a report and the logs into a zip, without your user name, and opens the form in your "
                       "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
                       "write what happened and submit. You need a GitHub account.")));
-    help.rows.push_back(
-        action_row("repair_body", tr("Repair invisible character"),
-                   tr("Only hair or clothes left of Jason or Lucia? Puts a missing head, eyes and body back on the "
-                      "current character and loads the look again; the other one follows the next time you play them. "
-                      "Your styles stay. Save the game afterwards.")));
+    help.rows.push_back(action_row("repair_body", tr("Repair invisible character"),
+                                   tr("Use this if Jason's or Lucia's head or body is missing. It restores the missing "
+                                      "parts of the current character and loads the look again. The other character is "
+                                      "repaired when you play them. Your styles are kept. Save the game afterwards.")));
     help.rows.push_back(half_button("open_guide", tr("Open the guide"),
                                     tr("Opens the mod's guide (the wiki on GitHub) in your browser: every setting, the "
                                        "shops, the conversion and what to do when something goes wrong.")));
@@ -836,12 +835,11 @@ extshops::GuiPage help_page()
                                    g_info_worn_on.load(), false));
     help.rows.back().recommended.clear();
     help.rows.back().changed = false;
-    help.rows.push_back(
-        action_row("open_mod_folder", tr("Open the mod folder"),
-                   tr("Opens plugins\\ExtendedShops in Explorer: the settings (ExtendedShops.ini) and the main log at "
-                      "the top, your kept styles, sorting and cameras in data\\, the fitted styles in converter\\, "
-                      "what the mod learned from the game in cache\\ (made again when deleted), reports and exports in "
-                      "reports\\, the logs in logs\\.")));
+    help.rows.push_back(action_row(
+        "open_mod_folder", tr("Open the mod folder"),
+        tr("Opens plugins\\ExtendedShops in Explorer. It contains the settings (ExtendedShops.ini) and the main log. "
+           "Subfolders: data\\ (bought styles, sorting, cameras), converter\\ (fitted styles), cache\\ (game data, "
+           "created again if deleted), reports\\ (reports and exports), logs\\ (all logs).")));
     if (s.developer) {
         help.rows.push_back(section_row("Developer"));
         help.rows.push_back(action_row("dev_dump", "Write style data",

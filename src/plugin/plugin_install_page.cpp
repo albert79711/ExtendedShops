@@ -50,8 +50,8 @@ void add_install_row(extshops::GuiPage& page)
 {
     const extshops::InstallReport r = extshops::install_check_report();
     page.rows.push_back(open_row("install_check_show", tr(kWindow),
-                                 tr("Whether the mod is installed so that it runs. Opens a window with each check, the "
-                                    "mods known to clash with this one and the other mods in the game."),
+                                 tr("Checks whether the mod is installed correctly. Opens a window with the result of "
+                                    "each check, mods with known conflicts and the other mods in the game."),
                                  !r.done  ? tr("checking ...")
                                  : r.runs ? tr("Runs")
                                           : tr("Problem: {reason}", {{"reason", r.reason}})));

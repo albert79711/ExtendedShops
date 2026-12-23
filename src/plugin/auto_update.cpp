@@ -741,7 +741,7 @@ void auto_update_install_now()
     g_update.state.stage = UpdateStage::Installing;
     log("version " + g_update.state.version + " installs now (Setup pid " + std::to_string(pid) +
         "), VISE swaps it in when the files are there; backup of " + g_update.version + " in " + narrow(backup));
-    answer(tr("Installing version {version} ... the mod reloads by itself", {{"version", g_update.state.version}}));
+    answer(tr("Installing version {version} ... the mod reloads automatically", {{"version", g_update.state.version}}));
 }
 
 void auto_update_tick()
@@ -767,7 +767,8 @@ void auto_update_tick()
             g_update.state.problem =
                 "the Setup could not install it, your old files were put back (update\\install.log)";
             notify(Notice::Problem, "update-failed",
-                   tr("Update {version} failed: your old version was put back", {{"version", g_update.state.version}}));
+                   tr("Update {version} failed: the previous version was restored",
+                      {{"version", g_update.state.version}}));
             return;
         }
         g_update.installed_ms = GetTickCount64();

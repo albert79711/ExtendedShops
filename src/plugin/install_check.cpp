@@ -376,8 +376,8 @@ void alert_new_conflicts()
     }
     if (fresh.empty())
         return;
-    g_setup.alert("install_conflict", tr("ExtendedShops found mods that get in its way:{mods}\n\nThe mod window's Help "
-                                         "page lists them (pause menu > ExtendedShops).",
+    g_setup.alert("install_conflict", tr("ExtendedShops found mods with known conflicts:{mods}\n\nThey are listed on "
+                                         "the Help page of the mod's menu (pause menu > ExtendedShops).",
                                          {{"mods", fresh}}));
     if (FILE* f = open_new_version(seen_path)) {
         fputs(all.c_str(), f);

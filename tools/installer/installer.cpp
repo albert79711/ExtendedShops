@@ -2434,12 +2434,12 @@ struct Slide {
 const Slide kSlides[8] = {
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
-    {L"5,000+ NPC styles", L"Styles that only NPCs wore, each in a tab of its kind, with names and picture tiles."},
-    {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
-    {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
-    {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
-    {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
-    {L"No trainer menu", L"Bought in the normal shops, ticked and saved like the game's own items."},
+    {L"5,000+ NPC styles", L"Styles that only NPCs wear in the game. The shops sort them into tabs by kind."},
+    {L"NPC face and body tattoos", L"The tattoo studio sells NPC tattoos next to the game's own."},
+    {L"Hairstyle variants", L"The lengths and versions of an NPC hairstyle are grouped under one tile."},
+    {L"Styles stay on", L"Your character keeps bought styles after you leave the shop or load a save."},
+    {L"Fitted to your character", L"NPC hair, beards and grillz are fitted to Jason's and Lucia's heads."},
+    {L"Bought in the shops", L"You buy NPC styles in the normal shops. They are ticked and saved like the game's own."},
 };
 
 // Feature shots for the overview page (images/f01..f18 from make_images.py, wide, so the shop menu stays readable).
@@ -2451,7 +2451,7 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"Jason, Lucia and NPCs in one style, each fitted to their body",
     L"NPC beards, fitted the same way",
     L"NPC face tattoos and piercings",
-    L"NPC make-up in tabs of its own",
+    L"NPC make-up in its own tabs",
     L"NPC nail styles in the nail salon",
     L"NPC piercings in the tattoo studio",
     L"Two-tone grillz",
@@ -3476,7 +3476,7 @@ void draw_install(Graphics& gc, float W, float H) {
     } else {
         title = g.installing ? L"Installing" : g.failed_runners ? L"Install finished with problems" : L"ExtendedShops is installed";
         sub = g.installing ? L"Backing up saves, then copying files"
-            : g.failed_runners || has_lines(STAGE_INSTALL, false) ? L"Red lines did not work, yellow lines are worth a look"
+            : g.failed_runners || has_lines(STAGE_INSTALL, false) ? L"Red lines did not work, yellow lines are warnings"
                                                           : L"Start the game. The mod opens its setup window on the first start";
     }
     float y = page_title(gc, c, title, status_color, g.uninstall ? L"Remove" : L"Install", sub);
@@ -3490,7 +3490,7 @@ void draw_check(Graphics& gc, float W, float H) {
     float y = page_title(gc, c, failed ? L"Something needs a look" : warned ? L"Installed, with notes" : L"Everything looks right",
                          failed ? kBad : kTeal, L"Check",
                          failed ? L"The red crosses keep the mod from working. Each line says what to do"
-                         : warned ? L"The mod is in place. The yellow lines are worth reading before you play"
+                         : warned ? L"The mod is in place. Read the yellow lines before you play"
                          : g.is_update
                              ? L"Start the game: your styles and settings are kept. NPC styles are fitted as you need them"
                              : L"Start the game. The mod opens its setup window on the first start");

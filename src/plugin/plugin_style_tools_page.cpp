@@ -106,15 +106,15 @@ extshops::GuiPage style_tools_page()
     extshops::GuiPage page{
         tr_later("Sort & check"), tr("Put NPC styles into the right tabs and find styles that look the same."), {}};
     page.rows.push_back(section_row(tr("Sort")));
-    page.rows.push_back(
-        open_row("sort_styles", tr("Sort styles into the right tabs"),
-                 tr("Some of the thousands of NPC styles land in the wrong tab. Your character wears each one in turn, "
-                    "you pick the right tab. Saved at once, shown after a game restart. Your look comes back.")));
+    page.rows.push_back(open_row("sort_styles", tr("Sort styles into the right tabs"),
+                                 tr("Some NPC styles are in the wrong tab. Your character wears one style after the "
+                                    "other and you choose the correct tab. Changes are saved immediately and shown "
+                                    "after a game restart. Your own look is restored afterwards.")));
     {
         extshops::GuiRow r = info_row(tr("Styles you moved"), std::to_string(extshops::category_fix_count()));
         r.focus = true;
-        r.help = tr("Kept in plugins\\ExtendedShops\\category_fixes.txt. The mod already ships {count} styles sorted "
-                    "by players; a style you move yourself follows your choice.",
+        r.help = tr("Saved in plugins\\ExtendedShops\\data\\category_fixes.txt. The mod already contains {count} "
+                    "styles sorted by players. Styles you move yourself stay in the tab you chose.",
                     {{"count", std::to_string(extshops::default_category_fix_count())}});
         page.rows.push_back(std::move(r));
     }
@@ -122,16 +122,16 @@ extshops::GuiPage style_tools_page()
     // dev.152: copies and the export in the right column
     page.right_from = static_cast<int>(page.rows.size());
     page.rows.push_back(section_row(tr("Find copies")));
-    page.rows.push_back(
-        open_row("find_copies", tr("Find styles that look the same"),
-                 tr("Styles whose game data is the same, one group at a time. Switch through them with left / right, "
-                    "then answer: the same, or different. Picks up where you stopped last time.")));
+    page.rows.push_back(open_row(
+        "find_copies", tr("Find styles that look the same"),
+        tr("Shows styles with the same game data, one group at a time. Switch between them with left / right, then "
+           "choose whether they look the same or different. The next time, it continues with the same group.")));
     {
         const std::string progress = copy_check_progress();
         extshops::GuiRow r = info_row(tr("Groups checked"), progress.empty() ? tr("Not started yet") : progress);
         r.focus = true;
-        r.help = tr("Kept in plugins\\ExtendedShops\\copy_check.txt. Of styles you mark as the same, the shops show "
-                    "only one, in every tab, after a game restart.");
+        r.help = tr("Saved in plugins\\ExtendedShops\\data\\copy_check.txt. If you mark styles as the same, the shops "
+                    "only show one of them after a game restart.");
         page.rows.push_back(std::move(r));
     }
 

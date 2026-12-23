@@ -1098,11 +1098,11 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
     if (!done)
         return;
     show_message(host, g_options.mod_name,
-                 !all ? tr("The mod's styles were taken off. The game's own styles you own stay.")
+                 !all ? tr("The mod's styles were taken off. The game's own styles are kept.")
                  : dressed_by_game
-                     ? tr("The mod's styles and NPC clothing were taken off. The game's own styles you own stay.")
-                     : tr("The mod's styles were taken off. Some NPC clothing stays on: you own no clothing of the "
-                          "game for its place. Put some on from a store or the wardrobe."),
+                     ? tr("The mod's styles and NPC clothing were taken off. The game's own styles are kept.")
+                     : tr("The mod's styles were taken off. Some NPC clothing stays on because you own no matching "
+                          "clothing of the game. Put on a piece of the game from a store or the wardrobe."),
                  dressed_by_game ? 6.0f : 9.0f, g_log);
 }
 
