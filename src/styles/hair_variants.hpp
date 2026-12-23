@@ -56,6 +56,7 @@ void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, con
 
 // Script tick: the step keys, the variant put on the preview.
 void hair_variants_tick(const vise::Host& host);
+bool hair_variant_step_running(); // a variant is being put on the preview (script thread)
 // Read by the pad thread (kept_styles.cpp): an NPC hairstyle tile with variants has the focus.
 bool hair_variant_keys();
 bool hair_variant_page_keys();   // the variants step with V / View (and Page Up / Down), not up / down

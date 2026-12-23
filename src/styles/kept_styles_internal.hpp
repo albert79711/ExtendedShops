@@ -302,6 +302,8 @@ bool is_switch_dressing();
 void forget_kits_out_of_look();
 void note_kit_out_of_look(uint32_t kit);
 void put_corrected_look_on(); // every tick
+// kept_styles_tile_hair.cpp: the focused hairstyle tile's look went on without its hairstyle.
+void check_tile_hair(); // every tick
 // kept_styles_bought_variant.cpp: the hairstyle variant `kit` was bought through the tile `tile`.
 void note_bought_variant(uint32_t model, uint32_t tile, uint32_t kit);
 bool put_bought_variant_on(EntityHandle ped, uint32_t model);
