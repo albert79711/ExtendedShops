@@ -2458,7 +2458,7 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"The tattoo camera turns to the tattoo you look at",
     L"NPC clothes on the racks of the clothing stores",
     L"Every NPC garment in its own colours",
-    L"Play as: pick one of over 100 story characters",
+    L"Play as: pick one of over 200 story characters",
     L"Playing as another character",
     L"The random look panel",
     L"The Shops page: which shops sell what",

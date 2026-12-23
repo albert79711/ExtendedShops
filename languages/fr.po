@@ -3614,7 +3614,7 @@ msgstr "Réessayez dans un instant"
 msgid "Could not play as {name}"
 msgstr "Échec : impossible d'incarner {name}"
 
-#: src/styles/kept_styles_purchase.cpp
+#: src/styles/kept_styles_purchase.cpp src/styles/kept_styles_tile_hair.cpp
 msgid "Loading hairstyle..."
 msgstr "Chargement de la coiffure..."
 

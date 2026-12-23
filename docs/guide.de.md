@@ -4,7 +4,7 @@
 <p><a href="README.de.md">← Zurück zur kurzen README</a> · <a href="guide.md">English</a> · <b>Deutsch</b></p>
 
 ExtendedShops bringt die Styles und Kleidung der NPCs von GTA VI in die Shops des Spiels und lässt dich
-[als eine von über 100 Story-Figuren spielen](#play-as). Hier steht alles darüber an einem Ort: Installation, Funktionen, Einstellungen, andere Mods, Hilfe bei Problemen und wie
+[als eine von über 200 Story-Figuren spielen](#play-as). Hier steht alles darüber an einem Ort: Installation, Funktionen, Einstellungen, andere Mods, Hilfe bei Problemen und wie
 der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 [Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Startseite) steht derselbe Text, eine Seite pro Kapitel.
 
@@ -223,7 +223,7 @@ Installation ist **Complete** vorgewählt:
 
 <a name="funktionen"></a>
 
-<img src="images/readme/section-features.de.jpg?v=5" alt="Funktionen" width="100%">
+<img src="images/readme/section-features.de.jpg?v=6" alt="Funktionen" width="100%">
 
 ### In den Shops
 
@@ -416,7 +416,7 @@ Absturzes.
   <sub>Die Seite Play as im Menü des Mods: die Liste der Story-Figuren</sub>
 </p>
 
-Du kannst als eine von über 100 Story-Figuren spielen. Für Jason stehen männliche Figuren zur Auswahl, für Lucia
+Du kannst als eine von über 200 Story-Figuren spielen. Für Jason stehen männliche Figuren zur Auswahl, für Lucia
 weibliche.
 
 - **Figur wählen:** Öffne die Menüseite **Play as** und wähle eine Figur. Um zurückzuwechseln, wähle Jason oder Lucia
@@ -846,7 +846,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 <table>
   <tr>
     <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="Die Seite Play as: über 100 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 100 Story-Figuren zur Wahl</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="Die Seite Play as: über 200 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 200 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>

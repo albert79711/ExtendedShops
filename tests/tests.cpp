@@ -1039,6 +1039,11 @@ void pause_row_copies_are_known_by_name()
     CHECK(!is_mod_row_copy("PREFAB_List_Item_Map"));
     CHECK(!is_mod_row_copy("ist_Item_Settings"));
     CHECK(!is_mod_row_copy("0000002Gist_Item_Settings"));
+    CHECK(is_row_of_vise_entry("4C415201ist_Item_Settings", 0x4C415201u));
+    CHECK(is_row_of_vise_entry("4c4152abist_Item_Settings", 0x4C4152ABu));
+    CHECK(!is_row_of_vise_entry("4C415200ist_Item_Settings", 0x4C415201u)); // another plugin's entry
+    CHECK(!is_row_of_vise_entry("00000000ist_Item_Settings", 0));           // id not known
+    CHECK(!is_row_of_vise_entry("PREFAB_List_Item_Settings", 0x4C415201u));
     CHECK(!is_mod_row_copy(""));
 }
 

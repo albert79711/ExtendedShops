@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - NPC clothing in the clothing stores: over 27,800 different pieces
-- Play as: over 250 characters of the story, with their face and body
+- Play as: over 200 characters of the story, with their face and body
 - New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
 - Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
 - NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
@@ -335,13 +335,8 @@ Restart needed: yes
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
   - Fixed Delete fitted files leaving the files for other faces, other bodies and copies behind
-  - <details><summary>Fixed some bought piercings gone after the update</summary>
-    <sub><i>Piercings bought in 1.2.1 that are now listed only once (copies of another piercing) stayed off after
-    loading a save.</i></sub>
-    </details>
   - Fixed crashes in shops on runners such as CNF
   - Fixed a rare crash while the game shows a menu or list, also outside shops
-  - Fixed a possible crash while playing as another character and changing looks often
   - <details><summary>Fixed a crash after very many different hairstyles in one session</summary>
     <sub><i>For example an hour of Random Look. In such a session the hairstyles shown last can keep the game's own
     shape until the next start.</i></sub>
@@ -367,6 +362,7 @@ Restart needed: yes
     </details>
 - **Other mods**
   - Fixed the ExtendedShops row missing from LarpCity's pause menu
+  - Fixed the ExtendedShops icon being on another plugin's row in the pause menu
   - <details><summary>Fixed bought styles coming off</summary>
     <sub><i>When another mod's menu puts an item on (such as glasses), or for the rest of the session once another
     mod changed the look (the setting other_look_mods is gone).</i></sub>
