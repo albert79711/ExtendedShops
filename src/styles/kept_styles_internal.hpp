@@ -719,7 +719,7 @@ const char* random_tag_title(int i);
 // body's apart (1.2.2: by the played body, so a swapped-in woman counts like Lucia).
 bool female_body_played();
 int& hair_length_of_played_body(); // the row "Hair length", kept apart for men and women
-void note_hair_pref_change();      // the rows "Hair length" and "Dreads" go into the ini
+void note_hair_pref_change();      // the rows "Hair length", "Women's hair" and "Dreads" go into the ini
 bool tag_on(int i);
 void sync_inc_from_tags();
 extern std::atomic<int> g_tag_change;
@@ -911,6 +911,7 @@ enum class MenuRow : uint8_t {
     Better,
     OnlyEs,
     HairLength,
+    WomensHair,
     Dreads,
     TattooDensity,
     FaceTattoos,

@@ -586,7 +586,9 @@ std::vector<MenuItem> menu_rows(bool lucia)
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::BrowsChance,
                           MenuRow::MakeupChance, MenuRow::MakeupLayer, MenuRow::GrillChance, MenuRow::HairLength,
-                          MenuRow::Dreads, MenuRow::HairColour}) {
+                          MenuRow::WomensHair, MenuRow::Dreads, MenuRow::HairColour}) {
+            if (r == MenuRow::WomensHair && played_body() != kMaleBody)
+                continue;
             if (r != MenuRow::MakeupLayer) {
                 rows.push_back({r, -1});
                 continue;
@@ -695,6 +697,8 @@ std::string menu_caption(const MenuItem& it)
         return tr("Styles of this theme are picked first (hair, makeup, tattoos ...)");
     case MenuRow::HairLength:
         return tr("Which hair lengths new looks pick, set for men and women separately");
+    case MenuRow::WomensHair:
+        return tr("On: men also get the hairstyles made for women");
     case MenuRow::Dreads:
         return tr("Dreadlocks allowed, left out, or only them");
     case MenuRow::HairColour:
@@ -865,6 +869,10 @@ void random_panel_tick()
         case MenuRow::HairColour:
             menu += "[" + sel + "v|" + tr("Hair color") + "|" +
                     tr(kHairColourNames[std::clamp(g_random.hair_colour, 0, kHairColourCount - 1)]) + "\n";
+            break;
+        case MenuRow::WomensHair:
+            menu += "[" + sel + "v|" + tr("Women's hair") + "|" + (g_random.womens_hair_on_men ? tr("On") : tr("Off")) +
+                    "\n";
             break;
         case MenuRow::Dreads: {
             static const char* const kDr[] = {tr_later("Allowed"), tr_later("None"), tr_later("Only dreads")};
@@ -1043,6 +1051,12 @@ bool menu_value_change(int dir)
         g_random.hair_colour = (g_random.hair_colour + (dir > 0 ? 1 : kHairColourCount - 1)) % kHairColourCount;
         g_hair_colour_change = g_random.hair_colour;
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
+    case MenuRow::WomensHair:
+        g_random.womens_hair_on_men = !g_random.womens_hair_on_men;
+        note_hair_pref_change();
+        play_sound_cue(g_random.womens_hair_on_men ? SoundCue::On : SoundCue::Off);
         g_random_include_gen.fetch_add(1);
         return true;
     case MenuRow::Dreads:
@@ -1285,6 +1299,7 @@ void random_pad_tick(const vise::Host& host)
         case MenuRow::Kind:
         case MenuRow::HairLength:
         case MenuRow::HairColour:
+        case MenuRow::WomensHair:
         case MenuRow::Dreads:
         case MenuRow::OnlyEs:
         case MenuRow::Better:

@@ -12,6 +12,7 @@
 #include "game/play_stats.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/hair_bodies.hpp"
 #include "shop/style_copies.hpp"
 
 #include <chrono>
@@ -37,7 +38,8 @@ int& hair_length_of_played_body() { return female_body_played() ? g_random.hair_
 
 void note_hair_pref_change()
 {
-    g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4) | (g_random.hair_length_men << 8);
+    g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4) | (g_random.hair_length_men << 8) |
+                         ((g_random.womens_hair_on_men ? 1 : 0) << 12);
 }
 
 // The old kind switches follow the tags.
@@ -656,6 +658,16 @@ std::vector<uint32_t> pick_makeup_by_category(const RandomPools& makeup, const S
     return picks;
 }
 
+// Men roll no NPC hairstyle made for a woman's head unless the row "Women's hair" is on (2026-12-23). Before the other
+// hair rows, which fall back to the whole pool when nothing meets them.
+void leave_out_womens_hair_for_men(RandomPools& hair)
+{
+    if (played_body() != kMaleBody || g_random.womens_hair_on_men)
+        return;
+    const size_t left_out = std::erase_if(hair.npc, [](uint32_t k) { return is_hair_for_other_body(k, kMaleBody); });
+    log_random("random look: %zu hairstyles made for women left out for a man", left_out);
+}
+
 // Preferred hair length and dreads (unknown types are left out while a preference is set; a preference no hairstyle
 // meets leaves the pool as it is).
 void keep_hair_of_preferred_kind(RandomPools& hair)
@@ -881,7 +893,11 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool can_own = inventory && inventory_calls_ready();
     if (g_random_on.load(std::memory_order_relaxed))
         take_look_backup(ped, model, inventory);
+    // Beard and make-up go by the body played: after a switch from Lucia to Jason the kinds still held her make-up
+    // (2026-12-23: made-up men although their make-up was off).
+    sync_inc_from_tags();
     LookPools pools = gather_look_pools(inventory, can_own);
+    leave_out_womens_hair_for_men(pools.hair);
     keep_hair_of_preferred_kind(pools.hair);
     keep_hair_colours_of_preferred_family(pools.hair_colour);
     if (g_random.only_es)
@@ -1128,6 +1144,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // 0.32.268 (Lucia's own beard stayed): Lucia rolled with the beard off wears no beard at all
     if (all && model == kLuciaModel && !beard_wanted)
         rolled_groups |= group_bit(StyleGroup::FacialHair);
+    // The same for a man with the make-up off: none stays from before (the look before comes back with random mode off)
+    if (all && played_body() == kMaleBody && !ro.inc_makeup && g_random_on.load(std::memory_order_relaxed))
+        rolled_groups |= group_bit(StyleGroup::Makeup);
     if (rolled_groups & group_bit(StyleGroup::Makeup))
         set_makeup_fading_back(host, model);
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.

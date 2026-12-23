@@ -98,6 +98,7 @@ void load_random_options(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"Random", L"hair_length_men", std::to_wstring(g_random.hair_length_men).c_str(),
                                    g_ini.c_str());
     }
+    g_random.womens_hair_on_men = num(L"womens_hair_on_men", 0, 0, 1) != 0;
     g_random.dreads = num(L"dreads", 0, 0, 2);
     g_random.hair_colour = num(L"hair_colour", 0, 0, 7); // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);

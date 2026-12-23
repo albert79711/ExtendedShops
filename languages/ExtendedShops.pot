@@ -3735,6 +3735,10 @@ msgid "Which hair lengths new looks pick, set for men and women separately"
 msgstr ""
 
 #: src/styles/kept_styles_random_panel.cpp
+msgid "On: men also get the hairstyles made for women"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
 msgid "Dreadlocks allowed, left out, or only them"
 msgstr ""
 
@@ -3812,6 +3816,10 @@ msgstr ""
 
 #: src/styles/kept_styles_random_panel.cpp
 msgid "Hair length"
+msgstr ""
+
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Women's hair"
 msgstr ""
 
 #: src/styles/kept_styles_random_panel.cpp

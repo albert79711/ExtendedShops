@@ -113,21 +113,22 @@ enum class KeyBinding : uint32_t {
 bool key_binding_on(KeyBinding b);
 
 struct RandomLookOptions {
-    bool beard = false;        // also a beard and a beard colour (Jason only)
-    int tattoos_max = 8;       // 0..tattoos_max tattoos
-    int piercings_max = 4;     // 0..piercings_max piercings
-    int loop_seconds = 3;      // the loop's interval (0.32.65: 3 s)
-    int makeup_chance = 80;    // percent: one make-up
-    int npc_weight = 150;      // an NPC style's weight against a game style's 100
-    uint32_t lucia_beard = 0;  // Lucia's own beard / beard colour tags (bits 0, 1), default off
-    uint32_t male_makeup = 0;  // the make-up tag of a male body played (bit 0), default off (2026-12-20)
-    int hair_length = 0;       // women: 0 any, 1 short, 2 medium, 3 long
-    int hair_length_men = 0;   // men: the same, any = long hair seldom (2026-12-23)
-    int dreads = 0;            // 0 any, 1 no dreads, 2 only dreads
-    int hair_colour = 0;       // 0 any, else colour family (hair_colour_families.hpp)
-    bool only_es = false;      // Only NPC styles the mod brings, no game styles
-    bool better_random = true; // A rolled style sits out the next 10 to 20 rolls
-    bool replace_all = true;   // every tattoo and piercing worn before comes off first (the game's own too)
+    bool beard = false;              // also a beard and a beard colour (Jason only)
+    int tattoos_max = 8;             // 0..tattoos_max tattoos
+    int piercings_max = 4;           // 0..piercings_max piercings
+    int loop_seconds = 3;            // the loop's interval (0.32.65: 3 s)
+    int makeup_chance = 80;          // percent: one make-up
+    int npc_weight = 150;            // an NPC style's weight against a game style's 100
+    uint32_t lucia_beard = 0;        // Lucia's own beard / beard colour tags (bits 0, 1), default off
+    uint32_t male_makeup = 0;        // the make-up tag of a male body played (bit 0), default off (2026-12-20)
+    int hair_length = 0;             // women: 0 any, 1 short, 2 medium, 3 long
+    int hair_length_men = 0;         // men: the same, any = long hair seldom (2026-12-23)
+    bool womens_hair_on_men = false; // men also roll NPC hairstyles made for women (2026-12-23: off by default)
+    int dreads = 0;                  // 0 any, 1 no dreads, 2 only dreads
+    int hair_colour = 0;             // 0 any, else colour family (hair_colour_families.hpp)
+    bool only_es = false;            // Only NPC styles the mod brings, no game styles
+    bool better_random = true;       // A rolled style sits out the next 10 to 20 rolls
+    bool replace_all = true;         // every tattoo and piercing worn before comes off first (the game's own too)
     // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
     // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
     uint16_t pad_hold = 0x0080;      // R3 (right stick click)
@@ -209,7 +210,7 @@ const char* random_tag_title(int i);
 const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
-int kept_styles_take_hair_pref_change();   // -1, or hair_length | dreads << 4 | hair_length_men << 8
+int kept_styles_take_hair_pref_change(); // -1, or hair_length | dreads << 4 | hair_length_men << 8 | womens_hair_on_men << 12
 int kept_styles_take_hair_colour_change(); // -1, or the Hair colour row's family after a change
 void kept_styles_set_style_settings(int style, const std::string& text); // [Random] style_settings
 std::string
