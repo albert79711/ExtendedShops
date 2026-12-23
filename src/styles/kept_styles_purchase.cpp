@@ -757,16 +757,19 @@ bool is_kept_for(uint32_t model, uint32_t kit)
 }
 
 // A hairstyle with a headband or a tie is an item of its own without hair: the shop fills its look with the worn look,
-// then in one go with the hairstyle (the game's or an NPC's), for most a garment, and the item again. `hairstyle` keeps
-// the kept hairstyle out of that look: it went in last and hid the one looked at (2026-12-23, 20 tiles).
+// then in one go with the hairstyle (the game's or an NPC's), for most a garment, and the item again. The worn NPC styles
+// come after that, the worn hairstyle too, as the item is no hair to the game either: it hid the one looked at
+// (2026-12-23, 20 tiles) and stays out (leave_worn_hair_out).
 void note_accessory_kits(uint32_t kit, FilledCollection& filled)
 {
     constexpr size_t kMostAfterIt = 1;
     if (!filled.first_kit || is_hair_kit(filled.first_kit))
         return;
     if (kit != filled.first_kit && is_hair_kit(kit)) {
-        filled.hairstyle = is_kept_for(filled.model, kit) ? 0 : kit; // a kept one is the worn hair
-        filled.after_hairstyle.clear();
+        if (!is_kept_for(filled.model, kit)) { // a kept one is the worn hair, which the shop puts in last
+            filled.hairstyle = kit;
+            filled.after_hairstyle.clear();
+        }
         return;
     }
     if (!filled.hairstyle || filled.after_hairstyle.size() > kMostAfterIt)
@@ -781,6 +784,30 @@ void note_accessory_kits(uint32_t kit, FilledCollection& filled)
     filled.accessory_kits.push_back(kit);
     std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
     g_hairstyle_items.insert(kit);
+}
+
+// The look brings a hairstyle through an item that is no hair: every other NPC hairstyle in it goes. True: `kit` was one.
+bool leave_worn_hair_out(uint32_t coll, uint32_t kit, const FilledCollection& filled)
+{
+    if (!filled.hairstyle)
+        return false;
+    const auto other_hair = [&](uint32_t k) {
+        return k != filled.hairstyle && style_of_kind(k, group_bit(StyleGroup::Hair), 0);
+    };
+    size_t out = 0;
+    g_dressing = true;
+    if (kit == filled.hairstyle)
+        for (uint32_t before : filled.npc_in)
+            out += other_hair(before) && remove_collection_item(coll, before) ? 1 : 0;
+    const bool is_other = other_hair(kit);
+    if (is_other)
+        out += remove_collection_item(coll, kit) ? 1 : 0;
+    g_dressing = false;
+    static std::atomic<int> lines{0};
+    if (out && lines.fetch_add(1) < 40)
+        log("shop look %08X: worn NPC hairstyle left out, tile %08X brings hairstyle %08X", coll, filled.first_kit,
+            filled.hairstyle);
+    return is_other;
 }
 
 // The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
@@ -895,6 +922,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
+    if (leave_worn_hair_out(coll, kit, filled))
+        return;
     const bool first_style = filled.inserts++ == 0;
     if (first_style) {
         filled.first_kit = kit;
