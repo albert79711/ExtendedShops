@@ -139,10 +139,9 @@ public:
     // The same with an alpha per column and per row of pixels: each pixel gets the larger of the two (the mod menu's
     // middle, where the game shows through, dev.2001); `solid` areas 255. dev.2411 (2026-12-19: the sides hid the
     // game): a pixel that differs from `shade` (text, switches, the selected row) stays opaque in proportion, so the
-    // shade itself can be thin and the text still reads. `around` (0..255): the shade right around such pixels, fading
-    // out softly, so that light text also reads where the shade is thin and the game behind it bright.
+    // shade itself can be thin and the text still reads.
     void finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y, COLORREF shade,
-                      const std::vector<RECT>& solid, int around = 0);
+                      const std::vector<RECT>& solid);
     // For a window of its own shape (messages, panels): start from a cleared picture (alpha 0 everywhere), paint the
     // colours over the whole box, give each shape its alpha with mask (soft edges; where shapes overlap the larger
     // value wins), then premultiply once at the end.

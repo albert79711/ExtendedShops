@@ -1406,8 +1406,8 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
 
 // How much of the shade stays over the game, per column of pixels: one long soft run from the bar on the left to the
 // character and from the right column to them, none where they stand (2026-12-23: over a bright place shorter edges
-// beside the columns looked cut off). The columns let the game through; their text stays readable because
-// finish_alpha keeps drawn pixels opaque and the shade close around them.
+// beside the columns looked cut off). The columns let the game through; finish_alpha keeps drawn pixels opaque,
+// and whoever wants more behind the text picks a darker shade (no shade around the letters, 2026-12-23).
 // Settings > Menu shade picks light, normal or dark
 constexpr double kBarShades[] = {0.70, 0.80, 0.88}, kColumnShades[] = {0.40, 0.58, 0.75};
 double column_shade(int shade) { return kColumnShades[std::clamp(shade, 0, 2)]; }
@@ -1539,8 +1539,7 @@ void render(const State& s, Drawing& out)
         } else if (pl.W && s.see_through && !s.info_open) {
             if (!page->strip.empty()) // over a bright game the open tab's dark letters would thin out with the shade
                 solid = strip_tabs(pl, *page);
-            c.finish_alpha(middle_alpha_by_x(pl, s.shade), middle_alpha_by_y(pl), kShade, solid,
-                           static_cast<int>(std::min(0.85, column_shade(s.shade) + 0.08) * 255));
+            c.finish_alpha(middle_alpha_by_x(pl, s.shade), middle_alpha_by_y(pl), kShade, solid);
         } else {
             c.finish_alpha(255);
         }
