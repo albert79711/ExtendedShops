@@ -138,7 +138,8 @@ void copy_log(const char* fmt, ...)
 }
 
 bool is_bundle_number(uint16_t number) { return number == kMoustacheBundle || number == kBeardBundle; }
-bool is_bundle(const CopyGroup& g) { return is_bundle_number(g.number); }
+// A kind of Fix categories has no number of its own (0, as U1 has)
+bool is_bundle(const CopyGroup& g) { return !g.sort && is_bundle_number(g.number); }
 bool is_hair_number(uint16_t number) { return number >= kHairGroupBase && number < kBeardBundle; }
 
 std::string group_label(const CopyGroup& g)
@@ -320,25 +321,36 @@ std::string sort_mark(const CopyGroup& g, uint32_t kit)
     return now != shown_category(g.list, kit, false) ? " (fixed)" : "";
 }
 
+// The name a style has in the shops, without the " · D12 = ..." the tiles carry with compare_identical and without what
+// a tile shows of its variant now (its key symbol's markup would stand there raw); a style without a name: its kind.
+std::string plain_style_name(uint32_t kit)
+{
+    std::string name = style_name_of(kit);
+    if (const size_t dot = name.find(" \xC2\xB7 D"); dot != std::string::npos)
+        name.resize(dot);
+    if (!name.empty())
+        return name;
+    AppearanceItem d{};
+    if (describe_style(kit, d))
+        return tr(style_kind_name(d.group, d.sub_page));
+    return is_virtual_hair(kit) ? tr(style_kind_name(StyleGroup::Hair, 0)) : tr("Style");
+}
+
 std::string member_name(const CopyGroup& g, size_t i)
 {
-    if (g.game_item && i == 0)
-        return tr("Game: {name}", {{"name", g.game_name}});
     const uint32_t kit = member_key(g, i);
-    if (const TextEntry* t = own_text_entry(name_label_of(kit)); t && t->words) {
-        std::string name = t->words; // without the " · D12 = ..." the tiles carry with compare_identical
-        if (const size_t dot = name.find(" \xC2\xB7 D"); dot != std::string::npos)
-            name.resize(dot);
-        if (is_bundle(g))
-            name +=
-                " (D" + std::to_string(group_of(kit)) + ")" + (g_outliers.count(group_of(kit)) ? " \xE2\x89\xA0" : "");
-        if (g.sort)
-            name += sort_mark(g, kit);
-        return name;
-    }
-    char key[16];
-    std::snprintf(key, sizeof key, "%08X", kit);
-    return g.sort ? key + sort_mark(g, kit) : std::string(key);
+    if (g.game_item && i == 0)
+        return tr("Game: {name}", {{"name", g.game_name.empty() ? plain_style_name(kit) : g.game_name}});
+    std::string name = plain_style_name(kit);
+    if (is_bundle(g) && g_outliers.count(group_of(kit)))
+        name += " \xE2\x89\xA0";
+    return g.sort ? name + sort_mark(g, kit) : name;
+}
+
+// Behind a name in copy_check.txt: the group a style of U1 / U2 comes from. The player's panel leaves such numbers out.
+std::string group_mark(const CopyGroup& g, size_t i)
+{
+    return is_bundle(g) ? " (D" + std::to_string(group_of(member_key(g, i))) + ")" : std::string();
 }
 
 // What a forced roll changes for this style: its kind, so the roll takes off the others of that kind first.
@@ -640,7 +652,8 @@ void write_summary()
                                                : "open",
                      kind_of(g));
         for (size_t i = 0; i < member_count(g); ++i)
-            std::fprintf(f, "%s %08X %s", i ? " |" : "", member_key(g, i), member_name(g, i).c_str());
+            std::fprintf(f, "%s %08X %s%s", i ? " |" : "", member_key(g, i), member_name(g, i).c_str(),
+                         group_mark(g, i).c_str());
         std::fprintf(f, "\n");
     }
     std::fprintf(f, "Outliers (U1/U2):");
@@ -1019,8 +1032,8 @@ std::string copy_check_panel(bool keyboard)
     const auto it = g_verdicts.find(g.number);
     const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
     // Short lines and a window of the list (2026-12-15: with U1's 165 rows the lines under it were off screen)
-    std::string text = "~+" + group_label(g) + " \xC2\xB7 " + tr(kind_of(g)) + " \xC2\xB7 " +
-                       std::to_string(g_group + 1) + "/" + std::to_string(g_groups.size()) + "\n";
+    std::string text = "~+" + tr(kind_of(g)) + " \xC2\xB7 " + std::to_string(g_group + 1) + "/" +
+                       std::to_string(g_groups.size()) + "\n";
     text += "~-" + tr("Do these styles look the same? Switch through them, then answer.") + "\n";
     text += (v == Verdict::Open   ? "~-" + tr("Not checked yet")
              : v == Verdict::Same ? "~+" + tr("Same")

@@ -207,8 +207,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   0x3E20C70 (below 0xF801 from 1 KB pieces of a page, above from free pages in a row, 0x209E230). With no free page
   after a cleanup (0x3E20780) it stops the game: int3 at 0x690555 (the look tabs' crashes, 0x14FA8 and 0xA6A8 bytes).
 - 0x3E20F10 keeps references to new objects only for 16 MB from [0xABCE1E8]: a bigger block is unsafe.
-- `game/script_heap` reads the table (never writes it): rack lists are handed out only while the store script's copies
-  fit (SHOP-W10 otherwise), and the rack colour search walks this block first.
+- The page table counts dropped arrays as used until that cleanup: 0x68F130 tries, cleans up (0x3E20780), tries again
+  and only then stops. Free pages went between 21 and 97 of 176 in the logs of 2026-12-22, from 50 to 93 within two
+  seconds. A low count is no sign of a full memory; the rule up to 2026-12-23 asked for 16 free pages even for a
+  small rack and cut one minutes after a game start (2026-12-23).
+- `game/script_heap` reads the table (never writes it): a rack of up to 1317 tiles always goes out whole, a longer one
+  only as far as the store script's copies fit (`shop/rack_memory.hpp`, SHOP-W10), and the rack colour search walks
+  this block first.
 
 ## What opens a shop (2026-12-20, 1.2.2-dev.4037 to 4082)
 - A barber, studio or clothing rack opens through an interaction option: `_REGISTER_INTERACTION_GROUP(AF7C55A7, x, y, z)`

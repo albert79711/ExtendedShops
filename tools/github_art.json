@@ -55,6 +55,15 @@
     ],
     "line": "5,000+ NPC styles · 27,800+ clothes · play as 100+ characters"
   },
+  "lineup": {
+    "background": "hero",
+    "people": [
+      ["umbrellas", 1290, 300, -520],
+      ["skyline", 1650, 960, -840],
+      ["night-terrace", 1240, 600, -480],
+      ["install", 1670, 0, -880]
+    ]
+  },
   "sections": [
     {
       "file": "installation",
@@ -214,12 +223,15 @@
         "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die im Spiel nur NPCs tragen. Du kannst sie in den Shops kaufen.",
         "big_en": "5,000+",
         "big_de": "Über 5.000",
-        "shot": [
-          "images/shots/feat-face-tattoo",
-          0.62,
-          0.4,
-          0.95
-        ]
+        "group": {
+          "background": "hero",
+          "people": [
+            ["umbrellas", 780, 285, -365],
+            ["skyline", 1000, 580, -545],
+            ["night-terrace", 750, 435, -335],
+            ["install", 1010, 105, -575]
+          ]
+        }
       },
       {
         "title_en": "NPC clothing",
@@ -241,10 +253,10 @@
         "title_de": "Als andere spielen",
         "text_de": "Spiele als eine von über 100 Story-Figuren. Kleidung, Styles und Spielstand behältst du.",
         "shot": [
-          "screenshots/play-as",
-          0.62,
-          0.42,
-          0.75
+          "images/shots/person-cal",
+          0.5,
+          0.12,
+          0.62
         ]
       },
       {
@@ -289,10 +301,10 @@
         "title_de": "Zufalls-Look",
         "text_de": "Gibt deiner Figur kostenlos einen zufälligen Look. Du kannst zu deinem eigenen zurückwechseln.",
         "shot": [
-          "screenshots/random-panel",
-          0.3,
-          0.35,
-          0.85
+          "images/shots/person-boobie",
+          0.5,
+          0.1,
+          0.62
         ]
       },
       {
@@ -301,9 +313,9 @@
         "title_de": "Einstellungen",
         "text_de": "Wähle eine von vier Voreinstellungen oder ändere jede Einstellung im Menü des Mods.",
         "shot": [
-          "screenshots/menu",
-          0.4,
-          0.36,
+          "screenshots/menu-controls",
+          0.6,
+          0.42,
           0.72
         ]
       },

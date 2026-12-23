@@ -93,12 +93,37 @@ void rack_colour_pad(WORD pressed, uint16_t hold)
         rack_colour_key(+1);
 }
 
+// The keys the random look and the copy check use now, for gui_hide_panel_keys: as the pad's mask, the menu's own keys
+// only while the panel shows
+std::vector<int> panel_keys_in_use()
+{
+    if (!g_random_on.load(std::memory_order_relaxed) || shop_menu_open())
+        return {};
+    std::vector<int> keys;
+    const auto add = [&keys](KeyBinding b, std::initializer_list<int> more) {
+        if (key_binding_on(b))
+            keys.insert(keys.end(), more);
+    };
+    add(KeyBinding::PanelMove, {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT});
+    add(KeyBinding::PanelEnd, {VK_ESCAPE, VK_BACK});
+    add(KeyBinding::PanelHide, {'H'});
+    if (!g_random.panel || g_panel_hidden.load(std::memory_order_relaxed))
+        return keys;
+    add(KeyBinding::PanelSelect, {VK_RETURN});
+    add(KeyBinding::PanelClear, {VK_DELETE});
+    if (g_copy_check.load(std::memory_order_relaxed))
+        keys.insert(keys.end(), {VK_SPACE, VK_PRIOR, VK_NEXT});
+    return keys;
+}
+
 void keyboard_keys(WORD pad_now)
 {
     static bool was[16] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     gui_hide_combo_keys(g_random.menu_key_mod, g_random.menu_key_vk, g_random.key_mod, g_random.key_vk);
-    if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
+    const bool away = !game_has_focus() || gui_is_open(); // The mod's own menu window has the keys
+    gui_hide_panel_keys(away ? std::vector<int>{} : panel_keys_in_use());
+    if (away) {
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
         return;
     }
@@ -214,6 +239,7 @@ void pad_thread_main()
         if (const uint64_t ticked = g_pad_tick_ms.load(std::memory_order_relaxed);
             ticked && GetTickCount64() - ticked > kPadTickLostMs) {
             set_my_mask(0); // nobody reads the events any more: the game gets its buttons back
+            gui_hide_panel_keys({});
             continue;
         }
         if (gui_is_open()) {
@@ -362,6 +388,7 @@ void pad_thread_main()
         keyboard_keys(now);
     }
     set_my_mask(0);
+    gui_hide_panel_keys({});
 }
 
 void pad_thread_start()

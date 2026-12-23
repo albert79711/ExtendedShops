@@ -31,7 +31,7 @@ out = os.path.join(root, "tools", "installer", "images")
 
 # (shot, x of the person's middle 0..1, y 0..1, zoom): the people of the 1.3.0 set, each with a look of their own.
 kSlides = [
-    ("N14.jpg", 0.5, 0.5, 1), ("N06.jpg", 0.5, 0.5, 1), ("N18.jpg", 0.5, 0.5, 1), ("face-tattoo.jpg", 0.5, 0.5, 1),
+    ("N14.jpg", 0.5, 0.5, 1), ("N19b.jpg", 0.5, 0.5, 1), ("N18.jpg", 0.5, 0.5, 1), ("face-tattoo.jpg", 0.5, 0.5, 1),
     ("N03c.jpg", 0.5, 0.5, 1), ("N15c.jpg", 0.5, 0.5, 1), ("N07b.jpg", 0.5, 0.5, 1), ("N13b.jpg", 0.5, 0.5, 1),
 ]
 # one shot per caption of kShopShots; (shot, x, y, zoom) where a small window must fill the frame

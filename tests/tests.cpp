@@ -16,6 +16,7 @@
 #include "fit/body_fit_crash.hpp"
 #include "game/language.hpp"
 #include "game/language_files.hpp"
+#include "game/pointer_path.hpp"
 #include "plugin/config.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -35,6 +36,7 @@
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/rack_memory.hpp"
 #include "shop/rack_looks.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
@@ -43,6 +45,7 @@
 #include "shop/virtual_items.hpp"
 #include "styles/hair_length_odds.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/stage_aim.hpp"
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -73,6 +76,7 @@
 #include <fstream>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <unordered_map>
 #include <deque>
@@ -1682,6 +1686,30 @@ void men_seldom_get_long_hair()
     CHECK(extshops::pick_hair_length({false, false, false}, 7) == -1);
 }
 
+// Where a point `up` metres above the camera, `dist` metres away, stands in the picture (0 top, 1 bottom) when the
+// camera looks at a point `side` metres beside it and `aim` metres above itself.
+double height_in_picture(double dist, double side, double aim, double up, double tan_half)
+{
+    const double level = std::hypot(dist, side), pitch = std::atan2(aim, level), ahead = dist * dist / level;
+    const double depth = ahead * std::cos(pitch) + up * std::sin(pitch);
+    const double over = up * std::cos(pitch) - ahead * std::sin(pitch);
+    return 0.5 - over / depth / tan_half / 2.0;
+}
+
+// The mod menu's camera: a tall character's head comes down to just below the page's tabs, a view that already leaves
+// it below them stays as it is.
+void the_menus_camera_keeps_the_head_below_the_tabs()
+{
+    constexpr float kTanHalf = 0.41421f, kTop = 0.305f;
+    for (const float dist : {1.2f, 2.8f, 3.4f, 4.5f})
+        for (const float head : {0.4f, 0.6f, 0.9f}) {
+            const float aim = extshops::aim_with_head_below(dist, 0.3f, -0.3f, head, kTanHalf, kTop);
+            const double before = height_in_picture(dist, 0.3, -0.3, head, kTanHalf);
+            const double after = height_in_picture(dist, 0.3, aim, head, kTanHalf);
+            CHECK(before >= kTop ? aim == -0.3f : std::abs(after - kTop) < 0.001);
+        }
+}
+
 // Who a lead plays as goes into the save as text and comes back the same; anything else in it is left out.
 void play_as_picks_round_trip()
 {
@@ -1849,6 +1877,25 @@ void npc_garments_of_one_model_go_together()
     }
     CHECK(groups_split == 0);
     set_garment_settings({});
+}
+
+// Few free pages are normal just before the scripts' memory is cleaned up (2026-12-23: a rack was cut minutes after a
+// game start): an ordinary rack goes out whole all the same, only a very long one is cut, never below an ordinary one.
+void only_a_very_long_rack_is_cut_to_the_script_memory()
+{
+    using namespace extshops;
+    ScriptHeap heap;
+    heap.pages = 176;
+    CHECK(rack_tiles_that_fit(187, heap) == 187); // no page free: the game cleans up at its next array
+    CHECK(rack_tiles_that_fit(0, heap) == 0);
+    CHECK(rack_tiles_that_fit(kTilesAlwaysShown, heap) == kTilesAlwaysShown);
+    CHECK(rack_tiles_that_fit(5000, heap) == kTilesAlwaysShown);
+    heap.free_pages = heap.largest_free_run = 21;
+    CHECK(rack_tiles_that_fit(5000, heap) > kTilesAlwaysShown && rack_tiles_that_fit(5000, heap) < 5000);
+    heap.free_pages = heap.largest_free_run = 90;
+    CHECK(rack_tiles_that_fit(5000, heap) == 5000);
+    heap.largest_free_run = 1;
+    CHECK(rack_tiles_that_fit(5000, heap) < 5000);
 }
 
 // Numbers on the mod's tiles count per view (2026-12-21: the 7th tile of a rack read 1225).
@@ -2278,6 +2325,27 @@ void a_face_read_too_early_is_not_used()
     fs::remove_all(faces);
 }
 
+// A place in the game's memory is written only while the pointers it was found by still lead to it
+void a_pointer_path_ends_with_its_block()
+{
+    static uint8_t ped[64], look[64], part[64], other[64];
+    const auto put = [](uint8_t* slot, const uint8_t* to) { std::memcpy(slot, &to, sizeof to); };
+    put(ped + 8, look);
+    put(look + 16, part);
+    const PointerPath way = PointerPath{.root = ped}.with(ped + 8, look).with(look + 16, part);
+    CHECK(way.count == 2);
+    CHECK(way.still_leads(ped));
+    CHECK(!way.still_leads(other)); // another ped
+    CHECK(!way.still_leads(nullptr));
+    put(look + 16, other); // the block was made anew
+    CHECK(!way.still_leads(ped));
+    put(look + 16, part);
+    CHECK(way.still_leads(ped));
+    put(ped + 8, nullptr); // the look was taken down
+    CHECK(!way.still_leads(ped));
+    CHECK(!PointerPath{}.still_leads(nullptr));
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2333,9 +2401,11 @@ int main()
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
     men_seldom_get_long_hair();
+    the_menus_camera_keeps_the_head_below_the_tabs();
     npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
+    only_a_very_long_rack_is_cut_to_the_script_memory();
     item_names_are_sorted_and_unique();
     store_looks_name_the_pieces_of_a_tile();
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
@@ -2343,6 +2413,7 @@ int main()
     a_played_body_keeps_its_controls();
     a_character_leaves_the_games_own_controls_alone();
     a_face_read_too_early_is_not_used();
+    a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);

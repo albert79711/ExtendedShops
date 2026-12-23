@@ -39,7 +39,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=14" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
+  <img src="images/readme/features.de.jpg?v=16" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
 </p>
 
 **ExtendedShops** bringt Styles in die Shops, die in GTA VI nur NPCs oder die andere Hauptfigur tragen oder die an
@@ -142,7 +142,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=4" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=5" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -151,7 +151,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC-Frisuren beim Friseur, nach Länge sortiert"><br><sub>NPC-Frisuren beim Friseur, nach Länge sortiert</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren im 3-x-3-Raster der Kacheln"><br><sub>NPC-Frisuren im 3-x-3-Raster der Kacheln</sub></td>
@@ -159,7 +159,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/random-panel.jpg?v=3" alt="Der Zufalls-Look: eine zufällige Kombination aus allen Styles"><br><sub>Der Zufalls-Look: eine zufällige Kombination aus allen Styles</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=3" alt="Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="Eine Kachel, mehrere Varianten: wechseln mit V oder View"><br><sub>Eine Kachel, mehrere Varianten: wechseln mit V oder View</sub></td>

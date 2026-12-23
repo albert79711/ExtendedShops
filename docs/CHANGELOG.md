@@ -336,6 +336,7 @@ Restart needed: yes
     </details>
   - Fixed crashes in shops on runners such as CNF
   - Fixed a rare crash while the game shows a menu or list, also outside shops
+  - Fixed a possible crash while playing as another character and changing looks often
   - <details><summary>Fixed a crash after very many different hairstyles in one session</summary>
     <sub><i>For example an hour of Random Look. In such a session the hairstyles shown last can keep the game's own
     shape until the next start.</i></sub>
@@ -390,6 +391,8 @@ Restart needed: yes
   - Fixed a worn grill or lash make-up being gone after a game start
   - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed make-ups lost after a game start when the game was saved during a random look
+  - Fixed the keys of the random look, Sort styles and Find copies also opening the phone and the pause menu
+  - Fixed Sort styles and Find copies showing codes in names and help lines
 
 ## [1.2.1] - 2026-12-16
 

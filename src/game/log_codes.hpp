@@ -60,8 +60,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"SHOP-W09", "rack colours: the store script's copy of the rack list was not found, the tile keeps its colour",
      "the store script keeps its tiles elsewhere (game update) or the rack closed during the search",
      "shop/rack_colours.cpp"},
-    {"SHOP-W10", "clothing rack: the game's script memory was nearly full, the rack showed only its first tiles",
-     "other mods or scripts filling the game's 13 MB script memory, or very long rack lists",
+    {"SHOP-W10", "clothing rack: too little free script memory for a very long rack, it showed only its first tiles",
+     "a rack of over 1,317 tiles (each colour its own tile) while the game's 13 MB script memory is in use",
      "shop/native_hooks_lists.cpp"},
     {"SHOP-W11",
      "wardrobe shelves: the game's shop catalog is not loaded, bought NPC clothing stays out of "

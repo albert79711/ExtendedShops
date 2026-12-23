@@ -11,6 +11,7 @@
   docs/images/readme/features(.de).jpg       1600 wide   the feature cards, English and German
   docs/images/readme/download(.de).png        620 x 150  the download button
   docs/images/readme/website(.de).png         620 x 150  the button to the mod's page, beside the download button
+  docs/images/shots/feat-npc-styles.jpg      1600 x 900  the page's picture of the NPC styles: people of several scenes
   docs/images/social-preview.png             1280 x 640  uploaded by hand: Settings > Social preview > Edit
   docs/images/portwatch-banner.jpg           1920 x 1080 banner of the mod's PortWatch profile (logo and words in the
                                                          middle: cards put pills on the top corners, the page cuts
@@ -20,7 +21,7 @@ What goes where is in tools/github_art.json. The people and backgrounds are the 
 Pages are written as HTML with tools/github_art/style.css and taken by Chromium (Playwright for Node):
   python3 tools/gen_github_art.py [--out DIR] [--placeholder] [name ...]
 --out writes somewhere else (a preview), --placeholder stamps every picture as made from placeholder shots,
-names (banner, sections, features, download, website, social, portwatch) limit the run."""
+names (banner, sections, features, lineup, download, website, social, portwatch) limit the run."""
 import html
 import json
 import os
@@ -180,6 +181,13 @@ def shot(spec):
             f'object-position:{origin};transform:scale({1 / zoom:.3f});transform-origin:{origin}">')
 
 
+def group(spec):
+    """People of several page scenes side by side in front of one scene's place, listed from the back to the front:
+    [scene, height in px, distance from the left edge in px, bottom in px]."""
+    people = "".join(figure(name, height, "left", left, bottom) for name, height, left, bottom in spec["people"])
+    return f'<img class="fill bg" src="{scene_picture(spec["background"], "bg")}" style="width:100%;height:100%;object-fit:cover">{people}'
+
+
 def card_words(spec, number, language):
     return (f'<div class="no">{number:02d}</div><h2>{html.escape(spec["title_" + language])}</h2>'
             f'<p>{html.escape(spec["text_" + language])}</p>')
@@ -197,7 +205,7 @@ def hero_card(spec, number, language, height):
     """A wide card: the big number and the words on the left, the picture fading in from the right."""
     return f"""
 <div class="panel" style="flex:1;height:{height}px">
-  <div class="fill" style="left:38%;overflow:hidden">{shot(spec)}</div>
+  <div class="fill" style="left:38%;overflow:hidden">{group(spec["group"]) if "group" in spec else shot(spec)}</div>
   <div class="fill" style="background:linear-gradient(90deg,#24252f 39%,rgba(36,37,47,.85) 47%,rgba(36,37,47,0) 66%)"></div>
   <div class="words" style="right:auto;width:46%;top:52px;bottom:auto">
     <div class="big-number" style="margin:0 0 18px -4px">{html.escape(spec["big_" + language])}</div>
@@ -257,6 +265,9 @@ def jobs_for(spec, wanted, work, out, placeholder):
         add("social", social(spec["social"]), 1280, 640, os.path.join(out, "social-preview.png"))
     if "portwatch" in wanted:
         add("portwatch", portwatch(spec["portwatch"]), 1920, 1080, os.path.join(out, "portwatch-banner.jpg"))
+    if "lineup" in wanted:
+        os.makedirs(os.path.join(out, "shots"), exist_ok=True)
+        add("lineup", group(spec["lineup"]), 1600, 900, os.path.join(out, "shots", "feat-npc-styles.jpg"))
     for language in LANGUAGES:
         if "sections" in wanted:
             for item in spec["sections"]:
@@ -280,7 +291,7 @@ def main():
         out = os.path.abspath(args[at + 1])
         del args[at:at + 2]
     placeholder = "--placeholder" in args
-    wanted = [a for a in args if not a.startswith("--")] or ["banner", "social", "portwatch", "sections", "features", "download", "website"]
+    wanted = [a for a in args if not a.startswith("--")] or ["banner", "social", "portwatch", "sections", "features", "lineup", "download", "website"]
     with open(os.path.join(ROOT, "tools", "github_art.json"), encoding="utf-8") as f:
         spec = json.load(f)
     with tempfile.TemporaryDirectory() as work:
