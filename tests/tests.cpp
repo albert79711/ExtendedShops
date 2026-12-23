@@ -622,6 +622,10 @@ void npc_clothing_off_leaves_nobody_bare()
     CHECK(npc_shirt && npc_jeans && npc_dress && npc_hat && npc_jacket);
     CHECK(shirt && tee && jeans && shorts && tank && jacket);
 
+    CHECK(garments_share_a_place(npc_shirt, tee) && garments_share_a_place(npc_dress, jeans));
+    CHECK(!garments_share_a_place(npc_shirt, jeans) && !garments_share_a_place(npc_jacket, tee));
+    CHECK(!garments_share_a_place(npc_shirt, 1u)); // no garment at all
+
     GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
     CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
     p = plan_garments_off({npc_shirt, npc_jeans}, {tee});

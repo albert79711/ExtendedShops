@@ -13,6 +13,7 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
+#include "dev/ui_research.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/npc_garments.hpp"
@@ -583,6 +584,7 @@ struct GarmentRecheck {
     uint64_t due[2] = {};
     bool after_shop = false; // a shop or the wardrobe closed: what the lead wears now is the player's pick
     int waits = 0;           // looks taken while the garment's kit was not in the kit store
+    bool style_shop = false; // it was a barber, studio or salon: nothing there takes clothes off
 };
 GarmentRecheck g_garment_rechecks[2]; // Jason's and Lucia's: a rack can be opened for the lead standing by
 
@@ -725,12 +727,18 @@ void mark_newest_garment_after_own_dressing(uint32_t model)
 void recheck_garment_after_shop(uint32_t model)
 {
     static bool was_closed = true;
+    static uint64_t closed_ms = 0;
     const bool closed = shop_closed_since_preview();
     if (closed && !was_closed) {
-        if (const uint32_t bought_for = take_lead_of_closed_rack())
+        const uint32_t bought_for = take_lead_of_closed_rack();
+        if (bought_for)
             model = bought_for;
+        const bool style_shop =
+            !bought_for && !menu_is_wardrobe() && g_shop_list_ms.load(std::memory_order_relaxed) > closed_ms;
         const uint64_t now = GetTickCount64();
-        garment_recheck_of(model) = {model, {now + 3000, now + 6000}, true}; // the game dresses the lead anew first
+        garment_recheck_of(model) = {
+            model, {now + 3000, now + 6000}, true, 0, style_shop}; // the game dresses the lead anew first
+        closed_ms = now;
     }
     was_closed = closed;
 }
@@ -744,7 +752,7 @@ bool wait_for_newest_garment(uint32_t model, uint32_t kit, int waits)
     if (kit_in_store_now(kit)) {
         if (!waits)
             return false;
-        log("NPC garment %08X bought last: its kit came after %d s, put on again", kit, waits);
+        log("NPC garment %08X bought last: its kit is in the store (look %d), put on again", kit, waits);
         g_put_on_extra.push_back(kit);
         start_dressing(ped_of_lead(model), model, true);
         return true;
@@ -755,6 +763,22 @@ bool wait_for_newest_garment(uint32_t model, uint32_t kit, int waits)
     if (waits < kMostWaits)
         garment_recheck_of(model) = {model, {0, GetTickCount64() + 1000}, false, waits + 1};
     return true;
+}
+
+// The lead's NPC garment is off after a shop, and not by the player's pick: a purchase at the barber dresses the lead
+// anew without a garment whose kit is out of the store just then (2026-12-23 19:43:49, Lucia's top 17D3EBFA, soon after
+// a load). At a rack or in the wardrobe it counts as replaced where the lead wears another one of its place.
+bool put_garment_back_after_shop(uint32_t model, uint32_t kit, EntityHandle ped, bool style_shop)
+{
+    if (g_underwear_on)
+        return false;
+    if (style_shop)
+        return wait_for_newest_garment(model, kit, 1);
+    std::vector<uint32_t> on, parts;
+    if (kit_in_store_now(kit) || !ped_worn_kits(ped, on, parts) ||
+        std::any_of(on.begin(), on.end(), [kit](uint32_t k) { return k != kit && garments_share_a_place(k, kit); }))
+        return false;
+    return wait_for_newest_garment(model, kit, 1);
 }
 
 void recheck_newest_garment(uint32_t model)
@@ -777,6 +801,7 @@ void recheck_newest_garment(uint32_t model)
     r.due[which] = 0;
     const bool after_shop = r.after_shop;
     const int waits = r.waits;
+    const bool style_shop = r.style_shop;
     if (!r.due[0] && !r.due[1])
         r = {};
     const uint32_t kit = worn_garment_of(model);
@@ -796,9 +821,10 @@ void recheck_newest_garment(uint32_t model)
     if (marked && !after_shop)
         return; // still marked (after the mod's dressing a garment not drawn yet is not taken for one taken off)
     if (!style_on_ped(ped, kit)) {
-        if (after_shop && which == 0)
+        if (after_shop && which == 0 && !style_shop)
             return; // only the later look counts (the lead may still be dressed anew)
-        if (!after_shop && wait_for_newest_garment(model, kit, waits))
+        if (after_shop ? put_garment_back_after_shop(model, kit, ped, style_shop)
+                       : wait_for_newest_garment(model, kit, waits))
             return;
         // The player put something else on in its place (a shop, the wardrobe): it is no longer put on again, and its
         // mark goes, else the next look built from the inventory brings it back (round 4148: a crop top).
@@ -970,7 +996,8 @@ void forget_garment_the_game_replaced(bool rack_open)
         return;
     }
     std::vector<uint32_t> on, parts;
-    if (!ped_worn_kits(ped, on, parts) || !wears(on, parts, p.kit) || wears(on, parts, old) || !kit_in_store_now(old))
+    if (!ped_worn_kits(ped, on, parts) || !wears(on, parts, p.kit) || wears(on, parts, old) ||
+        (!kit_in_store_now(old) && !garments_share_a_place(p.kit, old)))
         return;
     log("NPC garment %08X bought last gave way to the game's %08X: no longer put on again", old, p.kit);
     forget_worn_garment(p.model);

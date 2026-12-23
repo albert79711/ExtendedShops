@@ -518,6 +518,14 @@ uint32_t stand_in_for(uint8_t region, const std::vector<uint32_t>& off, const st
 }
 } // namespace
 
+bool garments_share_a_place(uint32_t a, uint32_t b)
+{
+    const uint16_t kind_a = garment_kind(a), kind_b = garment_kind(b);
+    if (kind_a == 0xFFFF || kind_b == 0xFFFF)
+        return false;
+    return kind_a == kind_b || (dressed_regions(kind_a) & dressed_regions(kind_b)) != 0;
+}
+
 GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned)
 {
     GarmentsOffPlan plan;
