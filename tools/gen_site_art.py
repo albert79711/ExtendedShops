@@ -70,7 +70,6 @@ WIDTH = 2400  # the places' width: sharp on wide screens
 NOT_THE_PERSON = {
     "features": [(113, 452), (106, 478), (102, 510), (101, 535), (97, 555), (92, 575), (86, 599), (122, 600), (122, 478),
                  (118, 470)],
-    "screenshots": [(69, 622), (67, 660), (64, 690), (62, 715), (60, 742), (60, 800), (0, 800), (0, 622)],
 }
 PERSON_PART = (0.25, 0.78)  # the part of a person's screenshot the model sees: closer, so the hair's edges get finer
 TONE = 0.3  # how much of the background is the colour stops; the rest stays the screenshot

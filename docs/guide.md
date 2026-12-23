@@ -32,7 +32,7 @@ works inside. The [README](../README.md) is the short version. The
 
 <a name="installation"></a>
 
-<img src="images/readme/section-installation.jpg?v=2" alt="Installation" width="100%">
+<img src="images/readme/section-installation.jpg?v=3" alt="Installation" width="100%">
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="images/readme/download.png" alt="Download" width="310"></a>
@@ -192,7 +192,7 @@ than that release. The update check and the setup only offer releases, never tes
 
 <a name="your-choice"></a>
 
-<img src="images/readme/section-choice.jpg?v=2" alt="Your choice" width="100%">
+<img src="images/readme/section-choice.jpg?v=3" alt="Your choice" width="100%">
 
 On the first start the mod asks how you want to play and offers four presets. **Complete** is preselected on a new
 install:
@@ -213,13 +213,13 @@ mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Every s
 [Settings](#settings).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=5" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=6" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
 
 <a name="features"></a>
 
-<img src="images/readme/section-features.jpg?v=2" alt="Features" width="100%">
+<img src="images/readme/section-features.jpg?v=3" alt="Features" width="100%">
 
 ### In the shops
 
@@ -314,7 +314,7 @@ game files do not show what they look like. The full lists are in [`docs/styles`
 ### Fitted to your body
 
 <p align="center">
-  <img src="images/shots/feat-same-hair.jpg?v=2" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
+  <img src="images/shots/feat-same-hair.jpg?v=3" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
   <sub>Jason and Lucia in the same NPC hairstyle, each fitted to their own body</sub>
 </p>
 
@@ -369,7 +369,7 @@ stay on, and the message names the place of the crash.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
     <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC clothing on one of Lucia's racks, here as Jada Watts"><br><sub>NPC clothing on one of Lucia's racks, here as Jada Watts</sub></td>
   </tr>
 </table>
@@ -423,7 +423,7 @@ Lucia.
 
 ### Random look
 
-<img src="screenshots/random-panel.jpg?v=2" alt="The random look panel" width="100%">
+<img src="screenshots/random-panel.jpg?v=3" alt="The random look panel" width="100%">
 
 - **Function:** Random look gives your character a random combination of all styles in the game, free of charge. Your
   own look is saved first and restored when you leave the mode
@@ -825,11 +825,11 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.jpg?v=2" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.jpg?v=3" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
     <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="The page Play as: pick one of over 100 story characters"><br><sub>The page Play as: pick one of over 100 story characters</sub></td>
   </tr>
   <tr>
@@ -862,7 +862,7 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 
 <a name="settings"></a>
 
-<img src="images/readme/section-settings.jpg?v=2" alt="Settings" width="100%">
+<img src="images/readme/section-settings.jpg?v=3" alt="Settings" width="100%">
 
 ### The mod's menu
 
@@ -879,16 +879,16 @@ the menu for a screenshot.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/pause-menu.jpg?v=2" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=5" alt="The page Fit NPC styles"><br><sub>The page Fit NPC styles</sub></td>
+    <td width="50%"><img src="screenshots/pause-menu.jpg?v=3" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=6" alt="The page Fit NPC styles"><br><sub>The page Fit NPC styles</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="The page Shops: all shops, then one switch for each kind"><br><sub>The page Shops: all shops, then one switch for each kind</sub></td>
     <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="A single kind of shop, here clothing: pink is sold in every store"><br><sub>A single kind of shop, here clothing: pink is sold in every store</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-controls.jpg?v=2" alt="The page Controls: select a line and press the new keys"><br><sub>The page Controls: select a line and press the new keys</sub></td>
-    <td width="50%"><img src="screenshots/menu-help.jpg?v=2" alt="The page Help: report a problem, status and logs"><br><sub>The page Help: report a problem, status and logs</sub></td>
+    <td width="50%"><img src="screenshots/menu-controls.jpg?v=3" alt="The page Controls: select a line and press the new keys"><br><sub>The page Controls: select a line and press the new keys</sub></td>
+    <td width="50%"><img src="screenshots/menu-help.jpg?v=3" alt="The page Help: report a problem, status and logs"><br><sub>The page Help: report a problem, status and logs</sub></td>
   </tr>
 </table>
 
@@ -1101,7 +1101,7 @@ start and not deleted. To open the folder, use **Help > Open the mod folder** in
 ### Logs
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The page Help: what the mod is doing, the newest log lines and the log files" width="100%"><br>
+  <img src="screenshots/menu-help.jpg?v=3" alt="The page Help: what the mod is doing, the newest log lines and the log files" width="100%"><br>
   <sub>The page Help: what the mod is doing, the newest log lines and the log files</sub>
 </p>
 
@@ -1125,7 +1125,7 @@ any more. The mod's menu shows them on the page **Help**. Section `[Log]` of the
 
 <a name="help-sorting"></a>
 
-<img src="images/readme/section-sorting.jpg?v=2" alt="Help sort the styles" width="100%">
+<img src="images/readme/section-sorting.jpg?v=3" alt="Help sort the styles" width="100%">
 
 The mod sorts more than 5,000 NPC styles into the shop tabs, based on the game's data. Some of them are in the wrong
 tab, for example a medium hairstyle in the Short tab, and some look exactly like another style. You can correct both
@@ -1232,7 +1232,7 @@ The mod does not send the file itself. For all buttons and details of both tools
 
 <a name="protagonist-swap"></a>
 
-<img src="images/readme/section-protagonist-swap.jpg?v=2" alt="Protagonist Swap" width="100%">
+<img src="images/readme/section-protagonist-swap.jpg?v=3" alt="Protagonist Swap" width="100%">
 
 You can use **Protagonist Swap** together with ExtendedShops. This needs the settings below. [Play as](#play-as), the
 character selection of ExtendedShops, is disabled while Protagonist Swap is loaded.
@@ -1270,7 +1270,7 @@ These problems are caused by Protagonist Swap, not by ExtendedShops:
 
 <a name="modmee"></a>
 
-<img src="images/readme/section-modmee.jpg?v=2" alt="Modmee" width="100%">
+<img src="images/readme/section-modmee.jpg?v=3" alt="Modmee" width="100%">
 
 **Modmee Character Editor** is not fully supported yet. Modmee applies its own saved look again and again, which can
 remove styles you bought in the shops. To prevent this, Modmee has to read the bought styles through the [mod
@@ -1284,7 +1284,7 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 
 <a name="other-mods"></a>
 
-<img src="images/readme/section-other-mods.jpg?v=2" alt="Other mods" width="100%">
+<img src="images/readme/section-other-mods.jpg?v=3" alt="Other mods" width="100%">
 
 Most mods work together with ExtendedShops without further settings. Mods with known conflicts are listed in the
 setup's overview and on the menu page **Help**.
@@ -1305,7 +1305,7 @@ setup's overview and on the menu page **Help**.
 
 <a name="troubleshooting"></a>
 
-<img src="images/readme/section-troubleshooting.jpg?v=2" alt="Troubleshooting" width="100%">
+<img src="images/readme/section-troubleshooting.jpg?v=3" alt="Troubleshooting" width="100%">
 
 ### The mod doesn't start
 
@@ -1356,7 +1356,7 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 
 <a name="known-issues"></a>
 
-<img src="images/readme/section-known-issues.jpg?v=2" alt="Known issues" width="100%">
+<img src="images/readme/section-known-issues.jpg?v=3" alt="Known issues" width="100%">
 
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
   Please [report](#found-a-bug) styles that do not fit.
@@ -1369,7 +1369,7 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 
 <a name="found-a-bug"></a>
 
-<img src="images/readme/section-bug.jpg?v=2" alt="Found a bug?" width="100%">
+<img src="images/readme/section-bug.jpg?v=3" alt="Found a bug?" width="100%">
 
 > [!TIP]
 > Look at [Troubleshooting](#troubleshooting) and the [known issues](#known-issues) first.
@@ -1377,7 +1377,7 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 ### From the mod's menu
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The page Help with Report a problem on GitHub" width="100%"><br>
+  <img src="screenshots/menu-help.jpg?v=3" alt="The page Help with Report a problem on GitHub" width="100%"><br>
   <sub>The page Help with Report a problem on GitHub</sub>
 </p>
 
@@ -1413,7 +1413,7 @@ Your Windows user name in paths and the computer name are replaced by `<user>` a
 
 <a name="for-modders"></a>
 
-<img src="images/readme/section-modders.jpg?v=2" alt="For modders" width="100%">
+<img src="images/readme/section-modders.jpg?v=3" alt="For modders" width="100%">
 
 This chapter describes how the mod works, what is known about the game's shops and how to build the mod.
 
@@ -1899,7 +1899,7 @@ saver) should do so that both mods work side by side.
 
 <a name="credits-and-license"></a>
 
-<img src="images/readme/section-credits.jpg?v=2" alt="Credits and license" width="100%">
+<img src="images/readme/section-credits.jpg?v=3" alt="Credits and license" width="100%">
 
 Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook and gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
