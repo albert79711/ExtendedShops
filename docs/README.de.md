@@ -208,6 +208,9 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
+- **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
+  Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
+  ab.
 
 <a name="geplant"></a>
 
