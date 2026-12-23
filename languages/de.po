@@ -3614,7 +3614,7 @@ msgstr "Versuch es gleich noch einmal"
 msgid "Could not play as {name}"
 msgstr "Spielen als {name} hat nicht geklappt"
 
-#: src/styles/kept_styles_purchase.cpp
+#: src/styles/kept_styles_purchase.cpp src/styles/kept_styles_tile_hair.cpp
 msgid "Loading hairstyle..."
 msgstr "Frisur wird geladen ..."
 
