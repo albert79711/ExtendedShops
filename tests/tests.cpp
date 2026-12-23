@@ -35,6 +35,7 @@
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/shop_tabs.hpp"
+#include "shop/rack_memory.hpp"
 #include "shop/rack_looks.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "shop/style_copies.hpp"
@@ -1851,6 +1852,25 @@ void npc_garments_of_one_model_go_together()
     set_garment_settings({});
 }
 
+// Few free pages are normal just before the scripts' memory is cleaned up (2026-12-23: a rack was cut minutes after a
+// game start): an ordinary rack goes out whole all the same, only a very long one is cut, never below an ordinary one.
+void only_a_very_long_rack_is_cut_to_the_script_memory()
+{
+    using namespace extshops;
+    ScriptHeap heap;
+    heap.pages = 176;
+    CHECK(rack_tiles_that_fit(187, heap) == 187); // no page free: the game cleans up at its next array
+    CHECK(rack_tiles_that_fit(0, heap) == 0);
+    CHECK(rack_tiles_that_fit(kTilesAlwaysShown, heap) == kTilesAlwaysShown);
+    CHECK(rack_tiles_that_fit(5000, heap) == kTilesAlwaysShown);
+    heap.free_pages = heap.largest_free_run = 21;
+    CHECK(rack_tiles_that_fit(5000, heap) > kTilesAlwaysShown && rack_tiles_that_fit(5000, heap) < 5000);
+    heap.free_pages = heap.largest_free_run = 90;
+    CHECK(rack_tiles_that_fit(5000, heap) == 5000);
+    heap.largest_free_run = 1;
+    CHECK(rack_tiles_that_fit(5000, heap) < 5000);
+}
+
 // Numbers on the mod's tiles count per view (2026-12-21: the 7th tile of a rack read 1225).
 void tile_places_count_per_view()
 {
@@ -2336,6 +2356,7 @@ int main()
     npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();
+    only_a_very_long_rack_is_cut_to_the_script_memory();
     item_names_are_sorted_and_unique();
     store_looks_name_the_pieces_of_a_tile();
     wardrobe_groups_get_a_shelf_for_the_npc_garments();
