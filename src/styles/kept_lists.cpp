@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <sstream>
+#include <utility>
 
 namespace extshops {
 namespace {
@@ -18,6 +19,46 @@ void add_kit(KitLists& lists, uint32_t model, uint32_t kit, size_t most)
     auto& kits = lists[model];
     if (kits.size() < most && std::find(kits.begin(), kits.end(), kit) == kits.end())
         kits.push_back(kit);
+}
+
+constexpr char kSaveForm[] = "1\n"; // first line of a save's lists
+
+// A number as six printable characters of six bits each: eight hex digits would hold a quarter less.
+constexpr size_t kNumberSize = 6;
+
+void add_number(std::string& text, uint32_t n)
+{
+    for (size_t i = 0; i < kNumberSize; ++i, n >>= 6)
+        text += static_cast<char>('0' + (n & 63));
+}
+
+bool numbers_from(const std::string& text, std::vector<uint32_t>& out)
+{
+    if (text.size() % kNumberSize)
+        return false;
+    for (size_t at = 0; at < text.size(); at += kNumberSize) {
+        uint64_t n = 0;
+        for (size_t i = kNumberSize; i-- > 0;) {
+            const int bits = text[at + i] - '0';
+            if (bits < 0 || bits > 63)
+                return false;
+            n = n << 6 | static_cast<uint64_t>(bits);
+        }
+        if (n > 0xFFFFFFFFull)
+            return false;
+        out.push_back(static_cast<uint32_t>(n));
+    }
+    return true;
+}
+
+// One line: what it is, the ped model, the kits
+void add_save_line(std::string& text, char what, uint32_t model, const std::vector<uint32_t>& kits)
+{
+    text += what;
+    add_number(text, model);
+    for (uint32_t kit : kits)
+        add_number(text, kit);
+    text += '\n';
 }
 
 } // namespace
@@ -85,6 +126,13 @@ std::string kept_lists_text(const KeptLists& lists)
         std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
         text += line;
     }
+    if (!lists.elsewhere.empty())
+        text += "; \"else\": styles only other saves wear (each save keeps its own list).\n";
+    for (const auto& [model, kits] : lists.elsewhere)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "else %08X %08X\n", model, k);
+            text += line;
+        }
     return text;
 }
 
@@ -96,12 +144,11 @@ KeptLists kept_lists_from(const std::string& text)
         const char* word;
         KitLists* list;
         size_t most;
-    } kListLines[] = {{"free", &lists.free, kMaxKeptPerCharacter},
-                      {"ownhair", &lists.own_hair, 8},
-                      {"charlook", &lists.character_look, 32},
-                      {"face", &lists.own_face, 8},
-                      {"other", &lists.other_mod_slots, kMaxKeptPerCharacter},
-                      {"off", &lists.off, 4 * kMaxKeptPerCharacter}};
+    } kListLines[] = {
+        {"free", &lists.free, kMaxKeptPerCharacter},      {"ownhair", &lists.own_hair, 8},
+        {"charlook", &lists.character_look, 32},          {"face", &lists.own_face, 8},
+        {"else", &lists.elsewhere, kMaxKeptPerCharacter}, {"other", &lists.other_mod_slots, kMaxKeptPerCharacter},
+        {"off", &lists.off, 4 * kMaxKeptPerCharacter}};
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line);) {
         unsigned model = 0, kit = 0, second = 0;
@@ -127,6 +174,88 @@ KeptLists kept_lists_from(const std::string& text)
             add_kit(lists.kept, model, kit, kMaxKeptPerCharacter);
     }
     return lists;
+}
+
+std::string save_lists_text(const KeptLists& lists)
+{
+    std::string text = kSaveForm;
+    const std::pair<char, const KitLists*> kLists[] = {
+        {'k', &lists.kept}, {'o', &lists.off}, {'m', &lists.other_mod_slots}};
+    for (const auto& [what, list] : kLists)
+        for (const auto& [model, kits] : *list)
+            if (!kits.empty())
+                add_save_line(text, what, model, kits);
+    for (const auto& [model, pair] : lists.facial_colours)
+        add_save_line(text, 'c', model, {pair.beard, pair.moustache});
+    for (const auto& [model, kit] : lists.worn_garment)
+        add_save_line(text, 'g', model, {kit});
+    return text;
+}
+
+bool save_lists_from(const std::string& text, KeptLists& lists)
+{
+    std::istringstream lines(text);
+    std::string line;
+    if (!std::getline(lines, line) || line + '\n' != kSaveForm)
+        return false;
+    KeptLists read;
+    while (std::getline(lines, line)) {
+        std::vector<uint32_t> numbers;
+        if (line.empty() || !numbers_from(line.substr(1), numbers) || numbers.size() < 2)
+            return false;
+        const uint32_t model = numbers[0];
+        const auto add_all = [&](KitLists& list, size_t most) {
+            for (size_t i = 1; i < numbers.size(); ++i)
+                add_kit(list, model, numbers[i], most);
+        };
+        switch (line[0]) {
+        case 'k':
+            add_all(read.kept, kMaxKeptPerCharacter);
+            break;
+        case 'o':
+            add_all(read.off, 4 * kMaxKeptPerCharacter);
+            break;
+        case 'm':
+            add_all(read.other_mod_slots, kMaxKeptPerCharacter);
+            break;
+        case 'c':
+            if (numbers.size() >= 3)
+                read.facial_colours[model] = {numbers[1], numbers[2]};
+            break;
+        case 'g':
+            read.worn_garment[model] = numbers[1];
+            break;
+        default:
+            break; // of a later version
+        }
+    }
+    lists = std::move(read);
+    return true;
+}
+
+void take_lists_of_save(KeptLists& now, const KeptLists& save)
+{
+    for (const auto& [model, kits] : now.kept)
+        for (uint32_t kit : kits)
+            add_kit(now.elsewhere, model, kit, kMaxKeptPerCharacter);
+    for (const auto& [model, kits] : save.kept)
+        if (const auto it = now.elsewhere.find(model); it != now.elsewhere.end())
+            std::erase_if(it->second,
+                          [&](uint32_t kit) { return std::find(kits.begin(), kits.end(), kit) != kits.end(); });
+    std::erase_if(now.elsewhere, [](const auto& entry) { return entry.second.empty(); });
+    now.kept = save.kept;
+    now.off = save.off;
+    now.other_mod_slots = save.other_mod_slots;
+    now.facial_colours = save.facial_colours;
+    now.worn_garment = save.worn_garment;
+}
+
+void take_lists_for_older_save(KeptLists& now)
+{
+    for (const auto& [model, kits] : now.elsewhere)
+        for (uint32_t kit : kits)
+            add_kit(now.kept, model, kit, kMaxKeptPerCharacter);
+    now.elsewhere.clear();
 }
 
 } // namespace extshops

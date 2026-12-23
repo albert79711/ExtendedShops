@@ -301,6 +301,13 @@ before that build.
   them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
   the body is written once at `settle_look`, never held every tick (2026-12-19: nothing works against the game
   on a timer).
+- What the leads wear is kept per save (2026-12-23): the bought styles worn, taken off or given to another mod, the
+  beard and moustache colour and the garment bought last in VISE's save data (`ExtendedShops.styles`,
+  `styles/kept_styles_per_save.cpp`; form in `styles/kept_lists.cpp`). The inventory only tells what a save owns: with
+  one list for all saves, loading an older save and going back put styles on that the newer save owns but had
+  replaced, and its worn shirt was forgotten. A save without that data uses the list of all saves
+  (`data\KeptStyles.txt`), as before. VISE reads a name only at loads that begin after it was first asked for: after
+  the update to this version a fresh game start is needed. Not checked in the game yet.
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then

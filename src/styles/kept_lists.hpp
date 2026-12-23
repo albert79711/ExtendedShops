@@ -33,11 +33,24 @@ struct KeptLists {
     KitLists free; // "free" lines of 0.32.13 to 0.32.19: read, never written
     std::map<uint32_t, FacialColours> facial_colours;
     std::map<uint32_t, uint32_t> worn_garment;
+    // "else" lines: kept styles only other saves wear. A save without lists of its own (made before saves had them)
+    // takes them back onto `kept`.
+    KitLists elsewhere;
     bool operator==(const KeptLists&) const = default;
 };
 
 std::string kept_lists_text(const KeptLists& lists);
 // Lines it does not know, broken ones, doubles and what is past a list's limit are left out.
 KeptLists kept_lists_from(const std::string& text);
+
+// What one save wears of these lists, as short text for the mod's data in the save (game/save_data.hpp, 4096 bytes):
+// kept, off, slots of another mod, beard and moustache colour, worn garment.
+std::string save_lists_text(const KeptLists& lists);
+// False for a text of another form: the save says nothing.
+bool save_lists_from(const std::string& text, KeptLists& lists);
+// A save with lists of its own was loaded: they count from now on, what else was kept waits in `elsewhere`.
+void take_lists_of_save(KeptLists& now, const KeptLists& save);
+// A save without lists of its own was loaded: every kept style counts, the inventory tells which ones it holds.
+void take_lists_for_older_save(KeptLists& now);
 
 } // namespace extshops
