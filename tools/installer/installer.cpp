@@ -2536,6 +2536,7 @@ struct App {
     int failed_runners = 0;
     float log_scroll = 0, log_scroll_max = 0;
     RectF log_rect;
+    float fit_scroll = 0, fit_scroll_max = 0;  // Fit NPC styles: its list of runners
 
     UpdateState update = UPDATE_OFF;   // the Setup's own update: see "Update of the Setup itself"
     UpdateOffer offer;
@@ -3156,7 +3157,7 @@ void draw_welcome(Graphics& gc, float W, float H) {
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
     float cap = g.s(28);  // whole shot so the shop menu shows (2026-12-13): narrower when the height is short
-    float ph = std::min(c.y + c.h - y - cap, c.w * 674 / 1280), pw = ph * 1280 / 674;
+    float ph = std::min(c.y + c.h - y - cap, c.w * 9 / 16), pw = ph * 16 / 9;
     if (ph > g.s(120)) {
         RectF pr(c.x, y, pw, ph);
         slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, 0);
@@ -3234,6 +3235,13 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 bool vise_is_behind(const Runner& r) {
     return r.vise && !r.vise_off && !r.vise_version.empty() && !g.list.vise_latest.empty() &&
            compare_versions(r.vise_version, g.list.vise_latest) < 0;
+}
+
+// The thin bar at the right edge of a list that is longer than its place; the mouse wheel scrolls it.
+void draw_scroll_bar(Graphics& gc, float x, float y, float track, float shown_part, float scroll, float scroll_max) {
+    if (scroll_max <= 0) return;
+    const float thumb = std::max(g.s(32), track * shown_part);
+    box(gc, RectF(x, y + (track - thumb) * (scroll / scroll_max), g.s(4), thumb), 0, kControl);
 }
 
 void draw_folder(Graphics& gc, float W, float H) {
@@ -3361,12 +3369,8 @@ void draw_folder(Graphics& gc, float W, float H) {
             }
         }
         gc.ResetClip();
-        if (g.scroll_max > 0) {
-            float track = inner_h - g.s(8);
-            float thumb = std::max(g.s(32), track * (inner_h / content));
-            float ty = g.list_rect.Y + g.s(8) + (track - thumb) * (g.scroll / g.scroll_max);
-            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
-        }
+        draw_scroll_bar(gc, g.list_rect.GetRight() - g.s(8), g.list_rect.Y + g.s(8), inner_h - g.s(8), inner_h / content,
+                        g.scroll, g.scroll_max);
     }
 
     float by = bottom + g.s(16) + opts_h;
@@ -3451,11 +3455,8 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         ly += lh;
     }
     gc.ResetClip();
-    if (g.log_scroll_max > 0) {  // the same thin bar as the runner list; the mouse wheel scrolls
-        float track = inner_h - g.s(8), thumb = std::max(g.s(32), track * (inner_h / (total + g.s(8))));
-        float ty = g.log_rect.Y + g.s(12) + (track - thumb) * (g.log_scroll / g.log_scroll_max);
-        box(gc, RectF(g.log_rect.X + g.log_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
-    }
+    draw_scroll_bar(gc, g.log_rect.GetRight() - g.s(8), g.log_rect.Y + g.s(12), inner_h - g.s(8),
+                    inner_h / (total + g.s(8)), g.log_scroll, g.log_scroll_max);
 }
 
 bool has_lines(int stage, bool failed_only) {
@@ -4468,21 +4469,36 @@ void draw_fit_progress(Graphics& gc, const FitTarget& t, const RectF& r) {
 // lit. Returns the y under them.
 float draw_fit_settings(Graphics& gc, const Content& c, float y) {
     const bool can_change = g_fit.running < 0;
+    const wchar_t *kDemand = L"On demand (recommended)", *kAll = L"All in advance";
+    // both lines start where the wider one still ends inside the page
+    const float gap = g.s(10), widest = button_width(gc, kDemand) + gap + button_width(gc, kAll);
+    const float buttons_x = c.x + std::max(g.s(110), std::min(c.w * 0.4f, c.w - widest));
     auto line = [&](const std::wstring& label, const std::wstring& a, int a_id, bool a_on, const std::wstring& b,
                     int b_id, bool enabled) {
         const float bh = g.s(34);
-        text(gc, label, g_fonts.body.get(), enabled ? kText : kMuted, RectF(c.x, y, c.w * 0.4f, bh), StringAlignmentNear,
+        text(gc, label, g_fonts.body.get(), enabled ? kText : kMuted, RectF(c.x, y, buttons_x - c.x, bh), StringAlignmentNear,
              StringAlignmentCenter, true);
-        float x = c.x + c.w * 0.4f;
+        const float x = buttons_x;
         const float aw = button_width(gc, a), bw = button_width(gc, b);
         button(gc, RectF(x, y, aw, bh), a, a_id, enabled && a_on, enabled && can_change);
-        button(gc, RectF(x + aw + g.s(10), y, bw, bh), b, b_id, enabled && !a_on, enabled && can_change);
+        button(gc, RectF(x + aw + gap, y, bw, bh), b, b_id, enabled && !a_on, enabled && can_change);
         y += bh + g.s(10);
     };
     line(L"Fit NPC styles", L"On", HOT_FIT_ON, g_fit.fitting_on, L"Off", HOT_FIT_OFF, true);
-    line(L"When to fit", L"On demand (recommended)", HOT_FIT_DEMAND, !g_fit.fit_all, L"All in advance",
+    line(L"When to fit", kDemand, HOT_FIT_DEMAND, !g_fit.fit_all, kAll,
          HOT_FIT_ALL, g_fit.fitting_on);
     return y + g.s(4);
+}
+
+bool fit_row_has_bar(size_t i) {
+    const FitTarget& t = g_fit.targets[i];
+    return (int)i == g_fit.running ||
+           ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
+}
+
+float fit_row_height(size_t i) {
+    const FitTarget& t = g_fit.targets[i];
+    return g.s((fit_row_has_bar(i) ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
 }
 
 void draw_fit(Graphics& gc, float W, float H) {
@@ -4503,12 +4519,26 @@ void draw_fit(Graphics& gc, float W, float H) {
         text(gc, L"No runner with ExtendedShops was found.", g_fonts.body.get(), kWarn, RectF(c.x, y, c.w, g.s(24)));
         return;
     }
-    for (size_t i = 0; i < g_fit.targets.size() && y < c.y + c.h; ++i) {
+    // One row per runner and per face another mod gave a lead: more than the window holds scroll.
+    const RectF list(c.x, y, c.w, c.y + c.h - y);
+    float content = 0;
+    for (size_t i = 0; i < g_fit.targets.size(); ++i) content += fit_row_height(i) + g.s(12);
+    content -= g.s(12);
+    g.fit_scroll_max = std::max(0.0f, content - list.Height);
+    g.fit_scroll = std::clamp(g.fit_scroll, 0.0f, g.fit_scroll_max);
+    const float row_w = list.Width - (g.fit_scroll_max > 0 ? g.s(16) : 0);
+    y -= g.fit_scroll;
+    Region clip(RectF(list.X - 1, list.Y, list.Width + 2, list.Height));
+    gc.SetClip(&clip);
+    for (size_t i = 0; i < g_fit.targets.size(); ++i) {
         const FitTarget& t = g_fit.targets[i];
-        bool is_running = (int)i == g_fit.running;
-        bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
-        float h = g.s((show_bar ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
-        RectF row(c.x, y, c.w, h);
+        const bool is_running = (int)i == g_fit.running, show_bar = fit_row_has_bar(i);
+        const float h = fit_row_height(i);
+        RectF row(c.x, y, row_w, h);
+        if (!row.IntersectsWith(list)) {
+            y += h + g.s(12);
+            continue;
+        }
         panel(gc, row, is_running);
         float x = row.X + g.s(22), w = row.Width - g.s(44);
         text(gc, upper(t.name), g_fonts.caps_small.get(), kText, RectF(x, row.Y + g.s(20), w * 0.5f, g.s(24)),
@@ -4527,10 +4557,12 @@ void draw_fit(Graphics& gc, float W, float H) {
             text(gc, t.runner, g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear,
                  StringAlignmentNear, true, true);
             std::wstring game = L"Game: " + (t.game.empty() ? std::wstring(L"not found") : t.game);
-            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(4), w * 0.75f);
+            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(10), w * 0.75f);
             text(gc, game, g_fonts.meta.get(), t.game.empty() ? kWarn : kMuted, RectF(x, row.Y + g.s(70), gw, g.s(18)),
                  StringAlignmentNear, StringAlignmentNear, true, true);
-            if (!running) link(gc, RectF(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26)), L"Game folder", HOT_FIT_GAME + (int)i);
+            const RectF pick(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26));
+            if (!running && list.Contains(pick))  // clickable only when whole
+                link(gc, pick, L"Game folder", HOT_FIT_GAME + (int)i);
         }
         if (show_bar) {
             draw_fit_progress(gc, t, RectF(x, ny, w, g.s(36)));
@@ -4541,6 +4573,8 @@ void draw_fit(Graphics& gc, float W, float H) {
                  StringAlignmentNear, StringAlignmentNear, true);
         y += h + g.s(12);
     }
+    gc.ResetClip();
+    draw_scroll_bar(gc, list.GetRight() - g.s(4), list.Y, list.Height, list.Height / content, g.fit_scroll, g.fit_scroll_max);
 }
 
 void draw_fit_bar(Graphics& gc, float rx, float y, float bh) {
@@ -5735,7 +5769,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (update_popup_open() || saves_popup_open()) return 0;
         float d = -GET_WHEEL_DELTA_WPARAM(wp) / 120.0f * g.s(60);
         if (g.page == PAGE_FOLDER) g.scroll = std::clamp(g.scroll + d, 0.0f, g.scroll_max);
-        if (g.page >= PAGE_OVERVIEW && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
+        if (g.page == PAGE_FIT) g.fit_scroll = std::clamp(g.fit_scroll + d, 0.0f, g.fit_scroll_max);
+        else if (g.page >= PAGE_OVERVIEW && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
         redraw();
         return 0;
     }
@@ -5757,6 +5792,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g.page == PAGE_FIT) {
             if (wp == VK_RETURN && g_fit.running < 0) on_click(HOT_FIT_START);
             else if (wp == VK_ESCAPE) on_click(HOT_CANCEL);
+            else if (wp == VK_UP || wp == VK_DOWN || wp == VK_PRIOR || wp == VK_NEXT) {
+                const float step = g.s(wp == VK_UP || wp == VK_DOWN ? 60 : 240);
+                g.fit_scroll = std::clamp(g.fit_scroll + (wp == VK_DOWN || wp == VK_NEXT ? step : -step), 0.0f, g.fit_scroll_max);
+                redraw();
+            }
             return 0;
         }
         if (wp == VK_RETURN) {
