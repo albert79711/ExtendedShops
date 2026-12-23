@@ -35,6 +35,9 @@ void input_device_detach_vise(const vise_host_api_v1* host);
 // whatever device it came from (XInput, SDL3 PlayStation pads under Vodka/LarpCity, keyboard turned into a pad by
 // the runner). Call from the script tick.
 void input_device_game_tick(const vise_host_api_v1* host);
+// True once per press of View on a PlayStation pad that only the game sees (issue 805: the runner reads a DualSense
+// itself, XInput has no pad). Never with a pad on XInput and never for the keyboard's V. Call from the pad thread.
+bool input_device_take_native_view();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 // The tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.

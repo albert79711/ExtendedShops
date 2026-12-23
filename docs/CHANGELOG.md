@@ -62,6 +62,10 @@ Restart needed: yes
   steps through them with V (controller: View), shown with the game's key symbol after its name. Setting "Shop
   tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
+- <details><summary>Color and variant key works with a directly connected DualSense</summary>
+  <sub><i>The mod's other controller shortcuts still need a controller that Windows shows as an Xbox controller, for
+  example through Steam.</i></sub>
+  </details>
 - <details><summary>Setting to put the game's own tabs first</summary>
   <sub><i>If "Game's tabs first" on the Shops page is on, the mod's tabs come after all of the game's tabs. If it is
   off (default), they start in second place. Requires a game restart.</i></sub>
