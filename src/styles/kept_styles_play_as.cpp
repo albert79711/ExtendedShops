@@ -249,7 +249,7 @@ void read()
             entry->character = character;
             entry->big_body = big_body;
             entry->has_size = has_size != 0;
-            entry->size = size;
+            entry->size = marked_height(size);
             entry->own_size = own_size;
             entry->name.assign(rest + used, std::strcspn(rest + used, "\r\n"));
             if (!leaving)
@@ -1010,6 +1010,7 @@ bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uin
     ped_body_controls(character, p.controls);
     leave_out_controls_the_game_moves(p.controls);
     p.has_size = read_size(character, p.size);
+    p.size = marked_height(p.size);
     for (uint32_t k : p.face)
         if (place_of(k) == kHeadCategory)
             face_sets_teach_name(k, p.name);

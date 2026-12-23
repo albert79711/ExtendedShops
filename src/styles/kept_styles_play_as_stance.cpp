@@ -14,7 +14,10 @@
 // (the ped can outlive a load). The walk reads a little each tick at every write; the places of the last walk get the
 // factor at once first. A look makes most of these blocks anew: a place is only written while the pointers it was found
 // by still lead to it (a list of 44 old addresses got 1.0 at each random look, and the game then freed a pointer with
-// 1.0 in its lower half: crash at +0x3BF4, 2026-12-23).
+// 1.0 in its lower half: crash at +0x3BF4, 2026-12-23). And the factor written is never a round one (marked_height):
+// after 17 characters the walk looked for 17 values such as 0.95, which stand in blocks that are not the ped's too.
+// Both crashes (+0x3BF4, +0x5237FA4) had a pointer 13F7xxxxx or 13F8xxxxx with a factor in its lower half: the game's
+// heap lies there, so such a pointer's lower half reads as a number near 1 (is_half_a_pointer).
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/game_image.hpp"
@@ -41,7 +44,8 @@ constexpr uint32_t kBlockBytes = 0x400;
 // (1.2.2-dev.4272, dev.4275), and with the limit at 24 his stance was not written then.
 constexpr size_t kMostPlaces = 120;
 constexpr size_t kMostCounted = 200; // the log says how many there are
-constexpr float kSame = 5e-5f;
+constexpr float kSame = 2e-6f;       // copies of the same float, minus one and back
+constexpr float kNearOne = 5e-5f;
 constexpr size_t kMostBlocks = 400000; // for the developer's longer walks
 constexpr uint64_t kAgainMs = 4000;
 
@@ -110,7 +114,7 @@ Stance& stance_of(EntityHandle ped)
 // 1.0 is in far too many places near a ped to tell its height from them: a character of height 1.000 (Vicki) found
 // 25 places, more than the limit then, so nothing was written going there or back (2026-12-21). Places that hold 1.0
 // because the mod wrote it are found again through `written`.
-bool is_common(float v) { return std::fabs(v - 1.0f) < kSame; }
+bool is_common(float v) { return std::fabs(v - 1.0f) < kNearOne; }
 
 bool is_known(const Stance& stance, float v)
 {
@@ -128,6 +132,17 @@ bool is_ours(const Stance& stance, const float* at, float v)
            });
 }
 
+// The game's heap reaches past 0x13F000000, where the lower half of an address is a float between 0.5 and 1.5: such a
+// pointer was taken for a factor and overwritten (2026-12-23, 1_3F7126E9 in a list of pointers, 0x3F7126E9 = 0.942).
+bool is_half_a_pointer(const float* at)
+{
+    if ((reinterpret_cast<uintptr_t>(at) & 7) != 0)
+        return false;
+    uint32_t upper = 0;
+    std::memcpy(&upper, at + 1, sizeof upper); // the same 8 bytes: as readable as the float
+    return is_upper_half_of_pointer(upper);
+}
+
 // Where a place lies now, null where its way ends or it holds something else. The blocks near a ped are made anew all the
 // time: of 12 places a walk found, 10 had moved by its end (dev.4288), so the way is gone again, not the address kept.
 float* place_now(const Stance& stance, const Place& place, const uint8_t* ped_object)
@@ -141,7 +156,7 @@ float* place_now(const Stance& stance, const Place& place, const uint8_t* ped_ob
     if ((reinterpret_cast<uintptr_t>(at) & 3) != 0 || !readable_now(at, sizeof v, true))
         return nullptr;
     std::memcpy(&v, at, sizeof v);
-    return is_ours(stance, at, v) ? at : nullptr;
+    return is_ours(stance, at, v) && !is_half_a_pointer(at) ? at : nullptr;
 }
 
 bool first_time(Stance& stance, const uint8_t* block) { return stance.seen.insert(block).second; }
@@ -161,7 +176,7 @@ void look_at(Stance& stance, const Item& item)
         const float* at = reinterpret_cast<const float*>(item.block + o);
         float v = 0.0f;
         std::memcpy(&v, at, 4);
-        if (is_ours(stance, at, v))
+        if (is_ours(stance, at, v) && !is_half_a_pointer(at))
             note_place(stance, const_cast<float*>(at), item);
         if (item.path.count >= stance.depth || (o & 7) != 0 || o + 8 > item.bytes || stance.queue.size() >= kMostBlocks)
             continue;

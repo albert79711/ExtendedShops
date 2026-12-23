@@ -17,6 +17,9 @@
 
 namespace extshops {
 
+// Whether a dword can be the upper half of a pointer the game holds (user space, above the first 4 GB)
+constexpr bool is_upper_half_of_pointer(uint32_t upper) { return upper >= 1 && upper <= 0x7FFF; }
+
 struct PointerPath {
     static constexpr size_t kMostSteps = 5;
     struct Step {
