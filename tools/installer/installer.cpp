@@ -375,6 +375,14 @@ struct Conflict {
     bool works = false;
 };
 
+// Another mod loader (mods.ini, "loader_file ="): nothing known to clash, but the mod is only tested with VISE. A key of
+// its own, because a Setup from before 1.3.1 would show a section with "file =" and without "works" as a clash.
+struct ModLoader {
+    std::wstring name;
+    std::vector<std::wstring> files;  // relative to the runner folder, or to the folder above when the runner sits in a bin folder
+    std::vector<std::wstring> marks;  // text in a DLL beside the runner that takes a system DLL's name
+};
+
 struct RunnerList {
     std::vector<RunnerKind> kinds;
     std::vector<std::wstring> looks;  // [Search] folder
@@ -382,6 +390,7 @@ struct RunnerList {
     std::vector<std::wstring> skips;  // [Ignore] program, lower case
     std::vector<std::wstring> saves;  // [Save folders] folder (<runner>, <exe>, %ENV%)
     std::vector<Conflict> conflicts;  // conflicts.ini and mods.ini
+    std::vector<ModLoader> loaders;   // mods.ini
     std::string vise_latest;          // the newest VISE on GitHub, empty when it could not be asked
 
     // Reads one runners.ini or conflicts.ini. A section with the name of one read before changes that one:
@@ -400,6 +409,12 @@ struct RunnerList {
                 for (auto& v : sec.all(L"program")) add_unique(skips, lower(v));
             } else if (key == L"save folders") {
                 for (auto& v : sec.all(L"folder")) add_unique(saves, v);
+            } else if (sec.has(L"loader_file")) {
+                auto it = std::find_if(loaders.begin(), loaders.end(), [&](const ModLoader& l) { return lower(l.name) == key; });
+                ModLoader& l = it != loaders.end() ? *it : loaders.emplace_back(ModLoader{sec.name, {}, {}});
+                for (auto& f : sec.all(L"loader_file"))
+                    if (f.find(L"..") == std::wstring::npos) add_unique(l.files, f);
+                for (auto& m : sec.all(L"loader_mark")) add_unique(l.marks, m);
             } else if (sec.has(L"file") || conflict_named(key)) {
                 Conflict* c = conflict_named(key);
                 if (!c) c = &conflicts.emplace_back(Conflict{sec.name, {}, {}});
@@ -2009,18 +2024,70 @@ bool mod_pattern_matches(const std::wstring& pattern, const std::wstring& rel) {
     return wildcard_match(p.substr(ps + 1).c_str(), r.substr(rs + 1).c_str());
 }
 
+// Whether the file holds `mark`, as plain or as wide text.
+bool file_holds_text(const std::string& bytes, const std::string& mark) {
+    if (bytes.empty() || mark.empty()) return false;
+    std::string wide;
+    for (char c : mark) wide += std::string(1, c) + std::string(1, '\0');
+    return bytes.find(mark) != std::string::npos || bytes.find(wide) != std::string::npos;
+}
+
 // Ultimate ASI Loader (a dinput8.dll, version.dll, winmm.dll ... next to the runner) also loads every .asi in the
 // runner folder, scripts\ and plugins\: ExtendedShops would then run a second time, without VISE.
 bool is_asi_loader(const std::wstring& path) {
     std::string bytes = read_file(path, 8 << 20);
-    if (bytes.empty()) return false;
-    for (const char* mark : {"Ultimate ASI Loader", "Ultimate-ASI-Loader"}) {
-        if (bytes.find(mark) != std::string::npos) return true;
-        std::string wide;
-        for (const char* c = mark; *c; ++c) wide += std::string(1, *c) + std::string(1, '\0');
-        if (bytes.find(wide) != std::string::npos) return true;
+    return file_holds_text(bytes, "Ultimate ASI Loader") || file_holds_text(bytes, "Ultimate-ASI-Loader");
+}
+
+// The names of the files `pattern` (relative to `dir`, * and ? only in the file name) finds.
+std::vector<std::wstring> files_like(const std::wstring& dir, const std::wstring& pattern) {
+    std::vector<std::wstring> out;
+    const size_t slash = pattern.find_last_of(L"\\/");
+    const std::wstring folder = slash == std::wstring::npos ? L"" : pattern.substr(0, slash + 1);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(join(dir, pattern).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) out.push_back(folder + fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+struct FoundLoaders {
+    std::vector<FoundMod> loaders;
+    bool vise_replaced = false;  // xinput1_4.dll, VISE's place beside the runner, is another loader's
+};
+
+// Other mod loaders in the runner folder. larp's forks keep the runner in a bin folder and the mods folder beside it.
+FoundLoaders other_loaders_in(const RunnerList& list, const std::wstring& dir) {
+    FoundLoaders found;
+    auto add = [&](const std::wstring& name, const std::wstring& rel) {
+        for (auto& m : found.loaders)
+            if (m.name == name) {
+                m.files.push_back(rel);
+                return;
+            }
+        found.loaders.push_back(FoundMod{name, {rel}, L"", ModFit::untested});
+    };
+    const bool in_bin = lower(dir.substr(dir.find_last_of(L"\\/") + 1)) == L"bin";
+    for (const auto& l : list.loaders)
+        for (const auto& pattern : l.files) {
+            for (const auto& rel : files_like(dir, pattern)) add(l.name, rel);
+            if (in_bin && pattern.find(L'\\') != std::wstring::npos)
+                for (const auto& rel : files_like(parent_of(dir), pattern)) add(l.name, L"..\\" + rel);
+        }
+    for (const wchar_t* proxy : {L"xinput1_4.dll", L"dinput8.dll", L"dxgi.dll", L"version.dll", L"winmm.dll"}) {
+        const std::string bytes = read_file(join(dir, proxy), 8 << 20);
+        if (bytes.empty() || file_holds_text(bytes, "vise_xinput_get_raw_state")) continue;  // none, or VISE's own
+        for (const auto& l : list.loaders)
+            if (std::any_of(l.marks.begin(), l.marks.end(), [&](const std::wstring& m) { return file_holds_text(bytes, narrow(m)); })) {
+                add(l.name, proxy);
+                found.vise_replaced |= lower(proxy) == L"xinput1_4.dll";
+                break;
+            }
     }
-    return false;
+    return found;
 }
 
 // Every other mod in a runner folder the way its loaders see it: .asi in plugins\ (VISE), .luau in scripts\ (VISE's
@@ -2053,6 +2120,14 @@ std::vector<FoundMod> mods_in(const RunnerList& list, const std::wstring& dir) {
         for (const auto& f : g_payload)
             if (lower(f.rel) == lower(rel)) return true;
         return lower(rel) == L"plugins\\extendedshops.asi";  // the uninstaller carries no payload
+    });
+
+    // Another mod loader has a line of its own on the Overview (other_loaders_in)
+    std::erase_if(rels, [&](const std::wstring& rel) {
+        for (const auto& l : list.loaders)
+            for (const auto& pattern : l.files)
+                if (mod_pattern_matches(pattern, rel)) return true;
+        return false;
     });
 
     std::vector<FoundMod> out;
@@ -5229,10 +5304,22 @@ void fill_overview() {
             g.lines.back().vise_tick = true;
         }
         else line(true, L"VISE " + widen(r.vise_version) + (g.list.vise_latest.empty() ? L"" : L", the newest"));
+        const FoundLoaders others = other_loaders_in(g.list, r.dir);
+        if (!others.loaders.empty()) {
+            std::wstring names;
+            for (const auto& l : others.loaders) names += (names.empty() ? L"" : L", ") + l.name + L" (" + joined_files(l) + L")";
+            line(false, L"Another mod loader is here: " + names + L". ExtendedShops is only tested with VISE. Using another loader "
+                        L"with it is at your own risk and can cause bugs, for example with the controller",
+                 true);
+        }
+        if (others.vise_replaced && r.vise)
+            line(false, L"xinput1_4.dll here belongs to another mod loader, so VISE can't start and the mod won't run. Install VISE "
+                        L"again to use the mod",
+                 true);
         // 4. Every other mod in the folder: each clash on its own line (it needs doing something), the untested and the
         //    working ones each in one line of names (2026-12-17: one line per mod was hard to read).
         auto mods = mods_in(g.list, r.dir);
-        if (mods.empty()) line(true, L"No other mods in this folder");
+        if (mods.empty() && others.loaders.empty()) line(true, L"No other mods in this folder");
         std::wstring works, untested;
         int untested_count = 0;
         for (const auto& m : mods) {
@@ -6046,6 +6133,9 @@ int run_cli(int argc, wchar_t** argv) {
                                  (r.es_installed ? widen(r.es_version.empty() ? "yes" : r.es_version) : L"no") +
                                  (r.running ? L" | running" : L"") + (r.tested ? L" | tested" : L" | untested"));
             for (const auto& d : save_folders(list, r)) append_line(out, L"    saves: " + d);
+            const FoundLoaders others = other_loaders_in(list, r.dir);
+            for (const auto& l : others.loaders) append_line(out, L"    other loader: " + l.name + L" (" + joined_files(l) + L")");
+            if (others.vise_replaced) append_line(out, L"    xinput1_4.dll is another loader's");
         }
         fclose(out);
         return 0;

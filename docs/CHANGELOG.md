@@ -9,6 +9,27 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Updates and Setup
+
+- <details><summary>The Setup points out other mod loaders</summary>
+  <sub><i>If ViceHook, Kerosene, LuzHook, VIper or ScriptHook VI is in the runner folder, the Overview shows a note:
+  ExtendedShops is only tested with VISE. The note does not stop the install.</i></sub>
+  </details>
+
+### Bug Fixes
+
+- **Barber and Tattoo Studio**
+  - Fixed tattoos that came and went or appeared late after a load
+  - Fixed the headband of your own hairstyle missing after you removed an NPC hairstyle
+  - Fixed NPC grillz that needed two presses to take off after a load
+  - Fixed shoes covering the toenails in the nail salon
+- **Clothing**
+  - Fixed bought NPC clothing appearing late after a load or a character switch
+  - Fixed a purchase in a clothing store doing nothing shortly after a load
+- **Setup and Converter**
+  - Fixed the converter window not scrolling
+  - Fixed screenshots in the Setup being cut off
+
 ## [1.3.0] - 2026-12-23
 
 ### Highlights
