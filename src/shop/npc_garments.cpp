@@ -104,8 +104,12 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
     0x074D7686u,                           // Tourist Shirt 8
     0x36A40AF1u, 0x992CD979u, 0xD801AEA1u, // one tank top in three colours, its model is in no NPC outfit
     0x18B2F3A2u,                           // all 14 outfits of its holder tried, night of 2026-12-22
-    0x21F1B161u,                           // undrawn although its other colours draw, same night
-    0x7289D0E5u, 0xCBED6043u, 0xE9045A2Au, // the game's "invisible" bra: its model is in none of the game's files
+    // Lucia's Tourist Shirt 35 in all colours: five of them looked at, none is on her and her own top is gone; once
+    // bought it is not worn either (2026-12-23)
+    0x21F1B161u, 0x2E5A0E07u, 0x3A9A6E2Bu, 0x3B2891C4u, 0x48FD9444u, 0x4B83BC98u, 0x54FB45CBu, 0x6D47EB12u, 0x7844E12Fu,
+    0x7ABD9073u, 0x84B1C7FCu, 0x9C82A456u, 0xB4BDC6C6u, 0xCAAE870Cu, 0xD204586Bu, 0xD30B38C1u, 0xDA6B5F05u, 0xE2402BE3u,
+    0xECE69D86u, 0xF285F2D7u, 0xF93BCA01u, 0x7289D0E5u, 0xCBED6043u,
+    0xE9045A2Au,                           // the game's "invisible" bra: its model is in none of the game's files
     0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
     0x640582EBu,                           // hospital gown, a template: loaded but never drawn, 2026-12-22
     0x9B98DC25u, 0x43D76491u, 0xCD122B19u, // the game refuses the only outfit that brings their kits, 2026-12-22
