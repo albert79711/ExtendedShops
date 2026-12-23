@@ -196,7 +196,7 @@ gilt als älter als dieses Release. Update-Prüfung und Setup bieten nur Release
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg?v=4" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=5" alt="Deine Wahl" width="100%">
 
 Beim ersten Start fragt der Mod, wie du spielen willst, und bietet vier Voreinstellungen an. Bei einer neuen
 Installation ist **Complete** vorgewählt:

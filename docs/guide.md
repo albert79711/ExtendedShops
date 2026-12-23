@@ -192,7 +192,7 @@ than that release. The update check and the setup only offer releases, never tes
 
 <a name="your-choice"></a>
 
-<img src="images/readme/section-choice.jpg?v=4" alt="Your choice" width="100%">
+<img src="images/readme/section-choice.jpg?v=5" alt="Your choice" width="100%">
 
 On the first start the mod asks how you want to play and offers four presets. **Complete** is preselected on a new
 install:

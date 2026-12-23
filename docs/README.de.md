@@ -118,7 +118,7 @@ Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen).
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg?v=4" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=5" alt="Deine Wahl" width="100%">
 
 Beim ersten Spielstart wählst du eine Voreinstellung. Du kannst sie später im Menü des Mods ändern.
 

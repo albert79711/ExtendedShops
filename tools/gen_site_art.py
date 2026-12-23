@@ -47,7 +47,7 @@ SCENES = {
     "hero": ("mandy", "skyline-evening", DUSK, 0.56, 0.9),
     "features": ("valentina", "night-pool", DUSK, 0.62, 0.95),
     "screenshots": ("vicki", "ocean-drive", DUSK, 0.62, 0.95),
-    "presets": ("raina", "beach", SUNSET, 0.62, 0.92),
+    "presets": ("vicki-green", "beach", SUNSET, 0.62, 0.92),
     "install": ("jason", "marina", SUNSET, 0.62, 0.95),
     "help": ("cal", "beach-palms", DUSK, 0.62, 0.95),
     # more people and places for the pictures on GitHub
@@ -65,10 +65,13 @@ SCENES = {
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
 PAGE_BACKGROUND = "hero"
 WIDTH = 2400  # the places' width: sharp on wide screens
-# scene: outlines (pixels of the cut-out) of what the model took for a part of the person: a post, a passer-by behind
+# scene: outlines (pixels of the cut-out) of what the model took for a part of the person: a post, a wall past
+# the arm
 NOT_THE_PERSON = {
     "features": [(113, 452), (106, 478), (102, 510), (101, 535), (97, 555), (92, 575), (86, 599), (122, 600), (122, 478),
                  (118, 470)],
+    "presets": [(376, 454), (369, 466), (366, 485), (360, 499), (355, 512), (354, 527), (362, 527),
+                (368, 532), (370, 535), (381, 538), (384, 518), (378, 454)],
 }
 # scene: outlines (pixels of the screenshot) of what the model leaves out though it belongs to the person: a white phone
 # in front of a white wall
