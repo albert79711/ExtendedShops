@@ -15,7 +15,9 @@
 
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
+#include "styles/kept_lists.hpp"
 #include "styles/kept_styles.hpp"
+#include "styles/look_backup_file.hpp"
 #include "dev/wide_trace.hpp"
 #include "fit/face_sets.hpp"
 #include "styles/hair_variants.hpp"
@@ -77,9 +79,6 @@ constexpr int kMaxRetries = 3;
 constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
 constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
-// The list also names styles only other saves hold. At 64 a full list left out the tattoo just bought: Jason's went off
-// at the next look (self-test 2026-12-22).
-constexpr size_t kMaxKeptPerCharacter = 512;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
@@ -125,9 +124,6 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 extern std::map<uint32_t, uint32_t> g_worn_garment;
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
 // The inventory has one place for both: the save holds one of the two, the other one reads count 0.
-struct FacialColours {
-    uint32_t beard = 0, moustache = 0; // items, 0: none
-};
 extern std::map<uint32_t, FacialColours> g_facial_colours;    // per model, KeptStyles.txt "colours"; g_mutex held
 void note_facial_colour_bought(uint32_t model, uint32_t kit); // g_mutex held
 // The colours of `kits` (the last of each kind) are worn together from now on. g_mutex held.
@@ -643,22 +639,11 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group);
 bool style_of_kit_cached(uint32_t kit, uint32_t& item, StyleGroup& group);
 std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups);
 std::vector<uint32_t> inventory_worn_styles(uint32_t inventory, uint32_t groups);
-struct LookBackup {
-    uint32_t model = 0;
-    std::vector<uint32_t> kept, free, off; // the mod's lists of that character
-    std::vector<uint32_t> own_worn;        // the game's own styles of kRandomGroups the inventory wore
-    bool own_known = true;                 // a file without an "own" line leaves the game's own styles alone
-    // NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
-    // inventory marked worn: the random look's reset takes the latter off through the inventory.
-    std::vector<uint32_t> ped_npc, inv_npc;
-    std::vector<uint32_t> owned; // of `kept` and `own_worn`: what the inventory held
-};
 extern SafeMutex g_backup_mutex;
 extern std::optional<LookBackup> g_backup;
 extern bool g_backup_from_file;
 extern const bool g_hot_reload;
 std::wstring backup_file();
-void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list);
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
 uint32_t lead_whose_look_waits(); // the model whose look before a random one is still to be put back, 0: none
 void random_look_at_switch(uint32_t now);
@@ -1074,7 +1059,7 @@ namespace extshops::kept_styles_parts {
 extern std::atomic<bool> g_loading_now;
 extern std::atomic<bool> g_other_char_dressing;
 extern std::atomic<bool> g_npc_dressing;
-void save_locked();
+bool save_locked(); // false: not on disk, g_dirty stays set
 // The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
 // the kept lists; both move the API's change count.
 void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);

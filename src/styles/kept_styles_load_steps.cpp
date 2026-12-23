@@ -77,8 +77,8 @@ void save_kept_list_if_changed()
         g_since_save = 0.0;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_dirty) {
-            g_dirty = false;
-            save_locked();
+            if (!save_locked())
+                g_since_save = -28.0; // the file cannot be written now: again in half a minute
             note_kept_lists_changed();
         }
     }

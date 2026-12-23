@@ -10,6 +10,7 @@
 #include "shop/tile_numbers.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/saved_state.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/garment_check.hpp"
@@ -280,87 +281,27 @@ std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave thi
 std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
 namespace kept_styles_parts {
 
-void save_locked()
+bool save_locked()
 {
-    std::string text =
-        "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
-        "; Delete the file to start over.\n";
-    char line[40];
-    std::map<uint32_t, std::vector<uint32_t>> kept_out = g_kept, off_out = g_off;
+    KeptLists lists;
+    lists.kept = g_kept;
+    lists.off = g_off;
     for (const auto* m : {&g_kept, &g_off})
         for (const auto& [model, kits] : *m) {
             std::vector<uint32_t> k, o;
             if (backup_lists_of(model, k, o)) {
-                kept_out[model] = k;
-                off_out[model] = o;
+                lists.kept[model] = k;
+                lists.off[model] = o;
             }
         }
-    for (const auto& [model, kits] : kept_out)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "%08X %08X\n", model, k);
-            text += line;
-        }
-    if (!off_out.empty())
-        text += "; \"off\": styles a remove tile took off the character (bought again = worn again).\n";
-    for (const auto& [model, kits] : off_out)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "off %08X %08X\n", model, k);
-            text += line;
-        }
-    if (!g_own_hair.empty())
-        text += "; \"ownhair\": the game's own hairstyle the character wore last with their own face (put back when "
-                "a remove tile takes the mod's hair off and the inventory wears no game hairstyle).\n";
-    for (const auto& [model, kits] : g_own_hair)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "ownhair %08X %08X\n", model, k);
-            text += line;
-        }
-    if (!g_character_look.empty())
-        text += "; \"charlook\": head kit and game kit of the look a swap mod's character had (put back by remove "
-                "tiles while they are played).\n";
-    for (const auto& [head, kits] : g_character_look)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "charlook %08X %08X\n", head, k);
-            text += line;
-        }
-    if (!g_own_face.empty())
-        text += "; \"face\": the own brows and lashes of a ped model other than Jason's and Lucia's (left out under a "
-                "style that brings its own, put back after it).\n";
-    for (const auto& [model, kits] : g_own_face)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "face %08X %08X\n", model, k);
-            text += line;
-        }
-    if (!g_other_mod_slots.empty())
-        text += "; \"other\": bought styles whose slot another mod's look took over (bought again = worn again).\n";
-    for (const auto& [model, kits] : g_other_mod_slots)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "other %08X %08X\n", model, k);
-            text += line;
-        }
-    if (!g_facial_colours.empty())
-        text += "; \"colours\": the beard and the moustache colour worn together (a save holds only one of them).\n";
-    for (const auto& [model, pair] : g_facial_colours) {
-        std::snprintf(line, sizeof line, "colours %08X %08X %08X\n", model, pair.beard, pair.moustache);
-        text += line;
-    }
-    if (!g_worn_garment.empty())
-        text += "; \"garment\": the NPC garment the lead wears since buying it (put on again after a load; the game "
-                "drops its "
-                "mark while its kit is not there yet).\n";
-    for (const auto& [model, kit] : g_worn_garment) {
-        std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
-        text += line;
-    }
-    const std::wstring tmp = g_file + L".tmp";
-    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE)
-        return;
-    DWORD written = 0;
-    const BOOL ok = WriteFile(f, text.data(), static_cast<DWORD>(text.size()), &written, nullptr);
-    CloseHandle(f);
-    if (ok)
-        MoveFileExW(tmp.c_str(), g_file.c_str(), MOVEFILE_REPLACE_EXISTING);
+    lists.own_hair = g_own_hair;
+    lists.character_look = g_character_look;
+    lists.own_face = g_own_face;
+    lists.other_mod_slots = g_other_mod_slots;
+    lists.facial_colours = g_facial_colours;
+    lists.worn_garment = g_worn_garment;
+    g_dirty = !write_saved_state(g_file, kept_lists_text(lists));
+    return !g_dirty;
 }
 } // namespace kept_styles_parts
 
@@ -382,80 +323,36 @@ uint32_t kept_in_place_of_copy(uint32_t kit)
     return original;
 }
 
+// The kits of `read` as the lists hold them now: a copy as its original, without what `left_out` names.
+KitLists as_kept_now(const KitLists& read, bool (*left_out)(uint32_t kit))
+{
+    KitLists out;
+    for (const auto& [model, kits] : read)
+        for (uint32_t kit : kits) {
+            kit = kept_in_place_of_copy(kit);
+            auto& list = out[model];
+            if (!left_out(kit) && std::find(list.begin(), list.end(), kit) == list.end())
+                list.push_back(kit);
+        }
+    std::erase_if(out, [](const auto& entry) { return entry.second.empty(); });
+    return out;
+}
+
 void load_locked()
 {
-    g_kept.clear();
-    g_off.clear();
-    g_free.clear();
-    g_own_hair.clear();
-    g_character_look.clear();
-    g_own_face.clear();
-    g_other_mod_slots.clear();
-    g_worn_garment.clear();
-    g_facial_colours.clear();
-    FILE* f = _wfopen(g_file.c_str(), L"r");
-    if (!f)
-        return;
-    char line[128];
-    while (std::fgets(line, sizeof line, f)) {
-        unsigned model = 0, kit = 0;
-        if (std::sscanf(line, "free %x %x", &model, &kit) == 2 && model && kit) {
-            auto& kits = g_free[model];
-            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        // Lines "hair" (up to dev.1542) are left out once: they could hold a swap mod character's hair
-        if (std::sscanf(line, "ownhair %x %x", &model, &kit) == 2 && model && kit) {
-            auto& kits = g_own_hair[model];
-            if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        if (std::sscanf(line, "charlook %x %x", &model, &kit) == 2 && model && kit) {
-            auto& kits = g_character_look[model];
-            if (kits.size() < 32 && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        if (std::sscanf(line, "face %x %x", &model, &kit) == 2 && model && kit) {
-            auto& kits = g_own_face[model];
-            if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        if (unsigned beard = 0, moustache = 0;
-            std::sscanf(line, "colours %x %x %x", &model, &beard, &moustache) == 3 && model) {
-            g_facial_colours[model] = {beard, moustache};
-            continue;
-        }
-        if (std::sscanf(line, "garment %x %x", &model, &kit) == 2 && model && kit) {
-            g_worn_garment[model] = kit;
-            continue;
-        }
-        if (std::sscanf(line, "other %x %x", &model, &kit) == 2 && model && kit) {
-            auto& kits = g_other_mod_slots[model];
-            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        if (std::sscanf(line, "off %x %x", &model, &kit) == 2 && model && kit) {
-            kit = kept_in_place_of_copy(kit);
-            if (is_base_face_kit(kit))
-                continue; // written by 1.1.1 and older after a remove tile, see is_base_face_kit
-            auto& kits = g_off[model];
-            if (kits.size() < 4 * kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-            continue;
-        }
-        if (line[0] != ';' && std::sscanf(line, "%x %x", &model, &kit) == 2 && model && is_virtual_item(kit)) {
-            kit = kept_in_place_of_copy(kit);
-            auto& kits = g_kept[model];
-            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
-                kits.push_back(kit);
-        }
-    }
-    std::fclose(f);
+    std::string text;
+    read_saved_state(g_file, text);
+    KeptLists lists = kept_lists_from(text);
+    g_kept = as_kept_now(lists.kept, [](uint32_t kit) { return !is_virtual_item(kit); });
+    // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit
+    g_off = as_kept_now(lists.off, [](uint32_t kit) { return is_base_face_kit(kit); });
+    g_free = std::move(lists.free);
+    g_own_hair = std::move(lists.own_hair);
+    g_character_look = std::move(lists.character_look);
+    g_own_face = std::move(lists.own_face);
+    g_other_mod_slots = std::move(lists.other_mod_slots);
+    g_worn_garment = std::move(lists.worn_garment);
+    g_facial_colours = std::move(lists.facial_colours);
     // "free" lines (0.32.13 to 0.32.19): styles a random look gave. They are no purchase: dropped (0.32.22).
     size_t dropped = 0;
     for (const auto& [model, kits] : g_free)

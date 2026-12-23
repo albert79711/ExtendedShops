@@ -10,6 +10,7 @@
 
 #include "fit/grill_colours.hpp"
 #include "game/mod_files.hpp"
+#include "game/saved_state.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -203,80 +204,14 @@ bool g_restore_after_reload = false;
 
 std::wstring backup_file() { return mod_file(ModPlace::Data, L"RandomLookBackup.txt"); }
 
-void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list)
-{
-    std::fprintf(f, "%s", name);
-    for (uint32_t k : list)
-        std::fprintf(f, " %08X", k);
-    std::fprintf(f, "\n");
-}
-
-namespace {
-
-void save_backup_file(const LookBackup& b)
-{
-    std::FILE* f = open_new_version(backup_file());
-    if (!f)
-        return;
-    std::fprintf(f, "# ExtendedShops: the look before the random look (put back when it is switched off)\n");
-    std::fprintf(f, "model %08X\n", b.model);
-    write_list(f, "kept", b.kept);
-    write_list(f, "free", b.free);
-    write_list(f, "off", b.off);
-    write_list(f, "own", b.own_worn);
-    write_list(f, "ped", b.ped_npc);
-    write_list(f, "invnpc", b.inv_npc);
-    write_list(f, "owned", b.owned);
-    put_new_version(f, backup_file());
-}
-
-} // namespace
-
 void load_backup_file()
 {
-    std::FILE* f = _wfopen(backup_file().c_str(), L"r");
-    if (!f)
-        return;
+    std::string text;
     LookBackup b;
-    b.own_known = false;
-    char line[8192];
-    while (std::fgets(line, sizeof line, f)) {
-        char name[16] = {};
-        int used = 0;
-        if (std::sscanf(line, "%15s%n", name, &used) != 1 || name[0] == '#')
-            continue;
-        std::vector<uint32_t> list;
-        const char* p = line + used;
-        unsigned v = 0;
-        int n = 0;
-        while (std::sscanf(p, " %x%n", &v, &n) == 1) {
-            list.push_back(v);
-            p += n;
-        }
-        const std::string key = name;
-        if (key == "model" && !list.empty())
-            b.model = list[0];
-        else if (key == "kept")
-            b.kept = list;
-        else if (key == "free")
-            b.free = list;
-        else if (key == "off")
-            b.off = list;
-        else if (key == "ped")
-            b.ped_npc = list;
-        else if (key == "invnpc")
-            b.inv_npc = list;
-        else if (key == "owned")
-            b.owned = list;
-        else if (key == "own") {
-            b.own_worn = list;
-            b.own_known = true;
-        } else if (key == "rolled") // What the rolls gave, so a restore after a reload knows it
-            g_rolled.insert(list.begin(), list.end());
-    }
-    std::fclose(f);
-    if (!b.model)
+    std::vector<uint32_t> rolled;
+    if (!read_saved_state(backup_file(), text) || !look_backup_from(text, b, rolled))
         return;
+    g_rolled.insert(rolled.begin(), rolled.end()); // so a restore after a reload knows what the rolls gave
     std::lock_guard<SafeMutex> g(g_backup_mutex);
     g_backup = std::move(b);
     g_backup_from_file = true;
@@ -381,7 +316,7 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
                 b.owned.push_back(k);
         b.owned.insert(b.owned.end(), b.own_worn.begin(), b.own_worn.end());
     }
-    save_backup_file(b);
+    write_saved_state(backup_file(), look_backup_text(b));
     log_random(
         "random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
         "%zu NPC styles on the ped, %zu worn in the inventory",
@@ -668,7 +603,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_backup.reset();
         g_backup_from_file = false;
     }
-    DeleteFileW(backup_file().c_str());
+    drop_saved_state(backup_file());
     g_no_store = g_underwear_on;
     if (g_restore_after_reload) {
         g_restore_after_reload = false;
@@ -760,7 +695,7 @@ void random_look_end_at_loading()
         std::lock_guard<SafeMutex> g(g_random_wait_mutex);
         g_random_wait_kits.clear();
     }
-    DeleteFileW(backup_file().c_str());
+    drop_saved_state(backup_file());
     g_random_on = false;
     g_random_loop = false;
     g_random_asked = false;

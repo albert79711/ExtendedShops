@@ -16,6 +16,8 @@ The same table is in `src/game/log_codes.hpp`.
 | `CORE-W05` | a lock was asked for again by the thread holding it: the mod went on instead of waiting | a hook called back into the mod while it held its lock | `src/game/safe_lock.cpp` |
 | `CORE-W06` | a thread of the mod did not stop in time at the unload: the unload went on without it | the thread waits on the network, a file or the game (named in the line) | `src/game/thread_stop.cpp` |
 | `CORE-W07` | a file of an earlier version could not be moved into the mod's folders: it is used where it is | the file is open in another program, or no rights to write there | `src/plugin/folder_migration.cpp` |
+| `CORE-W08` | a file with the player's own things (kept styles, look before a random one, play-as characters, play time, sorting) is there but could not be read; it is copied to `<name>.unread` before a new version replaces it | another program holds it, or no rights to read it | `src/game/saved_state.cpp` |
+| `CORE-W09` | such a file could not be written: its last change is not on disk (told once per file; the kept styles are tried again every half minute) | the disk is full, the file is read-only or another program holds it | `src/game/saved_state.cpp` |
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
 | `SHOP-W03` | no longer written (up to 1.2.2-dev.4264: the shop menu could not be moved off a tile) | kept so the code is never used again | - |
