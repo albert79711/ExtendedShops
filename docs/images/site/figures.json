@@ -1,62 +1,62 @@
 {
   "hero": {
-    "left": 0.4258,
-    "width": 0.2684
+    "left": 0.4265,
+    "width": 0.2671
   },
   "features": {
-    "left": 0.5223,
-    "width": 0.1954
+    "left": 0.5229,
+    "width": 0.1942
   },
   "screenshots": {
-    "left": 0.4781,
-    "width": 0.2837
+    "left": 0.4787,
+    "width": 0.2826
   },
   "presets": {
-    "left": 0.4932,
-    "width": 0.2535
+    "left": 0.494,
+    "width": 0.2521
   },
   "install": {
-    "left": 0.5163,
-    "width": 0.2074
+    "left": 0.5175,
+    "width": 0.2051
   },
   "help": {
-    "left": 0.4591,
-    "width": 0.3218
+    "left": 0.4603,
+    "width": 0.3194
   },
   "umbrellas": {
-    "left": 0.4663,
-    "width": 0.2675
+    "left": 0.4668,
+    "width": 0.2664
   },
   "roof": {
-    "left": 0.462,
-    "width": 0.276
+    "left": 0.4624,
+    "width": 0.2751
   },
   "avenue": {
-    "left": 0.5063,
-    "width": 0.1874
+    "left": 0.5075,
+    "width": 0.1851
   },
   "art-deco": {
-    "left": 0.4955,
-    "width": 0.2091
+    "left": 0.4963,
+    "width": 0.2074
   },
   "harbour": {
-    "left": 0.4704,
-    "width": 0.2591
+    "left": 0.471,
+    "width": 0.2579
   },
   "downtown": {
-    "left": 0.5121,
-    "width": 0.1758
+    "left": 0.5134,
+    "width": 0.1732
   },
   "skyline": {
-    "left": 0.4998,
-    "width": 0.2004
+    "left": 0.5,
+    "width": 0.2
   },
   "terrace": {
-    "left": 0.5072,
-    "width": 0.1857
+    "left": 0.5079,
+    "width": 0.1842
   },
   "night-terrace": {
-    "left": 0.4476,
-    "width": 0.3049
+    "left": 0.4483,
+    "width": 0.3035
   }
 }
