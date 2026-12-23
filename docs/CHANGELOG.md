@@ -63,8 +63,8 @@ Restart needed: yes
   tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
 - <details><summary>Color and variant key works with a directly connected DualSense</summary>
-  <sub><i>Not tested with a real controller yet. The mod's other controller shortcuts still need a controller that
-  Windows shows as an Xbox controller, for example through Steam; the keyboard works as before.</i></sub>
+  <sub><i>The mod's other controller shortcuts still need a controller that Windows shows as an Xbox controller, for
+  example through Steam.</i></sub>
   </details>
 - <details><summary>Setting to put the game's own tabs first</summary>
   <sub><i>If "Game's tabs first" on the Shops page is on, the mod's tabs come after all of the game's tabs. If it is

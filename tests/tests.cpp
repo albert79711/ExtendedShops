@@ -1744,23 +1744,6 @@ uint64_t played_character(uint32_t model, std::string& name)
     return 0x123456789ABCDEFull;
 }
 
-void the_native_view_key_counts_no_press_twice()
-{
-    NativeViewKey pad;
-    CHECK(!pad.pressed(true, false, 1000, 0)); // held since the start
-    CHECK(!pad.pressed(false, false, 1010, 0));
-    CHECK(pad.pressed(true, false, 1020, 0));
-    CHECK(!pad.pressed(true, false, 1030, 0)); // still held
-    CHECK(!pad.pressed(false, false, 1040, 0));
-    CHECK(!pad.pressed(true, false, 2000, 1900)); // the keyboard's V
-    CHECK(!pad.pressed(true, false, 2900, 1900)); // the same press, later
-    CHECK(!pad.pressed(false, false, 3000, 1900));
-    CHECK(!pad.pressed(true, true, 4000, 0));  // a pad on XInput is read elsewhere
-    CHECK(!pad.pressed(true, false, 4010, 0)); // it went away with the button held
-    CHECK(!pad.pressed(false, false, 4020, 0));
-    CHECK(pad.pressed(true, false, 4030, 0));
-}
-
 } // namespace mod_api_test
 
 void mod_api_answers_and_hands_over_after_a_reload()
@@ -2596,6 +2579,23 @@ void a_pointer_path_ends_with_its_block()
     CHECK(PointerPath{}.followed(nullptr).end() == nullptr);
     CHECK(is_upper_half_of_pointer(1) && is_upper_half_of_pointer(0x7FFB));
     CHECK(!is_upper_half_of_pointer(0) && !is_upper_half_of_pointer(0x3F800000u)); // a float beside it
+}
+
+void the_native_view_key_counts_no_press_twice()
+{
+    NativeViewKey pad;
+    CHECK(!pad.pressed(true, false, 1000, 0)); // held since the start
+    CHECK(!pad.pressed(false, false, 1010, 0));
+    CHECK(pad.pressed(true, false, 1020, 0));
+    CHECK(!pad.pressed(true, false, 1030, 0)); // still held
+    CHECK(!pad.pressed(false, false, 1040, 0));
+    CHECK(!pad.pressed(true, false, 2000, 1900)); // the keyboard's V
+    CHECK(!pad.pressed(true, false, 2900, 1900)); // the same press, later
+    CHECK(!pad.pressed(false, false, 3000, 1900));
+    CHECK(!pad.pressed(true, true, 4000, 0));  // a pad on XInput is read elsewhere
+    CHECK(!pad.pressed(true, false, 4010, 0)); // it went away with the button held
+    CHECK(!pad.pressed(false, false, 4020, 0));
+    CHECK(pad.pressed(true, false, 4030, 0));
 }
 
 int main()
