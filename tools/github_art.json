@@ -196,8 +196,8 @@
     "header": {
       "title_en": "What you get",
       "title_de": "Das bekommst du",
-      "text_en": "Ten reasons to walk into a shop again.",
-      "text_de": "Zehn Gründe, wieder in einen Shop zu gehen."
+      "text_en": "The mod's features at a glance.",
+      "text_de": "Die Funktionen des Mods im Überblick."
     },
     "rows": [
       1,
@@ -208,10 +208,10 @@
     ],
     "cards": [
       {
-        "title_en": "NPC styles, unlocked",
-        "text_en": "Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs could wear. Now in the shops.",
-        "title_de": "NPC-Styles, freigeschaltet",
-        "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die bisher nur NPCs tragen konnten. Jetzt in den Shops.",
+        "title_en": "NPC styles",
+        "text_en": "Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs wear in the game. You can buy them in the shops.",
+        "title_de": "NPC-Styles",
+        "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die im Spiel nur NPCs tragen. Du kannst sie in den Shops kaufen.",
         "big_en": "5,000+",
         "big_de": "Über 5.000",
         "shot": [
@@ -223,9 +223,9 @@
       },
       {
         "title_en": "NPC clothing",
-        "text_en": "Different pieces only NPCs wore: clothes, shoes, hats and accessories, on the racks of the clothing stores.",
+        "text_en": "Clothes, shoes, hats and accessories that only NPCs wear in the game. The clothing stores sell them on their racks.",
         "title_de": "NPC-Kleidung",
-        "text_de": "Kleidung, Schuhe, Hüte und Accessoires, die nur NPCs trugen, in den Kleidungsgeschäften.",
+        "text_de": "Kleidung, Schuhe, Hüte und Accessoires, die im Spiel nur NPCs tragen. Die Kleidungsgeschäfte verkaufen sie.",
         "shot": [
           "screenshots/npc-clothing",
           1.0,
@@ -236,10 +236,10 @@
         "big_de": "Über 27.800"
       },
       {
-        "title_en": "Play as someone else",
-        "text_en": "More than 100 story characters: their face and body, your clothes and save.",
+        "title_en": "Play as others",
+        "text_en": "Play as one of more than 100 story characters. You keep your clothes, styles and save.",
         "title_de": "Als andere spielen",
-        "text_de": "Über 100 Story-Figuren: ihr Gesicht und Körper, deine Kleidung, Styles und dein Spielstand.",
+        "text_de": "Spiele als eine von über 100 Story-Figuren. Kleidung, Styles und Spielstand behältst du.",
         "shot": [
           "screenshots/play-as",
           0.62,
@@ -248,10 +248,10 @@
         ]
       },
       {
-        "title_en": "Every style, every shop",
-        "text_en": "Every branch sells it all, or each its own part. Locked styles are unlocked.",
+        "title_en": "Shops sell all styles",
+        "text_en": "Every shop can sell all styles of its kind, including locked ones.",
         "title_de": "Alles in jedem Shop",
-        "text_de": "Jede Filiale verkauft alles, oder jede ihren Teil. Gesperrte Styles sind frei.",
+        "text_de": "Jeder Shop kann alle Styles seiner Art verkaufen, auch gesperrte.",
         "shot": [
           "screenshots/shop-grid",
           0.35,
@@ -261,9 +261,9 @@
       },
       {
         "title_en": "Jason and Lucia",
-        "text_en": "Each character can buy the other's styles, in a tab of their own.",
+        "text_en": "Jason can buy Lucia's styles and Lucia can buy Jason's. They have their own tab.",
         "title_de": "Jason und Lucia",
-        "text_de": "Jede Figur kann die Styles der anderen kaufen, im eigenen Tab.",
+        "text_de": "Jason kann Lucias Styles kaufen und Lucia Jasons. Sie haben einen eigenen Tab.",
         "shot": [
           "screenshots/partner-tab",
           0.55,
@@ -273,9 +273,9 @@
       },
       {
         "title_en": "Fitted to your body",
-        "text_en": "Fitted from your own game files, so everything sits right.",
+        "text_en": "The mod fits hair, beards, piercings and grillz to your character.",
         "title_de": "Passt deinem Körper",
-        "text_de": "Aus deinen Spieldateien angepasst, damit alles richtig sitzt.",
+        "text_de": "Der Mod passt Haare, Bärte, Piercings und Grillz an deine Figur an.",
         "shot": [
           "images/shots/feat-same-hair-group",
           0.5,
@@ -285,9 +285,9 @@
       },
       {
         "title_en": "Random look",
-        "text_en": "A whole new look at the press of a button, free. Yours comes back after.",
+        "text_en": "Gives your character a random look for free. You can switch back to your own look.",
         "title_de": "Zufalls-Look",
-        "text_de": "Ein komplett neuer Look auf Knopfdruck, kostenlos. Deiner kommt danach zurück.",
+        "text_de": "Gibt deiner Figur kostenlos einen zufälligen Look. Du kannst zu deinem eigenen zurückwechseln.",
         "shot": [
           "screenshots/random-panel",
           0.3,
@@ -296,10 +296,10 @@
         ]
       },
       {
-        "title_en": "Your rules",
-        "text_en": "Four presets, prices on or off, every setting in the mod's menu.",
-        "title_de": "Deine Regeln",
-        "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Menü des Mods einstellbar.",
+        "title_en": "Settings",
+        "text_en": "Choose one of four presets or change each setting in the mod's menu.",
+        "title_de": "Einstellungen",
+        "text_de": "Wähle eine von vier Voreinstellungen oder ändere jede Einstellung im Menü des Mods.",
         "shot": [
           "screenshots/menu",
           0.4,
@@ -308,10 +308,10 @@
         ]
       },
       {
-        "title_en": "Feels like the original",
-        "text_en": "Bought, ticked and saved like the game's own styles.",
-        "title_de": "Wie im Original",
-        "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels.",
+        "title_en": "Bought like the game's styles",
+        "text_en": "You buy the styles in the normal shops. They are ticked and saved like the game's own.",
+        "title_de": "Kaufen wie im Spiel",
+        "text_de": "Du kaufst die Styles in den normalen Shops. Sie werden wie die des Spiels abgehakt und gespeichert.",
         "shot": [
           "screenshots/makeup-tabs",
           0.12,
@@ -320,10 +320,10 @@
         ]
       },
       {
-        "title_en": "Off again any time",
-        "text_en": "One tile in the shop takes the mod's styles off again.",
-        "title_de": "Jederzeit wieder weg",
-        "text_de": "Eine Kachel im Shop oder das Menü des Mods nimmt die Styles des Mods wieder ab.",
+        "title_en": "Remove styles",
+        "text_en": "You can remove the mod's styles in the shop or in the mod's menu.",
+        "title_de": "Styles entfernen",
+        "text_de": "Du kannst die Styles des Mods im Shop oder im Menü des Mods entfernen.",
         "shot": [
           "screenshots/remove-makeup",
           0.05,
