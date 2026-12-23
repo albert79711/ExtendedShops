@@ -32,7 +32,7 @@ der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 <a name="installation"></a>
 
-<img src="images/readme/section-installation.de.jpg?v=3" alt="Installation" width="100%">
+<img src="images/readme/section-installation.de.jpg?v=4" alt="Installation" width="100%">
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -196,7 +196,7 @@ gilt als älter als dieses Release. Update-Prüfung und Setup bieten nur Release
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg?v=3" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=4" alt="Deine Wahl" width="100%">
 
 Beim ersten Start fragt der Mod, wie du spielen willst, und bietet vier Voreinstellungen an. Bei einer neuen
 Installation ist **Complete** vorgewählt:
@@ -223,7 +223,7 @@ Installation ist **Complete** vorgewählt:
 
 <a name="funktionen"></a>
 
-<img src="images/readme/section-features.de.jpg?v=3" alt="Funktionen" width="100%">
+<img src="images/readme/section-features.de.jpg?v=4" alt="Funktionen" width="100%">
 
 ### In den Shops
 
@@ -412,7 +412,7 @@ Absturzes.
 ### Play as
 
 <p align="center">
-  <img src="screenshots/play-as.jpg?v=2" alt="Die Seite Play as im Menü des Mods: die Liste der Story-Figuren" width="100%"><br>
+  <img src="screenshots/play-as.jpg?v=3" alt="Die Seite Play as im Menü des Mods: die Liste der Story-Figuren" width="100%"><br>
   <sub>Die Seite Play as im Menü des Mods: die Liste der Story-Figuren</sub>
 </p>
 
@@ -841,12 +841,12 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=3" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=4" alt="Screenshots" width="100%">
 
 <table>
   <tr>
     <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="Die Seite Play as: über 100 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 100 Story-Figuren zur Wahl</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="Die Seite Play as: über 100 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 100 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
@@ -878,7 +878,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 
 <a name="einstellungen"></a>
 
-<img src="images/readme/section-settings.de.jpg?v=3" alt="Einstellungen" width="100%">
+<img src="images/readme/section-settings.de.jpg?v=4" alt="Einstellungen" width="100%">
 
 ### Das Menü des Mods
 
@@ -903,7 +903,7 @@ für einen Screenshot aus.
     <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-controls.jpg?v=3" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
+    <td width="50%"><img src="screenshots/menu-controls.jpg?v=4" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
     <td width="50%"><img src="screenshots/menu-help.jpg?v=3" alt="Die Seite Help: Problem melden, Status und Logs"><br><sub>Die Seite Help: Problem melden, Status und Logs</sub></td>
   </tr>
 </table>
@@ -1146,7 +1146,7 @@ zeigt sie auf der Seite **Help**. Abschnitt `[Log]` der ini: `level` (`info`, `w
 
 <a name="sortieren-helfen"></a>
 
-<img src="images/readme/section-sorting.de.jpg?v=3" alt="Styles sortieren helfen" width="100%">
+<img src="images/readme/section-sorting.de.jpg?v=4" alt="Styles sortieren helfen" width="100%">
 
 Der Mod sortiert über 5.000 NPC-Styles anhand der Daten des Spiels in die Tabs der Shops. Einige davon stehen im
 falschen Tab, zum Beispiel eine mittellange Frisur im Tab Short, und einige sehen genauso aus wie ein anderer Style.
@@ -1260,7 +1260,7 @@ Der Mod verschickt die Datei nicht selbst. Alle Tasten und Einzelheiten beider W
 
 <a name="protagonist-swap"></a>
 
-<img src="images/readme/section-protagonist-swap.de.jpg?v=3" alt="Protagonist Swap" width="100%">
+<img src="images/readme/section-protagonist-swap.de.jpg?v=4" alt="Protagonist Swap" width="100%">
 
 Du kannst **Protagonist Swap** zusammen mit ExtendedShops nutzen. Dafür sind die folgenden Einstellungen nötig. [Play
 as](#play-as), die Figurenauswahl von ExtendedShops, ist deaktiviert, solange Protagonist Swap geladen ist.
@@ -1299,7 +1299,7 @@ Diese Probleme verursacht Protagonist Swap, nicht ExtendedShops:
 
 <a name="modmee"></a>
 
-<img src="images/readme/section-modmee.de.jpg?v=3" alt="Modmee" width="100%">
+<img src="images/readme/section-modmee.de.jpg?v=4" alt="Modmee" width="100%">
 
 Der **Modmee Character Editor** wird noch nicht vollständig unterstützt. Modmee legt immer wieder seinen eigenen
 gespeicherten Look an und kann dabei Styles entfernen, die du in den Shops gekauft hast. Um das zu verhindern, muss
@@ -1314,7 +1314,7 @@ nötig.
 
 <a name="andere-mods"></a>
 
-<img src="images/readme/section-other-mods.de.jpg?v=3" alt="Andere Mods" width="100%">
+<img src="images/readme/section-other-mods.de.jpg?v=4" alt="Andere Mods" width="100%">
 
 Die meisten Mods funktionieren ohne weitere Einstellungen zusammen mit ExtendedShops. Mods mit bekannten Konflikten
 stehen in der Übersicht des Setups und auf der Menüseite **Help**.
@@ -1335,7 +1335,7 @@ stehen in der Übersicht des Setups und auf der Menüseite **Help**.
 
 <a name="hilfe"></a>
 
-<img src="images/readme/section-troubleshooting.de.jpg?v=3" alt="Hilfe bei Problemen" width="100%">
+<img src="images/readme/section-troubleshooting.de.jpg?v=4" alt="Hilfe bei Problemen" width="100%">
 
 ### Der Mod startet nicht
 
@@ -1387,7 +1387,7 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 
 <a name="bekannte-probleme"></a>
 
-<img src="images/readme/section-known-issues.de.jpg?v=3" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg?v=4" alt="Bekannte Probleme" width="100%">
 
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
   falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
@@ -1400,7 +1400,7 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 
 <a name="fehler-gefunden"></a>
 
-<img src="images/readme/section-bug.de.jpg?v=3" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg?v=4" alt="Fehler gefunden?" width="100%">
 
 > [!TIP]
 > Schau zuerst unter [Hilfe bei Problemen](#hilfe) und in die [bekannten Probleme](#bekannte-probleme).
@@ -1444,7 +1444,7 @@ Dein Windows-Benutzername in Pfaden und der Computername werden durch `<user>` u
 
 <a name="für-modder"></a>
 
-<img src="images/readme/section-modders.de.jpg?v=3" alt="Für Modder" width="100%">
+<img src="images/readme/section-modders.de.jpg?v=4" alt="Für Modder" width="100%">
 
 Dieses Kapitel beschreibt, wie der Mod funktioniert und wie man ihn baut.
 
@@ -1822,7 +1822,7 @@ ein Outfit-Speicher), tun sollte, damit beide Mods nebeneinander funktionieren.
 
 <a name="credits-und-lizenz"></a>
 
-<img src="images/readme/section-credits.de.jpg?v=3" alt="Credits und Lizenz" width="100%">
+<img src="images/readme/section-credits.de.jpg?v=4" alt="Credits und Lizenz" width="100%">
 
 Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook und gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
