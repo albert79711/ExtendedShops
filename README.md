@@ -140,7 +140,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="docs/screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
     <td width="50%"><img src="docs/screenshots/play-as.jpg?v=2" alt="Play as: pick one of over 100 story characters"><br><sub>Play as: pick one of over 100 story characters</sub></td>
   </tr>
   <tr>

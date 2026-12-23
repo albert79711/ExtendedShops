@@ -146,7 +146,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
     <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="Play as: über 100 Story-Figuren zur Wahl"><br><sub>Play as: über 100 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>

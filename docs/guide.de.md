@@ -379,7 +379,7 @@ Absturzes.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
     <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC-Kleidung an einem von Lucias Ständern, hier als Jada Watts"><br><sub>NPC-Kleidung an einem von Lucias Ständern, hier als Jada Watts</sub></td>
   </tr>
 </table>
@@ -845,7 +845,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC-Kleidung an einem T-Shirt-Ständer"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer</sub></td>
     <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="Die Seite Play as: über 100 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 100 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
@@ -895,7 +895,7 @@ für einen Screenshot aus.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/pause-menu.jpg?v=2" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
+    <td width="50%"><img src="screenshots/pause-menu.jpg?v=3" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
     <td width="50%"><img src="screenshots/menu-conversion.jpg?v=5" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
   </tr>
   <tr>
@@ -903,7 +903,7 @@ für einen Screenshot aus.
     <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-controls.jpg?v=2" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
+    <td width="50%"><img src="screenshots/menu-controls.jpg?v=3" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
     <td width="50%"><img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Help: Problem melden, Status und Logs"><br><sub>Die Seite Help: Problem melden, Status und Logs</sub></td>
   </tr>
 </table>

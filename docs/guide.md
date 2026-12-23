@@ -369,7 +369,7 @@ stay on, and the message names the place of the crash.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
     <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC clothing on one of Lucia's racks, here as Jada Watts"><br><sub>NPC clothing on one of Lucia's racks, here as Jada Watts</sub></td>
   </tr>
 </table>
@@ -829,7 +829,7 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
     <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="The page Play as: pick one of over 100 story characters"><br><sub>The page Play as: pick one of over 100 story characters</sub></td>
   </tr>
   <tr>
@@ -879,7 +879,7 @@ the menu for a screenshot.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/pause-menu.jpg?v=2" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
+    <td width="50%"><img src="screenshots/pause-menu.jpg?v=3" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
     <td width="50%"><img src="screenshots/menu-conversion.jpg?v=5" alt="The page Fit NPC styles"><br><sub>The page Fit NPC styles</sub></td>
   </tr>
   <tr>
@@ -887,7 +887,7 @@ the menu for a screenshot.
     <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="A single kind of shop, here clothing: pink is sold in every store"><br><sub>A single kind of shop, here clothing: pink is sold in every store</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-controls.jpg?v=2" alt="The page Controls: select a line and press the new keys"><br><sub>The page Controls: select a line and press the new keys</sub></td>
+    <td width="50%"><img src="screenshots/menu-controls.jpg?v=3" alt="The page Controls: select a line and press the new keys"><br><sub>The page Controls: select a line and press the new keys</sub></td>
     <td width="50%"><img src="screenshots/menu-help.jpg?v=2" alt="The page Help: report a problem, status and logs"><br><sub>The page Help: report a problem, status and logs</sub></td>
   </tr>
 </table>
