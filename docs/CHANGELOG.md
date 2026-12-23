@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - NPC clothing in the clothing stores: over 27,800 different pieces
-- Play as: over 100 characters of the story, with their face and body
+- Play as: over 250 characters of the story, with their face and body
 - New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
 - Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
 - NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
