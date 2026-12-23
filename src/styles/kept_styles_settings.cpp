@@ -8,6 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/saved_state.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
@@ -288,7 +289,7 @@ void kept_styles_keep_random_look()
         g_backup.reset();
         g_backup_from_file = false;
     }
-    DeleteFileW(backup_file().c_str());
+    drop_saved_state(backup_file());
     keep_the_hairstyle_that_is_worn(model);
     size_t n = 0;
     std::vector<uint32_t> keep_makeup, keep_nails;
@@ -414,10 +415,8 @@ void kept_styles_shutdown()
     // 1.1.0-dev.121 (log 2026-12-15 15:37: a hot reload one second after a purchase lost it from the list, the next
     // copy read the file of before): the list is written every 2 s, so a change not written yet is written now.
     std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_dirty) {
-        g_dirty = false;
+    if (g_dirty)
         save_locked();
-    }
 }
 
 std::vector<uint32_t> kept_style_kits()

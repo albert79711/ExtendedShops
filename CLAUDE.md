@@ -70,7 +70,8 @@ when the work touches one of them.
   ini table "Switches" in `docs/guide.md`. The mod's windows take colours and shapes from `ui/ui_look.hpp` and
   pictures from `tools/gen_gui_art.py`; they redraw only on a change.
 - Files the mod writes get their place through `game/mod_files.hpp`; a file an earlier version wrote elsewhere gets a
-  line in `plugin/folder_migration.cpp` (moved, never deleted). State files go through `game/state_file.hpp`.
+  line in `plugin/folder_migration.cpp` (moved, never deleted). State files go through `game/state_file.hpp`,
+  those a player would miss through `game/saved_state.hpp` (warns when a read or write fails).
 - Hot reload (auto-update, every test build, also in the middle of a shop visit): hooks come back, memory does not.
   State a shop visit needs, and whatever holds something taken off a body or owed back to a look, goes into the
   hand-over (`shop_visit_state` / `take_shop_visit_state` in `styles/kept_styles_handover.cpp`, its count into the

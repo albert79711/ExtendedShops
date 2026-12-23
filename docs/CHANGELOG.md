@@ -361,6 +361,10 @@ Restart needed: yes
     <sub><i>After the crash guard turned converted styles off, a fitted style still in the look or the save was not
     drawn at all; it is now drawn as the game has it.</i></sub>
     </details>
+- **Saving**
+  - <details><summary>Fixed bought styles and own looks getting lost while another program holds the mod's files</summary>
+    <sub><i>For example a virus scanner or a backup program. The mod tries again and notes it in its log.</i></sub>
+    </details>
 - **Other mods**
   - Fixed the ExtendedShops row missing from LarpCity's pause menu
   - <details><summary>Fixed bought styles coming off</summary>

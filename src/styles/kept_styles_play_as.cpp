@@ -28,7 +28,7 @@
 #include "game/mod_files.hpp"
 #include "game/other_mods.hpp"
 #include "game/save_data.hpp"
-#include "game/state_file.hpp"
+#include "game/saved_state.hpp"
 #include "shop/garment_models.hpp"
 #include "shop/npc_garments.hpp"
 #include "styles/hair_variants.hpp"
@@ -166,7 +166,7 @@ void write_entry(std::FILE* f, uint32_t model, const Played& p)
 void save()
 {
     const std::wstring path = file_path();
-    std::FILE* f = open_new_version(path);
+    std::FILE* f = new_saved_state(path);
     if (!f)
         return;
     std::fprintf(f, "# ExtendedShops: the characters each lead played as, with the lead's own kits for the way back."
@@ -176,7 +176,7 @@ void save()
     for (const auto& [model, p] : g_played)
         if (p.leaving)
             std::fprintf(f, "leaving %08X %016llX\n", model, static_cast<unsigned long long>(p.character));
-    put_new_version(f, path);
+    put_saved_state(f, path);
 }
 
 // What the mod learnt of a character (its pairs, a pick) is kept for every save that plays as it.
@@ -216,7 +216,7 @@ std::vector<BodyControl> controls_in(const char* text)
 void read()
 {
     g_read = true;
-    std::FILE* f = _wfopen(file_path().c_str(), L"r");
+    std::FILE* f = open_saved_state(file_path());
     if (!f)
         return;
     static char line[16384]; // a controls line holds about 190 values

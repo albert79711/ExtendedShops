@@ -9,7 +9,7 @@
 #include "game/language.hpp"
 
 #include "game/safe_lock.hpp"
-#include "game/state_file.hpp"
+#include "game/saved_state.hpp"
 #include "generated/default_category_fixes.hpp"
 #include "generated/facial_colour_families.hpp"
 #include "generated/hair_duplicates.hpp"
@@ -152,7 +152,7 @@ void write_fixes()
 {
     if (g_path.empty())
         return;
-    std::FILE* f = open_new_version(g_path);
+    std::FILE* f = new_saved_state(g_path);
     if (!f)
         return;
     std::fprintf(f, "# ExtendedShops category fixes: <list> <kit> <kind> (made with Sort & check in the mod's menu)\n");
@@ -163,7 +163,7 @@ void write_fixes()
             c = c == ' ' ? '_' : c;
         std::fprintf(f, "%s %08X %s\n", l.word, key.second, name.c_str());
     }
-    put_new_version(f, g_path);
+    put_saved_state(f, g_path);
 }
 
 // The kind of an NPC style in one of the tables of generated/style_kinds.hpp, 0 when it is not listed.
@@ -371,12 +371,7 @@ void category_fixes_load(const std::wstring& path, void (*log)(const std::string
     g_path = path;
     g_fixes.clear();
     std::string text;
-    if (std::FILE* f = _wfopen(path.c_str(), L"r")) {
-        char buffer[4096];
-        for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
-            text.append(buffer, n);
-        std::fclose(f);
-    }
+    read_saved_state(path, text);
     const size_t unread = read_fix_lines(text, g_fixes);
     // A player's fix the mod now ships itself is no correction any more
     size_t shipped = 0;

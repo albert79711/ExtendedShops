@@ -858,7 +858,7 @@ void remember_rolled_npc_styles(const std::vector<uint32_t>& picks)
     // Kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
     if (!rolled_now.empty() && GetFileAttributesW(backup_file().c_str()) != INVALID_FILE_ATTRIBUTES)
         if (std::FILE* f = _wfopen(backup_file().c_str(), L"a")) {
-            write_list(f, "rolled", rolled_now);
+            std::fputs(look_backup_line("rolled", rolled_now).c_str(), f);
             std::fclose(f);
         }
 }

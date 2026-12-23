@@ -8,7 +8,7 @@
 #include "game/language.hpp"
 
 #include "game/mod_files.hpp"
-#include "game/state_file.hpp"
+#include "game/saved_state.hpp"
 
 #include <atomic>
 #include <cstdio>
@@ -43,7 +43,7 @@ const Field kFields[] = {{"seconds_jason", &g_jason},
 
 void play_stats_load()
 {
-    std::FILE* f = _wfopen(stats_file().c_str(), L"r");
+    std::FILE* f = open_saved_state(stats_file());
     if (!f)
         return;
     char name[64];
@@ -60,12 +60,12 @@ void play_stats_save()
     if (!g_changed.exchange(false))
         return;
     const std::wstring path = stats_file();
-    std::FILE* f = open_new_version(path);
+    std::FILE* f = new_saved_state(path);
     if (!f)
         return;
     for (const Field& fd : kFields)
         std::fprintf(f, "%s=%llu\n", fd.name, static_cast<unsigned long long>(fd.value->load()));
-    put_new_version(f, path);
+    put_saved_state(f, path);
 }
 
 void play_stats_tick(bool in_game, const std::string& who, double dt)

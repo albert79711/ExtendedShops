@@ -45,6 +45,8 @@
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/hair_length_odds.hpp"
+#include "styles/kept_lists.hpp"
+#include "styles/look_backup_file.hpp"
 #include "styles/play_as_picks.hpp"
 #include "styles/stage_aim.hpp"
 #include "game/game_image.hpp"
@@ -67,6 +69,7 @@
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
+#include "game/saved_state.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "game/zip_file.hpp"
@@ -79,6 +82,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <deque>
 #include <vector>
@@ -133,6 +137,130 @@ void text_goes_both_ways()
     CHECK(formatted("%08X:%u %s", 0x1C25D5E8u, 3u, "worn") == "1C25D5E8:3 worn");
     const std::string long_text(700, 'x'); // past the buffer on the stack: nothing is cut
     CHECK(formatted("<%s>", long_text.c_str()) == "<" + long_text + ">");
+}
+
+// Another program (a virus scanner, a backup) holds the file: a moment is waited out, longer keeps the old version
+// whole and says so, and the next write works again. What could not be read is kept beside the new version.
+void saved_state_survives_a_held_file()
+{
+    const std::wstring path = temp_folder() + L"held.txt", unread = path + L".unread";
+    DeleteFileW(path.c_str());
+    DeleteFileW(unread.c_str());
+    std::string text = "x";
+    CHECK(!read_saved_state(path, text) && text.empty()); // none yet
+    CHECK(write_saved_state(path, "first\n"));
+    CHECK(read_saved_state(path, text) && text == "first\n");
+
+    const auto hold = [&] {
+        return CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    };
+    HANDLE held = hold();
+    CHECK(held != INVALID_HANDLE_VALUE);
+    CHECK(!write_saved_state(path, "second\n"));
+    CHECK(!exists(path + L".tmp"));
+    CHECK(!read_saved_state(path, text));
+    CHECK(!drop_saved_state(path));
+    CloseHandle(held);
+    CHECK(read_all(path) == "first\n");
+
+    held = hold(); // read once while held, then written: the unread version stays beside it
+    CHECK(!read_saved_state(path, text));
+    CloseHandle(held);
+    CHECK(write_saved_state(path, "third\n"));
+    CHECK(read_all(path) == "third\n" && read_all(unread) == "first\n");
+
+    held = hold(); // let go after a moment: the write waits for it
+    std::thread other([held] {
+        Sleep(20);
+        CloseHandle(held);
+    });
+    CHECK(write_saved_state(path, "fourth\n"));
+    other.join();
+    CHECK(read_all(path) == "fourth\n");
+
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY);
+    CHECK(!write_saved_state(path, "fifth\n"));
+    SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+    CHECK(read_all(path) == "fourth\n");
+    CHECK(drop_saved_state(path) && !exists(path));
+    CHECK(drop_saved_state(path)); // nothing there is fine too
+    DeleteFileW(unread.c_str());
+}
+
+// Every list of KeptStyles.txt comes back as it was written, through the file as well.
+void kept_lists_round_trip()
+{
+    constexpr uint32_t kJasonLine = 0x0B19B5D5u, kLuciaLine = 0x3F959856u;
+    KeptLists lists;
+    lists.kept = {{kJasonLine, {0x1C25D5E8u, 0x00000042u}}, {kLuciaLine, {0xFFFFFFFFu}}};
+    lists.off = {{kLuciaLine, {0x5E8B3D38u, 0x9CB0EAB2u}}};
+    lists.own_hair = {{kJasonLine, {0xE2796878u}}};
+    lists.character_look = {{0x1FFA54DCu, {0x90355D25u}}};
+    lists.own_face = {{0x12345678u, {0xFACEFACEu}}};
+    lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
+    lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
+    lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
+    CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
+
+    for (uint32_t i = 0; i < kMaxKeptPerCharacter; ++i) // full lists
+        lists.other_mod_slots[kJasonLine].push_back(0x10000000u + i);
+    for (uint32_t i = 0; i < 4 * kMaxKeptPerCharacter; ++i)
+        lists.off[kJasonLine].push_back(0x20000000u + i);
+    const std::wstring path = temp_folder() + L"KeptStyles.txt";
+    std::string text;
+    CHECK(write_saved_state(path, kept_lists_text(lists)));
+    CHECK(read_saved_state(path, text));
+    CHECK(kept_lists_from(text) == lists);
+    DeleteFileW(path.c_str());
+}
+
+void broken_kept_lists_keep_what_is_readable()
+{
+    const KeptLists lists = kept_lists_from("; a comment 0B19B5D5 1C25D5E8\n"
+                                            "0B19B5D5 1C25D5E8\r\n"
+                                            "0B19B5D5 1C25D5E8\n"      // twice
+                                            "0B19B5D5 0\n"             // no kit
+                                            "0B19B5D5 1C25\n"          // cut off
+                                            "face 3F959856\n"          // cut off, and "face" reads as a number
+                                            "hair 3F959856 E2796878\n" // up to dev.1542: left out
+                                            "colours 3F959856 1\n"
+                                            "later 3F959856 1C25D5E8\n"
+                                            "\n"
+                                            "free 3F959856 5E8B3D38\n"
+                                            "off 3F959856 9CB0EAB2"); // no line end
+    KeptLists wanted;
+    wanted.kept = {{0x0B19B5D5u, {0x1C25D5E8u}}};
+    wanted.free = {{0x3F959856u, {0x5E8B3D38u}}};
+    wanted.off = {{0x3F959856u, {0x9CB0EAB2u}}};
+    CHECK(lists == wanted);
+    CHECK(kept_lists_from("") == KeptLists{});
+    CHECK(kept_lists_from(std::string(300, '\0')) == KeptLists{});
+}
+
+// The look before a random one comes back whole, however long its lists are (the reader cut a line at 8 KB).
+void look_backup_round_trip()
+{
+    LookBackup b;
+    b.model = 0x3F959856u;
+    b.kept = {0x1C25D5E8u, 0x5E8B3D38u};
+    b.free = {0x00000007u};
+    for (uint32_t i = 0; i < 4 * kMaxKeptPerCharacter; ++i)
+        b.off.push_back(0x20000000u + i);
+    b.own_worn = {0xE2796878u};
+    b.ped_npc = {0x9CB0EAB2u, 0xE2796878u};
+    b.inv_npc = {0x9CB0EAB2u};
+    b.owned = {0x1C25D5E8u};
+    LookBackup back;
+    std::vector<uint32_t> rolled;
+    CHECK(look_backup_from(look_backup_text(b), back, rolled) && back == b && rolled.empty());
+    const std::string rolls = look_backup_line("rolled", {1, 2}) + look_backup_line("rolled", {0xABCDEF01u});
+    CHECK(look_backup_from(look_backup_text(b) + rolls, back, rolled) && back == b);
+    CHECK((rolled == std::vector<uint32_t>{1, 2, 0xABCDEF01u}));
+
+    CHECK(look_backup_from("model 3F959856\nkept 1C25D5E8\n", back, rolled) && !back.own_known); // an older file
+    CHECK(!look_backup_from("", back, rolled));
+    CHECK(!look_backup_from("kept 1C25D5E8\n", back, rolled)); // whose look it is got lost: nothing is put back
 }
 
 void state_file_replaces_the_old_one_whole()
@@ -2365,6 +2493,10 @@ int main()
     memory_given_back_is_noticed_at_once();
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
+    saved_state_survives_a_held_file();
+    kept_lists_round_trip();
+    broken_kept_lists_keep_what_is_readable();
+    look_backup_round_trip();
     converter_folder_is_read_the_same_by_game_and_window();
     fitting_switch_takes_over_the_kinds_of_an_older_ini();
     game_folder_is_found_from_a_picked_folder();
