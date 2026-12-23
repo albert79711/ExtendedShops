@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="images/readme/banner.jpg?v=3" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=4" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
 <h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als eine von über 100 Story-Figuren. Kein Trainer-Menü.</h3>
@@ -39,7 +39,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=12" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=13" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
 </p>
 
 **ExtendedShops** bringt Styles in die Shops, die in GTA VI nur NPCs oder die andere Hauptfigur tragen oder die an
@@ -72,7 +72,7 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 
 <a name="installieren"></a>
 
-<img src="images/readme/section-installation.de.jpg?v=2" alt="Installation" width="100%">
+<img src="images/readme/section-installation.de.jpg?v=3" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Starten.** Das Setup findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch
@@ -118,7 +118,7 @@ Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen).
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg?v=2" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=3" alt="Deine Wahl" width="100%">
 
 Beim ersten Spielstart wählst du eine Voreinstellung. Du kannst sie später im Menü des Mods ändern.
 
@@ -142,7 +142,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=2" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=3" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -158,7 +158,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
     <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC-Crop-Tops, hier Lucia als Jada Watts"><br><sub>NPC-Crop-Tops, hier Lucia als Jada Watts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/random-panel.jpg?v=2" alt="Der Zufalls-Look: eine zufällige Kombination aus allen Styles"><br><sub>Der Zufalls-Look: eine zufällige Kombination aus allen Styles</sub></td>
+    <td width="50%"><img src="screenshots/random-panel.jpg?v=3" alt="Der Zufalls-Look: eine zufällige Kombination aus allen Styles"><br><sub>Der Zufalls-Look: eine zufällige Kombination aus allen Styles</sub></td>
     <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
@@ -180,7 +180,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <a name="andere-mods"></a>
 
-<img src="images/readme/section-other-mods.de.jpg?v=2" alt="Andere Mods" width="100%">
+<img src="images/readme/section-other-mods.de.jpg?v=3" alt="Andere Mods" width="100%">
 
 Die meisten Mods funktionieren ohne weitere Einstellungen zusammen mit ExtendedShops. ExtendedShops überschreibt
 keinen Look, den ein anderer Mod deiner Figur gibt.
@@ -198,7 +198,7 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 
 <a name="bekannte-probleme"></a>
 
-<img src="images/readme/section-known-issues.de.jpg?v=2" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg?v=3" alt="Bekannte Probleme" width="100%">
 
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
   falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
@@ -211,14 +211,14 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 
 <a name="geplant"></a>
 
-<img src="images/readme/section-upcoming.de.jpg?v=2" alt="Geplante Funktionen" width="100%">
+<img src="images/readme/section-upcoming.de.jpg?v=3" alt="Geplante Funktionen" width="100%">
 
 - **Zurzeit sind keine Funktionen angekündigt.** Vorschläge kannst du im [Formular für
   Wünsche](https://github.com/iMex6K/ExtendedShops/issues/new?template=feature_request.yml) einreichen.
 
 <a name="fehler-gefunden"></a>
 
-<img src="images/readme/section-bug.de.jpg?v=2" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg?v=3" alt="Fehler gefunden?" width="100%">
 
 Wähle im Menü des Mods **Help → Report a problem on GitHub**.
 

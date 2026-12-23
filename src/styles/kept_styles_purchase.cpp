@@ -664,11 +664,11 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     if (fit == KitFit::NotForBody && c.fitting)
         text = tr("Being fitted to {name}: it changes in a moment.", {{"name", lead}});
     else if (fit == KitFit::NotForBody)
-        text = tr("Not fitted to {name} yet: this style may look broken.", {{"name", lead}});
+        text = tr("Not fitted to {name} yet: this style may be displayed incorrectly.", {{"name", lead}});
     else if (fit == KitFit::NotForFace && c.fitting)
         text = tr("Being fitted to {name}: it changes in a moment.", {{"name", face_sets_worn_name()}});
     else if (fit == KitFit::NotForFace)
-        text = tr("Not fitted to {name} yet: this style may sit a little off.", {{"name", face_sets_worn_name()}});
+        text = tr("Not fitted to {name} yet: this style may not fit exactly.", {{"name", face_sets_worn_name()}});
     if (text.empty()) {
         take_down_unfitted_notice(c);
         return;

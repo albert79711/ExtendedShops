@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - NPC clothing in the clothing stores: over 27,800 different pieces
-- Play as: over 100 characters of the story, with their face and body
+- Play as: over 250 characters of the story, with their face and body
 - New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
 - Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
 - NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
@@ -119,6 +119,7 @@ Restart needed: yes
 - Worn NPC make-up, nails, brows and lashes show "Applied" on their tile
 - Random Look: no make-up or women's hairstyles on men and no beard on women unless switched on
 - Random Look: men mostly get short or medium hair, seldom long; Hair length is set for men and women separately
+- Random Look: categories you switch off stay off after a restart
 - NPC brows show their own name and price instead of "Subtle Natural"
 - After loading, the make-up tick sits on the NPC make-up bought last
 - <details><summary>Piercing Sets tab lists each set once</summary>

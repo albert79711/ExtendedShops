@@ -14,7 +14,8 @@ Sources (all in the repository):
                                      body where no style does (cs_zaria_luckett played on Jason until 1.2.2-dev.4223)
   assets/convert/convert_models.txt  style models of named characters (cs_vicki_hairbun_fr1_...): cs_vicki, female
 A name is only a guess at a model: the mod lists a character only when the game has the model
-(kept_styles_met.cpp), so a wrong guess costs nothing. Jason and Lucia are left out.
+(kept_styles_met.cpp), so a wrong guess costs nothing. Jason and Lucia are left out, and so is a "_kid" name
+(a child model; the game's own naming marks it, e.g. cs_tomas_kid).
 
 usage: gen_play_as_people.py [repo folder]   writes src/generated/play_as_people.hpp
 """
@@ -122,7 +123,11 @@ for holder, female in re.findall(r"\{0x\w+u, 0x\w+u, \d+, (\d+), \d+, (true|fals
 
 rows = []
 seen = set()
-for name in sorted(set(own_votes) | set(outfit_votes)):
+# a model with no style and no NPC kit (cs_mandy: clothes only) is still a candidate; a "_kid" name
+# (cs_tomas_kid) is the game's own marker for a child model and stays out
+for name in sorted(set(own_votes) | set(outfit_votes) | {n for n in garment_votes if n.startswith("cs_")}):
+    if name.endswith("_kid"):
+        continue
     h = model_hash(name)
     if h in seen:
         continue

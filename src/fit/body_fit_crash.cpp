@@ -73,8 +73,8 @@ std::string place_of(const BodyFitCrash& crash)
 
 std::string how_to_switch_back_on()
 {
-    return " " + tr("To switch them on again: mod window > Fit NPC styles > \"Use fitted styles again\". They are used "
-                    "again at once; the next version of the mod also switches them on again.");
+    return " " + tr("To switch them on again: mod menu > Fit NPC styles > \"Use fitted styles again\". The next "
+                    "version of the mod also switches them on again.");
 }
 
 } // namespace
@@ -125,8 +125,8 @@ std::string body_fit_end_message(const BodyFitCrash& crash)
                               : tr("The game crashed last time while it was loading a converted style ({place}).",
                                    {{"place", place}})) +
                " " +
-               tr("So that it does not crash again, converted styles are off for this version of the mod: styles made "
-                  "for the other body show the game's own model for now.") +
+               tr("To prevent another crash, converted styles are off for this version of the mod. Styles made for the "
+                  "other body show the game's own model.") +
                how_to_switch_back_on();
     case BodyFitEnd::Elsewhere:
         return (place.empty() ? tr("The game crashed last time, not while loading a converted style.")
@@ -140,11 +140,11 @@ std::string body_fit_end_message(const BodyFitCrash& crash)
                          {{"place", place}})) +
                " " + tr("Converted styles stay on. ExtendedShops.log names the place.");
     case BodyFitEnd::Unclear:
-        return tr("The last game session did not close normally (ended from outside?) and the mod saw no crash. "
-                  "Converted styles stay on; if the next session ends the same way, they go off to be safe.");
+        return tr("The last game session did not close normally and no crash was recorded. Converted styles stay on. "
+                  "If the next session ends the same way, they are switched off.");
     case BodyFitEnd::UnclearAgain:
-        return tr("The last two game sessions did not close normally while converted styles were on, and the mod could "
-                  "not see why. To be safe, converted styles are off for this version of the mod.") +
+        return tr("The last two game sessions did not close normally while converted styles were on, and no cause was "
+                  "found. Converted styles are off for this version of the mod.") +
                how_to_switch_back_on();
     case BodyFitEnd::StillPaused:
         return (crash.paused_because == BodyFitEnd::UnclearAgain

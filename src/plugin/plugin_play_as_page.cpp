@@ -128,8 +128,7 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
     extshops::GuiRow self =
         action_row("play_as_self", own,
                    playing.empty() ? tr("You play as {lead} now.", {{"lead", own}})
-                                   : tr("Back to {lead}'s own face and body. The look changes in a moment, right here.",
-                                        {{"lead", own}}));
+                                   : tr("Changes back to {lead}'s own face and body.", {{"lead", own}}));
     self.value = playing.empty() ? "" : tr("back to yourself");
     self.kind = extshops::GuiKind::Pick;
     self.active = playing.empty();
@@ -159,16 +158,15 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
             continue;
         ++shown;
         if (!p.met) {
-            page.rows.push_back(
-                focus_row("? ? ?", tr("not met yet"),
-                          tr("Meet this person in the game first: the list grows as you meet people.")));
+            page.rows.push_back(focus_row("? ? ?", tr("not met yet"),
+                                          tr("Not available yet. You have to meet this character in the game first.")));
             continue;
         }
-        extshops::GuiRow r = action_row(
-            kPersonPrefix + std::to_string(i), p.name,
-            tr("Face, skin, brows and lashes become {name}'s, with Body shape on the body and height too. Clothes, "
-               "hair, bought styles, weapons, money and save stay {lead}'s. The look changes in a moment, right here.",
-               {{"name", p.name}, {"lead", own}}));
+        extshops::GuiRow r =
+            action_row(kPersonPrefix + std::to_string(i), p.name,
+                       tr("Changes face, skin, brows and lashes to {name}'s, and the body and height if Body shape is "
+                          "on. Clothes, hair, bought styles, weapons, money and save of {lead} do not change.",
+                          {{"name", p.name}, {"lead", own}}));
         r.kind = extshops::GuiKind::Pick;
         r.value = picking == p.model ? tr("getting ready ...") : "";
         r.active = picking != p.model && p.name == playing;
@@ -191,8 +189,8 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     body.kind = extshops::GuiKind::Toggle;
     body.id = "play_as_body";
     body.label = tr("Body shape and height");
-    body.help = tr("On: the character's body shape and height too, and your clothes are fitted to that body. Off: only "
-                   "face and skin.");
+    body.help = tr("On: body shape and height also change, and your clothes are fitted to the new body. Off: only face "
+                   "and skin change.");
     body.on = s.play_as_body;
     body.recommended = tr("On");
     body.changed = !s.play_as_body;
@@ -201,17 +199,16 @@ void add_what_changes_rows(extshops::GuiPage& page, const std::string& own)
     met.kind = extshops::GuiKind::Toggle;
     met.id = "play_as_met_only";
     met.label = tr("Only characters you have met");
-    met.help = tr("On: only characters you have already met in this save can be played; more come as the story goes "
-                  "on. Off: every character. On in the preset Immersive.");
+    met.help = tr("On: only characters you have already met in this save are available. Off: all characters are "
+                  "available. On in the preset Immersive.");
     met.on = s.play_as_met_only;
     met.recommended = tr("Off");
     met.changed = s.play_as_met_only;
     page.rows.push_back(std::move(met));
     page.rows.push_back(section_row(tr("What stays")));
     page.rows.push_back(focus_row(tr("Clothes, hair and styles"), tr("{name}'s", {{"name", own}}),
-                                  tr("Your inventory stays yours: clothes, hairstyle, every bought style.")));
-    page.rows.push_back(
-        focus_row(tr("Voice"), tr("{name}'s", {{"name", own}}), tr("The voice stays your character's.")));
+                                  tr("Clothes, hairstyle and all bought styles do not change.")));
+    page.rows.push_back(focus_row(tr("Voice"), tr("{name}'s", {{"name", own}}), tr("The voice does not change.")));
 }
 
 } // namespace
@@ -220,11 +217,11 @@ extshops::GuiPage play_as_page()
 {
     extshops::GuiPage page{
         tr_later("Play as"),
-        tr("Play as someone you have met. Your clothes, hair, styles, weapons, money and save stay yours."),
+        tr("Play as another story character. Your clothes, hair, styles, weapons, money and save do not change."),
         {}};
     const extshops::Lead lead = played_lead();
     if (lead == extshops::Lead::None) {
-        page.rows.push_back(info_row(tr("Play as works for Jason and Lucia in the game."), ""));
+        page.rows.push_back(info_row(tr("Play as is only available for Jason and Lucia."), ""));
         return page;
     }
     const std::string own = lead == extshops::Lead::Jason ? "Jason" : "Lucia";
@@ -232,10 +229,9 @@ extshops::GuiPage play_as_page()
     if (extshops::play_as_rests()) {
         page.blocked_title = tr("Play as is off");
         const std::string mod = extshops::play_as_resting_for();
-        page.blocked_text =
-            tr("Another mod gives your character its look ({mod}). While it is loaded, Play as rests: the two would "
-               "take each other's face and body off. Remove it from the game to use Play as.",
-               {{"mod", mod}});
+        page.blocked_text = tr("Play as is disabled while {mod} is loaded, because both mods change your character's "
+                               "face and body. To use Play as, remove {mod} from the game.",
+                               {{"mod", mod}});
     }
     const std::string playing = extshops::play_as_name(extshops::model_of(lead));
     add_people_rows(page, lead, own, playing);

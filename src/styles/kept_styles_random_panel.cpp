@@ -650,13 +650,13 @@ std::string menu_caption(const MenuItem& it)
         tr_later("2 to 7 tattoos, 1 to 3 piercings, mostly makeup"),
         tr_later("Lots of tattoos (6 to 12), almost no piercings"),
         tr_later("Many piercings (3 to 6), some tattoos, always makeup"),
-        tr_later("Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup"),
-        tr_later("Over the top: 14 to 26 tattoos, head and face covered, grillz, gang hair and colors"),
+        tr_later("5 to 12 tattoos, 2 to 6 piercings, always makeup"),
+        tr_later("14 to 26 tattoos, also on head and face, grillz, gang hair and colors"),
         tr_later("Mullet, bouffant, flattop or hightop, bold makeup, hoops, hardly any tattoos"),
         tr_later("Cornrows, braids, dreads or afro, grillz, studs, a few tattoos"),
         tr_later("Pompadour, quiff or finger waves, pin-up makeup, some arm tattoos"),
         tr_later("Buns and pigtails, raver colors and makeup, several piercings"),
-        tr_later("Mullet or long hair, 4 to 10 tattoos, a hoop now and then"),
+        tr_later("Mullet or long hair, 4 to 10 tattoos, sometimes a hoop"),
         tr_later("A tattoo on every place there is, head and face included"),
     };
     static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
@@ -704,9 +704,9 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::HairColour:
         return tr("Which hair colors new looks pick (the game's own color groups)");
     case MenuRow::OnlyEs:
-        return tr("On: only the new styles ExtendedShops brings, none of the game's own");
+        return tr("On: only styles added by ExtendedShops are used");
     case MenuRow::Better:
-        return tr("On: a style that was just worn sits out the next 10 to 20 looks");
+        return tr("On: a style is not used again for the next 10 to 20 looks");
     case MenuRow::Camera:
         return tr("Free is the game's camera; the others hold a fixed view for screenshots");
     case MenuRow::Underwear:
@@ -1380,7 +1380,7 @@ void random_pad_tick(const vise::Host& host)
     if (ev & 128) {
         play_sound_cue(SoundCue::On);
         kept_styles_keep_random_look();
-        random_message(host, tr("Look kept: random look off, this look stays"));
+        random_message(host, tr("Random look saved: this is now your own look"));
         return;
     }
     if (ev & (8 | 16)) {

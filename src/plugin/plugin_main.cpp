@@ -48,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.4285";
+constexpr const char* kVersion = "1.2.2-dev.4286";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -295,7 +295,6 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
-        // The plugin's own copy too: it is handed to the random look again with every changed setting
         g_random.hair_length = hp & 15;
         g_random.dreads = (hp >> 4) & 15;
         g_random.hair_length_men = (hp >> 8) & 15;
@@ -1430,7 +1429,7 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
 {
     const std::string what = r.not_working.empty() ? "some features are off" : "not working: " + r.not_working;
     extshops::notify(extshops::Notice::Problem, "hooks",
-                     tr("{count} of {all} hooks failed, another mod may be in the way.",
+                     tr("{count} of {all} hooks failed. Another mod may be the cause.",
                         {{"count", std::to_string(r.wanted - r.installed)}, {"all", std::to_string(r.wanted)}}) +
                          " " +
                          (r.not_working.empty()

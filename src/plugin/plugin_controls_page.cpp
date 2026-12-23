@@ -194,7 +194,7 @@ void set_key_switch(const KeySwitch& k, bool on)
     const auto bit = static_cast<uint32_t>(k.bit);
     g_random.keys_off = on ? g_random.keys_off & ~bit : g_random.keys_off | bit;
     write_keys_off();
-    extshops::kept_styles_set_random(g_random);
+    hand_over_random_options();
 }
 
 std::string panel_keys_text()
@@ -210,7 +210,7 @@ std::string panel_keys_text()
 // The combos as they are now, used by the mod from here on
 void use_combos()
 {
-    extshops::kept_styles_set_random(g_random);
+    hand_over_random_options();
     extshops::kept_styles_set_report_keys(g_random.pad_report, g_random.report_key_mod, g_random.report_key_vk);
 }
 

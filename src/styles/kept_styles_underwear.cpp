@@ -633,7 +633,7 @@ void repair_after_reload_or_game_start(bool in_game, const vise::Host& host, Ent
             underwear_restore(host, ped, static_cast<uint32_t>(_wtoi(buf)),
                               "the instance before the reload had them off");
             notify(Notice::Action, "underwear-reload",
-                   tr("Underwear only ended by the mod's reload: your clothes are back"));
+                   tr("Underwear only was ended because the mod reloaded. Your clothes are restored"));
         } else if (GetFileAttributesW(underwear_file().c_str()) != INVALID_FILE_ATTRIBUTES) {
             // A game start with the file left: the kits it names that the player lacks come back.
             g_underwear_redress_at = GetTickCount64() + 15000;
@@ -806,8 +806,8 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     const auto uw = g_uw_looks.find(uw_model);
     if (uw == g_uw_looks.end() || uw->second.add.empty()) {
         notify(Notice::Action, "underwear-not-ready",
-               tr("Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod "
-                  "learns the underwear there"));
+               tr("Underwear only is not ready for this character yet. Open the menu of the tattoo studio once to load "
+                  "the underwear"));
         g_uw_choice = -1;
         log_random("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)",
                    uw_model);

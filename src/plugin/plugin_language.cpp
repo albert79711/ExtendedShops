@@ -276,11 +276,10 @@ void add_language_rows(extshops::GuiPage& page)
 
 extshops::GuiRow translate_row()
 {
-    return action_row(
-        "translate", tr("Translate the mod yourself"),
-        tr("Puts a file with every text into plugins\\ExtendedShops\\languages and opens that folder. Named "
-           "like the language (fr.po) it stands in the choice above; saved changes show at once. The guide "
-           "says how, and how to send it in."));
+    return action_row("translate", tr("Translate the mod yourself"),
+                      tr("Creates a file with all texts in plugins\\ExtendedShops\\languages and opens that folder. "
+                         "Name the file after the language (fr.po) to select it above. Saved changes appear "
+                         "immediately. The guide explains how to translate and send in the file."));
 }
 
 void choose_language(const std::string& code)

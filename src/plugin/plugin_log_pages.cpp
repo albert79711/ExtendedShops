@@ -233,9 +233,10 @@ void add_log_rows(extshops::GuiPage& page)
     page.rows.push_back(half_button("log_open_folder", tr("Open the log folder"),
                                     tr("Opens the folder logs in Windows Explorer, with every part's own log. "
                                        "ExtendedShops.log is one folder up.")));
-    page.rows.push_back(half_button("log_clear_all", tr("Clear all logs"),
-                                    tr("Empties this session's logs and deletes all older ones. Do it before you try "
-                                       "something again for a bug report: the log then shows only that.")));
+    page.rows.push_back(
+        half_button("log_clear_all", tr("Clear all logs"),
+                    tr("Clears this session's logs and deletes all older ones. Use it before you reproduce a problem "
+                       "for a bug report, so that the logs only contain this problem.")));
 }
 
 namespace {
