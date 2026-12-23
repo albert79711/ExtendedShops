@@ -518,17 +518,93 @@ void Canvas::finish_alpha(int alpha, const std::vector<RECT>& solid)
         }
 }
 
-void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y, COLORREF shade,
-                          const std::vector<RECT>& solid)
+namespace {
+
+// how far a pixel must be from the shade to be fully opaque
+constexpr int kOpaqueFrom = 72;
+
+// How near drawn things are, in cells of a few pixels: 255 on them, less and less around them
+struct Nearness {
+    int cell = 1, w = 0, h = 0;
+    std::vector<int> value;
+
+    // One row of pixels, between the four cells next to each pixel, so no cell shows
+    void read_row(int y, std::vector<int>& row) const
+    {
+        const int full = 2 * cell, fy = std::max(0, 2 * y + 1 - cell), py = fy % full;
+        const int* upper = &value[static_cast<size_t>(std::min(fy / full, h - 1)) * w];
+        const int* lower = &value[static_cast<size_t>(std::min(fy / full + 1, h - 1)) * w];
+        const auto at = [&](int cx) { return upper[cx] * (full - py) + lower[cx] * py; };
+        int cx = 0, px = 1 - cell, left = at(0), right = at(std::min(1, w - 1));
+        for (int& v : row) {
+            v = (left * (full - std::max(px, 0)) + right * std::max(px, 0)) / (full * full);
+            if ((px += 2) >= full) {
+                px -= full;
+                cx = std::min(cx + 1, w - 1);
+                left = right;
+                right = at(std::min(cx + 1, w - 1));
+            }
+        }
+    }
+};
+
+// One pass of a box blur along lines of `n` cells, `step` apart
+void blur_line(std::vector<int>& v, size_t from, size_t step, int n, int reach)
 {
-    // how far a pixel must be from the shade to be fully opaque
-    constexpr int kOpaqueFrom = 72;
+    std::vector<int> line(n);
+    for (int i = 0; i < n; ++i)
+        line[i] = v[from + i * step];
+    int sum = 0;
+    for (int i = 0; i < std::min(reach, n); ++i)
+        sum += line[i];
+    for (int i = 0; i < n; ++i) {
+        sum += (i + reach < n ? line[i + reach] : 0) - (i - reach - 1 >= 0 ? line[i - reach - 1] : 0);
+        v[from + i * step] = sum / (2 * reach + 1);
+    }
+}
+
+Nearness nearness_of_drawn(const uint8_t* px, int w, int h, COLORREF shade)
+{
+    constexpr int kReach = 5, kGain = 10; // cells to each side per pass; letters fill only a part of their cells
+    Nearness n;
+    n.cell = std::max(2, h / 270);
+    n.w = (w + n.cell - 1) / n.cell;
+    n.h = (h + n.cell - 1) / n.cell;
+    n.value.assign(static_cast<size_t>(n.w) * n.h, 0);
+    const int sb = GetBValue(shade), sg = GetGValue(shade), sr = GetRValue(shade);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
+            if (std::max({std::abs(d[0] - sb), std::abs(d[1] - sg), std::abs(d[2] - sr)}) >= kOpaqueFrom)
+                n.value[static_cast<size_t>(y / n.cell) * n.w + x / n.cell] = 255;
+        }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int y = 0; y < n.h; ++y)
+            blur_line(n.value, static_cast<size_t>(y) * n.w, 1, n.w, kReach);
+        for (int x = 0; x < n.w; ++x)
+            blur_line(n.value, x, n.w, n.h, kReach);
+    }
+    for (int& v : n.value) // a soft shoulder instead of a cut at the full value
+        v = 255 * kGain * v / (255 + (kGain - 1) * v);
+    return n;
+}
+
+} // namespace
+
+void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<uint8_t>& by_y, COLORREF shade,
+                          const std::vector<RECT>& solid, int around)
+{
     const int sb = GetBValue(shade), sg = GetGValue(shade), sr = GetRValue(shade);
     flush();
-    for (int y = 0; y < h_; ++y)
+    const Nearness near_drawn = around > 0 ? nearness_of_drawn(px_, w_, h_, shade) : Nearness{};
+    std::vector<int> near_row(w_, 0);
+    for (int y = 0; y < h_; ++y) {
+        if (around > 0)
+            near_drawn.read_row(y, near_row);
         for (int x = 0; x < w_; ++x) {
             int a = std::max(x < static_cast<int>(by_x.size()) ? by_x[x] : 255,
                              y < static_cast<int>(by_y.size()) ? by_y[y] : 255);
+            a = std::max(a, around * near_row[x] / 255);
             for (const RECT& r : solid)
                 if (x >= r.left && x < r.right && y >= r.top && y < r.bottom)
                     a = 255;
@@ -542,6 +618,7 @@ void Canvas::finish_alpha(const std::vector<uint8_t>& by_x, const std::vector<ui
             d[2] = static_cast<uint8_t>(d[2] * a / 255);
             d[3] = static_cast<uint8_t>(a);
         }
+    }
 }
 
 } // namespace extshops
