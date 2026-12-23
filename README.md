@@ -39,7 +39,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=14" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
+  <img src="docs/images/readme/features.jpg?v=15" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
 </p>
 
 **ExtendedShops** adds styles to the shops that only NPCs or the other lead wear in GTA VI, or that are tied to
@@ -136,7 +136,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <a name="screenshots"></a>
 
-<img src="docs/images/readme/section-screenshots.jpg?v=4" alt="Screenshots" width="100%">
+<img src="docs/images/readme/section-screenshots.jpg?v=5" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -145,7 +145,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg?v=2" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-shops.jpg?v=2" alt="The menu page Shops: what each shop sells"><br><sub>The menu page Shops: what each shop sells</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-shops.jpg?v=3" alt="The menu page Shops: what each shop sells"><br><sub>The menu page Shops: what each shop sells</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/shop-grid.jpg?v=2" alt="NPC hairstyles in the 3 x 3 grid of tiles"><br><sub>NPC hairstyles in the 3 x 3 grid of tiles</sub></td>
@@ -153,7 +153,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/random-panel.jpg?v=3" alt="Random look: a random combination of all styles"><br><sub>Random look: a random combination of all styles</sub></td>
-    <td width="50%"><img src="docs/screenshots/partner-tab.jpg?v=2" alt="Lucia's hairstyles at Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles at Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg?v=3" alt="Jason's hairstyles for Lucia at the barber, in a tab of their own"><br><sub>Jason's hairstyles for Lucia at the barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/hair-variants.jpg?v=2" alt="One tile, several variants: switch with V or View"><br><sub>One tile, several variants: switch with V or View</sub></td>

@@ -223,7 +223,7 @@ Installation ist **Complete** vorgewählt:
 
 <a name="funktionen"></a>
 
-<img src="images/readme/section-features.de.jpg?v=4" alt="Funktionen" width="100%">
+<img src="images/readme/section-features.de.jpg?v=5" alt="Funktionen" width="100%">
 
 ### In den Shops
 
@@ -841,7 +841,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=4" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=5" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -850,11 +850,11 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=3" alt="Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseurbesuch, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen</sub></td>
@@ -899,8 +899,8 @@ für einen Screenshot aus.
     <td width="50%"><img src="screenshots/menu-conversion.jpg?v=6" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Seite Shops: alle Shops, darunter ein Schalter für jede Art"><br><sub>Die Seite Shops: alle Shops, darunter ein Schalter für jede Art</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="Die Seite Shops: alle Shops, darunter ein Schalter für jede Art"><br><sub>Die Seite Shops: alle Shops, darunter ein Schalter für jede Art</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=3" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/menu-controls.jpg?v=4" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
