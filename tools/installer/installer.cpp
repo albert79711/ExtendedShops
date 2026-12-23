@@ -6221,6 +6221,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         g_scaled.clear();
         for (auto& p : g.pics) p.reset();
+        g.intro_bg.reset();  // every GDI+ picture before the shutdown: freed after it, the Setup crashed as it closed
+        g.clip_bg.reset();
+        g.clip_last.reset();
+        g.clip_frame.reset();
         g_fonts = Fonts();
         g_font_files.reset();
     }

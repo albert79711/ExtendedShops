@@ -791,8 +791,8 @@ bool look_load_would_lose_worn_kits(uint32_t model, const std::vector<uint32_t>&
             continue;
         ++missing;
         AppearanceItem a{};
-        head_bare =
-            head_bare || (describe_layer(k, a) && (a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair));
+        head_bare = head_bare || is_hair_kit(k) ||
+                    (describe_layer(k, a) && (a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair));
     }
     if (play_as_change_waits(model) || head_bare || missing > lost.size())
         std::erase_if(
@@ -1054,7 +1054,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::vector<uint32_t> on_ped, ped_parts;
     const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
     step("ped read (%d)", int(ped_read));
-    if (ped_read && look_load_would_lose_worn_kits(model, on_ped, take_off, kits)) {
+    std::vector<uint32_t> goes_on = kits;
+    goes_on.insert(goes_on.end(), put_extra.begin(), put_extra.end());
+    if (ped_read && look_load_would_lose_worn_kits(model, on_ped, take_off, goes_on)) {
         g_dressing = false;
         if (coll)
             release_outfit_collection(coll);
