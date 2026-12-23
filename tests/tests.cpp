@@ -43,6 +43,7 @@
 #include "shop/virtual_items.hpp"
 #include "styles/hair_length_odds.hpp"
 #include "styles/play_as_picks.hpp"
+#include "styles/stage_aim.hpp"
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
@@ -73,6 +74,7 @@
 #include <fstream>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <unordered_map>
 #include <deque>
@@ -1682,6 +1684,30 @@ void men_seldom_get_long_hair()
     CHECK(extshops::pick_hair_length({false, false, false}, 7) == -1);
 }
 
+// Where a point `up` metres above the camera, `dist` metres away, stands in the picture (0 top, 1 bottom) when the
+// camera looks at a point `side` metres beside it and `aim` metres above itself.
+double height_in_picture(double dist, double side, double aim, double up, double tan_half)
+{
+    const double level = std::hypot(dist, side), pitch = std::atan2(aim, level), ahead = dist * dist / level;
+    const double depth = ahead * std::cos(pitch) + up * std::sin(pitch);
+    const double over = up * std::cos(pitch) - ahead * std::sin(pitch);
+    return 0.5 - over / depth / tan_half / 2.0;
+}
+
+// The mod menu's camera: a tall character's head comes down to just below the page's tabs, a view that already leaves
+// it below them stays as it is.
+void the_menus_camera_keeps_the_head_below_the_tabs()
+{
+    constexpr float kTanHalf = 0.41421f, kTop = 0.305f;
+    for (const float dist : {1.2f, 2.8f, 3.4f, 4.5f})
+        for (const float head : {0.4f, 0.6f, 0.9f}) {
+            const float aim = extshops::aim_with_head_below(dist, 0.3f, -0.3f, head, kTanHalf, kTop);
+            const double before = height_in_picture(dist, 0.3, -0.3, head, kTanHalf);
+            const double after = height_in_picture(dist, 0.3, aim, head, kTanHalf);
+            CHECK(before >= kTop ? aim == -0.3f : std::abs(after - kTop) < 0.001);
+        }
+}
+
 // Who a lead plays as goes into the save as text and comes back the same; anything else in it is left out.
 void play_as_picks_round_trip()
 {
@@ -2333,6 +2359,7 @@ int main()
     mod_api_answers_and_hands_over_after_a_reload();
     play_as_picks_round_trip();
     men_seldom_get_long_hair();
+    the_menus_camera_keeps_the_head_below_the_tabs();
     npc_garments_cost_what_their_kind_costs();
     npc_garments_go_to_the_stores_of_their_style();
     npc_garments_of_one_model_go_together();

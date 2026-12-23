@@ -3092,6 +3092,11 @@ msgid "Glasses"
 msgstr "Brillen"
 
 #: src/styles/kept_styles_copy_check.cpp
+#: src/styles/kept_styles_random_panel.cpp
+msgid "Style"
+msgstr "Style"
+
+#: src/styles/kept_styles_copy_check.cpp
 msgid "Game: {name}"
 msgstr "Spiel: {name}"
 
@@ -3110,11 +3115,6 @@ msgstr "Bartfarben, nicht im Verkauf"
 #: src/styles/kept_styles_copy_check.cpp
 msgid "Hairstyle model"
 msgstr "Frisurmodell"
-
-#: src/styles/kept_styles_copy_check.cpp
-#: src/styles/kept_styles_random_panel.cpp
-msgid "Style"
-msgstr "Style"
 
 #: src/styles/kept_styles_copy_check.cpp
 msgid "Hair colour"

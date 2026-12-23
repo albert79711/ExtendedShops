@@ -168,6 +168,10 @@ void gui_close();
 // Any thread: the keys of the mod's own combos (modifiers as [Random] key_mod) are hidden from the game while their
 // modifiers are held, so Ctrl+M opens the mod menu without the game's map.
 void gui_hide_combo_keys(int menu_mod, int menu_vk, int random_mod, int random_vk);
+// One thread (the random look's pad thread), every round: the keys a panel of the mod uses now. The game does not see
+// them (arrow up opened the phone, Esc the pause menu beside the panel's own action); one that is held when the panel
+// closes stays hidden until it is let go.
+void gui_hide_panel_keys(const std::vector<int>& keys);
 bool gui_is_open();      // any thread; other input users (random look panel) stay quiet while true
 bool gui_shows_window(); // any thread: the window is up now (also while the plugin's tick stands still)
 // Called on the window's thread when the window is closed while the plugin's tick stands still (LarpCity's pause menu).
@@ -214,6 +218,8 @@ bool gui_shows_game_middle();
 // Where the middle the game shows through lies, as a share of the game's width (0.5 = the screen's middle), and the
 // game's width / height
 double gui_middle_share();
+// How much of the game's height the open page's own tabs cover from the top, 0 on a page without them
+double gui_covered_top_share();
 double gui_aspect();
 // Any thread, while the middle shows the game: how the player turns the view round the character and moves it
 // nearer (each -1 .. 1, this frame): Z / C and Q / E, or the right stick

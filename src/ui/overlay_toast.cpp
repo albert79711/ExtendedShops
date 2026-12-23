@@ -559,7 +559,8 @@ void side_push(bool show)
 }
 
 // The panel is drawn from a small markup, one entry per line (the panel can look better):
-//   ~+text / ~-text  a chip under the title (teal / grey)   =TEXT     small section label
+//   ~+text / ~-text  a chip under the title, further down a plain line (teal / grey)
+//   =TEXT     small section label
 //   ^text            the big current value                  *i|a|b|c  chips, chip i lit
 //   >KEY|label       a key cap and what it does             -         a thin separator line
 //   %n               a bar (0..1000)                        ?text     the bubble beside the row above
@@ -824,9 +825,12 @@ void side_build()
                 right = std::max<int>(right, x0 + key_col + u * 12 / 10 + ls.cx);
                 y += row + u * 6 / 10;
             } else {
-                const SIZE s2 = c.measure(f_line, l);
+                // Below the header a "~" line is no chip but a plain line, teal or grey
+                const bool toned = k == L'~' && l.size() > 1;
+                const std::wstring t = toned ? l.substr(2) : l;
+                const SIZE s2 = c.measure(f_line, t);
                 if (draw)
-                    c.text(f_line, look::kText, x0, y, l);
+                    c.text(f_line, !toned ? look::kText : l[1] == L'+' ? look::kTeal : look::kText2, x0, y, t);
                 right = std::max<int>(right, x0 + s2.cx);
                 y += s2.cy + u / 6;
             }

@@ -116,5 +116,7 @@ void release_drawing(Drawing& d);
 int tip_index();
 // Where the middle of a page's free part lies on a W x H window, as a share of its width (0.5 = the screen's middle)
 double middle_centre_share(int W, int H);
+// Where a page's own strip of tabs ends, as a share of the window's height
+double strip_end_share(int W, int H);
 
 } // namespace extshops::mod_gui_parts

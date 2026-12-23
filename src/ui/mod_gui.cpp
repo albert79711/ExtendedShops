@@ -785,11 +785,20 @@ bool is_hidden_combo_key(int vk)
     return false;
 }
 
+// gui_hide_panel_keys: by virtual key
+std::atomic<bool> g_panel_keys[256];
+
+bool is_hidden_from_game(int vk)
+{
+    return g_key_filter.load(std::memory_order_acquire) || is_hidden_combo_key(vk) ||
+           (vk >= 0 && vk < 256 && g_panel_keys[vk].load(std::memory_order_relaxed));
+}
+
 SHORT WINAPI filtered_async(int vk)
 {
     if (is_game_esc(vk))
         return static_cast<SHORT>(0x8001);
-    if (g_key_filter.load(std::memory_order_acquire) || is_hidden_combo_key(vk))
+    if (is_hidden_from_game(vk))
         return 0;
     const KeyStateFn f = g_orig_async.load(std::memory_order_acquire);
     return f ? f(vk) : 0;
@@ -798,7 +807,7 @@ SHORT WINAPI filtered_state(int vk)
 {
     if (is_game_esc(vk))
         return static_cast<SHORT>(0x8000);
-    if (g_key_filter.load(std::memory_order_acquire) || is_hidden_combo_key(vk))
+    if (is_hidden_from_game(vk))
         return 0;
     const KeyStateFn f = g_orig_state.load(std::memory_order_acquire);
     return f ? f(vk) : 0;
@@ -1427,6 +1436,18 @@ void gui_hide_combo_keys(int menu_mod, int menu_vk, int random_mod, int random_v
     g_hidden_combos[1].vk = random_vk;
 }
 
+void gui_hide_panel_keys(const std::vector<int>& keys)
+{
+    if (!keys.empty())
+        install_key_filter();
+    for (int vk = 0; vk < 256; ++vk) {
+        std::atomic<bool>& hidden = g_panel_keys[vk];
+        const bool used = std::find(keys.begin(), keys.end(), vk) != keys.end();
+        const bool now = used || (hidden.load(std::memory_order_relaxed) && (GetAsyncKeyState(vk) & 0x8000) != 0);
+        hidden.store(now, std::memory_order_relaxed);
+    }
+}
+
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
 void gui_on_closed_while_tick_stands(void (*then)()) { g_on_closed_while_still = then; }
 bool gui_shows_window()
@@ -1443,6 +1464,17 @@ double gui_middle_share()
 {
     const RECT r = game_client_area();
     return mod_gui_parts::middle_centre_share(r.right - r.left, r.bottom - r.top);
+}
+double gui_covered_top_share()
+{
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const bool page = g_state.page >= 0 && g_state.page < static_cast<int>(g_state.pages.size());
+        if (!page || g_state.pages[g_state.page].strip.empty())
+            return 0.0;
+    }
+    const RECT r = game_client_area();
+    return mod_gui_parts::strip_end_share(r.right - r.left, r.bottom - r.top);
 }
 GuiStageInput gui_stage_input()
 {

@@ -151,7 +151,7 @@ struct PageLayout {
     int left_bottom = 0, right_bottom = 0; // where each column's rows end (the help box is under the right one)
     int help_y = 0, help_h = 0;
     int foot_y = 0, cap_h = 0;      // the controls line
-    int clear_lo = 0, clear_hi = 0; // the middle, where the game shows through
+    int clear_lo = 0, clear_hi = 0; // the free middle, where the character stands
 };
 
 // A page with its own strip of tabs has them between the title and the rows, which start lower
@@ -1312,6 +1312,12 @@ double middle_centre_share(int W, int H)
     return (l.clear_lo + l.clear_hi) / 2.0 / l.W;
 }
 
+double strip_end_share(int W, int H)
+{
+    const PageLayout l = page_layout_for(std::max(640, W), std::max(360, H), true);
+    return double(l.u * (kStripTop + kStripHeight) / 10) / l.H;
+}
+
 namespace {
 
 // A page: the shade, the bar with the pages, the title, the player's line, the two columns, the help box, the controls
@@ -1399,7 +1405,8 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
 }
 
 // How much of the shade stays over the game, per column of pixels: most of it under the bar, less under the columns,
-// none in the middle, a soft edge between. dev.2411 (2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
+// none where the character stands, a long soft edge between: it begins a little inside the columns, beside their text,
+// and ends only at the character (2026-12-23: over a bright place the short edges looked cut off). dev.2411 (2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
 // columns let the game through; their text stays readable because finish_alpha keeps drawn pixels opaque.
 // dev.2781 (Narcissus' vignette strength): Settings > Menu shade picks light, normal or dark
 constexpr double kBarShades[] = {0.70, 0.80, 0.88}, kColumnShades[] = {0.40, 0.58, 0.75};
@@ -1407,7 +1414,10 @@ std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l, int shade)
 {
     const double kBarShade = kBarShades[std::clamp(shade, 0, 2)], kColumnShade = kColumnShades[std::clamp(shade, 0, 2)];
     std::vector<uint8_t> a(l.W);
-    const int u = l.u, left_end = l.left_x + l.left_w, right_start = l.right_x - u * 2;
+    const int u = l.u, left_end = l.left_x + l.left_w - u * 5, right_start = l.right_x + u * 3;
+    // On a wide screen the edges end before the middle, which then stays clear in full
+    const int middle = (l.clear_lo + l.clear_hi) / 2, longest = u * 45;
+    const int clear_lo = std::min(middle, left_end + longest), clear_hi = std::max(middle, right_start - longest);
     // a smooth step from the column's shade at `from` to nothing at `to`
     const auto fade = [kColumnShade](int x, int from, int to) {
         const double t = to == from ? 1.0 : std::clamp(double(x - from) / (to - from), 0.0, 1.0);
@@ -1419,12 +1429,12 @@ std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l, int shade)
             v = kBarShade;
         else if (x < left_end)
             v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
-        else if (x < l.clear_lo)
-            v = fade(x, left_end, l.clear_lo);
-        else if (x < l.clear_hi)
+        else if (x < clear_lo)
+            v = fade(x, left_end, clear_lo);
+        else if (x < clear_hi)
             v = 0.0;
         else if (x < right_start)
-            v = fade(x, right_start, l.clear_hi);
+            v = fade(x, right_start, clear_hi);
         else
             v = kColumnShade;
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);

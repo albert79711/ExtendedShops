@@ -21,6 +21,8 @@ mod's default (`src/generated/default_category_fixes.hpp`).
   variants, `src/generated/hair_duplicates.hpp`). The game's hairstyle shown is one the character owns when there is
   one, else the first.
 
+The numbers stand in `copy_check.txt` and `logs\random.log` only; the panel shows the kind and names without them.
+
 ## How to use it
 Styles -> **Find styles that look the same** (panel title "Find copies"). Each style of the group goes on the character through the
 random look's own roll, so the look of before comes back when random mode ends and nothing is kept.
