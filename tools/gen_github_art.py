@@ -180,6 +180,13 @@ def shot(spec):
             f'object-position:{origin};transform:scale({1 / zoom:.3f});transform-origin:{origin}">')
 
 
+def group(spec):
+    """People of several page scenes side by side in front of one scene's place, listed from the back to the front:
+    [scene, height in px, distance from the left edge in px, bottom in px]."""
+    people = "".join(figure(name, height, "left", left, bottom) for name, height, left, bottom in spec["people"])
+    return f'<img class="fill bg" src="{scene_picture(spec["background"], "bg")}" style="width:100%;height:100%;object-fit:cover">{people}'
+
+
 def card_words(spec, number, language):
     return (f'<div class="no">{number:02d}</div><h2>{html.escape(spec["title_" + language])}</h2>'
             f'<p>{html.escape(spec["text_" + language])}</p>')
@@ -197,7 +204,7 @@ def hero_card(spec, number, language, height):
     """A wide card: the big number and the words on the left, the picture fading in from the right."""
     return f"""
 <div class="panel" style="flex:1;height:{height}px">
-  <div class="fill" style="left:38%;overflow:hidden">{shot(spec)}</div>
+  <div class="fill" style="left:38%;overflow:hidden">{group(spec["group"]) if "group" in spec else shot(spec)}</div>
   <div class="fill" style="background:linear-gradient(90deg,#24252f 39%,rgba(36,37,47,.85) 47%,rgba(36,37,47,0) 66%)"></div>
   <div class="words" style="right:auto;width:46%;top:52px;bottom:auto">
     <div class="big-number" style="margin:0 0 18px -4px">{html.escape(spec["big_" + language])}</div>
