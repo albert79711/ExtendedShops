@@ -46,7 +46,7 @@ SCENES = {
     # the page's six, in the page's order
     "hero": ("vicki", "skyline-evening", DUSK, 0.56, 0.9),
     "features": ("valentina", "night-pool", DUSK, 0.62, 0.95),
-    "screenshots": ("cesar", "ocean-drive", DUSK, 0.62, 0.95),
+    "screenshots": ("mandy", "ocean-drive", DUSK, 0.62, 0.95),
     "presets": ("raina", "beach", SUNSET, 0.62, 0.92),
     "install": ("jason", "marina", SUNSET, 0.62, 0.95),
     "help": ("cal", "beach-palms", DUSK, 0.62, 0.95),
