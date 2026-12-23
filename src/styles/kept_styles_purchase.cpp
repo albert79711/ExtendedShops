@@ -2057,6 +2057,38 @@ namespace {
 // and the style did not stay on (round 12, 2026-12-18 12:04:45). It is kept and marked worn as after its purchase.
 std::atomic<uint32_t> g_put_on_owned{0}; // the tile an applied purchase without a put-in record was on
 
+// The same press on the tile of the grill worn takes it off: the game unequips it, but the player's body can keep it
+// (2026-12-23 16:47:14, Lucia, 197CCE57). The focused tile's grill, and whether the inventory marked it worn, are read
+// each tick, so the press knows which of the two it was.
+bool is_npc_grill(uint32_t kit)
+{
+    AppearanceItem a{};
+    return kit && is_virtual_item(kit) && describe_layer(kit, a) && a.group == StyleGroup::Grills;
+}
+
+std::atomic<uint32_t> g_worn_grill_tile{0};    // the focused tile's NPC grill while the inventory marks it worn
+std::atomic<uint32_t> g_grill_taken_off{0};    // pressed while worn, looked at by the tick
+std::atomic<uint64_t> g_grill_press_ms{0};     // the last press on an NPC grill's tile
+constexpr uint64_t kGrillPressSettleMs = 1500; // one purchase applies more than one collection
+
+// A purchase applied without a put-in record: an owned style was put on, or the grill worn was taken off.
+void note_press_without_record(uint32_t looked_at)
+{
+    const uint32_t tile = focused_tile_this_tick();
+    if (!is_npc_grill(tile)) {
+        g_put_on_owned.store(looked_at, std::memory_order_relaxed); // looked at by the tick (inventory calls)
+        return;
+    }
+    const uint64_t now = GetTickCount64();
+    if (now - g_record_ms.load(std::memory_order_relaxed) < kGrillPressSettleMs ||
+        now - g_grill_press_ms.exchange(now) < 500)
+        return;
+    if (g_worn_grill_tile.load(std::memory_order_relaxed) == tile)
+        g_grill_taken_off.store(tile, std::memory_order_relaxed);
+    else
+        g_put_on_owned.store(tile, std::memory_order_relaxed);
+}
+
 bool wear_owned_piercing_or_grill(uint32_t kit)
 {
     AppearanceItem a{};
@@ -2114,7 +2146,7 @@ void on_purchase_applied(bool ok)
     if (!ok || !fresh) {
         if (ok) {
             log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
-            g_put_on_owned.store(looked_at, std::memory_order_relaxed); // looked at by the tick (inventory calls)
+            note_press_without_record(looked_at);
         }
         return;
     }
@@ -2823,6 +2855,78 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
     log("a remove tile was looked at but not bought: the shop has closed, %zu owned styles go back on", missing);
     start_dressing(ped, model, true);
     return true;
+}
+
+namespace {
+
+// A grill the player took off in the studio: no list puts it back on, and it leaves the body.
+void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end() && std::erase(it->second, kit)) {
+            if (it->second.empty())
+                g_kept.erase(it);
+            g_dirty = true;
+        }
+        if (g_wear_mark.kit == kit)
+            g_wear_mark = {};
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        std::erase(g_preview_off, kit);
+        std::erase(g_preview_off_in_visit, kit);
+    }
+    g_dressing = true;
+    if (model == g_player_model.load(std::memory_order_relaxed))
+        take_style_off_ped(ped, kit);
+    if (const uint32_t stored = stored_outfit_of_lead(model))
+        remove_collection_item(stored, kit);
+    g_dressing = false;
+    note_owned_styles_changed();
+    log("NPC grill %08X was taken off in the studio: it stays owned, off the kept list and off the player", kit);
+}
+
+} // namespace
+
+void watch_grill_tile(EntityHandle ped)
+{
+    static uint32_t left_off = 0, left_off_model = 0; // looked at once more as the shop has closed
+    if (!g_options.unworn_grillz || !g_options.remember || !ped.valid() || !inventory_calls_ready())
+        return;
+    const uint32_t tile = focused_tile_this_tick();
+    const uint32_t pressed = g_grill_taken_off.load(std::memory_order_relaxed);
+    if (!is_npc_grill(tile) && !pressed && !left_off) {
+        g_worn_grill_tile.store(0, std::memory_order_relaxed);
+        return;
+    }
+    const uint32_t model = left_off && !pressed && !is_npc_grill(tile) ? left_off_model : purchase_model();
+    const uint32_t inventory = model ? inventory_of_model(model) : 0;
+    if (!inventory)
+        return;
+    const auto is_worn = [&](uint32_t kit) {
+        return inventory_item_count(inventory, kit) && inventory_item_worn(inventory, kit);
+    };
+    g_worn_grill_tile.store(is_npc_grill(tile) && is_worn(tile) ? tile : 0, std::memory_order_relaxed);
+    if (pressed) {
+        if (!is_worn(pressed)) {
+            g_grill_taken_off.store(0, std::memory_order_relaxed);
+            take_off_unequipped_grill(ped, model, pressed);
+            left_off = pressed;
+            left_off_model = model;
+        } else if (GetTickCount64() - g_grill_press_ms.load(std::memory_order_relaxed) > kGrillPressSettleMs) {
+            g_grill_taken_off.store(0, std::memory_order_relaxed); // the game left it on
+        }
+        return;
+    }
+    if (!left_off || !shop_closed_since_preview() || ms_since_last_preview() < 3000)
+        return;
+    const uint32_t kit = std::exchange(left_off, 0u);
+    if (left_off_model != g_player_model.load(std::memory_order_relaxed) || is_worn(kit))
+        return;
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts) && wears(on, parts, kit))
+        take_off_unequipped_grill(ped, model, kit); // the shop's last look of the player still held it
 }
 
 // The shop's own ped (a barber shows its menu on one): styles a remove tile took off stay off it too, whatever the
