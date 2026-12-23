@@ -40,6 +40,7 @@ constexpr uint32_t kBlockBytes = 0x400;
 constexpr size_t kMostPlaces = 120;
 constexpr size_t kMostCounted = 200; // the log says how many there are
 constexpr float kSame = 5e-5f;
+constexpr uint64_t kAgainMs = 4000;
 
 struct Item {
     const uint8_t* block;
@@ -67,7 +68,9 @@ struct Stance {
     std::vector<float> values; // the lead's own factor and every one written since
     float wanted = 0.0f;       // the factor the places are to hold
     bool walking = false;
-    std::vector<Item> stack;
+    std::vector<Item> queue; // nearest blocks first, `next` is the one to read now
+    size_t next = 0;
+    uint64_t again_at = 0;            // one more walk then: some blocks are made only after the look is on
     std::vector<const uint8_t*> seen; // sorted
     std::vector<Place> places;
     std::vector<Written> written;
@@ -164,7 +167,7 @@ void look_at(Stance& stance, const Item& item)
         if (p < 0x10000 || p >= 0x7FFFFFFF0000ull || (p & 7) != 0 || !first_time(stance, to) ||
             !readable_remembered(to, kBlockBytes))
             continue;
-        stance.stack.push_back({to, kBlockBytes, item.path.with(item.block + o, to)});
+        stance.queue.push_back({to, kBlockBytes, item.path.with(item.block + o, to)});
     }
 }
 
@@ -215,8 +218,8 @@ void write_places(Stance& stance)
             note_written(stance, place.at);
             ++written;
         }
-    log("play as: stance %.3f of %s written to %zu of %zu places", stance.wanted, whose(stance), written,
-        stance.places.size());
+    log("play as: stance %.3f of %s written to %zu of %zu places (%zu blocks read)", stance.wanted, whose(stance),
+        written, stance.places.size(), stance.blocks);
 }
 
 // After a whole walk: what several walks in a row did not come by is no place of this ped any more
@@ -234,13 +237,14 @@ void start_walk(Stance& stance, EntityHandle ped)
 {
     const uint8_t* object = game_ped_object(ped);
     stance.places.clear();
-    stance.stack.clear();
+    stance.queue.clear();
+    stance.next = 0;
     stance.seen.clear();
     stance.blocks = 0;
     if (!object || !readable(object, 0x100))
         return;
     stance.walking = true;
-    stance.stack.push_back({object, 0x100, {.root = object}});
+    stance.queue.push_back({object, 0x100, {.root = object}});
     first_time(stance, object);
 }
 
@@ -259,6 +263,7 @@ void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> 
     if (!stance.walking && !stance.places.empty())
         write_places(stance);
     start_walk(stance, ped);
+    stance.again_at = GetTickCount64() + kAgainMs;
 }
 
 namespace {
@@ -266,15 +271,20 @@ namespace {
 void walk_a_little(Stance& stance)
 {
     const auto start = std::chrono::steady_clock::now();
-    while (!stance.stack.empty() && std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
-        const Item item = stance.stack.back();
-        stance.stack.pop_back();
+    // By distance: from the deepest first, a block met at the end of a long way was marked as seen and what it points to
+    // was never read, though a shorter way led there too. Which places were found changed from walk to walk (6 to 11), and
+    // Cal floated with "6 of 6 places" written (2026-12-23).
+    while (stance.next < stance.queue.size() &&
+           std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
+        const Item item = stance.queue[stance.next++]; // a copy: look_at makes the queue longer
         ++stance.blocks;
         if (readable_remembered(item.block, item.bytes))
             look_at(stance, item);
     }
-    if (!stance.stack.empty())
+    if (stance.next < stance.queue.size())
         return;
+    stance.queue.clear();
+    stance.next = 0;
     stance.walking = false;
     if (stance.places.size() < kMostCounted)
         forget_missed_places(stance);
@@ -295,6 +305,7 @@ void stance_tick(bool loading)
     if (loading) {
         for (Stance& stance : g_stances) {
             stance.walking = false; // the ped may be made anew: its places are looked for again at the next write
+            stance.again_at = 0;
             stance.places.clear();
             stance.written.clear();
         }
@@ -304,6 +315,12 @@ void stance_tick(bool loading)
         if (stance.walking) {
             walk_a_little(stance);
             return; // one ped after the other, 2 ms a tick at most
+        }
+    for (Stance& stance : g_stances)
+        if (stance.again_at && GetTickCount64() >= stance.again_at) {
+            stance.again_at = 0;
+            if (stance.ped == current_player_ped() || stance.ped == g_companion)
+                start_walk(stance, stance.ped);
         }
 }
 

@@ -507,7 +507,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             kits.end());
     // A game hairstyle has no slot of the mod's (not in the appearance table), yet it takes the hair slot like any
     // other: the kept NPC hairstyle goes, or the next dressing would put it back over the one just bought.
-    if (is_game_hairstyle(kit))
+    if (is_game_hairstyle(kit) || brings_a_hairstyle(kit))
         std::erase_if(kits, [&](uint32_t k) {
             AppearanceItem o{};
             return describe(k, o) && o.group == StyleGroup::Hair && o.sub_page == 0 && replaced_by_purchase(k);

@@ -310,6 +310,7 @@ Restart needed: yes
     updated during a visit.</i></sub>
     </details>
   - Fixed Lucia leaving bald when a kept hairstyle was not in the save
+  - Fixed barber hairstyles with a headband showing your NPC hairstyle instead
   - Fixed Remove Mod Tattoos taking a piercing off in its preview
   - Fixed a bought tattoo giving way to the one it replaced after the next load
   - Fixed tiles reading "Applied" while you only looked at them, so buying did nothing

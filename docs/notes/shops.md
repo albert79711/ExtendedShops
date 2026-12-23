@@ -264,10 +264,13 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   2026-12-23: every neighbour's kit object was asked for, the tile's own only at the second visit): a bald preview. Which
   step of the shop loses it is not known. The ped is read 400 ms after each look the shop puts on it, and the focused
   tile's hairstyle goes on in place where it is missing (`kept_styles_tile_hair.cpp`).
-- The barbers' hairstyles with a headband (`29BD2A5F`, `866E9471` ...) are items without hair: the shop puts the worn look
-  in, then the hairstyle (`140A2F46`), a garment (`B807BD4D`) and the item again. Played as another character on Jason
-  two of them changed nothing (2026-12-23): the look was filled right and the hairstyle's kit was in the store, but the
-  fit never drew it. Why is not known; the same check on the ped puts all three on.
+- The barbers' hairstyles with a headband or a tie (`29BD2A5F`, `866E9471` ..., 20 of them seen) are items without hair:
+  the shop puts the item in, then the worn look, the hairstyle (`140A2F46`, for some an NPC's such as `302A68D6`), for
+  most a garment (`B807BD4D`) and the item again. The mod knew the item as no hairstyle and put the kept NPC hairstyle in
+  after all of them, which hid the one looked at (2026-12-23). `note_accessory_kits` reads the hairstyle from that order;
+  the kept one stays out of the look, and buying such an item takes it off the kept list.
+- A tile bought before its hairstyle was on the shop's ped dresses the lead from a look without it: bald, the hairstyle
+  held and marked worn. Looked at once after the shop has closed (`kept_styles_bought_variant.cpp`).
 
 ## The wardrobe's shelves (2026-12-21, 1.2.2-dev.4185 to dev.4191)
 
