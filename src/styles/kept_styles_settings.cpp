@@ -44,6 +44,7 @@ bool key_binding_on(KeyBinding b)
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
+    sync_inc_from_tags();
     g_keys_off.store(o.keys_off, std::memory_order_relaxed);
     // Only a changed start style counts (this is called again on every menu setting; the panel's style and
     // its rows stayed reset to the ini's before)
@@ -55,6 +56,21 @@ void kept_styles_set_random(const RandomLookOptions& o)
         if (g_style_loaded_for != st)
             apply_style_preset(st);
     }
+}
+
+void kept_styles_read_panel_choices(RandomLookOptions& o)
+{
+    o.tags = g_random.tags;
+    o.lucia_beard = g_random.lucia_beard;
+    o.male_makeup = g_random.male_makeup;
+    o.loop_seconds = g_random.loop_seconds;
+    o.hair_length = g_random.hair_length;
+    o.hair_length_men = g_random.hair_length_men;
+    o.womens_hair_on_men = g_random.womens_hair_on_men;
+    o.dreads = g_random.dreads;
+    o.hair_colour = g_random.hair_colour;
+    o.only_es = g_random.only_es;
+    o.better_random = g_random.better_random;
 }
 
 // [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme,random,brows,7 make-up categories (the rows
@@ -382,8 +398,6 @@ void kept_styles_set_random_tag(int i, bool on)
     g_random_include_gen.fetch_add(1);
     play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
 }
-
-void kept_styles_tags_loaded() { sync_inc_from_tags(); }
 
 int kept_styles_loop_seconds() { return std::max(1, g_random.loop_seconds); }
 

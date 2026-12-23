@@ -44,6 +44,17 @@ uint32_t read_keys_off()
     return bits;
 }
 
+// [Random] tags_off: the categories of "Everything" that are off. The beard on women and the make-up on men have keys
+// of their own (lucia_beard, male_makeup) and never count here.
+void write_tags_off_of(uint32_t tags)
+{
+    std::string off;
+    for (int i = 0; i < extshops::kRandomTagCount; ++i)
+        if (!((tags >> i) & 1u))
+            off += (off.empty() ? "" : ",") + std::string(extshops::random_tag_key(i));
+    WritePrivateProfileStringW(L"Random", L"tags_off", std::wstring(off.begin(), off.end()).c_str(), g_ini.c_str());
+}
+
 } // namespace
 
 void write_keys_off()
@@ -58,6 +69,12 @@ void write_keys_off()
 void apply_random_options(const extshops::RuleSettings& s)
 {
     g_random.beard = s.random_beard;
+    hand_over_random_options();
+}
+
+void hand_over_random_options()
+{
+    extshops::kept_styles_read_panel_choices(g_random);
     extshops::kept_styles_set_random(g_random);
 }
 
@@ -93,6 +110,7 @@ void load_random_options(const extshops::RuleSettings& s)
     // One length for both leads until 2026-12-23: Long was meant for Lucia and gave Jason long hair in every look, so
     // men take over only Short and Medium.
     g_random.hair_length_men = num(L"hair_length_men", -1, -1, 3);
+    const bool ran_a_test_build = g_random.hair_length_men >= 0;
     if (g_random.hair_length_men < 0) {
         g_random.hair_length_men = g_random.hair_length == 3 ? 0 : g_random.hair_length;
         WritePrivateProfileStringW(L"Random", L"hair_length_men", std::to_wstring(g_random.hair_length_men).c_str(),
@@ -300,11 +318,17 @@ void load_random_options(const extshops::RuleSettings& s)
             bits |= 0xCu;
             WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
         }
+        // Test builds from 2026-12-20 on wrote the make-up into tags_off at every start, because it is off for men:
+        // women got none either. Taken out once.
+        if (GetPrivateProfileIntW(L"Random", L"makeup_tag_done", 0, g_ini.c_str()) == 0) {
+            if (ran_a_test_build)
+                bits |= 1u << 4;
+            WritePrivateProfileStringW(L"Random", L"makeup_tag_done", L"1", g_ini.c_str());
+        }
         g_random.lucia_beard = static_cast<uint32_t>(num(L"lucia_beard", 0, 0, 3));
         g_random.male_makeup = static_cast<uint32_t>(num(L"male_makeup", 0, 0, 1));
         g_random.tags = bits;
-        extshops::kept_styles_tags_loaded();
-        write_tags_off();
+        write_tags_off_of(bits);
     }
     g_random.grill_mouth = num_once(L"grill_mouth", 1, 0, 1) != 0;
     g_random.panel = num(L"panel", 1, 0, 1) != 0;
@@ -334,7 +358,8 @@ void load_random_options(const extshops::RuleSettings& s)
         WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(),
                                    g_ini.c_str());
     }
-    apply_random_options(s);
+    g_random.beard = s.random_beard;
+    extshops::kept_styles_set_random(g_random); // the ini's values: the panel has none of its own yet
 }
 
 // The menu sets a toggle from code too (on_random_state): that echo is no use of the menu and gets no message.
@@ -363,11 +388,8 @@ void VISE_CALL on_loop_speed(void*)
 
 void write_tags_off()
 {
-    std::string off;
-    for (int i = 0; i < extshops::kRandomTagCount; ++i)
-        if (!extshops::kept_styles_random_tag(i))
-            off += (off.empty() ? "" : ",") + std::string(extshops::random_tag_key(i));
-    WritePrivateProfileStringW(L"Random", L"tags_off", std::wstring(off.begin(), off.end()).c_str(), g_ini.c_str());
+    extshops::kept_styles_read_panel_choices(g_random);
+    write_tags_off_of(g_random.tags);
 }
 
 void VISE_CALL on_random_tag(void* user, int32_t on)
