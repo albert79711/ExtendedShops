@@ -47,6 +47,10 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `1.1.0`, or a higher MINOR/MAJOR the maintainer picks) and turns `[Unreleased]` into its section, then `release.yml` (manual, a
   draft by default), the maintainer publishes it, `virustotal.yml` adds the scan results to the notes on the tag. The
   next shipped change sets `kVersion` to `X.Y.(Z+1)-dev.N+1`.
+- Before a release one unchanged build passes a last round in the game; nothing is merged after it but docs and
+  pictures. It holds, besides buying, removing, saving and loading with both leads: a look through a barber's tabs with
+  one lead, then a load of a save that plays the other, and a purchase there within 40 s (both ways). The mod took looks
+  of before the load for the new ones (2026-12-23), a sequence no round had held.
 
 ## Converter and installer
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
