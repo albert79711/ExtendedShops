@@ -2892,6 +2892,7 @@ void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
 void watch_grill_tile(EntityHandle ped)
 {
     static uint32_t left_off = 0, left_off_model = 0; // looked at once more as the shop has closed
+    static uint64_t left_off_ms = 0;
     if (!g_options.unworn_grillz || !g_options.remember || !ped.valid() || !inventory_calls_ready())
         return;
     const uint32_t tile = focused_tile_this_tick();
@@ -2914,9 +2915,16 @@ void watch_grill_tile(EntityHandle ped)
             take_off_unequipped_grill(ped, model, pressed);
             left_off = pressed;
             left_off_model = model;
+            left_off_ms = GetTickCount64();
         } else if (GetTickCount64() - g_grill_press_ms.load(std::memory_order_relaxed) > kGrillPressSettleMs) {
             g_grill_taken_off.store(0, std::memory_order_relaxed); // the game left it on
         }
+        return;
+    }
+    // Put on again in the same visit: the game starts no purchase for that press and leaves the grill unmarked
+    // (2026-12-23 17:20:30, 2B41BB25), so the press on its tile tells it.
+    if (left_off && tile == left_off && input_device_game_accept_ms() > left_off_ms) {
+        wear_owned_piercing_or_grill(std::exchange(left_off, 0u));
         return;
     }
     if (!left_off || !shop_closed_since_preview() || ms_since_last_preview() < 3000)
