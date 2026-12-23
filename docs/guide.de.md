@@ -1187,7 +1187,7 @@ und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt is
    Tab.
 
 <p align="center">
-  <img src="screenshots/sort-styles.jpg?v=2" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
+  <img src="screenshots/sort-styles.jpg?v=3" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
   <sub>Das Feld Sort styles mit einer Frisur an der Figur</sub>
 </p>
 
@@ -1230,7 +1230,7 @@ NPC-Frisuren aus demselben 3D-Modell) und **U1** / **U2** (Schnurrbart- und Bart
    Gruppe weiter.
 
 <p align="center">
-  <img src="screenshots/find-copies.jpg?v=2" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
+  <img src="screenshots/find-copies.jpg?v=3" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
   <sub>Das Feld Find copies mit einer Gruppe Frisuren</sub>
 </p>
 

@@ -1163,7 +1163,7 @@ The panel is called **Sort styles**. It shows one tab of one list at a time: the
 5. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. The next time, the tool opens the same tab again.
 
 <p align="center">
-  <img src="screenshots/sort-styles.jpg?v=2" alt="The Sort styles panel with a hairstyle on the character" width="100%"><br>
+  <img src="screenshots/sort-styles.jpg?v=3" alt="The Sort styles panel with a hairstyle on the character" width="100%"><br>
   <sub>The Sort styles panel with a hairstyle on the character</sub>
 </p>
 
@@ -1204,7 +1204,7 @@ the same 3D model) and **U1** / **U2** (moustache and beard colours that no shop
 4. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. The next time, the tool continues with the same group.
 
 <p align="center">
-  <img src="screenshots/find-copies.jpg?v=2" alt="The Find copies panel with a group of hairstyles" width="100%"><br>
+  <img src="screenshots/find-copies.jpg?v=3" alt="The Find copies panel with a group of hairstyles" width="100%"><br>
   <sub>The Find copies panel with a group of hairstyles</sub>
 </p>
 
