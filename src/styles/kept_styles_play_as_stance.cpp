@@ -18,6 +18,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/game_image.hpp"
+#include "game/mod_files.hpp"
 #include "game/pointer_path.hpp"
 
 #include <algorithm>
@@ -27,6 +28,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace extshops {
@@ -40,6 +42,7 @@ constexpr uint32_t kBlockBytes = 0x400;
 constexpr size_t kMostPlaces = 120;
 constexpr size_t kMostCounted = 200; // the log says how many there are
 constexpr float kSame = 5e-5f;
+constexpr size_t kMostBlocks = 400000; // for the developer's longer walks
 constexpr uint64_t kAgainMs = 4000;
 
 struct Item {
@@ -70,11 +73,12 @@ struct Stance {
     bool walking = false;
     std::vector<Item> queue; // nearest blocks first, `next` is the one to read now
     size_t next = 0;
-    uint64_t again_at = 0;            // one more walk then: some blocks are made only after the look is on
-    std::vector<const uint8_t*> seen; // sorted
+    uint64_t again_at = 0; // one more walk then: some blocks are made only after the look is on
+    std::unordered_set<const uint8_t*> seen;
     std::vector<Place> places;
     std::vector<Written> written;
     size_t blocks = 0;
+    size_t depth = 3; // pointers from the ped
 };
 // One for each lead: the played one and the one standing by have a height of their own each (2026-12-22). They
 // stay with their ped when the player switches.
@@ -124,23 +128,23 @@ bool is_ours(const Stance& stance, const float* at, float v)
            });
 }
 
-bool still_ours(const Stance& stance, const Place& place, const uint8_t* ped_object)
+// Where a place lies now, null where its way ends or it holds something else. The blocks near a ped are made anew all the
+// time: of 12 places a walk found, 10 had moved by its end (dev.4288), so the way is gone again, not the address kept.
+float* place_now(const Stance& stance, const Place& place, const uint8_t* ped_object)
 {
+    const uint8_t* const block = place.in.path.followed(ped_object).end();
+    if (!block)
+        return nullptr;
+    auto* const at = reinterpret_cast<float*>(
+        const_cast<uint8_t*>(block + (reinterpret_cast<const uint8_t*>(place.at) - place.in.block)));
     float v = 0.0f;
-    if (!place.in.path.still_leads(ped_object) || !readable_now(place.at, sizeof v, true))
-        return false;
-    std::memcpy(&v, place.at, sizeof v);
-    return is_ours(stance, place.at, v);
+    if ((reinterpret_cast<uintptr_t>(at) & 3) != 0 || !readable_now(at, sizeof v, true))
+        return nullptr;
+    std::memcpy(&v, at, sizeof v);
+    return is_ours(stance, at, v) ? at : nullptr;
 }
 
-bool first_time(Stance& stance, const uint8_t* block)
-{
-    const auto it = std::lower_bound(stance.seen.begin(), stance.seen.end(), block);
-    if (it != stance.seen.end() && *it == block)
-        return false;
-    stance.seen.insert(it, block);
-    return true;
-}
+bool first_time(Stance& stance, const uint8_t* block) { return stance.seen.insert(block).second; }
 
 // Blocks overlap (one pointer into the middle of what another one names): a place read twice counts once.
 void note_place(Stance& stance, float* at, const Item& item)
@@ -159,7 +163,7 @@ void look_at(Stance& stance, const Item& item)
         std::memcpy(&v, at, 4);
         if (is_ours(stance, at, v))
             note_place(stance, const_cast<float*>(at), item);
-        if (item.path.count >= PointerPath::kMostSteps || (o & 7) != 0 || o + 8 > item.bytes)
+        if (item.path.count >= stance.depth || (o & 7) != 0 || o + 8 > item.bytes || stance.queue.size() >= kMostBlocks)
             continue;
         const uint8_t* to = nullptr;
         std::memcpy(&to, item.block + o, sizeof to);
@@ -214,8 +218,8 @@ void write_places(Stance& stance)
     const uint8_t* const object = game_ped_object(stance.ped);
     size_t written = 0;
     for (const Place& place : stance.places)
-        if (still_ours(stance, place, object) && write_game_memory(place.at, &stance.wanted, 4)) {
-            note_written(stance, place.at);
+        if (float* const at = place_now(stance, place, object); at && write_game_memory(at, &stance.wanted, 4)) {
+            note_written(stance, at);
             ++written;
         }
     log("play as: stance %.3f of %s written to %zu of %zu places (%zu blocks read)", stance.wanted, whose(stance),
@@ -268,24 +272,36 @@ void stance_follow(EntityHandle ped, float factor, std::initializer_list<float> 
 
 namespace {
 
-void walk_a_little(Stance& stance)
+// Reads on for a moment; true once every block was read.
+bool walk_on(Stance& stance)
 {
+    const uint8_t* const object = game_ped_object(stance.ped);
     const auto start = std::chrono::steady_clock::now();
     // By distance: from the deepest first, a block met at the end of a long way was marked as seen and what it points to
     // was never read, though a shorter way led there too. Which places were found changed from walk to walk (6 to 11), and
     // Cal floated with "6 of 6 places" written (2026-12-23).
     while (stance.next < stance.queue.size() &&
            std::chrono::steady_clock::now() - start < std::chrono::milliseconds(2)) {
-        const Item item = stance.queue[stance.next++]; // a copy: look_at makes the queue longer
+        Item item = stance.queue[stance.next++]; // a copy: look_at makes the queue longer
         ++stance.blocks;
-        if (readable_remembered(item.block, item.bytes))
+        // another block may have come in its place since it was put into the queue, ticks ago
+        item.path = item.path.followed(object);
+        item.block = item.path.end();
+        if (item.block && readable_remembered(item.block, item.bytes))
             look_at(stance, item);
     }
     if (stance.next < stance.queue.size())
-        return;
+        return false;
     stance.queue.clear();
     stance.next = 0;
     stance.walking = false;
+    return true;
+}
+
+void walk_a_little(Stance& stance)
+{
+    if (!walk_on(stance))
+        return;
     if (stance.places.size() < kMostCounted)
         forget_missed_places(stance);
     if (stance.places.empty() || stance.places.size() > kMostPlaces) {
@@ -298,11 +314,99 @@ void walk_a_little(Stance& stance)
     write_places(stance);
 }
 
+// "stance.request" (developer=1), to find which place the game takes the stance from. "walk 4": lists every place up to
+// four pointers from the player that holds a factor of the lead, nothing is written; "put 0.945 3 7": writes that into
+// the places 3 to 7 of the list; "list": what they hold now. Lines "dev: stance:" in styles.log.
+Stance g_probe;
+
+std::string way_text(const PointerPath& path)
+{
+    std::string text;
+    for (size_t i = 0; i < path.count; ++i) {
+        char part[24];
+        std::snprintf(part, sizeof part, "+%llX>",
+                      static_cast<unsigned long long>(path.steps[i].slot - (i ? path.steps[i - 1].to : path.root)));
+        text += part;
+    }
+    return text;
+}
+
+float* probe_place(const Place& place)
+{
+    const uint8_t* const block = place.in.path.followed(game_ped_object(g_probe.ped)).end();
+    if (!block)
+        return nullptr;
+    auto* const at = reinterpret_cast<float*>(
+        const_cast<uint8_t*>(block + (reinterpret_cast<const uint8_t*>(place.at) - place.in.block)));
+    return readable_now(at, sizeof *at, true) ? at : nullptr;
+}
+
+void probe_list()
+{
+    log("dev: stance: %zu places within %zu blocks", g_probe.places.size(), g_probe.blocks);
+    for (size_t i = 0; i < g_probe.places.size(); ++i) {
+        const Place& place = g_probe.places[i];
+        float v = 0.0f;
+        const float* const at = probe_place(place);
+        if (at)
+            std::memcpy(&v, at, sizeof v);
+        log("dev: stance: place %zu = %.4f at %s+%llX%s", i, double(v), way_text(place.in.path).c_str(),
+            static_cast<unsigned long long>(reinterpret_cast<const uint8_t*>(place.at) - place.in.block),
+            at ? "" : " (its way has ended)");
+    }
+}
+
+void probe_put(float value, size_t from, size_t to)
+{
+    size_t written = 0;
+    for (size_t i = from; i <= to && i < g_probe.places.size(); ++i)
+        if (float* const at = probe_place(g_probe.places[i]); at && write_game_memory(at, &value, sizeof value))
+            ++written;
+    log("dev: stance: %.4f written to %zu of the places %zu to %zu", double(value), written, from, to);
+}
+
+void probe_tick()
+{
+    if (g_probe.walking) {
+        if (walk_on(g_probe))
+            probe_list();
+        return;
+    }
+    static uint64_t looked_ms = 0;
+    if (!g_options.developer || GetTickCount64() - looked_ms < 500)
+        return;
+    looked_ms = GetTickCount64();
+    const std::wstring path = mod_folder() + L"stance.request";
+    std::FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    char word[16] = {};
+    float value = 0.0f;
+    unsigned from = 0, to = 0;
+    const int read = std::fscanf(f, "%15s %f %u %u", word, &value, &from, &to);
+    std::fclose(f);
+    DeleteFileW(path.c_str());
+    const std::string what = word;
+    if (what == "list") {
+        probe_list();
+    } else if (what == "put" && read == 4 && value > 0.5f && value < 1.5f) {
+        probe_put(value, from, to);
+    } else if (what == "walk") {
+        const EntityHandle ped = current_player_ped();
+        g_probe = {};
+        g_probe.ped = ped;
+        g_probe.values = stance_of(ped).values;
+        g_probe.depth = std::clamp<size_t>(read >= 2 ? static_cast<size_t>(value) : 3, 1, PointerPath::kMostSteps);
+        start_walk(g_probe, ped);
+    }
+}
+
 } // namespace
 
 void stance_tick(bool loading)
 {
     if (loading) {
+        g_probe = {};
         for (Stance& stance : g_stances) {
             stance.walking = false; // the ped may be made anew: its places are looked for again at the next write
             stance.again_at = 0;
@@ -322,6 +426,7 @@ void stance_tick(bool loading)
             if (stance.ped == current_player_ped() || stance.ped == g_companion)
                 start_walk(stance, stance.ped);
         }
+    probe_tick();
 }
 
 void stance_hand_over(std::vector<uint64_t>& out)

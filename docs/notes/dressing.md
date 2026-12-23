@@ -249,6 +249,9 @@ before that build.
   The walk goes by distance since 2026-12-23: depth first, a block met at the end of a long way was not read further
   though a shorter way led there too, so the places found changed from walk to walk (6 to 11). A second walk runs 4 s
   after each write.
+  In 1.2.2-dev.4288 Cal still floated: the ped's origin stayed at the lead's 1.027 m, and of 12 places found only 2 were
+  still there at the end of the walk. A place is kept as its way (which pointer of which block) since then and followed
+  anew before each write. `stance.request` ([docs/stance-probe.md](../stance-probe.md)) lists and writes places by hand.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes

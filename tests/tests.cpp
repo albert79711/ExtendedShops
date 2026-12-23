@@ -2562,16 +2562,16 @@ void a_pointer_path_ends_with_its_block()
     put(look + 16, part);
     const PointerPath way = PointerPath{.root = ped}.with(ped + 8, look).with(look + 16, part);
     CHECK(way.count == 2);
-    CHECK(way.still_leads(ped));
-    CHECK(!way.still_leads(other)); // another ped
-    CHECK(!way.still_leads(nullptr));
+    CHECK(way.followed(ped).end() == part);
+    CHECK(way.followed(other).end() == nullptr); // another ped, whose pointer there is none
+    CHECK(way.followed(nullptr).end() == nullptr);
     put(look + 16, other); // the block was made anew
-    CHECK(!way.still_leads(ped));
+    CHECK(way.followed(ped).end() == other);
+    CHECK(way.followed(ped).steps[1].slot == look + 16);
     put(look + 16, part);
-    CHECK(way.still_leads(ped));
     put(ped + 8, nullptr); // the look was taken down
-    CHECK(!way.still_leads(ped));
-    CHECK(!PointerPath{}.still_leads(nullptr));
+    CHECK(way.followed(ped).end() == nullptr);
+    CHECK(PointerPath{}.followed(nullptr).end() == nullptr);
 }
 
 int main()

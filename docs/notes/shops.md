@@ -268,7 +268,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   the shop puts the item in, then the worn look, the hairstyle (`140A2F46`, for some an NPC's such as `302A68D6`), for
   most a garment (`B807BD4D`) and the item again. The game knows the item as no hairstyle either and puts the worn NPC
   styles in after all of them, the hairstyle too, which hid the one looked at (2026-12-23). `note_accessory_kits` reads the hairstyle from that order;
-  the kept one stays out of the look, and buying such an item takes it off the kept list.
+  the kept one stays out of the look, and buying such an item takes it off the kept list. The garment is filed as made
+  for a female body; the rule that keeps garments of the other body out of a look leaves it alone
+  (`is_hairstyle_headband`), else Jason lost the headband at the next load.
 - A tile bought before its hairstyle was on the shop's ped dresses the lead from a look without it: bald, the hairstyle
   held and marked worn. Looked at once after the shop has closed (`kept_styles_bought_variant.cpp`).
 
