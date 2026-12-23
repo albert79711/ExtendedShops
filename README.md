@@ -205,6 +205,11 @@ another mod gives your character.
   on again before. The first press only marks them as worn, the second one takes them off.
 - **Some of Jason's tattoos appear late after a load.** They come back on their own after a few seconds. They are
   not lost.
+- **Bought NPC clothing appears late.** After a load or a character switch it takes a few seconds until your character
+  wears it again.
+- **Shoes cover the toenails in the nail salon.** Your character keeps the shoes on there, so the shoes can hide the
+  toenails you are looking at.
+- **Some of the game's own make-up shows no eyebrows.** Your character has no eyebrows while wearing it.
 
 <a name="upcoming"></a>
 
