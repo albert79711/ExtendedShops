@@ -70,6 +70,10 @@ NOT_THE_PERSON = {
     "features": [(113, 452), (106, 478), (102, 510), (101, 535), (97, 555), (92, 575), (86, 599), (122, 600), (122, 478),
                  (118, 470)],
 }
+# scene: outlines (pixels of the cut-out) of what the model left out of the person: the phone in the hand
+PART_OF_THE_PERSON = {
+    "hero": [(92, 158), (140, 168), (114, 292), (64, 284)],
+}
 PERSON_PART = (0.25, 0.78)  # the part of a person's screenshot the model sees: closer, so the hair's edges get finer
 TONE = 0.3  # how much of the background is the colour stops; the rest stays the screenshot
 
@@ -119,6 +123,12 @@ def take_out(figure, outline):
     figure.putalpha(ImageChops.multiply(figure.getchannel("A"), keep.filter(ImageFilter.GaussianBlur(0.8))))
 
 
+def put_in(figure, outline):
+    part = Image.new("L", figure.size, 0)
+    ImageDraw.Draw(part).polygon(outline, fill=255)
+    figure.putalpha(ImageChops.lighter(figure.getchannel("A"), part.filter(ImageFilter.GaussianBlur(0.8))))
+
+
 def make_figure(name, session):
     person = SCENES[name][0]
     picture = screenshot("person", person)
@@ -128,6 +138,8 @@ def make_figure(name, session):
     figure = figure.crop(figure.getbbox())
     if name in NOT_THE_PERSON:
         take_out(figure, NOT_THE_PERSON[name])
+    if name in PART_OF_THE_PERSON:
+        put_in(figure, PART_OF_THE_PERSON[name])
     figure.save(os.path.join(OUT, f"{name}-figure.webp"), quality=88)
     print(f"{name}: {person}, figure {figure.size}")
 
