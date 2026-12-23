@@ -2428,6 +2428,35 @@ void note_tile_look(uint32_t coll, uint32_t tile, std::vector<uint32_t> take)
     g_pending_tile_looks.push_back({coll, tile, std::move(take), false, GetTickCount64()});
 }
 
+// The character's own hairstyle and its headband (a garment), which are no items and on no list of the mod's
+bool is_own_hair_or_headband(uint32_t kit)
+{
+    return (!is_virtual_item(kit) && is_hair_kit(kit)) || is_hairstyle_headband(kit);
+}
+
+// The first remove tile looked at in this visit: the own hair on now goes back on as the shop closes. The shop's look of
+// a remove tile leaves it out, and as nothing owned it was not missed: Jason left the barber bald or without his
+// headband (2026-12-23, 140A2F46 with B807BD4D).
+void note_own_hair_before_remove_tiles(const std::vector<uint32_t>& on)
+{
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    for (uint32_t kit : on)
+        if (is_own_hair_or_headband(kit) && std::find(g_preview_off_in_visit.begin(), g_preview_off_in_visit.end(),
+                                                      kit) == g_preview_off_in_visit.end())
+            g_preview_off_in_visit.push_back(kit);
+}
+
+// Whether the head wears a hairstyle that is none of `took`: one bought meanwhile, the own one stays off then
+bool wears_other_hair(const std::vector<uint32_t>& on, const std::vector<uint32_t>& took)
+{
+    return std::any_of(on.begin(), on.end(), [&](uint32_t kit) {
+        AppearanceItem a{};
+        const bool hairstyle =
+            is_virtual_item(kit) ? describe(kit, a) && a.group == StyleGroup::Hair && !a.sub_page : is_hair_kit(kit);
+        return hairstyle && std::find(took.begin(), took.end(), kit) == took.end();
+    });
+}
+
 // A remove tile was bought. What the previews of the other remove tiles took off this visit still goes back on as the
 // shop closes (2026-12-22: Remove Mod Styles only passed, the beards' tile bought, hair gone); the bought tile's own
 // styles are not owned any more by then and stay off.
@@ -2644,7 +2673,12 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         // only what the player wears: a style the character owns but does not wear has nothing to come back as
         std::vector<uint32_t> on, parts;
         std::vector<uint32_t> worn;
-        if (player.valid() && ped_worn_kits(player, on, parts))
+        const bool read = player.valid() && ped_worn_kits(player, on, parts);
+        if (read && !g_preview_took_off.load(std::memory_order_relaxed)) {
+            note_own_hair_before_remove_tiles(on);
+            g_preview_took_off = std::any_of(on.begin(), on.end(), is_own_hair_or_headband);
+        }
+        if (read)
             for (uint32_t kit : take)
                 // the character's own brows and lashes, which some make-up names, stay on
                 if (!is_base_face_kit(kit) && wears(on, parts, kit))
@@ -2747,8 +2781,20 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
     const uint32_t inventory = inventory_of_lead_or_last(model);
     const bool inventory_ready = inventory && inventory_calls_ready();
     size_t missing = 0;
-    if (ped_worn_kits(ped, on, parts))
+    if (ped_worn_kits(ped, on, parts)) {
+        std::vector<uint32_t> held = kept; // the list can name hairstyles of other saves
+        filter_by_last_check(model, held);
+        const bool other_hair = wears_other_hair(on, took) || wears_other_hair(held, took);
         for (uint32_t kit : took) {
+            if (is_own_hair_or_headband(kit)) {
+                if (other_hair || wears(on, parts, kit))
+                    continue;
+                ++missing;
+                if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end())
+                    g_put_on_extra.push_back(kit);
+                log("the own hair or headband %08X went off with a remove tile's look: it goes back on", kit);
+                continue;
+            }
             const bool owned = std::find(kept.begin(), kept.end(), kit) != kept.end() ||
                                (inventory_ready && inventory_item_count(inventory, kit));
             if (!owned || wears(on, parts, kit))
@@ -2769,6 +2815,7 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
                     kit);
             }
         }
+    }
     if (!missing) {
         log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");
         return false;
