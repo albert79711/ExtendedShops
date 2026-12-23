@@ -32,7 +32,7 @@ der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 
 <a name="installation"></a>
 
-<img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
+<img src="images/readme/section-installation.de.jpg?v=2" alt="Installation" width="100%">
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -138,7 +138,7 @@ vielleicht ein paar Sekunden, bis er voll ist.
 ### Aktualisieren
 
 <p align="center">
-  <img src="screenshots/update-popup.jpg" alt="Das Update-Fenster des Mods beim Spielstart" width="100%"><br>
+  <img src="screenshots/update-popup.jpg?v=2" alt="Das Update-Fenster des Mods beim Spielstart" width="100%"><br>
   <sub>Das Update-Fenster des Mods beim Spielstart</sub>
 </p>
 
@@ -194,7 +194,7 @@ Update-Prüfung und Setup bieten nur Releases an, nie Testbuilds.
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=2" alt="Deine Wahl" width="100%">
 
 Beim ersten Start fragt der Mod, wie du spielen willst, und bietet vier Voreinstellungen an. Bei einer neuen
 Installation ist **Complete** vorgewählt:
@@ -215,13 +215,13 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 `ExtendedShops.ini`. Jeder Schalter steht unter [Einstellungen](#einstellungen).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=4" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=5" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
 <a name="funktionen"></a>
 
-<img src="images/readme/section-features.de.jpg" alt="Funktionen" width="100%">
+<img src="images/readme/section-features.de.jpg?v=2" alt="Funktionen" width="100%">
 
 ### In den Shops
 
@@ -322,7 +322,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Passend für deinen Körper
 
 <p align="center">
-  <img src="images/shots/feat-same-hair.jpg" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
+  <img src="images/shots/feat-same-hair.jpg?v=2" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
   <sub>Jason und Lucia mit derselben NPC-Frisur, jeweils an den eigenen Körper angepasst</sub>
 </p>
 
@@ -377,8 +377,8 @@ und die Meldung sagt, wo er passiert ist.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
-    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg" alt="NPC-Kleidung an einem von Lucias Ständern"><br><sub>NPC-Kleidung an einem von Lucias Ständern</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC-Kleidung an einem von Lucias Ständern, hier als Jada Watts"><br><sub>NPC-Kleidung an einem von Lucias Ständern, hier als Jada Watts</sub></td>
   </tr>
 </table>
 
@@ -404,8 +404,8 @@ und die Meldung sagt, wo er passiert ist.
 ### Play as
 
 <p align="center">
-  <img src="screenshots/play-as.jpg" alt="Die Seite Play as im Menü des Mods: Jason spielt als Karim" width="100%"><br>
-  <sub>Die Seite Play as im Menü des Mods: Jason spielt als Karim</sub>
+  <img src="screenshots/play-as.jpg?v=2" alt="Die Seite Play as im Menü des Mods: die Liste der Story-Figuren" width="100%"><br>
+  <sub>Die Seite Play as im Menü des Mods: die Liste der Story-Figuren</sub>
 </p>
 
 Spiel als eine von über 100 Figuren der Story: die Männer für Jason, die Frauen für Lucia.
@@ -424,7 +424,7 @@ Spiel als eine von über 100 Figuren der Story: die Männer für Jason, die Frau
 
 ### Zufalls-Look
 
-<img src="screenshots/random-panel.jpg" alt="Das Zufalls-Look-Panel" width="100%">
+<img src="screenshots/random-panel.jpg?v=2" alt="Das Zufalls-Look-Panel" width="100%">
 
 - **Ein neuer Look auf Knopfdruck,** aus allen Styles des Spiels, kostenlos. Dein eigener Look wird vorher gesichert
   und kommt zurück, wenn du den Modus verlässt
@@ -456,7 +456,7 @@ Spiel als eine von über 100 Figuren der Story: die Männer für Jason, die Frau
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="screenshots/menu-styles.jpg" alt="Die Seite Styles im Menü des Mods: Styles abnehmen, sortieren, den Zufalls-Look starten" width="100%"><br>
+  <img src="screenshots/menu-styles.jpg?v=2" alt="Die Seite Styles im Menü des Mods: Styles abnehmen, sortieren, den Zufalls-Look starten" width="100%"><br>
   <sub>Die Seite Styles im Menü des Mods: Styles abnehmen, sortieren, den Zufalls-Look starten</sub>
 </p>
 
@@ -471,7 +471,7 @@ Spielstart ab):
 | Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 <p align="center">
-  <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up beim Friseur" width="100%"><br>
+  <img src="screenshots/remove-makeup.jpg?v=2" alt="Remove Mod Make-up beim Friseur" width="100%"><br>
   <sub>Remove Mod Make-up beim Friseur</sub>
 </p>
 
@@ -830,36 +830,36 @@ meisten Souvenir- und Waffenläden haben keine. Die Ladennamen sind die der engl
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=2" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg" alt="Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Die Seite Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="Die Seite Play as: über 100 Story-Figuren zur Wahl"><br><sub>Die Seite Play as: über 100 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/shop-grid.jpg" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
+    <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren beim Friseur im 3-x-3-Raster"><br><sub>NPC-Frisuren beim Friseur im 3-x-3-Raster</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment"><br><sub>Die Seite Shops: alles in jedem Shop oder jedem Shop sein eigenes Sortiment</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: V (Controller: View) wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg?v=2" alt="NPC-Gesichtstattoos mit dem Kamera-Panel"><br><sub>NPC-Gesichtstattoos mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
-    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+    <td width="50%"><img src="screenshots/remove-tiles.jpg?v=2" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="screenshots/nails.jpg?v=2" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
+    <td width="50%"><img src="screenshots/piercings.jpg?v=2" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg?v=2" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/grillz-two-tone.jpg" alt="Ein zweifarbiger Grill"><br><sub>Ein zweifarbiger Grill</sub></td>
-    <td width="50%"><img src="screenshots/makeup-tabs.jpg" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
+    <td width="50%"><img src="screenshots/grillz-two-tone.jpg?v=2" alt="Ein zweifarbiger Grill"><br><sub>Ein zweifarbiger Grill</sub></td>
+    <td width="50%"><img src="screenshots/makeup-tabs.jpg?v=2" alt="NPC-Make-up in eigenen Tabs"><br><sub>NPC-Make-up in eigenen Tabs</sub></td>
   </tr>
 </table>
 
@@ -868,7 +868,7 @@ zurück. Einige Namen darauf heißen inzwischen anders.</sub>
 
 <a name="einstellungen"></a>
 
-<img src="images/readme/section-settings.de.jpg" alt="Einstellungen" width="100%">
+<img src="images/readme/section-settings.de.jpg?v=2" alt="Einstellungen" width="100%">
 
 ### Das Menü des Mods
 
@@ -882,16 +882,16 @@ das Menü für einen Screenshot aus.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=4" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
+    <td width="50%"><img src="screenshots/pause-menu.jpg?v=2" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=5" alt="Die Seite Fit NPC styles"><br><sub>Die Seite Fit NPC styles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Seite Shops: alle Shops, darunter ein Schalter für jede Art"><br><sub>Die Seite Shops: alle Shops, darunter ein Schalter für jede Art</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Seite Shops: alle Shops, darunter ein Schalter für jede Art"><br><sub>Die Seite Shops: alle Shops, darunter ein Schalter für jede Art</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden"><br><sub>Eine einzelne Art Shop, hier Kleidung: Rosa gibt es in jedem Laden</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-controls.jpg" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
-    <td width="50%"><img src="screenshots/menu-help.jpg" alt="Die Seite Help: Problem melden, Status und Logs"><br><sub>Die Seite Help: Problem melden, Status und Logs</sub></td>
+    <td width="50%"><img src="screenshots/menu-controls.jpg?v=2" alt="Die Seite Controls: Zeile auswählen und die neuen Tasten drücken"><br><sub>Die Seite Controls: Zeile auswählen und die neuen Tasten drücken</sub></td>
+    <td width="50%"><img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Help: Problem melden, Status und Logs"><br><sub>Die Seite Help: Problem melden, Status und Logs</sub></td>
   </tr>
 </table>
 
@@ -1109,7 +1109,7 @@ gelöscht wird nichts). **Help > Open the mod folder** im Fenster des Mods öffn
 ### Logs
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg" alt="Die Seite Help: was der Mod gerade tut, die neuesten Log-Zeilen und die Logdateien" width="100%"><br>
+  <img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Help: was der Mod gerade tut, die neuesten Log-Zeilen und die Logdateien" width="100%"><br>
   <sub>Die Seite Help: was der Mod gerade tut, die neuesten Log-Zeilen und die Logdateien</sub>
 </p>
 
@@ -1133,7 +1133,7 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 
 <a name="sortieren-helfen"></a>
 
-<img src="images/readme/section-sorting.de.jpg" alt="Styles sortieren helfen" width="100%">
+<img src="images/readme/section-sorting.de.jpg?v=2" alt="Styles sortieren helfen" width="100%">
 
 Der Mod ordnet tausende NPC-Styles selbst in die Tabs der Shops ein, nach den Daten des Spiels. Manche landen im
 falschen Tab (eine mittellange Frisur bei den kurzen, ein Ohrring bei den Nasenpiercings), und manche sehen genauso
@@ -1150,7 +1150,7 @@ wenn du aufhörst.
    anderen.
 
 <p align="center">
-  <img src="screenshots/menu-styles.jpg" alt="Die Seite Styles im Menü des Mods, die beiden Werkzeuge rechts" width="100%"><br>
+  <img src="screenshots/menu-styles.jpg?v=2" alt="Die Seite Styles im Menü des Mods, die beiden Werkzeuge rechts" width="100%"><br>
   <sub>Die Seite Styles im Menü des Mods, die beiden Werkzeuge rechts</sub>
 </p>
 
@@ -1174,7 +1174,7 @@ und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt is
 5. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es im zuletzt offenen Tab weiter.
 
 <p align="center">
-  <img src="screenshots/sort-styles.jpg" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
+  <img src="screenshots/sort-styles.jpg?v=2" alt="Das Feld Sort styles mit einer Frisur an der Figur" width="100%"><br>
   <sub>Das Feld Sort styles mit einer Frisur an der Figur</sub>
 </p>
 
@@ -1217,7 +1217,7 @@ entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (S
 4. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es dort weiter, wo du aufgehört hast.
 
 <p align="center">
-  <img src="screenshots/find-copies.jpg" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
+  <img src="screenshots/find-copies.jpg?v=2" alt="Das Feld Find copies mit einer Gruppe Frisuren" width="100%"><br>
   <sub>Das Feld Find copies mit einer Gruppe Frisuren</sub>
 </p>
 
@@ -1247,7 +1247,7 @@ Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [co
 
 <a name="protagonist-swap"></a>
 
-<img src="images/readme/section-protagonist-swap.de.jpg" alt="Protagonist Swap" width="100%">
+<img src="images/readme/section-protagonist-swap.de.jpg?v=2" alt="Protagonist Swap" width="100%">
 
 Mit der Seite [Play as](#play-as) spielst du auch ohne einen weiteren Mod als jemand anderes. Magst du **Protagonist
 Swap** lieber, laufen beide mit den Einstellungen unten zusammen. Play as ruht, solange er geladen ist.
@@ -1285,7 +1285,7 @@ Sie kommen von Protagonist Swap, nicht von ExtendedShops:
 
 <a name="modmee"></a>
 
-<img src="images/readme/section-modmee.de.jpg" alt="Modmee" width="100%">
+<img src="images/readme/section-modmee.de.jpg?v=2" alt="Modmee" width="100%">
 
 Den **Modmee Character Editor** unterstützt der Mod noch nicht ganz. Modmee legt immer wieder seinen eigenen gespeicherten
 Look an, deshalb kann ein Style, den du dabei kaufst, wieder abgehen. ExtendedShops hat dafür eine
@@ -1299,7 +1299,7 @@ von Modmee.
 
 <a name="andere-mods"></a>
 
-<img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
+<img src="images/readme/section-other-mods.de.jpg?v=2" alt="Andere Mods" width="100%">
 
 Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Mods, die bekanntermaßen stören, nennen dir die Übersicht
 des Setups und die Menüseite **Help**.
@@ -1320,7 +1320,7 @@ des Setups und die Menüseite **Help**.
 
 <a name="hilfe"></a>
 
-<img src="images/readme/section-troubleshooting.de.jpg" alt="Hilfe bei Problemen" width="100%">
+<img src="images/readme/section-troubleshooting.de.jpg?v=2" alt="Hilfe bei Problemen" width="100%">
 
 ### Der Mod startet nicht
 
@@ -1371,7 +1371,7 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 
 <a name="bekannte-probleme"></a>
 
-<img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg?v=2" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sitzen noch falsch.** Haare schweben oder ragen durch, oder ein Grill sitzt daneben. Fast alle
   NPC-Styles und Styles der anderen Figur passen Jason und Lucia inzwischen; [melde](#fehler-gefunden)
@@ -1386,7 +1386,7 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 
 <a name="fehler-gefunden"></a>
 
-<img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg?v=2" alt="Fehler gefunden?" width="100%">
 
 > [!TIP]
 > Schau zuerst unter [Hilfe bei Problemen](#hilfe) und in die [bekannten Probleme](#bekannte-probleme).
@@ -1394,7 +1394,7 @@ Klappt es immer noch nicht? Schau in die [bekannten Probleme](#bekannte-probleme
 ### Aus dem Menü des Mods
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg" alt="Die Seite Help mit Report a problem on GitHub" width="100%"><br>
+  <img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Help mit Report a problem on GitHub" width="100%"><br>
   <sub>Die Seite Help mit Report a problem on GitHub</sub>
 </p>
 
@@ -1429,7 +1429,7 @@ Dein Windows-Benutzername in Pfaden und der Computername werden durch `<user>` u
 
 <a name="für-modder"></a>
 
-<img src="images/readme/section-modders.de.jpg" alt="Für Modder" width="100%">
+<img src="images/readme/section-modders.de.jpg?v=2" alt="Für Modder" width="100%">
 
 Wie der Mod innen funktioniert und wie man ihn baut.
 
@@ -1806,7 +1806,7 @@ ein Outfit-Speicher), tun sollte, damit beide Mods nebeneinander funktionieren.
 
 <a name="credits-und-lizenz"></a>
 
-<img src="images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
+<img src="images/readme/section-credits.de.jpg?v=2" alt="Credits und Lizenz" width="100%">
 
 Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook und gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

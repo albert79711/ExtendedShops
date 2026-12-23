@@ -86,8 +86,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last
   `gen_garment_prices.py` (what each piece costs, after who wears it; it also reads the cuts).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
-  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
-  toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
+  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, a
+  screenshot of an empty place toned in sunset colours over the whole width, a person from another screenshot cut out in
+  front of it: `place-*.jpg` and `person-*.jpg` in `docs/images/shots/`, never a place with someone painted out of it; the logo parts are the maintainer's
   own in `docs/images/site/logo/`, the numbers in their look come from `tools/gen_site_numbers.py`) is built by `pages.yml` with
   `tools/build_site.py` on every push to `main`: version, highlights, known issues
   and upcoming features come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in

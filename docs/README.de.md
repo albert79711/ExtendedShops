@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="images/readme/banner.jpg?v=2" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=3" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
 <h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als eine von über 100 Story-Figuren. Kein Trainer-Menü.</h3>
@@ -39,7 +39,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=10" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=11" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 **ExtendedShops** verkauft dir Styles, die GTA VI nur NPCs oder der anderen Hauptfigur gibt oder hinter Editionen und
@@ -72,7 +72,7 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 
 <a name="installieren"></a>
 
-<img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
+<img src="images/readme/section-installation.de.jpg?v=2" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Starten.** Das Setup findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch
@@ -117,7 +117,7 @@ Etwas klappt nicht? Die üblichen Ursachen stehen unter [Hilfe bei Problemen](ht
 
 <a name="deine-wahl"></a>
 
-<img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg?v=2" alt="Deine Wahl" width="100%">
 
 Beim ersten Spielstart fragt der Mod, wie du spielen willst. Umstellen kannst du das jederzeit in seinem Menü.
 
@@ -141,41 +141,45 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=2" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/npc-clothing.jpg" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Karim</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg" alt="Play as: Jason mit Gesicht und Körper einer anderen Figur"><br><sub>Play as: Jason mit Gesicht und Körper einer anderen Figur</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing.jpg?v=2" alt="NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal"><br><sub>NPC-Kleidung an einem T-Shirt-Ständer, hier Jason als Cal</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=2" alt="Play as: über 100 Story-Figuren zur Wahl"><br><sub>Play as: über 100 Story-Figuren zur Wahl</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren beim Friseur, nach Länge sortiert"><br><sub>NPC-Frisuren beim Friseur, nach Länge sortiert</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC-Frisuren beim Friseur, nach Länge sortiert"><br><sub>NPC-Frisuren beim Friseur, nach Länge sortiert</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="Die Menüseite Shops: was jeder Shop verkauft"><br><sub>Die Menüseite Shops: was jeder Shop verkauft</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/random-panel.jpg" alt="Der Zufalls-Look: ein neuer Look auf Knopfdruck"><br><sub>Der Zufalls-Look: ein neuer Look auf Knopfdruck</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC-Frisuren im 3-x-3-Raster der Kacheln"><br><sub>NPC-Frisuren im 3-x-3-Raster der Kacheln</sub></td>
+    <td width="50%"><img src="screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC-Crop-Tops, hier Lucia als Jada Watts"><br><sub>NPC-Crop-Tops, hier Lucia als Jada Watts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: wechseln mit V oder View"><br><sub>Eine Kachel, mehrere Varianten: wechseln mit V oder View</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/random-panel.jpg?v=2" alt="Der Zufalls-Look: ein neuer Look auf Knopfdruck"><br><sub>Der Zufalls-Look: ein neuer Look auf Knopfdruck</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+    <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="Eine Kachel, mehrere Varianten: wechseln mit V oder View"><br><sub>Eine Kachel, mehrere Varianten: wechseln mit V oder View</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg?v=2" alt="NPC-Gesichtstattoos mit dem Kamera-Panel"><br><sub>NPC-Gesichtstattoos mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
-    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="screenshots/piercings.jpg?v=2" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="screenshots/nails.jpg?v=2" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/grillz.jpg?v=2" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
+    <td width="50%"><img src="screenshots/remove-tiles.jpg?v=2" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
   </tr>
 </table>
 
-<sub>Die Bilder mit nur einer Kachelreihe sind aus einer älteren Version, einige Namen haben sich seitdem geändert. Mehr Bilder:
+<sub>Mehr Bilder:
 [Bilder im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Bilder).</sub>
 
 <a name="andere-mods"></a>
 
-<img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
+<img src="images/readme/section-other-mods.de.jpg?v=2" alt="Andere Mods" width="100%">
 
 Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer Mods bleiben, wie sie sind.
 
@@ -189,7 +193,7 @@ Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer M
 
 <a name="bekannte-probleme"></a>
 
-<img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg?v=2" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sitzen noch falsch.** Haare schweben oder ragen durch, oder ein Grill sitzt daneben. Fast alle
   NPC-Styles und Styles der anderen Figur passen Jason und Lucia inzwischen; [melde](#fehler-gefunden)
@@ -204,14 +208,14 @@ Die meisten Mods laufen ohne weiteres Zutun neben ExtendedShops. Looks anderer M
 
 <a name="geplant"></a>
 
-<img src="images/readme/section-upcoming.de.jpg" alt="Geplante Funktionen" width="100%">
+<img src="images/readme/section-upcoming.de.jpg?v=2" alt="Geplante Funktionen" width="100%">
 
 - **Gerade ist nichts angekündigt.** Was fehlt dir noch? Schreib es ins
   [Formular für Wünsche](https://github.com/iMex6K/ExtendedShops/issues/new?template=feature_request.yml).
 
 <a name="fehler-gefunden"></a>
 
-<img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg?v=2" alt="Fehler gefunden?" width="100%">
 
 Am schnellsten geht es im Menü des Mods: **Help → Report a problem on GitHub**.
 
