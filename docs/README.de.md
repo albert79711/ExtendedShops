@@ -211,6 +211,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
   Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
   ab.
+- **Manche Tattoos von Jason erscheinen nach dem Laden verspätet.** Sie kommen nach einigen Sekunden von selbst
+  zurück. Sie gehen nicht verloren.
 
 <a name="geplant"></a>
 
