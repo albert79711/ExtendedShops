@@ -1252,6 +1252,7 @@ std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, co
 // they leave the look at the mod's dressing. Any other model: none.
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn);
 void mark_bought_piercing_or_grill_worn(uint32_t model);
+void drop_garment_mark_before_load();
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);
 bool dress_companion_when_due(const vise::Host& host);

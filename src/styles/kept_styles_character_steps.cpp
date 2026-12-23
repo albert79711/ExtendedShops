@@ -823,6 +823,11 @@ void recheck_newest_garment(uint32_t model)
     if (!style_on_ped(ped, kit)) {
         if (after_shop && which == 0 && !style_shop)
             return; // only the later look counts (the lead may still be dressed anew)
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (g_wear_mark.kit == kit && g_wear_mark.model == model)
+                return; // just bought and maybe still to be put on: its own passes settle that
+        }
         if (after_shop ? put_garment_back_after_shop(model, kit, ped, style_shop)
                        : wait_for_newest_garment(model, kit, waits))
             return;
@@ -1082,6 +1087,18 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
 
 } // namespace
 
+// A garment still being marked as a load begins belongs to the session before it: its last looks at the lead came after
+// the load and took a garment not drawn yet for one taken off. The save knows it as worn since the press.
+void drop_garment_mark_before_load()
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (!g_wear_mark.kit || !g_wear_mark.only_if_on_ped)
+        return;
+    log("bought NPC garment %08X: a load began before its worn mark was through, the save's own list counts",
+        g_wear_mark.kit);
+    g_wear_mark = {};
+}
+
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
     note_garment_the_rack_puts_on(rack_lead_model());
@@ -1145,7 +1162,13 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
             worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
             asked ? ", asked to be worn" : "", static_cast<long long>(answer));
-    if (count && !worn && !on_ped && job.only_if_on_ped && worn_garment_of(model) == job.kit) {
+    // Picked to wear, but its kit is still not in the store: no pick of something else (2026-12-23 20:50:07, Jason's
+    // 03027AB8 bought before its look had loaded: forgotten at the last pass, and the top before it was gone too).
+    const bool kit_awaited =
+        count && !on_ped && job.only_if_on_ped && worn_garment_of(model) == job.kit &&
+        (job.wear && !kit_in_store_now(job.kit) ? wait_for_newest_garment(model, job.kit, 1)
+                                                : put_garment_back_after_shop(model, job.kit, ped, false));
+    if (count && !worn && !on_ped && !kit_awaited && job.only_if_on_ped && worn_garment_of(model) == job.kit) {
         // Its mark is gone and the lead wears something else there (round 4142: a game shirt bought over it, and the
         // next load put the NPC shirt back on).
         log("NPC garment %08X bought last is no longer worn by the lead: no longer put on again", job.kit);
