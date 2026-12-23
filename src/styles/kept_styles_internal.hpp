@@ -407,6 +407,13 @@ const char* play_as_save_refusal();
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name);
 void play_as_tick(EntityHandle ped, uint32_t model, bool loading);
+// For the developer check of the body (kept_styles_body_check.cpp): a ped's body controls and height; whether the
+// character's look, controls and height are on the lead; the character's head, eyes, torso and legs the lead does not
+// draw ("": all).
+struct BodyReading read_body(EntityHandle ped);
+bool play_as_body_is_on(uint32_t model);
+std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHandle character);
+void play_as_body_check_tick(const vise::Host& host, EntityHandle player, uint32_t model, bool loading);
 // the shop's own preview ped of the lead's model gets the played character's body controls and height
 void play_as_shop_ped_tick(const vise::Host& host, uint32_t model, bool loading);
 // The shop's ped sits and its feet are shown: the lead's own height instead of the character's
