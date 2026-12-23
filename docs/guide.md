@@ -1375,6 +1375,7 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 - **Shoes cover the toenails in the nail salon.** Your character keeps the shoes on there, so the shoes can hide the
   toenails you are looking at.
 - **Some of the game's own make-up shows no eyebrows.** Your character has no eyebrows while wearing it.
+- **The converter window does not scroll.** This happens when you start `ExtendedShops Converter.exe` yourself.
 
 <a name="found-a-bug"></a>
 
