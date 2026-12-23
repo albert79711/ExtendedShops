@@ -825,7 +825,7 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.jpg?v=5" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.jpg?v=6" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -1232,7 +1232,7 @@ The mod does not send the file itself. For all buttons and details of both tools
 
 <a name="protagonist-swap"></a>
 
-<img src="images/readme/section-protagonist-swap.jpg?v=4" alt="Protagonist Swap" width="100%">
+<img src="images/readme/section-protagonist-swap.jpg?v=5" alt="Protagonist Swap" width="100%">
 
 You can use **Protagonist Swap** together with ExtendedShops. This needs the settings below. [Play as](#play-as), the
 character selection of ExtendedShops, is disabled while Protagonist Swap is loaded.

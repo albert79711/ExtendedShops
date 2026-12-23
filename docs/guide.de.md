@@ -841,7 +841,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=5" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=6" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -1260,7 +1260,7 @@ Der Mod verschickt die Datei nicht selbst. Alle Tasten und Einzelheiten beider W
 
 <a name="protagonist-swap"></a>
 
-<img src="images/readme/section-protagonist-swap.de.jpg?v=4" alt="Protagonist Swap" width="100%">
+<img src="images/readme/section-protagonist-swap.de.jpg?v=5" alt="Protagonist Swap" width="100%">
 
 Du kannst **Protagonist Swap** zusammen mit ExtendedShops nutzen. Dafür sind die folgenden Einstellungen nötig. [Play
 as](#play-as), die Figurenauswahl von ExtendedShops, ist deaktiviert, solange Protagonist Swap geladen ist.

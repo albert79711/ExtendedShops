@@ -44,9 +44,9 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 #        of the picture's height); the screenshots are SHOTS/person-<person>.jpg and SHOTS/place-<place>.jpg
 SCENES = {
     # the page's six, in the page's order
-    "hero": ("vicki", "skyline-evening", DUSK, 0.56, 0.9),
+    "hero": ("mandy", "skyline-evening", DUSK, 0.56, 0.9),
     "features": ("valentina", "night-pool", DUSK, 0.62, 0.95),
-    "screenshots": ("mandy", "ocean-drive", DUSK, 0.62, 0.95),
+    "screenshots": ("vicki", "ocean-drive", DUSK, 0.62, 0.95),
     "presets": ("raina", "beach", SUNSET, 0.62, 0.92),
     "install": ("jason", "marina", SUNSET, 0.62, 0.95),
     "help": ("cal", "beach-palms", DUSK, 0.62, 0.95),
@@ -69,6 +69,12 @@ WIDTH = 2400  # the places' width: sharp on wide screens
 NOT_THE_PERSON = {
     "features": [(113, 452), (106, 478), (102, 510), (101, 535), (97, 555), (92, 575), (86, 599), (122, 600), (122, 478),
                  (118, 470)],
+}
+# scene: outlines (pixels of the screenshot) of what the model leaves out though it belongs to the person: a white phone
+# in front of a white wall
+PART_OF_THE_PERSON = {
+    "hero": [(849, 238), (855, 236), (909, 237), (914, 240), (917, 247), (912, 272), (900, 362),
+             (896, 374), (890, 379), (836, 375), (832, 368), (831, 359), (846, 269)],
 }
 PERSON_PART = (0.25, 0.78)  # the part of a person's screenshot the model sees: closer, so the hair's edges get finer
 TONE = 0.3  # how much of the background is the colour stops; the rest stays the screenshot
@@ -119,12 +125,22 @@ def take_out(figure, outline):
     figure.putalpha(ImageChops.multiply(figure.getchannel("A"), keep.filter(ImageFilter.GaussianBlur(0.8))))
 
 
+def put_in(alpha, outline, left):
+    """The mask with everything inside the outline kept whole."""
+    whole = Image.new("L", alpha.size, 0)
+    ImageDraw.Draw(whole).polygon([(x - left, y) for x, y in outline], fill=255)
+    return ImageChops.lighter(alpha, whole.filter(ImageFilter.GaussianBlur(0.8)))
+
+
 def make_figure(name, session):
     person = SCENES[name][0]
     picture = screenshot("person", person)
     left, right = (round(edge * picture.size[0]) for edge in PERSON_PART)
     figure = picture.crop((left, 0, right, picture.size[1]))
-    figure.putalpha(Image.fromarray(person_mask(figure, session)))
+    alpha = Image.fromarray(person_mask(figure, session))
+    if name in PART_OF_THE_PERSON:
+        alpha = put_in(alpha, PART_OF_THE_PERSON[name], left)
+    figure.putalpha(alpha)
     figure = figure.crop(figure.getbbox())
     if name in NOT_THE_PERSON:
         take_out(figure, NOT_THE_PERSON[name])

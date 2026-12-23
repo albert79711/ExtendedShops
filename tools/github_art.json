@@ -38,7 +38,7 @@
   "portwatch": {
     "background": "hero",
     "left": [
-      "presets",
+      "hero",
       880,
       60,
       -60
