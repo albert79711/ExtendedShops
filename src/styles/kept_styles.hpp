@@ -272,6 +272,9 @@ void before_ped_dressed(uint32_t collection); // the game is about to dress a pe
 void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
 // Right after it: the look goes on that ped once more if the game still wears it as it was before the changes.
 void note_corrected_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
+// The same look: a moment later its ped is read once for the hairstyle of the focused tile
+// (kept_styles_tile_hair.cpp).
+void note_tile_hair_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll);
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // a tile shown before its kit
 // The look the game put on a ped last with _ADD_INVENTORY_ITEM_TO_PED (a shop's look of its tile) and that ped; 0
 // before any. Script thread.

@@ -261,7 +261,11 @@ Restart needed: yes
 
 - **Shops**
   - <details><summary>Fixed bald first preview</summary>
-    <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
+    <sub><i>The first NPC hairstyle looked at in a session or a tab showed bald until the next tile.</i></sub>
+    </details>
+  - <details><summary>Fixed hairstyle variants getting stuck</summary>
+    <sub><i>After a few steps the variant key did nothing, or a tile you came back to showed another variant than its
+    name said.</i></sub>
     </details>
   - <details><summary>Fixed a purchase or removal for one lead changing the other</summary>
     <sub><i>With both out together or right after a switch: the old make-up, beard or tattoo came off the wrong lead,
