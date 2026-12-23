@@ -73,8 +73,8 @@ NOT_THE_PERSON = {
 # scene: outlines (pixels of the screenshot) of what the model leaves out though it belongs to the person: a white phone
 # in front of a white wall
 PART_OF_THE_PERSON = {
-    "hero": [(876, 208), (883, 208), (932, 215), (938, 218), (940, 224), (935, 255), (913, 349), (909, 356),
-              (904, 359), (852, 351), (847, 346), (846, 338), (869, 240)],
+    "hero": [(849, 238), (855, 236), (909, 237), (914, 240), (917, 247), (912, 272), (900, 362),
+             (896, 374), (890, 379), (836, 375), (832, 368), (831, 359), (846, 269)],
 }
 PERSON_PART = (0.25, 0.78)  # the part of a person's screenshot the model sees: closer, so the hair's edges get finer
 TONE = 0.3  # how much of the background is the colour stops; the rest stays the screenshot
