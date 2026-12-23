@@ -627,6 +627,15 @@ bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<ui
     return true;
 }
 
+void kept_styles_parts::backup_takes_lists_of_save()
+{
+    std::scoped_lock g(g_mutex, g_backup_mutex);
+    if (!g_backup || !g_backup_from_file)
+        return;
+    g_backup->kept = list_of(g_kept, g_backup->model);
+    g_backup->off = list_of(g_off, g_backup->model);
+}
+
 uint32_t lead_whose_look_waits()
 {
     std::lock_guard<SafeMutex> g(g_backup_mutex);

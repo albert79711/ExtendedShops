@@ -200,6 +200,7 @@ void kept_lists_round_trip()
     lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
     lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
     CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
     CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
 
@@ -236,6 +237,58 @@ void broken_kept_lists_keep_what_is_readable()
     CHECK(lists == wanted);
     CHECK(kept_lists_from("") == KeptLists{});
     CHECK(kept_lists_from(std::string(300, '\0')) == KeptLists{});
+}
+
+// Each save wears its own styles: an older save loaded in between changes nothing about them.
+void each_save_keeps_its_own_lists()
+{
+    constexpr uint32_t kJasonLine = 0x0B19B5D5u, kLuciaLine = 0x3F959856u;
+    KeptLists newer;
+    newer.kept = {{kJasonLine, {0x1C25D5E8u, 0xFFFFFFFFu}}, {kLuciaLine, {0x00000001u}}};
+    newer.off = {{kLuciaLine, {0x5E8B3D38u}}};
+    newer.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
+    newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
+    newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
+    const std::string in_newer = save_lists_text(newer);
+    KeptLists read;
+    CHECK(save_lists_from(in_newer, read) && read == newer);
+    CHECK(in_newer.find_first_not_of("\n0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmno") ==
+          std::string::npos);
+
+    // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
+    KeptLists now = newer;
+    take_lists_for_older_save(now);
+    now.kept[kJasonLine].push_back(0x5572C232u);
+    now.worn_garment.clear();
+    const std::string in_older = save_lists_text(now);
+
+    KeptLists save;
+    CHECK(save_lists_from(in_newer, save));
+    take_lists_of_save(now, save);
+    CHECK(now.elsewhere == (KitLists{{kJasonLine, {0x5572C232u}}}));
+    now.elsewhere.clear();
+    CHECK(now == newer);
+
+    CHECK(save_lists_from(in_older, save));
+    take_lists_of_save(now, save);
+    CHECK(now.kept.at(kJasonLine).size() == 3 && now.elsewhere.empty() && now.worn_garment.empty());
+    CHECK(save_lists_from(in_newer, save));
+    take_lists_of_save(now, save);
+    take_lists_for_older_save(now); // a save without lists gets every kept style back
+    CHECK(now.kept.at(kJasonLine).size() == 3 && now.elsewhere.empty());
+
+    CHECK(save_lists_from(save_lists_text({}), read) && read == KeptLists{});
+    read = newer;
+    CHECK(!save_lists_from("", read) && !save_lists_from("2\n", read));     // none, another form
+    CHECK(!save_lists_from(in_newer.substr(0, in_newer.size() - 4), read)); // cut off
+    CHECK(read == newer);
+
+    KeptLists many; // 300 styles for each lead still fit into a save
+    for (uint32_t i = 0; i < 300; ++i) {
+        many.kept[kJasonLine].push_back(0xF0000000u + i);
+        many.kept[kLuciaLine].push_back(0xE0000000u + i);
+    }
+    CHECK(save_lists_text(many).size() <= 4096);
 }
 
 // The look before a random one comes back whole, however long its lists are (the reader cut a line at 8 KB).
@@ -2501,6 +2554,7 @@ int main()
     saved_state_survives_a_held_file();
     kept_lists_round_trip();
     broken_kept_lists_keep_what_is_readable();
+    each_save_keeps_its_own_lists();
     look_backup_round_trip();
     converter_folder_is_read_the_same_by_game_and_window();
     fitting_switch_takes_over_the_kinds_of_an_older_ini();

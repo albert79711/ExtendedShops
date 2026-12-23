@@ -1060,6 +1060,13 @@ extern std::atomic<bool> g_loading_now;
 extern std::atomic<bool> g_other_char_dressing;
 extern std::atomic<bool> g_npc_dressing;
 bool save_locked(); // false: not on disk, g_dirty stays set
+// The kept lists as the file and the save hold them: during a random look those of the look before it.
+KeptLists kept_lists_now_locked();
+extern KitLists g_kept_elsewhere;            // kept styles only other saves wear; g_mutex held
+void use_kept_lists_locked(KeptLists lists); // all but the "free" lines
+// kept_styles_per_save.cpp: each save wears its own styles; a loaded save's lists count from then on.
+void kept_lists_per_save_tick(bool loading);
+void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
 // The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
 // the kept lists; both move the API's change count.
 void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);
@@ -1154,6 +1161,7 @@ void forget_styles_left_off();
 extern SafeMutex g_booked_back_mutex;
 extern std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back;
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell);
+void leave_out_not_held(KitLists& lists);           // what filter_by_save last found missing in this save's inventory
 uint32_t count_in_save(uint32_t inv, uint32_t kit); // how often the save holds `kit` (or a copy left out for it)
 void store_players_look(EntityHandle ped, uint32_t model);
 extern const char* g_dress_why;

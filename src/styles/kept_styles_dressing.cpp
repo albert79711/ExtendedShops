@@ -267,10 +267,11 @@ void finish_dressing()
 }
 } // namespace
 
-// The list of kept styles is one per model, not per save: a style this save's inventory does not hold is another
-// save's and is left out (always: each save has its own styles, 2026-12-14). What the inventory says about each style is logged whenever it
-// changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
-// too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
+// The list of kept styles can name styles of other saves (after loading a save made before each had its own list,
+// kept_styles_per_save.cpp): a style this save's inventory does not hold is another save's and is left out (always:
+// each save has its own styles, 2026-12-14). What the inventory says about each style is logged whenever it changes
+// (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check too: it
+// took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
 // A grill of the studio's list was shown in this shop visit (set by the previews), and the first dressing of the
 // player after the menu closed is to check whether a kept NPC grill was taken off there.
 std::atomic<bool> g_grill_previewed{false};
@@ -317,6 +318,16 @@ uint32_t count_in_save(uint32_t inv, uint32_t kit)
         for (uint32_t copy : copies_of_original(kit))
             n += inventory_item_count(inv, copy);
     return n;
+}
+
+void leave_out_not_held(KitLists& lists)
+{
+    std::lock_guard<SafeMutex> g(g_not_held_mutex);
+    for (auto& [model, kits] : lists)
+        if (const auto it = g_not_held.find(model); it != g_not_held.end())
+            std::erase_if(kits, [&gone = it->second](uint32_t kit) {
+                return std::find(gone.begin(), gone.end(), kit) != gone.end();
+            });
 }
 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)

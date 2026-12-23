@@ -281,7 +281,9 @@ std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave thi
 std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
 namespace kept_styles_parts {
 
-bool save_locked()
+KitLists g_kept_elsewhere; // kept styles only other saves wear (kept_styles_per_save.cpp). Guarded by g_mutex.
+
+KeptLists kept_lists_now_locked()
 {
     KeptLists lists;
     lists.kept = g_kept;
@@ -300,7 +302,13 @@ bool save_locked()
     lists.other_mod_slots = g_other_mod_slots;
     lists.facial_colours = g_facial_colours;
     lists.worn_garment = g_worn_garment;
-    g_dirty = !write_saved_state(g_file, kept_lists_text(lists));
+    lists.elsewhere = g_kept_elsewhere;
+    return lists;
+}
+
+bool save_locked()
+{
+    g_dirty = !write_saved_state(g_file, kept_lists_text(kept_lists_now_locked()));
     return !g_dirty;
 }
 } // namespace kept_styles_parts
@@ -338,21 +346,31 @@ KitLists as_kept_now(const KitLists& read, bool (*left_out)(uint32_t kit))
     return out;
 }
 
-void load_locked()
+} // namespace
+
+void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
 {
-    std::string text;
-    read_saved_state(g_file, text);
-    KeptLists lists = kept_lists_from(text);
     g_kept = as_kept_now(lists.kept, [](uint32_t kit) { return !is_virtual_item(kit); });
     // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit
     g_off = as_kept_now(lists.off, [](uint32_t kit) { return is_base_face_kit(kit); });
-    g_free = std::move(lists.free);
+    g_kept_elsewhere = as_kept_now(lists.elsewhere, [](uint32_t kit) { return !is_virtual_item(kit); });
     g_own_hair = std::move(lists.own_hair);
     g_character_look = std::move(lists.character_look);
     g_own_face = std::move(lists.own_face);
     g_other_mod_slots = std::move(lists.other_mod_slots);
     g_worn_garment = std::move(lists.worn_garment);
     g_facial_colours = std::move(lists.facial_colours);
+}
+
+namespace {
+
+void load_locked()
+{
+    std::string text;
+    read_saved_state(g_file, text);
+    KeptLists lists = kept_lists_from(text);
+    g_free = std::move(lists.free);
+    use_kept_lists_locked(std::move(lists));
     // "free" lines (0.32.13 to 0.32.19): styles a random look gave. They are no purchase: dropped (0.32.22).
     size_t dropped = 0;
     for (const auto& [model, kits] : g_free)
@@ -830,6 +848,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     play_as_pick_tick(host, current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_tick(current_player_ped(), g_player_model.load(), g_in_loading);
     play_as_shop_ped_tick(host, g_player_model.load(), g_in_loading);
+    kept_lists_per_save_tick(g_in_loading);
     tick_step("met characters");
     met_characters_tick(current_player_ped(), g_in_loading);
     book_next_style();
