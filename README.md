@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=2" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=3" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 100 story characters. No trainer menu.</h3>
@@ -39,7 +39,7 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=10" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=11" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Every style in every shop · Jason and Lucia · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 **ExtendedShops** puts styles on sale that GTA VI keeps for NPCs, for the other lead or behind editions and story
@@ -70,7 +70,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 
 <a name="install"></a>
 
-<img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
+<img src="docs/images/readme/section-installation.jpg?v=2" alt="Installation" width="100%">
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Run it.** The setup finds your runner (LarpCity, Vodka or another larp fork), installs
@@ -113,7 +113,7 @@ Something doesn't work? [Troubleshooting](https://github.com/iMex6K/ExtendedShop
 
 <a name="your-choice"></a>
 
-<img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
+<img src="docs/images/readme/section-choice.jpg?v=2" alt="Your choice" width="100%">
 
 The first time you start the game, the mod asks how you want to play. You can switch any time in its menu.
 
@@ -137,41 +137,45 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <a name="screenshots"></a>
 
-<img src="docs/images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
+<img src="docs/images/readme/section-screenshots.jpg?v=2" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/npc-clothing.jpg" alt="NPC clothing on a T-shirt rack, here with Jason playing as Karim"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Karim</sub></td>
-    <td width="50%"><img src="docs/screenshots/play-as.jpg" alt="Play as: Jason with the face and body of another character"><br><sub>Play as: Jason with the face and body of another character</sub></td>
+    <td width="50%"><img src="docs/screenshots/npc-clothing.jpg?v=2" alt="NPC clothing on a T-shirt rack, here with Jason playing as Cal"><br><sub>NPC clothing on a T-shirt rack, here with Jason playing as Cal</sub></td>
+    <td width="50%"><img src="docs/screenshots/play-as.jpg?v=2" alt="Play as: pick one of over 100 story characters"><br><sub>Play as: pick one of over 100 story characters</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-shops.jpg" alt="The menu page Shops: what each shop sells"><br><sub>The menu page Shops: what each shop sells</sub></td>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg?v=2" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-shops.jpg?v=2" alt="The menu page Shops: what each shop sells"><br><sub>The menu page Shops: what each shop sells</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/random-panel.jpg" alt="Random look: a new look at the press of a button"><br><sub>Random look: a new look at the press of a button</sub></td>
-    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="docs/screenshots/shop-grid.jpg?v=2" alt="NPC hairstyles in the 3 x 3 grid of tiles"><br><sub>NPC hairstyles in the 3 x 3 grid of tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/npc-clothing-lucia.jpg?v=2" alt="NPC crop tops, here with Lucia playing as Jada Watts"><br><sub>NPC crop tops, here with Lucia playing as Jada Watts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="One tile, several variants: switch with V or View"><br><sub>One tile, several variants: switch with V or View</sub></td>
-    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="docs/screenshots/random-panel.jpg?v=2" alt="Random look: a new look at the press of a button"><br><sub>Random look: a new look at the press of a button</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg?v=2" alt="Lucia's hairstyles at Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles at Jason's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg?v=2" alt="One tile, several variants: switch with V or View"><br><sub>One tile, several variants: switch with V or View</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg?v=2" alt="NPC face tattoos with the camera panel"><br><sub>NPC face tattoos with the camera panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
-    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg?v=2" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg?v=2" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg?v=2" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg?v=2" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
   </tr>
 </table>
 
-<sub>Pictures with a single row of tiles are from an older version, and some names have changed since. More pictures:
+<sub>More pictures:
 [Screenshots in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots).</sub>
 
 <a name="other-mods"></a>
 
-<img src="docs/images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
+<img src="docs/images/readme/section-other-mods.jpg?v=2" alt="Other mods" width="100%">
 
 Most mods run next to ExtendedShops without any setup. A look another mod gives you stays.
 
@@ -184,7 +188,7 @@ Most mods run next to ExtendedShops without any setup. A look another mod gives 
 
 <a name="known-issues"></a>
 
-<img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
+<img src="docs/images/readme/section-known-issues.jpg?v=2" alt="Known issues" width="100%">
 
 - **A few styles still sit wrong.** Hair can float or clip, or a grill is off its place. Nearly all NPC styles and
   styles of the other character fit Jason and Lucia by now; please [report](#found-a-bug) the ones that don't.
@@ -196,14 +200,14 @@ Most mods run next to ExtendedShops without any setup. A look another mod gives 
 
 <a name="upcoming"></a>
 
-<img src="docs/images/readme/section-upcoming.jpg" alt="Upcoming features" width="100%">
+<img src="docs/images/readme/section-upcoming.jpg?v=2" alt="Upcoming features" width="100%">
 
 - **Nothing announced right now.** Missing something? Tell us in the
   [feature request form](https://github.com/iMex6K/ExtendedShops/issues/new?template=feature_request.yml).
 
 <a name="found-a-bug"></a>
 
-<img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
+<img src="docs/images/readme/section-bug.jpg?v=2" alt="Found a bug?" width="100%">
 
 The quickest way is the mod's menu: **Help → Report a problem on GitHub**.
 

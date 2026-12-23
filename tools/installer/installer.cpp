@@ -2452,16 +2452,16 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"NPC beards, fitted the same way",
     L"NPC face tattoos and piercings",
     L"NPC make-up in tabs of its own",
-    L"Remove Mod Make-up takes it off again",
     L"NPC nail styles in the nail salon",
     L"NPC piercings in the tattoo studio",
-    L"NPC grills",
+    L"Two-tone grillz",
     L"The tattoo camera turns to the tattoo you look at",
-    L"Remove Mod Tattoos takes the mod's tattoos off again",
+    L"NPC clothes on the racks of the clothing stores",
+    L"Every NPC garment in its own colours",
+    L"Play as: pick one of over 100 story characters",
+    L"Playing as another character",
     L"The random look panel",
-    L"The mod's own menu, with its presets",
-    L"Its row in the pause menu",
-    L"New releases, offered and installed in the game",
+    L"The Shops page: which shops sell what",
 };
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3, kUpdateWaitTimer = 4;  // kSlideTimer: ~30 fps clock for both picture sets

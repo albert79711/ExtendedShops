@@ -198,7 +198,7 @@ def hero_card(spec, number, language, height):
     return f"""
 <div class="panel" style="flex:1;height:{height}px">
   <div class="fill" style="left:38%;overflow:hidden">{shot(spec)}</div>
-  <div class="fill" style="background:linear-gradient(90deg,#24252f 36%,rgba(36,37,47,.85) 44%,rgba(36,37,47,0) 62%)"></div>
+  <div class="fill" style="background:linear-gradient(90deg,#24252f 39%,rgba(36,37,47,.85) 47%,rgba(36,37,47,0) 66%)"></div>
   <div class="words" style="right:auto;width:46%;top:52px;bottom:auto">
     <div class="big-number" style="margin:0 0 18px -4px">{html.escape(spec["big_" + language])}</div>
     {card_words(spec, number, language)}</div>
