@@ -28,6 +28,7 @@ constexpr uint64_t kCalmMs = 3000;       // a big body's clothes are dressed a s
 constexpr uint64_t kLookSettleMs = 4000; // as the pick waits before it reads the character
 constexpr uint64_t kReadEveryMs = 700;
 constexpr int kReadings = 4;
+constexpr int kPeds = 3; // peds of one character differ among themselves: only what is off against all of them counts
 
 struct BodyCheck {
     Step step = Step::Idle;
@@ -38,7 +39,8 @@ struct BodyCheck {
     uint64_t since = 0, busy_at = 0, read_at = 0;
     int readings = 0;
     BodyDifference difference;
-    std::string kits; // the character's kits the lead does not draw
+    size_t against_one = 0; // off against the first ped alone
+    std::string kits;       // the character's kits the lead does not draw
 };
 BodyCheck g_check;
 
@@ -135,7 +137,7 @@ std::string controls_text(const char* what, std::vector<BodyControl> controls)
     std::sort(controls.begin(), controls.end(),
               [](const BodyControl& a, const BodyControl& b) { return std::fabs(a.value) > std::fabs(b.value); });
     std::string text = format_text("%zu %s", controls.size(), what);
-    for (size_t i = 0; i < controls.size() && i < 6; ++i)
+    for (size_t i = 0; i < controls.size() && i < 30; ++i)
         text += format_text("%s%08X %+.2f", i ? ", " : " (", controls[i].hash, controls[i].value);
     return controls.empty() ? text : text + ")";
 }
@@ -146,10 +148,16 @@ void tell_result(const vise::Host& host, uint64_t now)
     const BodyDifference& d = c.difference;
     const bool same = d.same() && c.kits.empty();
     ++(!d.read ? c.not_read : same ? c.same : c.different);
-    const std::string details =
-        format_text("%zu controls compared, %s, %s; height %+.4f; body parts: %s", d.compared,
-                    controls_text("off", d.off).c_str(), controls_text("left from the lead", d.left).c_str(), d.height,
-                    c.kits.empty() ? "all drawn" : ("not drawn" + c.kits).c_str());
+    const std::vector<BodyControl> learnt = play_as_learnt_controls(c.model);
+    const size_t never_learnt = size_t(std::count_if(d.off.begin(), d.off.end(), [&](const BodyControl& o) {
+        return std::none_of(learnt.begin(), learnt.end(), [&](const BodyControl& l) { return l.hash == o.hash; });
+    }));
+    const std::string details = format_text(
+        "%zu controls compared, %s, %zu of them not learnt, %zu off against one ped alone, %s; height %+.4f; "
+        "body parts: %s",
+        d.compared, controls_text("off", d.off).c_str(), never_learnt, c.against_one,
+        controls_text("left from the lead", d.left).c_str(), d.height,
+        c.kits.empty() ? "all drawn" : ("not drawn" + c.kits).c_str());
     next_person(host, !d.read ? "NOT READ" : same ? "SAME" : "DIFFERENT", details, now);
 }
 
@@ -164,12 +172,19 @@ void reading_step(const vise::Host& host, EntityHandle player, uint64_t now)
         next_person(host, "NOT READ", "the character's ped went away", now);
         return;
     }
-    const BodyDifference d = compare_bodies(read_body(player), read_body(peds.front()));
-    if (!c.readings)
-        c.difference = d;
-    else
-        keep_what_stays_off(c.difference, d);
-    c.kits = character_kits_not_drawn(player, c.model, peds.front());
+    const BodyReading lead = read_body(player);
+    for (size_t i = 0; i < peds.size(); ++i) {
+        const BodyDifference d = compare_bodies(lead, read_body(peds[i]));
+        if (!c.readings && !i) {
+            c.difference = d;
+            c.against_one = d.off.size();
+        } else {
+            keep_what_stays_off(c.difference, d);
+        }
+        const std::string kits = character_kits_not_drawn(player, c.model, peds[i]);
+        if (!i || kits.empty())
+            c.kits = kits; // drawn as one of them is enough: which torso a ped has goes by its clothes
+    }
     c.read_at = now + kReadEveryMs;
     if (++c.readings >= kReadings)
         tell_result(host, now);
@@ -237,7 +252,7 @@ void play_as_body_check_tick(const vise::Host& host, EntityHandle player, uint32
         }
         break;
     case Step::Spawning:
-        if (!spawn_test_peds_step(host, player, 1, &log_spawn, c.people[c.next].model, true) &&
+        if (!spawn_test_peds_step(host, player, kPeds, &log_spawn, c.people[c.next].model, true) &&
             now - c.since < kSpawnGiveUpMs)
             return;
         c.step = Step::Reading;

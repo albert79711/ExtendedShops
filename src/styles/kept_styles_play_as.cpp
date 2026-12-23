@@ -1062,6 +1062,12 @@ BodyReading read_body(EntityHandle ped)
     return body;
 }
 
+std::vector<BodyControl> play_as_learnt_controls(uint32_t model)
+{
+    const Played* p = played(model);
+    return p ? p->controls : std::vector<BodyControl>{};
+}
+
 bool play_as_body_is_on(uint32_t model)
 {
     const Played* p = played(model);
@@ -1088,7 +1094,11 @@ std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHa
         const uint32_t place = place_of(k);
         if ((place == kEyesCategory || place == kHeadCategory || place == kHandsCategory || place == kFeetCategory) &&
             !has(on_lead, k)) {
-            std::snprintf(word, sizeof word, " %08X", k);
+            std::snprintf(word, sizeof word, " %08X (%s)", k,
+                          place == kEyesCategory    ? "eyes"
+                          : place == kHeadCategory  ? "head"
+                          : place == kHandsCategory ? "torso"
+                                                    : "legs");
             missing += word;
         }
         if (const int big = copies_big_body_of_kit(k); big && big != p->big_body)

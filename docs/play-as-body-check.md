@@ -11,16 +11,18 @@ It holds one of these:
 - `some 25`: 25 of them, spread over the list
 - 64-bit model hashes, e.g. `95FDE9269319160E`
 
-Each character is picked the way the page does it. When the look is on and has been quiet for 3 s, a new hidden ped
-of the character is made and both are compared four times, 0.7 s apart; what differs only for a moment (breathing,
+Each character is picked the way the page does it. When the look is on and has been quiet for 3 s, three new hidden
+peds of the character are made (peds of one character differ among themselves, by their clothes for example) and the
+lead is compared with each four times, 0.7 s apart; only what is off against all of them counts, and what differs only for a moment (breathing,
 blinking) does not count. `dev\play_as_body.txt` and `logs\styles.log` (`dev: body check:`) get one line each:
 
 ```
-SAME | Cal | 0123456789ABCDEF | 208 controls compared, 0 off, 0 left from the lead; height +0.0000; body parts: all drawn
+SAME | Cal | 0123456789ABCDEF | 208 controls compared, 0 off, 0 of them not learnt, 4 off against one ped alone, 0 left from the lead; height +0.0000; body parts: all drawn
 ```
 
-- `off`: body controls (the shape of face and body) more than 0.05 away from the character's, the largest six with
-  how far; `left from the lead`: controls only the lead's own body has (told, not counted as a fault)
+- `off`: body controls (the shape of face and body) more than 0.05 away from the character's, the largest 30 with
+  how far; `not learnt`: how many of them the mod never read from the character; `off against one ped alone`: the count
+  before the other peds were looked at; `left from the lead`: controls only the lead's own body has (told, not counted as a fault)
 - `height`: the lead's height factor minus the character's; more than 0.003 counts
 - `body parts`: head, eyes, torso and legs of the character that the lead's look does not draw
 - `NOT READ`: the pick was not taken, the look did not come, or a ped could not be read: nothing is known
