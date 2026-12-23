@@ -236,7 +236,12 @@ before that build.
   play as finds the copies by value (`kept_styles_play_as_stance.cpp`): every float up to three pointers from the ped
   that holds exactly a factor of the lead (its own or the character's), walked a little each tick, kept and checked by
   value before each write. Writing many places three pointers away and putting old values back crashed the game
-  (blocks freed and used again): nothing is put back by address.
+  (blocks freed and used again): nothing is put back by address. Since 2026-12-23 a place is written only while the
+  pointers it was found by still lead to it (`game/pointer_path.hpp`): until then every place ever written got the new
+  factor by its address while it held the old one. As Vicki (factor 1.0, a common value) 44 old addresses were written
+  at each random look. The game stopped at `+0x3BF4` (its free, no allocator owns the pointer) taking down a part of
+  the ped's look (`+0xDC5B30`, the array pointer at `+0x98`): the pointer was `13F800000`, its lower half exactly 1.0f.
+  The write itself was not caught in the act.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes

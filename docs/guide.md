@@ -219,7 +219,7 @@ mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Every s
 
 <a name="features"></a>
 
-<img src="images/readme/section-features.jpg?v=4" alt="Features" width="100%">
+<img src="images/readme/section-features.jpg?v=5" alt="Features" width="100%">
 
 ### In the shops
 
@@ -825,7 +825,7 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.jpg?v=4" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.jpg?v=5" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -834,11 +834,11 @@ selection differs between stores. 247 and most gift shops and gun stores then se
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC hairstyles at the barber in the 3 x 3 grid"><br><sub>NPC hairstyles at the barber in the 3 x 3 grid</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="The page Shops: everything in every shop, or each shop its own range"><br><sub>The page Shops: everything in every shop, or each shop its own range</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="The page Shops: everything in every shop, or each shop its own range"><br><sub>The page Shops: everything in every shop, or each shop its own range</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/barber-npc-tab.jpg?v=2" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg?v=2" alt="Lucia's hairstyles at Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles at Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg?v=3" alt="Jason's hairstyles for Lucia at the barber, in a tab of their own"><br><sub>Jason's hairstyles for Lucia at the barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg?v=2" alt="One tile, several variants: V (controller: View) switches between them"><br><sub>One tile, several variants: V (controller: View) switches between them</sub></td>
@@ -883,8 +883,8 @@ the menu for a screenshot.
     <td width="50%"><img src="screenshots/menu-conversion.jpg?v=6" alt="The page Fit NPC styles"><br><sub>The page Fit NPC styles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="screenshots/menu-shops.jpg?v=2" alt="The page Shops: all shops, then one switch for each kind"><br><sub>The page Shops: all shops, then one switch for each kind</sub></td>
-    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=2" alt="A single kind of shop, here clothing: pink is sold in every store"><br><sub>A single kind of shop, here clothing: pink is sold in every store</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops.jpg?v=3" alt="The page Shops: all shops, then one switch for each kind"><br><sub>The page Shops: all shops, then one switch for each kind</sub></td>
+    <td width="50%"><img src="screenshots/menu-shops-clothing.jpg?v=3" alt="A single kind of shop, here clothing: pink is sold in every store"><br><sub>A single kind of shop, here clothing: pink is sold in every store</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/menu-controls.jpg?v=4" alt="The page Controls: select a line and press the new keys"><br><sub>The page Controls: select a line and press the new keys</sub></td>
