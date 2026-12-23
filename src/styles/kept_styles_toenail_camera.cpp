@@ -83,6 +83,8 @@ bool is_npc_toenail(uint32_t key)
     return i != SIZE_MAX && kVirtualStyleKits[i].group == StyleGroup::Nails && kVirtualStyleKits[i].sub_page == 19;
 }
 
+} // namespace
+
 bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise::Vec3& out)
 {
     static const uint64_t world = native_of(host, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE");
@@ -96,6 +98,8 @@ bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise
     out = c.return_vec3();
     return out.x != 0.0f || out.y != 0.0f || out.z != 0.0f;
 }
+
+namespace {
 
 // Bones by name (joaat, as the models name them: SKEL_Head = 34C53E77), else by the classic bone tags.
 int32_t foot_bone(const vise::Host& host, EntityHandle ped, bool left)

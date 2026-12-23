@@ -958,6 +958,8 @@ void aim_script_cam(const vise::Host& host, int32_t cam, const vise::Vec3& eye, 
 // Inactive, script cameras no longer rendered, destroyed. cam 0 = the one named under mark (an earlier instance's).
 void drop_script_cam(const vise::Host& host, int32_t cam, const wchar_t* mark);
 bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3& offset, vise::Vec3& out);
+// The world position of a ped's bone by its index; false when it cannot be read
+bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise::Vec3& out);
 // While the mod menu shows the game in its middle: a camera on the character standing there, the HUD hidden
 // (kept_styles_menu_stage.cpp)
 void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game);

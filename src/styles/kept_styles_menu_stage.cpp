@@ -13,6 +13,7 @@
 // (2026-12-22: opened while running, they ran out of the picture). On close the camera blends back.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
+#include "styles/stage_aim.hpp"
 #include "ui/mod_gui.hpp"
 
 #include <algorithm>
@@ -106,15 +107,18 @@ struct Orbit {
     bool on = false;
     bool car = false;
     EntityHandle subject{};
-    vise::Vec3 at{};     // the subject's middle, followed while the menu is open
-    vise::Vec3 opened{}; // where that was when the view was made
-    uint64_t moved = 0;  // GetTickCount64 of the last move on foot not yet answered with a turn, 0 = none
-    bool turned = false; // the character was turned to the front again after running on
-    float base = 0.0f;   // radians: the direction from the character to the game's camera
-    float dist = 3.0f;   // metres
-    float turn = 0.0f;   // radians the player turned the view
-    float nearer = 0.0f; // metres the player moved it nearer
-    float room = 99.0f;  // metres free in the view's direction (a wall nearer than that)
+    vise::Vec3 at{};        // the subject's middle, followed while the menu is open
+    vise::Vec3 opened{};    // where that was when the view was made
+    uint64_t moved = 0;     // GetTickCount64 of the last move on foot not yet answered with a turn, 0 = none
+    bool turned = false;    // the character was turned to the front again after running on
+    float base = 0.0f;      // radians: the direction from the character to the game's camera
+    float dist = 3.0f;      // metres
+    float turn = 0.0f;      // radians the player turned the view
+    float nearer = 0.0f;    // metres the player moved it nearer
+    float room = 99.0f;     // metres free in the view's direction (a wall nearer than that)
+    float head = 0.0f;      // metres from the subject's middle to the top of the head, 0 = not known
+    uint64_t head_read = 0; // GetTickCount64 of its last reading
+    float covered = 0.0f;   // the share of the picture's height the page's tabs cover now; it glides to a new page's
 };
 Orbit g_orbit;
 constexpr float kThreeQuarter = 0.436f; // 25 degrees
@@ -214,6 +218,49 @@ void orbit_view(vise::Vec3& eye, vise::Vec3& target)
     const float half_w = static_cast<float>(std::tan(kFov * 3.14159265 / 360.0) * gui_aspect());
     const float side = static_cast<float>((share - 0.5) * 2.0) * dist * half_w;
     target = {o.at.x + dy * side, o.at.y - dx * side, o.at.z + k.aim_up + lift * 1.6f};
+    if (o.covered > 0.0f && o.head > 0.0f)
+        target.z = eye.z + aim_with_head_below(dist, side, target.z - eye.z, o.at.z + o.head - eye.z,
+                                               static_cast<float>(std::tan(kFov * 3.14159265 / 360.0)), o.covered);
+}
+
+// How high the head of the character on foot reaches (2026-12-23: the tabs of the page Shops covered the heads of tall
+// characters). Read again now and then: Play as changes the body while the menu is open.
+void read_head(const vise::Host& host, EntityHandle ped)
+{
+    constexpr uint64_t kEveryMs = 500;
+    constexpr float kHairOverBone = 0.24f; // from the head bone to above the hair
+    static const uint64_t by_name = native_of(host, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME");
+    Orbit& o = g_orbit;
+    const uint64_t now = GetTickCount64();
+    if (o.car || !by_name || (o.head_read && now - o.head_read < kEveryMs))
+        return;
+    o.head_read = now;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    c.push_u32(0x34C53E77u); // SKEL_Head
+    vise::Vec3 bone{};
+    if (invoke_marked(host, "styles", by_name, c) != VISE_OK || !bone_position(host, ped, c.return_i32(), bone))
+        return;
+    const float head = bone.z - o.at.z + kHairOverBone;
+    // breathing and small movements leave the view alone
+    if (head > 0.2f && head < 2.5f && std::abs(head - o.head) > 0.04f) {
+        o.head = head;
+        log("mod menu stage: the head reaches %.2f m above the character's middle", head);
+    }
+}
+
+// The share the open page's tabs cover, with a little air under them; true while the view still glides to it
+bool follow_covered_top(float dt)
+{
+    constexpr float kAir = 0.02f, kPerSecond = 1.2f;
+    Orbit& o = g_orbit;
+    const float tabs = static_cast<float>(gui_covered_top_share());
+    const float want = tabs > 0.0f ? tabs + kAir : 0.0f;
+    if (o.car || o.covered == want)
+        return false;
+    const float step = kPerSecond * dt;
+    o.covered = o.covered < want ? std::min(want, o.covered + step) : std::max(want, o.covered - step);
+    return true;
 }
 
 // The room in the view's direction as it is now: the camera stays 0.3 m off a wall
@@ -296,7 +343,10 @@ void move_orbit(const vise::Host& host, EntityHandle ped)
     const GuiStageInput in = gui_stage_input();
     const bool moved = follow_subject(host);
     turn_again_after_running(host, ped, moved);
-    if (in.turn == 0.0f && in.zoom == 0.0f && !moved)
+    const float head = g_orbit.head;
+    read_head(host, ped);
+    const bool gliding = follow_covered_top(dt);
+    if (in.turn == 0.0f && in.zoom == 0.0f && !moved && !gliding && g_orbit.head == head)
         return;
     const float turned = in.turn * dt * 1.6f;
     g_orbit.turn += turned;

@@ -22,3 +22,16 @@ What the game did when the mod menu put the character in its middle.
   the opening. It now follows them as it follows a rolling car, and they are turned to the front again once they stand.
 - Not measured yet: how far they run on although the controls are blocked and `TASK_TURN_PED_TO_FACE_COORD` was given
   (`mod menu stage: the character ran on N m` in `styles.log`).
+
+## Head below the page's tabs (2026-12-23)
+
+- The page Shops has its tabs across the picture down to 28.5 % of the height; a tall character's head stood behind
+  them. The camera now looks higher on such a page, so that the top of the head (`SKEL_Head` 34C53E77 + 0.24 m) comes
+  right below the tabs (`styles/stage_aim.hpp`), and glides there and back when the page changes.
+- Not measured yet: whether 0.24 m is enough for high hair (`mod menu stage: the head reaches N m` in `styles.log`).
+
+## Keys (2026-12-23)
+
+- The pad's mask does not stop the keyboard: the runners make a pad of it themselves through `GetAsyncKeyState`. A
+  panel of the mod that uses keys must hide them there too (`gui_hide_panel_keys`), or arrow up also opens the phone
+  and Esc the pause menu.

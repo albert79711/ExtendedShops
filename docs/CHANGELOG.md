@@ -387,6 +387,8 @@ Restart needed: yes
   - Fixed a worn grill or lash make-up being gone after a game start
   - Fixed a bought tattoo going off again when a character has bought very many styles
   - Fixed make-ups lost after a game start when the game was saved during a random look
+  - Fixed the keys of the random look, Sort styles and Find copies also opening the phone and the pause menu
+  - Fixed Sort styles and Find copies showing codes in names and help lines
 
 ## [1.2.1] - 2026-12-16
 
