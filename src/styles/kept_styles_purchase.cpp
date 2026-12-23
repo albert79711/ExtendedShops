@@ -2859,7 +2859,8 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
 
 namespace {
 
-// A grill the player took off in the studio: no list puts it back on, and it leaves the body.
+// A grill the player took off in the studio: no list puts it back on, and it leaves the body. It goes on the off list
+// as with a remove tile: the look the game saved can still hold it (2026-12-23 17:31:18, 3B367C8F back after a load).
 void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
 {
     {
@@ -2871,6 +2872,11 @@ void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
         }
         if (g_wear_mark.kit == kit)
             g_wear_mark = {};
+        std::vector<uint32_t>& off = g_off[model];
+        if (std::find(off.begin(), off.end(), kit) == off.end()) {
+            off.push_back(kit);
+            g_dirty = true;
+        }
     }
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
@@ -2887,6 +2893,29 @@ void take_off_unequipped_grill(EntityHandle ped, uint32_t model, uint32_t kit)
     log("NPC grill %08X was taken off in the studio: it stays owned, off the kept list and off the player", kit);
 }
 
+// An owned grill put on: for one taken off in the same visit the game starts no purchase and leaves it unmarked
+// (2026-12-23 17:20:30, 2B41BB25), so the press on a tile seen owned and not worn before it tells.
+bool wear_grill_pressed_unworn(uint32_t tile, bool owned_not_worn)
+{
+    static uint32_t ready_tile = 0;
+    static uint64_t ready_since = 0;
+    const uint64_t now = GetTickCount64();
+    if (!owned_not_worn) {
+        ready_tile = 0;
+        return false;
+    }
+    if (ready_tile != tile) {
+        ready_tile = tile;
+        ready_since = now;
+        return false;
+    }
+    if (input_device_game_accept_ms() <= ready_since ||
+        now - g_record_ms.load(std::memory_order_relaxed) < kGrillPressSettleMs)
+        return false;
+    ready_tile = 0;
+    return wear_owned_piercing_or_grill(tile);
+}
+
 } // namespace
 
 void watch_grill_tile(EntityHandle ped)
@@ -2897,6 +2926,7 @@ void watch_grill_tile(EntityHandle ped)
     const uint32_t tile = focused_tile_this_tick();
     const uint32_t pressed = g_grill_taken_off.load(std::memory_order_relaxed);
     if (!is_npc_grill(tile) && !pressed && !left_off) {
+        wear_grill_pressed_unworn(0, false); // a press elsewhere is none on the tile left
         g_worn_grill_tile.store(0, std::memory_order_relaxed);
         return;
     }
@@ -2917,6 +2947,12 @@ void watch_grill_tile(EntityHandle ped)
         } else if (GetTickCount64() - g_grill_press_ms.load(std::memory_order_relaxed) > kGrillPressSettleMs) {
             g_grill_taken_off.store(0, std::memory_order_relaxed); // the game left it on
         }
+        return;
+    }
+    if (wear_grill_pressed_unworn(tile,
+                                  is_npc_grill(tile) && inventory_item_count(inventory, tile) && !is_worn(tile))) {
+        if (left_off == tile)
+            left_off = 0;
         return;
     }
     if (!left_off || !shop_closed_since_preview() || ms_since_last_preview() < 3000)

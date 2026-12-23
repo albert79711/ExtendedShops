@@ -340,6 +340,10 @@ void input_device_detach_vise(const vise_host_api_v1* host)
     g_key_handle = {};
 }
 
+static std::atomic<unsigned long long> g_game_accept_at{0};
+
+unsigned long long input_device_game_accept_ms() { return g_game_accept_at.load(std::memory_order_relaxed); }
+
 // The game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
 // the control names (VISE's vise-menu uses the same: joaat("INPUT_GAME_MENU_UP") = 911CB09E is what the game's
 // scripts ask for). A press within 600 ms after the focus came back is logged but not counted.
@@ -384,6 +388,8 @@ void input_device_game_tick(const vise_host_api_v1* host)
         }
         if (down) {
             const bool focus_click = now - g_focus_back_at.load() < 600;
+            if (!was[i] && !focus_click)
+                g_game_accept_at = now;
             if (!was[i])
                 note_press(focus_click ? (i == 2 ? "game: cursor accept (focus click)" : "game: accept (focus click)")
                                        : kAccept[i].name);
