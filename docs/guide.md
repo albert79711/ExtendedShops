@@ -313,7 +313,7 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Fitted to your body
 
 <p align="center">
-  <img src="images/shots/feat-same-hair.jpg?v=2" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
+  <img src="images/shots/feat-same-hair.jpg?v=3" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
   <sub>Jason and Lucia in the same NPC hairstyle, each fitted to their own body</sub>
 </p>
 

@@ -2448,7 +2448,7 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"The other character's styles in their own tab",
     L"Hairstyle variants under one tile",
     L"The same NPC hairstyle on Jason and Lucia",
-    L"Jason, Lucia and NPCs in one style, each fitted to their body",
+    L"Lucia, Jason and Phil Cassidy in one style, each fitted to them",
     L"NPC beards, fitted the same way",
     L"NPC face tattoos and piercings",
     L"NPC make-up in tabs of its own",

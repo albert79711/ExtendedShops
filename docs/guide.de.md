@@ -322,7 +322,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Passend für deinen Körper
 
 <p align="center">
-  <img src="images/shots/feat-same-hair.jpg?v=2" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
+  <img src="images/shots/feat-same-hair.jpg?v=3" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
   <sub>Jason und Lucia mit derselben NPC-Frisur, jeweils an den eigenen Körper angepasst</sub>
 </p>
 
