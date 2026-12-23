@@ -16,43 +16,42 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
 - Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
 - NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
-- NPC styles fitted on demand, less stutter in shops, repair for an invisible Jason or Lucia
+- NPC styles fitted on demand, less stutter in shops, automatic repair for an invisible Jason or Lucia
 
 Restart needed: yes
 
 ### Fitting NPC Styles
 
 - <details><summary>NPC styles are fitted as you need them</summary>
-  <sub><i>Fitting reshapes NPC hair, beards, piercings and grillz to Jason's or Lucia's head (clothes are not part of
-  it). The menu page Conversion is now Fit NPC styles with two settings: Fit NPC styles on or off, and When
-  to fit: On demand (default, a style is fitted when you wear it or look at it in a shop, in a few seconds) or
-  All in advance (every style once). The update sets On demand once for everyone. The kinds to fit, the face
-  questions, the game folder and "Use the game's own model for this body first" are gone: the mod takes care of
-  them. Buttons left: Fit all again and Delete fitted files. Your earlier choice carries over: fitting stays on if
-  any kind was on.</i></sub>
+  <sub><i>Fitting adjusts NPC hair, beards, piercings and grillz to Jason's or Lucia's head. Clothes are not affected.
+  The menu page Conversion is now called Fit NPC styles and has two settings. Fit NPC styles turns fitting on or off.
+  When to fit has two options: On demand (default) fits a style when you wear it or look at it in a shop, All in
+  advance fits every style once. The update sets On demand for all players. Fitting stays on if any kind was on
+  before. The settings for kinds, faces, the game folder and "Use the game's own model for this body first" have been
+  removed; the mod now handles them automatically. The buttons Fit all again and Delete fitted files remain.</i></sub>
   </details>
 - <details><summary>Styles can be fitted without the game running</summary>
-  <sub><i>Optional: the Setup's last page Fit NPC styles has the same two settings and, with All in advance, Fit all
-  now; ExtendedShops Converter.exe in the mod's
-  converter folder (or a double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes
-  over where fitting stopped.</i></sub>
+  <sub><i>Optional. The last page of the Setup has the same two settings and, with All in advance, the button Fit all
+  now. To open the page later, start ExtendedShops Converter.exe or esconvert.exe in the mod's converter folder. If
+  you start the game before fitting has finished, it continues in the game.</i></sub>
   </details>
 - <details><summary>Worn and looked-at styles are fitted first</summary>
   <sub><i>Fitting all pauses while you are in a shop. The game's message shows a spinner and the time left.</i></sub>
   </details>
 - <details><summary>Styles are fitted to faces from other mods</summary>
-  <sub><i>By themselves: on demand the styles you wear or look at, with All in advance all of them. The Setup and
-  the converter fit them too.</i></sub>
+  <sub><i>With On demand, the styles you wear or look at are fitted; with All in advance, all of them. The Setup and
+  the converter also fit styles to these faces.</i></sub>
   </details>
-- <details><summary>Fitting asks for the game folder if not found</summary>
-  <sub><i>When the mod does not find the game folder, it asks for it in a folder window.</i></sub>
+- <details><summary>Fitting asks for the game folder if it is not found</summary>
+  <sub><i>You choose the game folder in a folder window.</i></sub>
   </details>
-- <details><summary>Fitted styles come only from each character's copy</summary>
-  <sub><i>NPCs nearby keep their styles while you shop.</i></sub>
+- <details><summary>Fitted styles no longer change NPCs nearby</summary>
+  <sub><i>Each character uses their own copy of a fitted style.</i></sub>
   </details>
 - <details><summary>Fewer crashes switch fitted styles off</summary>
-  <sub><i>Only a crash while a fitted style loads, or two sessions in a row that end without a visible reason, still
-  switch them off. The mod says so and the page Fit NPC styles switches them on again.</i></sub>
+  <sub><i>Fitted styles are now only switched off after a crash while a fitted style loads, or after two sessions in a
+  row that did not end normally and for which no cause was found. The mod shows a message. You can switch them on
+  again on the page Fit NPC styles.</i></sub>
   </details>
 
 ### Shops
@@ -64,43 +63,42 @@ Restart needed: yes
   tiles": 3 x 3 grid or One row like in the game; takes a game restart.</i></sub>
   </details>
 - <details><summary>Setting to put the game's own tabs first</summary>
-  <sub><i>"Game's tabs first" on the Shops page: the mod's tabs stand behind all of the game's in every shop, instead of
-  starting in second place. Off by default, takes a game restart.</i></sub>
+  <sub><i>If "Game's tabs first" on the Shops page is on, the mod's tabs come after all of the game's tabs. If it is
+  off (default), they start in second place. Requires a game restart.</i></sub>
   </details>
 - <details><summary>Clothing stores sell NPC clothing</summary>
-  <sub><i>Clothes, shoes, hats and accessories that only NPCs wear hang on the racks of their kind, for the lead whose
-  body they fit. Bags, gloves, socks, ties, helmets, costumes and other pieces no store sells a rack for hang on the
-  closest rack; the guide's page "Where to find NPC clothing" lists every rack and the stores that have it. Bought
-  pieces are real clothes: wardrobe, saves and changing room as with the game's own. In the
-  wardrobe they lie on a shelf "ExtendedShops" of their own in each group (Tops > Shirts > ExtendedShops). Each store
-  sells what fits its style (uniforms and work clothes at the thrift stores); "Everything" on the menu page Shops puts
-  all of them in every store. Prices run from the cheapest to the dearest piece the stores sell of the same kind,
-  after the NPCs that wear them: clothes of well-off NPCs cost close to the most the stores ask for that kind, work clothes are cheap; with "NPC styles have prices" off (preset Lite) they are free. Setting "NPC clothing";
-  off by itself while Wardrobe Studio is loaded. On a
-  rack each cut is one tile with the mod's logo and number, a color wheel in its corner when it comes in more colors: V (controller: View) steps through its colors and prints in place; the line under the name shows the color and the key with the game's own key symbol. NPC shirts, t-shirts,
-  sweatshirts and hoodies are worn without a tank top under them (they are not made for one), and a top put on over
-  one replaces it.</i></sub>
+  <sub><i>Clothing stores now sell clothes, shoes, hats and accessories that only NPCs wear in the original game. They
+  are on the racks with the store's own pieces of the same kind and only for the character whose body they fit. Kinds
+  without a rack of their own, such as bags, gloves, socks, ties, helmets and costumes, are on the rack of a similar
+  kind. The guide's page "Where to find NPC clothing" lists every rack and its stores. All colors of a piece share one
+  tile. A color wheel in the corner of the tile means that more colors are available; V (controller: View) switches
+  between them. Bought pieces are saved with your game and are available in the wardrobe, on a shelf named
+  "ExtendedShops" in each group, and in changing rooms. Prices are within the price range of the store's own pieces of
+  the same kind: clothes of wealthy NPCs cost close to the highest price, work clothes close to the lowest. With "NPC
+  styles have prices" off (preset Lite), NPC clothing is free. If the stores have their own range, each store only
+  sells pieces that match its style; "Everything" on the menu page Shops makes every store sell all of them. NPC
+  shirts, T-shirts, sweatshirts and hoodies are worn without a tank top and are replaced when you put on another top.
+  The setting "NPC clothing" turns NPC clothing on or off. It is disabled while Wardrobe Studio is loaded.</i></sub>
   </details>
-- <details><summary>Not every piece of NPC clothing is checked: please report what looks wrong, as a list</summary>
-  <sub><i>With over 27,800 pieces we couldn't look at every one. Collect a few pieces with their names and send them in
-  one report, not one report per piece.</i></sub>
+- <details><summary>Not all NPC clothing has been checked: please report display errors</summary>
+  <sub><i>Not all of the 27,800 pieces have been checked in the game. Please collect several pieces with their names
+  in one report.</i></sub>
   </details>
 - <details><summary>NPC styles and clothes have real names</summary>
-  <sub><i>Instead of "NPC Hairstyle 17" a name says what it is and who wears it in the game: "Wavy Lob", "Curly
-  Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a number. NPC clothes
-  no longer carry the name of the game piece they copy.</i></sub>
+  <sub><i>Names such as "NPC Hairstyle 17" have been replaced. The new names describe the item or the NPC that wears
+  it: "Wavy Lob", "Curly Goatee", "Office Loafers", "Raul's Shirt", "Tourist Lipstick". Items with the same name get a
+  number. NPC clothes no longer carry the name of the game piece they copy.</i></sub>
   </details>
 - <details><summary>Tiles of the mod's styles show their number in the tab</summary>
-  <sub><i>Top left on each tile, so tiles with the same logo can be told apart: the tile's place in the tab, the
-  same number as the game's own count above the tiles. Setting "Numbers on the tiles".
-  The logo now fills the whole tile.</i></sub>
+  <sub><i>The number at the top left of a tile is its position in the tab. It matches the game's count above the
+  tiles. The setting "Numbers on the tiles" turns it on or off. The logo now fills the whole tile.</i></sub>
   </details>
 - <details><summary>Added the brows and lashes of all NPCs at the barber</summary>
   <sub><i>At the barber: the make-up tab Brow Makeup is now Brows, and the Brows and Lashes tabs hold them beside the
   brow and lash make-ups. One brows and one lashes are worn at a time; those made for Lucia show Jason's own on him
   and the other way round.</i></sub>
   </details>
-- <details><summary>NPC hairstyles for your character's body only, if you like</summary>
+- <details><summary>Added a setting to only show NPC hairstyles for your character's body</summary>
   <sub><i>New setting "Only hair for this body" on the menu page Shops: the barber lists only the NPC hairstyles made
   for men (Jason) or women (Lucia). On in the preset Immersive, also after an update if you play with it; off in the
   others.</i></sub>
@@ -130,7 +128,8 @@ Restart needed: yes
   <sub><i>21 NPC nails were copies of two others and of Cherry Red Gel. A pair you bought keeps its look.</i></sub>
   </details>
 - <details><summary>Remove Mod Piercings / Grillz only take off what you wear</summary>
-  <sub><i>Only take off what you wear; owned pieces can be put on again with EQUIP.</i></sub>
+  <sub><i>Pieces you own but do not wear are not changed. Pieces that were taken off can be put on again with
+  EQUIP.</i></sub>
   </details>
 
 ### Other Mods
@@ -142,9 +141,8 @@ Restart needed: yes
   </details>
 - <details><summary>Mod API: other mods can read bought and worn styles</summary>
   <sub><i>Other mods can ask for the names of styles and NPC clothing, what was bought and worn, whether Play as or
-  the Random Look runs, whether two items take the same
-  spot, which kit a fitted piece stands for and whether anything changed, and can take over a spot the player cleared in their menu
-  (guide: Mod API).</i></sub>
+  the Random Look runs, whether two items take the same spot, which kit a fitted piece stands for and whether anything
+  changed, and can take over a spot the player cleared in their menu (guide: Mod API).</i></sub>
   </details>
 - <details><summary>Clothing other mods add through VISE works beside ExtendedShops</summary>
   <sub><i>Needs VISE 0.9.5 or newer.</i></sub>
@@ -153,17 +151,20 @@ Restart needed: yes
 ### Mod Menu
 
 - <details><summary>Added a language setting: English, German and French, more languages can be added by players</summary>
-  <sub><i>Settings > Language: Automatic (default, the game's language), English, German or French. Covers the menu, messages, the random look panel and the
-  mod's shop tabs and tiles (those from the next game start). NPC style names stay English. Settings > Translate the mod
-  yourself makes a file with every text; changes show in the game at once.</i></sub>
+  <sub><i>Settings > Language: Automatic (default, the game's language), English, German or French. Covers the menu,
+  messages, the random look panel and the mod's shop tabs and tiles (those from the next game start). NPC style names
+  stay English. Settings > Translate the mod yourself makes a file with every text; changes show in the game at
+  once.</i></sub>
   </details>
 - <details><summary>Added Play as: play as another character of the story</summary>
-  <sub><i>Menu page Play as: the men for Jason, the women for Lucia, with a search. Face, skin, brows and lashes change,
-  body shape and height too if you like; clothes, hair, styles, weapons, money, save and voice stay. Kept per save. Rests
-  while Protagonist Swap or Modmee is loaded.</i></sub>
+  <sub><i>Choose a character on the menu page Play as: male characters for Jason, female characters for Lucia. Face,
+  skin, brows and lashes change, and optionally body shape and height. Clothes, hair, styles, weapons, money, save and
+  voice do not change. The choice is saved per save game. Play as is disabled while Protagonist Swap or Modmee is
+  loaded.</i></sub>
   </details>
-- <details><summary>Immersive: play only as characters you have met</summary>
-  <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch play_as_met_only.</i></sub>
+- <details><summary>Preset Immersive: Play as is limited to characters you have met</summary>
+  <sub><i>The list grows with the story; a message names each new playable character you meet. Ini switch
+  play_as_met_only.</i></sub>
   </details>
 - <details><summary>Menu shows the game in the middle, pages on the left</summary>
   <sub><i>Pages in a bar on the left, your character in the middle with the camera held on them, help for each row
@@ -190,10 +191,10 @@ Restart needed: yes
   <sub><i>On the Controls page: select a line, press the new keys. Esc keeps the old ones, Delete switches the combo
   off, a combo already in use is refused. The keys inside the Random look panel moved to a page of their own.</i></sub>
   </details>
-- <details><summary>Buttons, arrows and switches tell what a row does</summary>
-  <sub><i>A plate acts at once, an arrow opens something, a switch is on or off. Two update switches became one choice
-  (Off, Tell me, Download), two clothing color switches one (In one tile, Side by side). Random look can be started
-  from the page Styles.</i></sub>
+- <details><summary>Menu rows show whether they run an action, open a page or switch a setting</summary>
+  <sub><i>A button runs an action, an arrow opens a page or list, a switch turns a setting on or off. Two update
+  switches became one choice (Off, Tell me, Download), two clothing color switches one (In one tile, Side by side).
+  Random look can be started from the page Styles.</i></sub>
   </details>
 - <details><summary>Ctrl+M or R3 + D-pad right opens the menu</summary>
   <sub><i>Ctrl+M or R3 + D-pad right; each combo can be switched off on the Controls page. Opening the menu from the
@@ -213,15 +214,15 @@ Restart needed: yes
   <sub><i>Sets are still learned in shops. The mod's name in its messages is written like the logo.</i></sub>
   </details>
 - <details><summary>Remove all styles of the mod also takes NPC clothing off</summary>
-  <sub><i>Clothes of the game you own go on in its place. Where you own none, the NPC piece stays on and the mod tells
-  you. The NPC pieces stay yours.</i></sub>
+  <sub><i>NPC clothing is replaced with clothes of the game that you own. If you own no matching piece, the NPC piece
+  stays on and the mod shows a message. You keep the NPC pieces you bought.</i></sub>
   </details>
 
 ### Updates and Setup
 
 - <details><summary>Setup lists other mods and problems before installing</summary>
-  <sub><i>Other mods in the runner folder and whether they work with ExtendedShops, and what is in the way (game
-  running, no write access, too little space).</i></sub>
+  <sub><i>The Setup lists other mods in the runner folder and whether they work with ExtendedShops. It also shows
+  problems that prevent the installation: game running, no write access, too little disk space.</i></sub>
   </details>
 - <details><summary>Setup shows each runner's own save folder</summary>
   <sub><i>Each runner's own save folder (AmericasLauncher, Vodka launcher, VILauncher); Change save folder in every
@@ -233,7 +234,7 @@ Restart needed: yes
   update.</i></sub>
   </details>
 - Setup checks its own files before installing them
-- <details><summary>Setup says what an update keeps</summary>
+- <details><summary>Setup shows what an update keeps</summary>
   <sub><i>Bought styles, settings and fitted NPC styles stay. Fitting all NPC styles is no longer a step of its own:
   the last page offers it, Done is enough.</i></sub>
   </details>
@@ -246,14 +247,14 @@ Restart needed: yes
   </details>
 - Setup knows Protagonist Swap and Wardrobe Studio
 - Setup finds runners installed by AmericasLauncher
-- Install check no longer calls ViceHook a clash: it runs beside VISE from the mods folder
+- Install check no longer reports ViceHook as a conflict
 - Converter checks for free disk space before it starts
 - <details><summary>Auto-update shows when it is done</summary>
-  <sub><i>A small sign at the top of the screen while the update is installed after the game has closed. Start the game
-  before that and the update waits until it closes again.</i></sub>
+  <sub><i>A small window at the top of the screen is shown while the update is installed after the game has closed. If
+  you start the game before it is done, the update is installed the next time you close the game.</i></sub>
   </details>
-- A failed install puts all your old files back
-- Your own logo.png and symbol.png survive an update
+- If an installation fails, all previous files are restored
+- Updates no longer replace your own logo.png and symbol.png
 
 ### Bug Fixes
 
@@ -298,7 +299,8 @@ Restart needed: yes
 - **Tattoo studio**
   - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
     <sub><i>Own hair and beard popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the
-    tied hair and beard staying on after standing up or leaving the studio, the panel disappearing when the mod updated during a visit.</i></sub>
+    tied hair and beard staying on after standing up or leaving the studio, the panel disappearing when the mod
+    updated during a visit.</i></sub>
     </details>
   - Fixed Lucia leaving bald when a kept hairstyle was not in the save
   - Fixed Remove Mod Tattoos taking a piercing off in its preview
