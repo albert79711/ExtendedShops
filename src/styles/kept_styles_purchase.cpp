@@ -766,6 +766,19 @@ std::vector<uint32_t> kept_styles_for_look(uint32_t model)
 }
 } // namespace
 
+namespace {
+// g_filled_mutex held. One by one: with all of them forgotten at once, the tiles already seen no longer had a look the
+// mod knew, so they came back without the variant picked there.
+void forget_oldest_filled_look()
+{
+    const auto oldest = std::min_element(g_filled.begin(), g_filled.end(), [](const auto& a, const auto& b) {
+        return a.second.filled_ms < b.second.filled_ms;
+    });
+    if (oldest != g_filled.end())
+        g_filled.erase(oldest);
+}
+} // namespace
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     // look_trail.request (developer): the look a watched kit goes into is followed from here on
@@ -808,8 +821,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     }
     constexpr int kOthersOfAWholeLook = 3;
     std::lock_guard<SafeMutex> fg(g_filled_mutex);
-    if (g_filled.size() > kFilledLooksKept)
-        g_filled.clear();
+    if (g_filled.size() > kFilledLooksKept && !g_filled.count(coll))
+        forget_oldest_filled_look();
     FilledCollection& filled = g_filled[coll];
     filled.filled_ms = GetTickCount64();
     if (!filled.model)
@@ -1468,8 +1481,9 @@ namespace {
 // look gets it right before the game uses it (2026-12-22: the variant was bought, the first one was worn).
 void put_chosen_variant_in(uint32_t coll)
 {
-    if (!coll || g_dressing.load(std::memory_order_relaxed) || hair_variants_native() || !in_style_shop() ||
-        !outfit_calls_ready())
+    // the shop's list was asked for minutes ago where the player stays in one tab: its ped tells then
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || hair_variants_native() ||
+        !(in_style_shop() || shop_menu_open_for_guard()) || !outfit_calls_ready())
         return;
     uint32_t tile = 0;
     {

@@ -1404,39 +1404,29 @@ void draw_page(Canvas& c, uint8_t* px, const State& s, const PageLayout& l, cons
     g_visible_right = std::max(1, (l.right_bottom - l.list_y) / l.u);
 }
 
-// How much of the shade stays over the game, per column of pixels: most of it under the bar, less under the columns,
-// none where the character stands, a long soft edge between: it begins a little inside the columns, beside their text,
-// and ends only at the character (2026-12-23: over a bright place the short edges looked cut off). dev.2411 (2026-12-19: "kaum hindurchsehen" at 0.91 to 0.95): the
-// columns let the game through; their text stays readable because finish_alpha keeps drawn pixels opaque.
-// dev.2781 (Narcissus' vignette strength): Settings > Menu shade picks light, normal or dark
+// How much of the shade stays over the game, per column of pixels: one long soft run from the bar on the left to the
+// character and from the right column to them, none where they stand (2026-12-23: over a bright place shorter edges
+// beside the columns looked cut off). The columns let the game through; finish_alpha keeps drawn pixels opaque,
+// and whoever wants more behind the text picks a darker shade (no shade around the letters, 2026-12-23).
+// Settings > Menu shade picks light, normal or dark
 constexpr double kBarShades[] = {0.70, 0.80, 0.88}, kColumnShades[] = {0.40, 0.58, 0.75};
+double column_shade(int shade) { return kColumnShades[std::clamp(shade, 0, 2)]; }
 std::vector<uint8_t> middle_alpha_by_x(const PageLayout& l, int shade)
 {
-    const double kBarShade = kBarShades[std::clamp(shade, 0, 2)], kColumnShade = kColumnShades[std::clamp(shade, 0, 2)];
+    const double bar_shade = kBarShades[std::clamp(shade, 0, 2)];
     std::vector<uint8_t> a(l.W);
-    const int u = l.u, left_end = l.left_x + l.left_w - u * 5, right_start = l.right_x + u * 3;
-    // On a wide screen the edges end before the middle, which then stays clear in full
-    const int middle = (l.clear_lo + l.clear_hi) / 2, longest = u * 45;
-    const int clear_lo = std::min(middle, left_end + longest), clear_hi = std::max(middle, right_start - longest);
-    // a smooth step from the column's shade at `from` to nothing at `to`
-    const auto fade = [kColumnShade](int x, int from, int to) {
-        const double t = to == from ? 1.0 : std::clamp(double(x - from) / (to - from), 0.0, 1.0);
-        return kColumnShade * (1.0 - t * t * (3.0 - 2.0 * t));
+    const int middle = (l.clear_lo + l.clear_hi) / 2, right_start = l.right_x + l.right_w / 2;
+    // On a wide screen the runs end before the middle, which then stays clear in full
+    const int clear_lo = std::min(middle, l.bar_w + l.u * 90), clear_hi = std::max(middle, right_start - l.u * 65);
+    // a smooth step from `most` at `from` to nothing at `to`
+    const auto fade = [](double most, int x, int from, int to) {
+        const double t = std::clamp(double(x - from) / (to - from), 0.0, 1.0);
+        return most * (1.0 - t * t * (3.0 - 2.0 * t));
     };
     for (int x = 0; x < l.W; ++x) {
-        double v;
-        if (x < l.bar_w)
-            v = kBarShade;
-        else if (x < left_end)
-            v = kColumnShade + (kBarShade - kColumnShade) * std::max(0.0, 1.0 - double(x - l.bar_w) / (u * 6));
-        else if (x < clear_lo)
-            v = fade(x, left_end, clear_lo);
-        else if (x < clear_hi)
-            v = 0.0;
-        else if (x < right_start)
-            v = fade(x, right_start, clear_hi);
-        else
-            v = kColumnShade;
+        const double left = std::max(fade(bar_shade, x, l.bar_w, l.left_x + l.left_w),
+                                     fade(column_shade(shade), x, l.left_x + l.left_w / 2, clear_lo));
+        const double v = x < middle ? left : fade(column_shade(shade), x, right_start, clear_hi);
         a[x] = static_cast<uint8_t>(std::clamp(v, 0.0, 1.0) * 255 + 0.5);
     }
     return a;

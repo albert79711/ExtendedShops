@@ -981,6 +981,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(host, current_player_ped());
     put_corrected_look_on();
+    check_tile_hair();
     tick_step("tile numbers");
     tile_numbers_tick(!g_in_loading && !shop_menu_open_for_guard());
     tick_step("style not fitted notice");

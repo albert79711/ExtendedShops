@@ -255,7 +255,9 @@ bool hair_variant_keys()
 {
     if (!g_on || g_native || !g_focus.load(std::memory_order_relaxed) || !key_binding_on(KeyBinding::HairVariant))
         return false;
-    return shop_menu_open();
+    // Not shop_menu_open(): it wants a shop preview in the last 8 s and a step makes none, so the key went dead on the
+    // tile after three steps (2026-12-23).
+    return shop_menu_open_for_guard();
 }
 
 bool hair_variant_page_keys() { return g_page_keys; }
@@ -366,7 +368,7 @@ void step_tick()
 {
     if (g_step.group) {
         // On another tile by now: the shop previews that one itself, and this one with its variant when it comes back.
-        if (!shop_menu_open() || hair_variant_tile(focused_tile_this_tick()) != g_step.group->kits[0])
+        if (!shop_menu_open_for_guard() || hair_variant_tile(focused_tile_this_tick()) != g_step.group->kits[0])
             end_step();
         else if (!g_step.look)
             make_variant_look();
@@ -378,6 +380,58 @@ void step_tick()
     Group* g = g_focus.load(std::memory_order_relaxed);
     if (steps && g && hair_variant_tile(focused_tile_this_tick()) == g->kits[0])
         begin_step(*g, steps);
+}
+
+// The tile the variant key works on: the one the menu's focus is on. Where the menu names none, the style the last
+// preview burst started with (the looked-at one, 0.32.167/172), read 80 ms after it. A tile that comes back with the
+// look the shop built before makes no burst, so the burst alone left the key dead there.
+void follow_focus()
+{
+    if (!shop_menu_open_for_guard()) {
+        g_focus.store(nullptr);
+        return;
+    }
+    static uint64_t focus_from = 0;
+    static uint32_t looked = 0;
+    const uint64_t burst_at = g_last_insert_ms.load(std::memory_order_relaxed);
+    if (const uint32_t named = focused_tile_this_tick()) {
+        looked = named;
+    } else if (burst_at != focus_from && GetTickCount64() - burst_at >= 80) {
+        focus_from = burst_at;
+        looked = g_last_insert.load(std::memory_order_relaxed);
+    }
+    Group* f = group_of(looked);
+    if (f && f->kits[0] != looked)
+        f = nullptr;
+    if (f == g_focus.exchange(f) || !f)
+        return;
+    static int lines = 0;
+    if (g_log && lines++ < 30) {
+        char line[140];
+        std::snprintf(line, sizeof line,
+                      "hair variants: tile %08X looked at (%zu variants, showing %u): %s step through them", looked,
+                      f->kits.size(), f->index.load() + 1, g_page_keys ? "V / View" : "up / down");
+        g_log(line);
+    }
+}
+
+// The variants' kits must be there when stepped to, however long the player stays: an outfit nobody asks for is given
+// back to the game after a while.
+void want_focused_variants()
+{
+    constexpr uint64_t kAskAgainMs = 10000;
+    static const Group* asked = nullptr;
+    static uint64_t asked_ms = 0;
+    const Group* g = g_focus.load();
+    const uint64_t now = GetTickCount64();
+    if (!g || (g == asked && now - asked_ms < kAskAgainMs)) {
+        asked = g;
+        return;
+    }
+    asked = g;
+    asked_ms = now;
+    for (uint32_t k : g->kits)
+        npc_outfit_wanted(k);
 }
 
 } // namespace
@@ -400,6 +454,8 @@ bool menu_rehop(bool menu_known_open, uint64_t gap_ms)
     return true;
 }
 
+bool hair_variant_step_running() { return g_step.group != nullptr; }
+
 bool menu_hop_running() { return g_rehop != 0; }
 
 void hair_variants_tick(const vise::Host&)
@@ -414,34 +470,8 @@ void hair_variants_tick(const vise::Host&)
     }
     if (!g_on || g_native)
         return;
-    if (!shop_menu_open() && g_focus.load())
-        g_focus.store(nullptr);
-    // 0.32.167/172: the focus = the style the last preview burst started with (the looked-at one), read 80 ms after it.
-    static uint64_t focus_from = 0;
-    const uint64_t burst_at = g_last_insert_ms.load(std::memory_order_relaxed);
-    if (burst_at != focus_from && GetTickCount64() - burst_at >= 80) {
-        focus_from = burst_at;
-        const uint32_t looked = g_last_insert.load(std::memory_order_relaxed);
-        Group* f = group_of(looked);
-        if (f && f->kits[0] != looked)
-            f = nullptr;
-        if (f != g_focus.load()) {
-            g_focus.store(f);
-            if (f) {
-                for (uint32_t k : f->kits)
-                    npc_outfit_wanted(k); // the variants' kits must be there when stepped to
-                static int lines = 0;
-                if (g_log && lines++ < 30) {
-                    char line[140];
-                    std::snprintf(line, sizeof line,
-                                  "hair variants: tile %08X looked at (%zu variants, showing %u): %s step "
-                                  "through them",
-                                  looked, f->kits.size(), f->index.load() + 1, g_page_keys ? "V / View" : "up / down");
-                    g_log(line);
-                }
-            }
-        }
-    }
+    follow_focus();
+    want_focused_variants();
     step_tick();
 }
 
