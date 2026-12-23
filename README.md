@@ -136,7 +136,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 
 <a name="screenshots"></a>
 
-<img src="docs/images/readme/section-screenshots.jpg?v=5" alt="Screenshots" width="100%">
+<img src="docs/images/readme/section-screenshots.jpg?v=6" alt="Screenshots" width="100%">
 
 <table>
   <tr>

@@ -142,7 +142,7 @@ Alle Menüseiten und ini-Schalter: [Einstellungen im Wiki](https://github.com/iM
 
 <a name="screenshots"></a>
 
-<img src="images/readme/section-screenshots.de.jpg?v=5" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg?v=6" alt="Screenshots" width="100%">
 
 <table>
   <tr>
