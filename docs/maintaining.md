@@ -69,6 +69,10 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   inside (the uninstaller is a copy of the Setup), stay unpacked and unobfuscated and keep their version info
   complete: virus scanners count those patterns (`docs/false-positives.md`, with the texts for false-positive reports).
 ## Keeping the rest in step
+- Players' texts (README, guide, page, changelog) are written like a support page or official patch notes: whole
+  sentences that say what happens and under which condition ("Play as is disabled while Modmee is loaded."), steps in
+  the imperative, one word per thing. No asides, slogans, rhetorical questions or features that "rest" or "look after"
+  something.
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
   `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` points people to `CLAUDE.md` and this page (it repeats no rules).
