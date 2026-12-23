@@ -277,8 +277,20 @@ void finish_dressing()
 // player after the menu closed is to check whether a kept NPC grill was taken off there.
 std::atomic<bool> g_grill_previewed{false};
 
-std::atomic<bool> g_grill_check_due{false};
+// When that menu closed, 0: nothing to check. It counts for a moment only: a check left over from the studio ran at the
+// first dressing after a load 4 minutes later, before the game had marked anything worn, and a grill just bought left
+// the kept list for good (2026-12-23, 197CCE57).
+std::atomic<uint64_t> g_grill_check_since{0};
+constexpr uint64_t kGrillCheckMs = 60000;
+
 namespace {
+
+// Whether the played lead wears `kit`, also true when the look cannot be read
+bool player_may_wear(uint32_t kit)
+{
+    std::vector<uint32_t> on, parts;
+    return !ped_worn_kits(current_player_ped(), on, parts) || wears(on, parts, kit);
+}
 
 SafeMutex g_not_held_mutex;
 
@@ -350,14 +362,15 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     // reads "worn" again as soon as the mod puts the grill back on: this is the only moment it can be read (log of
     // 2026-12-12 10:32:08: grill F7B9C418 "1" after the studio, "1w" after the dressing; the 20 s rule of 0.32.9
     // never fired). [Developer] unworn_grillz=0 off.
-    const bool grill_check = tell && g_options.unworn_grillz &&
-                             model == g_player_model.load(std::memory_order_relaxed) &&
-                             g_grill_check_due.exchange(false);
+    // A grill still on the ped was not taken off, whatever its mark says (3B367C8F after a barber visit, 2026-12-23).
+    const bool asked = tell && g_options.unworn_grillz && model == g_player_model.load(std::memory_order_relaxed);
+    const uint64_t closed = asked ? g_grill_check_since.exchange(0) : 0;
+    const bool grill_check = closed && GetTickCount64() - closed < kGrillCheckMs;
     std::vector<uint32_t> grill_off;
     for (uint32_t kit : kits) {
         const uint32_t n = count_in_save(inv, kit);
-        if (AppearanceItem a{};
-            grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills && !inventory_item_worn(inv, kit)) {
+        if (AppearanceItem a{}; grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills &&
+                                !inventory_item_worn(inv, kit) && !player_may_wear(kit)) {
             grill_off.push_back(kit);
             continue;
         }

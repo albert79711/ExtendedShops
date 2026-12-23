@@ -55,7 +55,7 @@ void watch_shop_ped()
             g_removed_in_shop.clear();
         }
         if (g_grill_previewed.exchange(false))
-            g_grill_check_due = true;
+            g_grill_check_since = now;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
             static_cast<unsigned long long>(now - alive));
     }

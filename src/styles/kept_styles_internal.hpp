@@ -278,7 +278,7 @@ extern std::atomic<uint32_t> g_inventory;
 // Puts the kept styles of the player's character into a copy of their look and asks the game to load it.
 bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, uint32_t kit);
 extern std::atomic<bool> g_grill_previewed;
-extern std::atomic<bool> g_grill_check_due;
+extern std::atomic<uint64_t> g_grill_check_since;
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits);
 // A kept style this save no longer holds (replaced by a purchase or used up): left out of every look from now on, not
 // only after the next check of the inventory.
