@@ -86,6 +86,7 @@ The full list is in the [changelog](docs/CHANGELOG.md).
 | **Game** | GTA VI build 1.0.2.1. The mod does not work on other builds. Single player only |
 | **Runner** | A larp-based runner. Tested on LarpCity v1.4-rc.1 and Vodka 0.7.6 |
 | **VISE** | 0.9.7 or newer; the setup can install it |
+| **Other mod loaders** | Only VISE is tested. ViceHook (Kerosene) and others are used at your own risk and can cause bugs |
 
 <a name="virus-scanner"></a>
 
