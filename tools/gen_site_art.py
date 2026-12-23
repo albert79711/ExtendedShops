@@ -44,7 +44,7 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 #        of the picture's height); the screenshots are SHOTS/person-<person>.jpg and SHOTS/place-<place>.jpg
 SCENES = {
     # the page's six, in the page's order
-    "hero": ("nastydimez", "skyline-evening", DUSK, 0.56, 0.9),
+    "hero": ("vicki", "skyline-evening", DUSK, 0.56, 0.9),
     "features": ("valentina", "night-pool", DUSK, 0.62, 0.95),
     "screenshots": ("cesar", "ocean-drive", DUSK, 0.62, 0.95),
     "presets": ("raina", "beach", SUNSET, 0.62, 0.92),
@@ -53,14 +53,13 @@ SCENES = {
     # more people and places for the pictures on GitHub
     "umbrellas": ("selina", "beach-umbrellas", SUNSET, 0.6, 0.92),
     "roof": ("lucia", "roof-sea", SUNSET, 0.6, 0.92),
-    "keys": ("yvonne", "keys", LIME, 0.6, 0.95),
-    "avenue": ("tyrone", "avenue", LIME, 0.6, 0.95),
+    "avenue": ("nicole", "avenue", LIME, 0.6, 0.95),
     "art-deco": ("jada", "art-deco", LIME, 0.6, 0.92),
     "harbour": ("boobie", "harbour", DUSK, 0.6, 0.95),
     "downtown": ("jess", "downtown", SUNSET, 0.6, 0.92),
     "skyline": ("drequan", "skyline", SUNSET, 0.6, 0.92),
     "terrace": ("mia", "terrace", SUNSET, 0.6, 0.92),
-    "night-terrace": ("stefanie", "night-terrace", DUSK, 0.6, 0.95),
+    "night-terrace": ("nastydimez", "night-terrace", DUSK, 0.6, 0.95),
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]

@@ -31,15 +31,15 @@ out = os.path.join(root, "tools", "installer", "images")
 
 # (shot, x of the person's middle 0..1, y 0..1, zoom): the people of the 1.3.0 set, each with a look of their own.
 kSlides = [
-    ("N14.jpg", 0.5, 0.5, 1), ("N06.jpg", 0.5, 0.5, 1), ("N11.jpg", 0.5, 0.5, 1), ("face-tattoo.jpg", 0.5, 0.5, 1),
-    ("N03c.jpg", 0.5, 0.5, 1), ("N15b.jpg", 0.5, 0.5, 1), ("N07.jpg", 0.5, 0.5, 1), ("N13b.jpg", 0.5, 0.5, 1),
+    ("N14.jpg", 0.5, 0.5, 1), ("N06.jpg", 0.5, 0.5, 1), ("N18.jpg", 0.5, 0.5, 1), ("face-tattoo.jpg", 0.5, 0.5, 1),
+    ("N03c.jpg", 0.5, 0.5, 1), ("N15c.jpg", 0.5, 0.5, 1), ("N07b.jpg", 0.5, 0.5, 1), ("N13b.jpg", 0.5, 0.5, 1),
 ]
 # one shot per caption of kShopShots; (shot, x, y, zoom) where a small window must fill the frame
 kShots = [
     "barber-npc-tab.jpg", "partner-tab.jpg", "hair-variants.jpg", "same-hair.jpg", "same-hair-group.jpg",
-    ("N02b.jpg", 0.5, 0.2, 2.2), "face-tattoo.jpg", "makeup-tabs.jpg", "nails.jpg", "piercings.jpg",
+    ("N10d.jpg", 0.5, 0.2, 2), "face-tattoo.jpg", "makeup-tabs.jpg", "nails.jpg", "piercings.jpg",
     "grillz-two-tone.jpg", "tattoo-camera.jpg", "npc-clothing-lucia.jpg", "npc-clothing.jpg", "play-as.jpg",
-    ("N10b.jpg", 0.5, 0.4, 1.2), "random-panel.jpg", "menu-shops.jpg",
+    ("N23b.jpg", 0.5, 0.3, 1.2), "random-panel.jpg", "menu-shops.jpg",
 ]
 
 def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):

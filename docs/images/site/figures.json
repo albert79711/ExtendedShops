@@ -1,7 +1,7 @@
 {
   "hero": {
-    "left": 0.4158,
-    "width": 0.2884
+    "left": 0.4256,
+    "width": 0.2688
   },
   "features": {
     "left": 0.5223,
@@ -16,12 +16,12 @@
     "width": 0.2162
   },
   "install": {
-    "left": 0.5157,
-    "width": 0.2086
+    "left": 0.5163,
+    "width": 0.2074
   },
   "help": {
-    "left": 0.5248,
-    "width": 0.1904
+    "left": 0.4591,
+    "width": 0.3218
   },
   "umbrellas": {
     "left": 0.4663,
@@ -31,21 +31,17 @@
     "left": 0.462,
     "width": 0.276
   },
-  "keys": {
-    "left": 0.5051,
-    "width": 0.1898
-  },
   "avenue": {
-    "left": 0.5013,
-    "width": 0.1975
+    "left": 0.5063,
+    "width": 0.1874
   },
   "art-deco": {
     "left": 0.4955,
     "width": 0.2091
   },
   "harbour": {
-    "left": 0.4915,
-    "width": 0.217
+    "left": 0.4704,
+    "width": 0.2591
   },
   "downtown": {
     "left": 0.5121,
@@ -60,7 +56,7 @@
     "width": 0.1857
   },
   "night-terrace": {
-    "left": 0.489,
-    "width": 0.222
+    "left": 0.4476,
+    "width": 0.3049
   }
 }
