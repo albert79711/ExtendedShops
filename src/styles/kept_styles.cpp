@@ -912,6 +912,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     copies_tick();
     tick_step("kit templates");
     make_template_kits_wearable();
+    watch_grill_tile(current_player_ped());
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;

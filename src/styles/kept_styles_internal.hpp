@@ -528,6 +528,7 @@ size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... take
 void fitting_kits_hand_over(std::vector<uint64_t>& out);             // hot reload: kits fitted for tiles looked at
 size_t fitting_kits_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many
 void note_booked_purchase();
+void watch_grill_tile(EntityHandle ped); // each tick: whether the focused tile's grill is worn, and one taken off
 extern std::atomic<bool> g_other_mod;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
