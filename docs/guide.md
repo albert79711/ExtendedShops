@@ -1366,6 +1366,8 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
+- **Some NPC grillz need two presses to take off.** This happens after a load if you took the grillz off and put them
+  on again before. The first press only marks them as worn, the second one takes them off.
 
 <a name="found-a-bug"></a>
 
