@@ -2044,6 +2044,16 @@ void log_state_after_purchase()
 
 } // namespace
 
+namespace kept_styles_parts {
+
+bool is_npc_grill(uint32_t kit)
+{
+    AppearanceItem a{};
+    return kit && is_virtual_item(kit) && describe_layer(kit, a) && a.group == StyleGroup::Grills;
+}
+
+} // namespace kept_styles_parts
+
 void on_purchase_add_record(uint32_t item)
 {
     g_record_item.store(item, std::memory_order_relaxed);
@@ -2060,12 +2070,6 @@ std::atomic<uint32_t> g_put_on_owned{0}; // the tile an applied purchase without
 // The same press on the tile of the grill worn takes it off: the game unequips it, but the player's body can keep it
 // (2026-12-23 16:47:14, Lucia, 197CCE57). The focused tile's grill, and whether the inventory marked it worn, are read
 // each tick, so the press knows which of the two it was.
-bool is_npc_grill(uint32_t kit)
-{
-    AppearanceItem a{};
-    return kit && is_virtual_item(kit) && describe_layer(kit, a) && a.group == StyleGroup::Grills;
-}
-
 std::atomic<uint32_t> g_worn_grill_tile{0};    // the focused tile's NPC grill while the inventory marks it worn
 std::atomic<uint32_t> g_grill_taken_off{0};    // pressed while worn, looked at by the tick
 std::atomic<uint64_t> g_grill_press_ms{0};     // the last press on an NPC grill's tile

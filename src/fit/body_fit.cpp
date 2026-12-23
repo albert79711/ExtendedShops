@@ -153,22 +153,22 @@ uintptr_t kit_record(uint32_t kit)
 }
 
 // One kit's record found the way the game finds it. Store 0 is a table of groups (16 control bytes, then 16 slots
-// {hash, record index, third}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
+// {hash, record index, how many hold it}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
 // ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251
 // (2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
 // and once per kit of a list, 8-30 ms frames and 60-75 ms after a load.
-uintptr_t probe_kit_record(uint32_t kit)
+KitSlot probe_kit_slot(uint32_t kit)
 {
     uintptr_t stores = 0, records = 0, ctrl = 0;
     uint32_t groups = 0;
     if (!g_base || !rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) ||
         !rd(stores + 0x18, groups) || !rd(stores + 0x20, ctrl) || !groups || groups > (1u << 20) ||
         (groups & (groups - 1)))
-        return 0;
+        return {};
     for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && n < 256; g = (g + 1) & (groups - 1), ++n) {
         uint8_t grp[0xD0];
         if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
-            return 0;
+            return {};
         bool free = false;
         for (int i = 0; i < 16; ++i) {
             free |= grp[i] == 0x80;
@@ -179,13 +179,17 @@ uintptr_t probe_kit_record(uint32_t kit)
             if (h != kit)
                 continue;
             std::memcpy(&idx, grp + 0x10 + i * 12 + 4, 4);
-            return records + size_t(idx) * 0x58;
+            uint16_t references;
+            std::memcpy(&references, grp + 0x10 + i * 12 + 8, 2);
+            return {records + size_t(idx) * 0x58, references};
         }
         if (free)
-            return 0;
+            return {};
     }
-    return 0;
+    return {};
 }
+
+uintptr_t probe_kit_record(uint32_t kit) { return probe_kit_slot(kit).record; }
 
 // Whether probe_kit_record agrees with the whole index: checked once against it (every 32nd kit, and as many
 // hashes that are not there) before the probe is used; a mismatch (the store can change while it is read) is

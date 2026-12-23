@@ -58,6 +58,18 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   (`take_items_other_mods_put_on_rack`). VISE's counter functions hook four `PLAYER::` interaction natives, again only
   on untouched code: the developer trace leaves those alone when VISE offers them (`wide_trace_leave_rack_natives`).
 
+## The kit store counts its holders (2026-12-24)
+
+- Store 0 (`[0xAB566C0]`): a slot is 12 bytes, hash, record index and at +8 a 16-bit count. Every loaded outfit that
+  names a kit counts once; at 0 the kit leaves and the store's last record moves into the gap, so neither a record's
+  address nor its index may be kept.
+- Insert `0x3E4A090(store, const u32* kit)`: a kit that is there only gets its count raised and nothing but the hash is
+  read; for one that is not there a whole record is copied from the caller. Remove `0x3E4A410(0xAB566B0, store, hash)`
+  takes the lock itself. Lock `0x4B40` / unlock `0x4D9DAB0` on `0x98D4618`, one thread may take it more than once.
+- NPC outfits given back took the kits of worn tattoos and garments along: tattoos came and went, and the game's own
+  dressing after a load found no kit. `fit/kit_hold.cpp` counts the mod as one holder more for what the leads keep or
+  wear, only while the kit is in the store and under the lock. Nothing is given back during a session.
+
 ## Character kit files
 
 `packs.rpf/packs/base/data/character_kits_streamed.rpf` holds one file per ped model (file name = model name, or 16

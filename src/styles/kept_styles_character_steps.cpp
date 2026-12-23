@@ -1428,6 +1428,42 @@ void put_worn_garments_on_with_dressing()
 
 } // namespace
 
+// A load that began while the dressing still waited: what the save before it wore is not this one's.
+void forget_worn_garments_of_the_load_before()
+{
+    g_worn_garments.clear();
+    g_worn_garments_asked = false;
+}
+
+// A grill put on again in the studio comes out of a load without its worn mark. The studio goes by that mark: its first
+// press on the grill only marked it, the second took it off (2026-12-23). Once per load, for a grill the lead wears.
+static bool g_grill_mark_due = false; // script thread
+
+static void mark_worn_grill_after_load(EntityHandle ped, uint32_t model)
+{
+    if (!g_grill_mark_due || g_after_load || shop_menu_open())
+        return;
+    g_grill_mark_due = false;
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || !inventory_calls_ready() || g_random_on.load())
+        return;
+    std::vector<uint32_t> grills;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end() && !g_wear_mark.kit)
+            std::copy_if(it->second.begin(), it->second.end(), std::back_inserter(grills), is_npc_grill);
+    }
+    std::erase_if(grills, [&](uint32_t kit) { return !inventory_item_count(inventory, kit); });
+    if (std::any_of(grills.begin(), grills.end(), [&](uint32_t kit) { return inventory_item_worn(inventory, kit); }))
+        return; // one slot, one worn mark
+    const auto worn = std::find_if(grills.begin(), grills.end(), [&](uint32_t kit) { return style_on_ped(ped, kit); });
+    if (worn == grills.end())
+        return;
+    log("after the load: NPC grill %08X is worn without its mark, marked worn as after a purchase", *worn);
+    std::lock_guard<SafeMutex> g(g_mutex);
+    g_wear_mark = {*worn, model, GetTickCount64(), 0, false, false, {}};
+}
+
 bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
 {
     if (g_state == Dress::Settling && g_waited >= kSettleSeconds && shop_menu_open())
@@ -1444,8 +1480,10 @@ bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
         g_after_load = false;
         g_dress_why = after_load ? "after-load" : nullptr;
         start_dressing(ped, model, after_load);
-        if (after_load)
+        if (after_load) {
             g_refresh_at = kSecondRefreshSeconds;
+            g_grill_mark_due = true;
+        }
         return true;
     }
     return false;
@@ -1574,6 +1612,7 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
     if (!missing.empty())
         log_styles_left_off(ped, missing);
     take_off_removed_styles_again(ped, model);
+    mark_worn_grill_after_load(ped, model);
     return put_back_hair_lost_in_load(ped, model) || put_own_hair_on_bare_head(ped, model);
 }
 } // namespace kept_styles_parts

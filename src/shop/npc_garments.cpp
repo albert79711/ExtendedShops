@@ -485,6 +485,11 @@ uint8_t dressed_regions(uint16_t kind)
     return kind_starts_with(kind, {"boots", "shoes"}) ? kFeet : 0;
 }
 
+} // namespace
+
+bool is_footwear(uint32_t kit) { return dressed_regions(garment_kind(kit)) == kFeet; }
+
+namespace {
 uint8_t half_dressed_regions(uint16_t kind)
 {
     if (kind_starts_with(kind, {"swimsuit", "lingerie"}))
