@@ -397,6 +397,10 @@ before that build.
   long sleeves (zones 167-170 and 207-210 more than its own way hides): no forearms.
   Other garments have a way of their own that hides far more than the plain one (model `DDCA264D1771B370`, way
   `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
+  The shirts of that model (21 colours, `2E5A0E07`) are never drawn on Lucia, whatever the log says ("put on the
+  preview in place"), and take her top off: left out of the racks (`kGarmentsWithoutModels`). Their records are built
+  like those of `092A9973`, which is drawn (one own part in another way, the plain one in the base's base); the reason
+  is not known (2026-12-23).
 - Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
   NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
   (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
