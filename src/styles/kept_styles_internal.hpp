@@ -479,6 +479,7 @@ struct FilledCollection {
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
+void forget_shop_looks(); // at a loading screen
 extern SafeMutex g_removed_mutex;
 extern std::unordered_set<uint32_t> g_removed_in_shop;
 
