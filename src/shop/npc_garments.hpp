@@ -111,6 +111,9 @@ bool is_main_top(uint32_t kit);
 // A crop T-shirt (the game's or an NPC's): made to be worn alone, it shows through any top over it
 bool is_crop_top(uint32_t kit);
 
+// Whether a lead wears only one of the two at a time: both dress the same part of the body, or are of one kind
+bool garments_share_a_place(uint32_t a, uint32_t b);
+
 // Taking the NPC clothing off a lead: `off` comes off, the game garments `put_on` go on in its place where the body
 // would be bare without it, `stay` are left on because the lead owns nothing of the game to wear there.
 struct GarmentsOffPlan {
