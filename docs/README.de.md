@@ -213,6 +213,12 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
   ab.
 - **Manche Tattoos von Jason erscheinen nach dem Laden verspätet.** Sie kommen nach einigen Sekunden von selbst
   zurück. Sie gehen nicht verloren.
+- **Gekaufte NPC-Kleidung erscheint verspätet.** Nach dem Laden oder einem Charakterwechsel dauert es ein paar Sekunden,
+  bis deine Figur sie wieder trägt.
+- **Schuhe verdecken die Fußnägel im Nagelstudio.** Deine Figur behält dort die Schuhe an. Sie können deshalb die
+  Fußnägel verdecken, die du dir gerade ansiehst.
+- **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
+  trägt.
 
 <a name="geplant"></a>
 
