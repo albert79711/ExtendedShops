@@ -11,6 +11,7 @@
 #include "fit/grill_colours.hpp"
 #include "game/mod_files.hpp"
 #include "game/saved_state.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -297,14 +298,21 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
             b.ped_npc.push_back(k);
     // The game's own hairstyles are in no table of styles: a roll took the bought one for good (round 4227: E2796878).
     std::vector<uint32_t> on, parts;
-    if (ped_worn_kits(ped, on, parts))
+    if (ped_worn_kits(ped, on, parts)) {
         for (uint32_t k : on)
             if (is_game_hairstyle(k)) {
                 if (std::find(b.ped_npc.begin(), b.ped_npc.end(), k) == b.ped_npc.end())
                     b.ped_npc.push_back(k);
                 if (inventory && inventory_calls_ready() && inventory_item_count(inventory, k) > 0)
                     b.owned.push_back(k);
+            } else if (is_hairstyle_headband(k)) {
+                // A headband of a hairstyle is a garment, no style: the hair came back after the rolls without it
+                // (self-test 2026-12-23, B807BD4D).
+                b.ped_npc.push_back(k);
+                if (inventory && inventory_calls_ready() && inventory_item_worn(inventory, k))
+                    b.inv_npc.push_back(k);
             }
+    }
     for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
         if (is_virtual_item(k) && !g_rolled.count(k))
             b.inv_npc.push_back(k);
