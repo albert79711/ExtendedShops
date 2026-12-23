@@ -1440,6 +1440,9 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
         if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
             groups = group_bit(a.group);
             sub = 3;
+        } else if (is_of_page(a, kBothFacialColours)) {
+            groups = group_bit(a.group);
+            sub = kBothFacialColours; // but for the kept colour worn beside it (stays_beside_bought_colour)
         } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails) {
             groups = group_bit(a.group);
             sub = a.sub_page; // make-ups of other categories stay (2026-12-15), toenails beside fingernails
@@ -1450,6 +1453,16 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
         groups = 0;
     }
     return groups != 0;
+}
+
+// An NPC beard colour is worn beside a kept moustache colour and the other way round. One no list holds came with the
+// game's colour worn before and goes with it: left in the shop's look, it took the inventory's one place back from the
+// colour just bought (2026-12-23, D78B3D56 of 0F893530 over 0025EDAB: paid, count 0 after 0.14 s).
+bool stays_beside_bought_colour(uint32_t model, uint32_t bought, uint32_t kit)
+{
+    AppearanceItem a{};
+    return is_virtual_item(bought) && describe_layer(bought, a) && is_of_page(a, kBothFacialColours) &&
+           is_kept_for(model, kit);
 }
 
 } // namespace
@@ -1535,7 +1548,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     // A game beard's own kit can be one the mod lists as an NPC style too (013D77F8 puts on 9CE0FB76): it is the
     // bought beard, not a leftover.
     const std::vector<uint32_t> own = is_virtual_item(in) ? std::vector<uint32_t>{} : kits_of_item(in);
-    const auto is_own_kit = [&](uint32_t kit) { return std::find(own.begin(), own.end(), kit) != own.end(); };
+    const auto is_own_kit = [&](uint32_t kit) {
+        return std::find(own.begin(), own.end(), kit) != own.end() || stays_beside_bought_colour(model, in, kit);
+    };
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
             if (kit != in && !is_own_kit(kit) && !is_base_face_kit(kit) &&
@@ -1559,7 +1574,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     const uint32_t stored = stored_outfit_of_lead(model);
     size_t kept_out = 0;
-    {
+    AppearanceItem bought{};
+    const bool npc_colour = is_virtual_item(in) && describe_layer(in, bought) && is_of_page(bought, kBothFacialColours);
+    if (!npc_colour) { // the purchase itself took a kept colour of its page off the list
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end()) {
             const size_t before = it->second.size();
@@ -1634,9 +1651,10 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
     const std::vector<uint32_t> own = is_virtual_item(in) ? std::vector<uint32_t>{} : kits_of_item(in);
     g_dressing = true;
     for (const AppearanceItem& style : kVirtualStyleKits)
-        if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_reset_item(k.hash) &&
-                                                           (groups & group_bit(k.group)) && is_of_page(k, sub) &&
-                                                           std::find(own.begin(), own.end(), k.hash) == own.end()) {
+        if (const AppearanceItem k = look_layer_of(style);
+            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && is_of_page(k, sub) &&
+            std::find(own.begin(), own.end(), k.hash) == own.end() &&
+            !stays_beside_bought_colour(g_record_model.load(std::memory_order_relaxed), in, k.hash)) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
