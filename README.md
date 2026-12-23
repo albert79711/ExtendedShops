@@ -112,7 +112,7 @@ If something does not work, see [Troubleshooting](https://github.com/iMex6K/Exte
 
 <a name="your-choice"></a>
 
-<img src="docs/images/readme/section-choice.jpg?v=4" alt="Your choice" width="100%">
+<img src="docs/images/readme/section-choice.jpg?v=5" alt="Your choice" width="100%">
 
 At the first game start you choose a preset. You can change it later in the mod's menu.
 
