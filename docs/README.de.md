@@ -87,7 +87,7 @@ Die ganze Liste steht im [Changelog](CHANGELOG.md) (englisch).
 | Du brauchst | |
 |---|---|
 | **Spiel** | GTA VI Build 1.0.2.1. Auf anderen Builds funktioniert der Mod nicht. Nur für den Einzelspieler |
-| **Runner** | Einen larp-basierten Runner. Getestet mit LarpCity v1.2.6 / CNF und Vodka 0.4.14 |
+| **Runner** | Einen larp-basierten Runner. Getestet mit LarpCity v1.4-rc.1 und Vodka 0.7.6 |
 | **VISE** | 0.9.7 oder neuer; das Setup kann es installieren |
 
 <a name="virenscanner"></a>
