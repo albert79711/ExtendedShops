@@ -556,11 +556,15 @@ void other_mods_are_told_by_their_modules()
     CHECK(mod_of(L"0-WardrobeStudioRow.asi") == OtherMod::None);
     CHECK(mod_of(L"WardrobeStudioArchives.dll") == OtherMod::None);
     CHECK(mod_of(L"ExtendedShops.asi") == OtherMod::None);
+    CHECK(mod_of(L"soulswapper.asi") == OtherMod::SoulSwapper);
+    CHECK(mod_of(L"soulswapper.2.4711.asi") == OtherMod::SoulSwapper);
+    CHECK(mod_of(L"modelswap.asi") == OtherMod::SoulSwapper);
     // In this process there is none of them until Wardrobe Studio's mark appears
     look_for_other_mods();
     CHECK(!other_mod_loaded(OtherMod::Modmee));
     CHECK(!other_mod_loaded(OtherMod::ProtagonistSwap));
     CHECK(!other_mod_loaded(OtherMod::WardrobeStudio));
+    CHECK(!other_mod_loaded(OtherMod::SoulSwapper));
 }
 
 // Last of all tests: a mod found stays found.

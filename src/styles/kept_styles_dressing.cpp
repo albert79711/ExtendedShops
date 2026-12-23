@@ -8,6 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/face_sets.hpp"
+#include "game/other_mods.hpp"
 #include "game/played_body.hpp"
 
 #include "game/mod_files.hpp"
@@ -551,8 +552,10 @@ void store_players_look(EntityHandle ped, uint32_t model)
         return;
     }
     // A face another mod gave the lead (Modmee) must not become the lead's stored look: that mod's way back to the
-    // own face reads it from the game, and the save keeps it (12-17, Jason stuck in another face)
-    if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model))) {
+    // own face reads it from the game, and the save keeps it (12-17, Jason stuck in another face). Soul Swapper's
+    // head is the intentional body/face it owns, so its look is stored as worn.
+    if (const uint32_t head = worn_head_kit(ped);
+        head && head != own_head_of(lead_of_model(model)) && !other_mod_loaded(OtherMod::SoulSwapper)) {
         log("stored outfit: not written while the lead wears another face (head kit %08X)", head);
         return;
     }

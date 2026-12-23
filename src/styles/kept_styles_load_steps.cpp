@@ -9,6 +9,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/other_mods.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
@@ -183,6 +184,12 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
         return;
     // the mod's own dressing gave the lead the head of the character it plays as (or its own back)
     if (play_as_takes_head_change(model, head)) {
+        g_look_swap.head = head;
+        return;
+    }
+    // Soul Swapper changes the lead's head on purpose (body/head mod): not another mod's outfit to answer with a
+    // settling dress. Its look keeps ExtendedShops' styles, so just follow the head.
+    if (other_mod_loaded(OtherMod::SoulSwapper)) {
         g_look_swap.head = head;
         return;
     }

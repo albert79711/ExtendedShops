@@ -24,7 +24,7 @@ namespace extshops {
 namespace {
 
 constexpr ULONGLONG kLookEveryMs = 5000;
-constexpr size_t kMods = 4; // OtherMod's values
+constexpr size_t kMods = 5; // OtherMod's values
 
 std::array<std::atomic<bool>, kMods> g_loaded{};
 std::array<std::wstring, kMods> g_folders; // guarded by g_mutex
@@ -95,6 +95,9 @@ OtherMod other_mod_of(const ModuleSigns& module)
     // Not its pause-menu row (0-WardrobeStudioRow.asi) nor WardrobeStudioArchives.dll: they can be loaded without it
     if (name.starts_with(L"wardrobestudio") && !name.starts_with(L"wardrobestudioarchives"))
         return OtherMod::WardrobeStudio;
+    // Soul Swapper (soulswapper.asi, and modelswap.asi up to 0.7.16): body, head and skin; ExtendedShops owns the styles
+    if (name.find(L"soulswapper") != std::wstring::npos || name.find(L"modelswap") != std::wstring::npos)
+        return OtherMod::SoulSwapper;
     return OtherMod::None;
 }
 

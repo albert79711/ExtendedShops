@@ -1297,6 +1297,10 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    // Another mod filling an outfit collection outside a style shop (Soul Swapper's donor collection) is not a shop
+    // preview: leave its kits alone and do not let them mark the shop as open.
+    const bool other_mod_outside_shop =
+        I == g_insert_outfit_item && !is_own_code(caller) && other_caller(caller) != nullptr && !in_style_shop();
     if (I == g_add_to_ped || I == g_apply_with_overrides)
         play_as_note_look_put_on();
     if (I == g_insert_outfit_item || I == g_apply_with_overrides)
@@ -1333,7 +1337,8 @@ bool is_own_code(const void* address)
         return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller))
         name_kit_as_the_game_does(c);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !other_mod_outside_shop) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
         recorder_trigger("preview", low(c->args[1]));
@@ -1746,7 +1751,8 @@ bool is_own_code(const void* address)
     if (I == g_children_in_slot_item && c->arg_count >= 5 && c->args && c->result && (c->result[0] & 0xFF) &&
         (c->args[2] >> 32) != 0x4BDD4939u && c->args[4] > 0x10000)
         remove_prompt_on_slot_child(low(c->args[2]), reinterpret_cast<uint8_t*>(c->args[4]));
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !other_mod_outside_shop) {
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }

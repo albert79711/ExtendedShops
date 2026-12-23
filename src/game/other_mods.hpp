@@ -16,7 +16,7 @@
 
 namespace extshops {
 
-enum class OtherMod : uint8_t { None, Modmee, ProtagonistSwap, WardrobeStudio };
+enum class OtherMod : uint8_t { None, Modmee, ProtagonistSwap, WardrobeStudio, SoulSwapper };
 
 // What is known of a loaded module. `proxy_with_swap_files`: it passes winmm's functions on and Protagonist Swap's
 // ini or log lies beside it.
