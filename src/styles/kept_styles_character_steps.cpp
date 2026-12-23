@@ -935,6 +935,48 @@ uint32_t garment_on_focused_rack_tile()
     return other_colour ? shown : focused;
 }
 
+// The game saves about a second after a rack closes, sooner than the worn mark is through (2026-12-23 18:39:04, 2 of 2:
+// after the load the garment worn before the purchase was back on). So the one put on last is known from the press on.
+void note_worn_garment(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (std::exchange(g_worn_garment[model], kit) != kit)
+        g_dirty = true;
+}
+
+// The same for a garment of the game's put on in place of the NPC one: once the lead wears it and the NPC one is off,
+// that one is no longer put on again after a load. The looks at the lead after the shop still correct it.
+struct GameGarmentPicked {
+    uint32_t model = 0;
+    uint32_t kit = 0;
+    uint64_t until = 0;
+};
+GameGarmentPicked g_game_garment_picked;
+
+void forget_garment_the_game_replaced(bool rack_open)
+{
+    GameGarmentPicked& p = g_game_garment_picked;
+    if (!p.kit)
+        return;
+    const uint64_t now = GetTickCount64();
+    if (rack_open) {
+        p.until = now + 5000;
+        return;
+    }
+    const uint32_t old = worn_garment_of(p.model);
+    const EntityHandle ped = ped_of_lead(p.model);
+    if (!old || !ped.valid() || now >= p.until) {
+        p = {};
+        return;
+    }
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts) || !wears(on, parts, p.kit) || wears(on, parts, old) || !kit_in_store_now(old))
+        return;
+    log("NPC garment %08X bought last gave way to the game's %08X: no longer put on again", old, p.kit);
+    forget_worn_garment(p.model);
+    p = {};
+}
+
 // "Buy and wear" or "wear" at a rack: the store dresses the lead itself then. Over some tops the game's look came
 // without the NPC garment and it got no worn mark (self-test 2026-12-22: a denim shirt over an NPC crop top, 3 of 3;
 // Lucia left without a top). The garment is noted here and put on once the shop has closed, if it is not on by then.
@@ -944,6 +986,7 @@ void note_garment_the_rack_puts_on(uint32_t model)
     static uint32_t looked_at = 0;
     static bool was_worn = false;
     const bool dressed = take_rack_dressed_lead();
+    forget_garment_the_game_replaced(rack_kit_asked_for() != 0);
     if (!rack_kit_asked_for()) { // no rack is open
         looked_at = 0;
         return;
@@ -961,13 +1004,20 @@ void note_garment_the_rack_puts_on(uint32_t model)
     const bool taken_off = kit == looked_at && was_worn;
     looked_at = kit;
     was_worn = !taken_off;
-    std::lock_guard<SafeMutex> g(g_mutex);
     if (taken_off || !is_npc_garment(kit)) {
+        if (taken_off && worn_garment_of(model) == kit)
+            forget_worn_garment(model);
+        g_game_garment_picked = {model, taken_off ? 0 : kit, 0};
+        std::lock_guard<SafeMutex> g(g_mutex);
         g_wear_mark.wear = false; // something else is worn now
         return;
     }
     if (inventory_item_count(inv, kit) == 0)
         return;
+    g_game_garment_picked = {};
+    if (garment_holder_model(kit) && !is_virtual_item(kit))
+        note_worn_garment(model, kit);
+    std::lock_guard<SafeMutex> g(g_mutex);
     if (g_wear_mark.kit != kit)
         g_wear_mark = {kit, model, GetTickCount64() + 1000, 0, true, false, {}};
     g_wear_mark.wear = true;
