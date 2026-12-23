@@ -28,6 +28,7 @@
 #include "game/mod_files.hpp"
 #include "game/other_mods.hpp"
 #include "game/save_data.hpp"
+#include "styles/body_compare.hpp"
 #include "game/saved_state.hpp"
 #include "shop/garment_models.hpp"
 #include "shop/npc_garments.hpp"
@@ -1041,6 +1042,53 @@ bool play_as_stop(uint32_t model)
         log("play as: the way back is not kept in the save (%s)", why_not);
     ask_for_dressing("play as: back to the lead's own look");
     return true;
+}
+
+// ---- for the body check (kept_styles_body_check.cpp, developer=1) -------------------------------------------------
+
+BodyReading read_body(EntityHandle ped)
+{
+    BodyReading body;
+    ped_body_controls(ped, body.controls);
+    float size = 0.0f;
+    body.has_height = read_size(ped, size);
+    body.height = 1.0f + size;
+    return body;
+}
+
+bool play_as_body_is_on(uint32_t model)
+{
+    const Played* p = played(model);
+    return p && !p->leaving && look_of(model).drawn && g_state == Dress::Idle && !g_dressing.load() && !g_settle_at &&
+           !g_settle_model;
+}
+
+std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHandle character)
+{
+    std::vector<uint32_t> on_lead, theirs, parts;
+    const Played* p = played(model);
+    if (!p || !ped_worn_kits(lead, on_lead, parts) || !ped_worn_kits(character, theirs, parts))
+        return " (looks not read)";
+    // the lead's look names its own kits, drawn as the character's
+    for (uint32_t& k : on_lead)
+        for (const auto& [own, drawn] : p->pairs)
+            if (own == k) {
+                k = drawn;
+                break;
+            }
+    std::string missing;
+    char word[32];
+    for (uint32_t k : theirs) {
+        const uint32_t place = place_of(k);
+        if ((place == kEyesCategory || place == kHeadCategory || place == kHandsCategory || place == kFeetCategory) &&
+            !has(on_lead, k)) {
+            std::snprintf(word, sizeof word, " %08X", k);
+            missing += word;
+        }
+        if (const int big = copies_big_body_of_kit(k); big && big != p->big_body)
+            missing += " (big body not noticed)";
+    }
+    return missing;
 }
 
 bool play_as_rests() { return other_swap_mod_loaded(); }

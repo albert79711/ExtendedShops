@@ -45,6 +45,7 @@
 #include "shop/tile_places.hpp"
 #include "shop/virtual_items.hpp"
 #include "styles/hair_length_odds.hpp"
+#include "styles/body_compare.hpp"
 #include "styles/kept_lists.hpp"
 #include "styles/look_backup_file.hpp"
 #include "styles/play_as_picks.hpp"
@@ -237,6 +238,38 @@ void broken_kept_lists_keep_what_is_readable()
     CHECK(lists == wanted);
     CHECK(kept_lists_from("") == KeptLists{});
     CHECK(kept_lists_from(std::string(300, '\0')) == KeptLists{});
+}
+
+// The developer check of Play as: is the lead's body the one the character has in the game?
+void body_of_a_character_is_compared()
+{
+    BodyReading character;
+    for (uint32_t i = 1; i <= 190; ++i)
+        character.controls.push_back({i, 0.001f * static_cast<float>(i)});
+    character.controls.push_back({0xC9E5717Cu, 1.0f}); // moved by the game's animations: no part of the shape
+    character.height = 0.945f;
+    character.has_height = true;
+    BodyReading lead = character;
+    lead.controls.back().value = 0.0f;
+    lead.controls.push_back({500, 0.0f}); // the lead's own, at nothing
+    CHECK(compare_bodies(lead, character).same());
+    CHECK(compare_bodies(lead, character).compared == 190);
+
+    BodyReading wrong = lead;
+    wrong.controls[149].value += 0.2f;                  // another shape
+    wrong.controls.erase(wrong.controls.begin() + 189); // 0.19 of the character's not written
+    wrong.controls.push_back({501, 0.4f});              // left from the lead's own body
+    BodyDifference d = compare_bodies(wrong, character);
+    CHECK(d.read && !d.same() && d.off.size() == 2 && d.left.size() == 1);
+    BodyReading later = wrong; // one of them only moved for a moment
+    later.controls[149].value -= 0.2f;
+    keep_what_stays_off(d, compare_bodies(later, character));
+    CHECK(d.off.size() == 1 && d.off[0].hash == 190 && d.left.size() == 1);
+
+    BodyReading tall = lead; // the lead's own height
+    tall.height = 1.0f;
+    CHECK(!compare_bodies(tall, character).same());
+    CHECK(!compare_bodies({}, character).same() && !compare_bodies(lead, {}).read); // not read is never "the same"
 }
 
 // Each save wears its own styles: an older save loaded in between changes nothing about them.
@@ -2553,6 +2586,7 @@ int main()
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();
     kept_lists_round_trip();
+    body_of_a_character_is_compared();
     broken_kept_lists_keep_what_is_readable();
     each_save_keeps_its_own_lists();
     look_backup_round_trip();
