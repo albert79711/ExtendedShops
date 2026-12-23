@@ -119,6 +119,7 @@ Restart needed: yes
 - Worn NPC make-up, nails, brows and lashes show "Applied" on their tile
 - Random Look: no make-up or women's hairstyles on men and no beard on women unless switched on
 - Random Look: men mostly get short or medium hair, seldom long; Hair length is set for men and women separately
+- Random Look: categories you switch off stay off after a restart
 - NPC brows show their own name and price instead of "Subtle Natural"
 - After loading, the make-up tick sits on the NPC make-up bought last
 - <details><summary>Piercing Sets tab lists each set once</summary>

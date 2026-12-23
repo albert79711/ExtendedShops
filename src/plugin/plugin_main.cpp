@@ -295,7 +295,6 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
-        // The plugin's own copy too: it is handed to the random look again with every changed setting
         g_random.hair_length = hp & 15;
         g_random.dreads = (hp >> 4) & 15;
         g_random.hair_length_men = (hp >> 8) & 15;

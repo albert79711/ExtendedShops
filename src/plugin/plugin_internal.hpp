@@ -149,6 +149,7 @@ inline void log_reload(const std::string& t) { extshops::log_text_line(extshops:
 inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
+void hand_over_random_options(); // g_random to the random look, with the panel's choices kept
 void load_random_options(const extshops::RuleSettings& s);
 // The keys a combo of the mod can have: a letter or F1 to F12
 inline bool is_combo_key(int vk) { return (vk >= 'A' && vk <= 'Z') || (vk >= VK_F1 && vk <= VK_F12); }

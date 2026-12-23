@@ -173,6 +173,9 @@ struct RandomLookOptions {
     bool underwear_auto = false;  // Underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
+// Fills in what the player chose in the panel since the start (categories, loop, hair rows ...): the panel changes the
+// random look's own options, not the caller's.
+void kept_styles_read_panel_choices(RandomLookOptions& o);
 // An NPC garment is being bought (purchase hook, any thread): once the purchase is through and the lead wears it
 // (buy and wear), its worn mark in the inventory is asked for, which the game leaves off for NPC garments.
 void kept_styles_note_garment_bought(uint32_t kit);
@@ -219,8 +222,7 @@ int kept_styles_take_male_makeup_change(); // -1, or the male body's make-up tag
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change
 int kept_styles_take_only_es_change();     // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change();      // -1, or 0/1 after "Better randomness" was switched in the panel
-int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
-void kept_styles_tags_loaded();
+int kept_styles_take_tag_change();  // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
 int kept_styles_take_loop_change(); // Loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
 const char* kept_styles_random_style_name();

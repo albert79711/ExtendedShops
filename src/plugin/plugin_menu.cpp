@@ -932,7 +932,7 @@ void reset_to_recommended()
     g_random.sound = 50;
     extshops::sound_cue_volume(50);
     ini_write(L"Random", L"sound_volume", L"50");
-    extshops::kept_styles_set_random(g_random);
+    hand_over_random_options();
     g_pad_symbols = 0;
     extshops::set_pad_symbols(0);
     ini_write(L"Random", L"pad_symbols", L"auto");
