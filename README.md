@@ -1,10 +1,10 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=5" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=6" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
-<h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 100 story characters. No trainer menu.</h3>
+<h3 align="center">The styles and clothes of GTA VI's NPCs, in the game's own shops.<br>Or play as one of over 200 story characters. No trainer menu.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
@@ -39,12 +39,12 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=16" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
+  <img src="docs/images/readme/features.jpg?v=17" alt="5,000+ NPC styles · 27,800+ pieces of NPC clothing · Play as others · Shops sell all styles · Jason and Lucia · Fitted to your body · Random look · Settings · Bought like the game's styles · Remove styles" width="100%">
 </p>
 
 **ExtendedShops** adds styles to the shops that only NPCs or the other lead wear in GTA VI, or that are tied to
 editions and story chapters. You buy them at the barber, tattoo studio, nail salon or clothing store, and they are
-saved with your game. You can also play as one of over 100 story characters.
+saved with your game. You can also play as one of over 200 story characters.
 
 | Shop | What the mod adds |
 |---|---|
@@ -57,7 +57,7 @@ saved with your game. You can also play as one of over 100 story characters.
 **New in this version**
 
 - **NPC clothing** in the clothing stores
-- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Features#play-as)** one of more than 100 story characters: their face and body, your clothes, styles, money and save
+- **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Features#play-as)** one of more than 200 story characters: their face and body, your clothes, styles, money and save
 - **A new menu** with your character in the middle, a page for what each shop sells, and keys you can change
 - **Shop tiles in a 3 x 3 grid**, and names like "Wavy Lob" instead of "NPC Hairstyle 17"
 - **Brows and lashes** of all NPCs, and 32 two-tone grillz
@@ -141,7 +141,7 @@ Every menu page and ini switch: [Settings in the wiki](https://github.com/iMex6K
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
-    <td width="50%"><img src="docs/screenshots/play-as.jpg?v=3" alt="Play as: pick one of over 100 story characters"><br><sub>Play as: pick one of over 100 story characters</sub></td>
+    <td width="50%"><img src="docs/screenshots/play-as.jpg?v=3" alt="Play as: pick one of over 200 story characters"><br><sub>Play as: pick one of over 200 story characters</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg?v=2" alt="NPC hairstyles by length at the barber, tiles with the mod's logo"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo</sub></td>

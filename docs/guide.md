@@ -4,7 +4,7 @@
 <p><a href="../README.md">← Back to the short README</a> · <b>English</b> · <a href="guide.de.md">Deutsch</a></p>
 
 ExtendedShops puts the styles and clothes of GTA VI's NPCs into the game's own shops and lets you
-[play as](#play-as) more than 100 story characters. Here is everything about it in one place: installing, features, settings, other mods, help with problems and how it
+[play as](#play-as) more than 200 story characters. Here is everything about it in one place: installing, features, settings, other mods, help with problems and how it
 works inside. The [README](../README.md) is the short version. The
 [wiki](https://github.com/iMex6K/ExtendedShops/wiki) has the same text, one page per chapter.
 
@@ -219,7 +219,7 @@ mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Every s
 
 <a name="features"></a>
 
-<img src="images/readme/section-features.jpg?v=5" alt="Features" width="100%">
+<img src="images/readme/section-features.jpg?v=6" alt="Features" width="100%">
 
 ### In the shops
 
@@ -404,7 +404,7 @@ stay on, and the message names the place of the crash.
   <sub>The page Play as in the mod's menu: a list of the story characters</sub>
 </p>
 
-You can play as one of more than 100 story characters. Male characters are available for Jason, female characters for
+You can play as one of more than 200 story characters. Male characters are available for Jason, female characters for
 Lucia.
 
 - **Choosing a character:** open the menu page **Play as** and select a character. To change back, select Jason or
@@ -830,7 +830,7 @@ selection differs between stores. 247 and most gift shops and gun stores then se
 <table>
   <tr>
     <td width="50%"><img src="screenshots/npc-clothing.jpg?v=3" alt="NPC clothing on a T-shirt rack"><br><sub>NPC clothing on a T-shirt rack</sub></td>
-    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="The page Play as: pick one of over 100 story characters"><br><sub>The page Play as: pick one of over 100 story characters</sub></td>
+    <td width="50%"><img src="screenshots/play-as.jpg?v=3" alt="The page Play as: pick one of over 200 story characters"><br><sub>The page Play as: pick one of over 200 story characters</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/shop-grid.jpg?v=2" alt="NPC hairstyles at the barber in the 3 x 3 grid"><br><sub>NPC hairstyles at the barber in the 3 x 3 grid</sub></td>
