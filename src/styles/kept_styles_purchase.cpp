@@ -9,8 +9,6 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/language.hpp"
 
-#include "dev/accessory_look_probe.hpp"
-#include "dev/dev_triggers.hpp"
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
 #include "fit/copies.hpp"
@@ -364,7 +362,6 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll)
         return;
-    note_accessory_look_put_on(coll);
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     g_shown_coll = coll;
     g_shown_ped = EntityHandle{ped_lo, ped_hi};
@@ -485,8 +482,6 @@ void want_focused_garment(const vise::Host& host, EntityHandle player)
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
 {
     want_focused_garment(host, player);
-    if (dev_triggers() && in_style_shop() && shop_menu_open() && player.valid())
-        tell_accessory_look(focused_tile(host, player));
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
     if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
@@ -750,6 +745,16 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
     return true;
 }
 
+// A hairstyle with a headband is an item of its own without hair: the shop fills its look with the worn look, then the
+// item's three kits in one go, hairstyle, garment and the item again.
+void note_accessory_kits(uint32_t kit, FilledCollection& filled)
+{
+    auto& before = filled.last_two;
+    if (kit == filled.first_kit && !is_hair_kit(kit) && is_game_hairstyle(before[0]) && is_npc_garment(before[1]))
+        filled.accessory_kits = {before[0], before[1], kit};
+    before = {before[1], kit};
+}
+
 // The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
 std::vector<uint32_t> kept_styles_for_look(uint32_t model)
 {
@@ -827,6 +832,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     filled.filled_ms = GetTickCount64();
     if (!filled.model)
         filled.model = shop_lead_model();
+    note_accessory_kits(kit, filled);
     if (filled.npc_in.size() < 64 && is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
         filled.npc_in.push_back(kit);
     // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below
@@ -878,8 +884,6 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
-    if (!first_style)
-        note_accessory_look(coll, filled.first_kit, kit, is_hair_kit(kit));
     if (!first_style && leave_own_face_kit_out(coll, kit, filled))
         return;
     if (!first_style && is_virtual_item(kit)) {
