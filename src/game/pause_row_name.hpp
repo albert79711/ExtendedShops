@@ -7,6 +7,7 @@
 // Tells by its name whether a row of the pause list is a copy of the Settings row that VISE or the mod put in.
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 namespace extshops {
@@ -21,6 +22,17 @@ inline bool is_row_name_numbered_by_vise(std::string_view name)
     constexpr size_t kDigits = 8;
     return name.size() == kSettingsRowName.size() && name.substr(kDigits) == kSettingsRowName.substr(kDigits) &&
            name.find_first_not_of("0123456789ABCDEFabcdef") >= kDigits;
+}
+
+// The row VISE made for the entry with this id (0: not known, none).
+inline bool is_row_of_vise_entry(std::string_view name, uint32_t id)
+{
+    if (!id || !is_row_name_numbered_by_vise(name))
+        return false;
+    uint32_t in_name = 0;
+    for (const char c : name.substr(0, 8))
+        in_name = in_name << 4 | static_cast<uint32_t>(c <= '9' ? c - '0' : (c & 0xDF) - 'A' + 10);
+    return in_name == id;
 }
 
 inline bool is_mod_row_copy(std::string_view name)

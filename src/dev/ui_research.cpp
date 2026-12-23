@@ -576,7 +576,7 @@ std::string row_name(const void* row)
 }
 
 // ---- dev.711: the mod's pause row beside rows of other mods and runners --------------------------------------------
-// VISE (0.5.0 to 0.9.7) puts its rows into the pause list only when the list's layout source has exactly seven
+// VISE (0.5.0 to 0.9.8) puts its rows into the pause list only when the list's layout source has exactly seven
 // children: the game's six rows (Settings the sixth) and a hidden rage__fwuiStackPanel. LarpCity patches the same
 // source with a row of its own ("Settings PC", PREFAB_List_Item_LarpSettings, under Settings; its play.log: "pause
 // menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row
@@ -597,6 +597,7 @@ using InsertAfterFn = void (*)(void* element, void* previous);
 std::atomic<CopyElementFn> g_copy_element{nullptr};
 std::atomic<InsertAfterFn> g_insert_after{nullptr};
 int g_row_lines = 0;
+std::atomic<uint32_t> g_own_row_id{0}; // VISE's id of the mod's entry, 0: not known
 
 void put_in_pause_row(void* element)
 {
@@ -649,8 +650,9 @@ void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
     g_any_on = on || rename;
 }
 
-void pause_row_configure(uintptr_t image_base)
+void pause_row_configure(uintptr_t image_base, uint32_t vise_row_id)
 {
+    g_own_row_id = vise_row_id;
     const auto at = [image_base](uint32_t rva) { return reinterpret_cast<const void*>(image_base + rva); };
     const bool copy_ok = image_base && readable(at(kCopyElementRva), sizeof kCopyElementCode) &&
                          std::memcmp(at(kCopyElementRva), kCopyElementCode, sizeof kCopyElementCode) == 0;
@@ -712,10 +714,14 @@ void pause_icon_before_parse(void* element)
                     return;                         // not the pause list, or VISE's copy is not in yet
                 g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
-                // dev.711: the mod's row is the first copy, right under the game's own Settings row (VISE and
-                // put_in_pause_row both put it there). Rows another mod or runner adds further down may carry a
-                // Settings icon as well, so the last such row is not ours.
+                // VISE 0.9.1 and newer write the entry's id into its row's name: with entries of other plugins, or
+                // VISE's own rows, any copy can be the mod's (issue 748). Without an id (older VISE, put_in_pause_row)
+                // it is the first copy, right under the game's own Settings row. Rows another mod or runner adds
+                // further down may carry a Settings icon as well, so the last such row is not ours.
                 const void* copy = settings_rows[1];
+                for (const void* row : settings_rows)
+                    if (is_row_of_vise_entry(row_name(row), g_own_row_id.load()))
+                        copy = row;
                 std::vector<Leaf> tex, dict;
                 int b1 = 600, b2 = 600;
                 find_leaves(copy, "Texture", tex, 0, b1);

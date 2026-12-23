@@ -7,16 +7,14 @@
 #include "game/save_data.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/vise_game_ui.hpp"
 
-#include <game_ui.hpp>
 #include <windows.h>
 
 #include <cstddef>
 
 namespace extshops {
 namespace {
-
-using GetGameUi = int(VISE_CALL*)(void*, uint32_t);
 
 // VISE's table, copied once it is published (the core answers 0 before that, so it is asked again later).
 vise_gameui_api_v1 g_ui{};
@@ -31,12 +29,8 @@ bool save_data_calls()
     if (g_asked_at && now - g_asked_at < 5000)
         return false;
     g_asked_at = now;
-    const HMODULE core = GetModuleHandleW(L"vise_core.dll");
-    const auto get =
-        core ? reinterpret_cast<GetGameUi>(reinterpret_cast<void*>(GetProcAddress(core, "vise_core_get_gameui_api")))
-             : nullptr;
     vise_gameui_api_v1 ui{};
-    if (!get || !get(&ui, sizeof ui) || !ui.available)
+    if (!vise_game_ui(ui))
         return false;
     constexpr size_t kNeeded = offsetof(vise_gameui_api_v1, save_data_set) + sizeof ui.save_data_set;
     if (ui.size < kNeeded || !ui.save_data_get || !ui.save_data_set)
