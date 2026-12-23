@@ -766,6 +766,12 @@ bool is_played_character_kit(uint32_t model, uint32_t kit)
     return p && (has(p->face, kit) || has(p->body, kit));
 }
 
+bool play_as_change_waits(uint32_t model)
+{
+    const Played* p = played(model);
+    return p && (p->leaving || look_of(model).aliases_changed || !look_of(model).drawn);
+}
+
 size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
                             std::vector<uint32_t>& put_extra)
 {

@@ -745,14 +745,42 @@ bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& fille
     return true;
 }
 
-// A hairstyle with a headband is an item of its own without hair: the shop fills its look with the worn look, then the
-// item's three kits in one go, hairstyle, garment and the item again.
+// Items of the barbers that are no hair themselves and bring a hairstyle, as their looks showed them.
+SafeMutex g_hairstyle_items_mutex;
+std::unordered_set<uint32_t> g_hairstyle_items;
+
+bool is_kept_for(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
+}
+
+// A hairstyle with a headband or a tie is an item of its own without hair: the shop fills its look with the worn look,
+// then in one go with the hairstyle (the game's or an NPC's), for most a garment, and the item again. `hairstyle` keeps
+// the kept hairstyle out of that look: it went in last and hid the one looked at (2026-12-23, 20 tiles).
 void note_accessory_kits(uint32_t kit, FilledCollection& filled)
 {
-    auto& before = filled.last_two;
-    if (kit == filled.first_kit && !is_hair_kit(kit) && is_game_hairstyle(before[0]) && is_npc_garment(before[1]))
-        filled.accessory_kits = {before[0], before[1], kit};
-    before = {before[1], kit};
+    constexpr size_t kMostAfterIt = 1;
+    if (!filled.first_kit || is_hair_kit(filled.first_kit))
+        return;
+    if (kit != filled.first_kit && is_hair_kit(kit)) {
+        filled.hairstyle = is_kept_for(filled.model, kit) ? 0 : kit; // a kept one is the worn hair
+        filled.after_hairstyle.clear();
+        return;
+    }
+    if (!filled.hairstyle || filled.after_hairstyle.size() > kMostAfterIt)
+        return;
+    if (kit != filled.first_kit) {
+        filled.after_hairstyle.push_back(kit);
+        return;
+    }
+    filled.accessory_kits = {filled.hairstyle};
+    filled.accessory_kits.insert(filled.accessory_kits.end(), filled.after_hairstyle.begin(),
+                                 filled.after_hairstyle.end());
+    filled.accessory_kits.push_back(kit);
+    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+    g_hairstyle_items.insert(kit);
 }
 
 // The kept styles that belong into a look of `model`: those the inventory still holds, none with the switch off.
@@ -783,6 +811,12 @@ void forget_oldest_filled_look()
         g_filled.erase(oldest);
 }
 } // namespace
+
+bool brings_a_hairstyle(uint32_t item)
+{
+    std::lock_guard<SafeMutex> g(g_hairstyle_items_mutex);
+    return g_hairstyle_items.count(item) != 0;
+}
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
@@ -1104,7 +1138,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             // every make-up looked at (2026-12-14 11:09, after his first NPC make-up purchase).
             const bool left_out =
                 std::find(filled.worn_out.begin(), filled.worn_out.end(), kept) != filled.worn_out.end() ||
-                (filled.kind_tile && style_of_kind(kept, filled.kind_groups, filled.kind_sub));
+                (filled.kind_tile && style_of_kind(kept, filled.kind_groups, filled.kind_sub)) ||
+                (filled.hairstyle && style_of_kind(kept, group_bit(StyleGroup::Hair), 0));
             const bool by_kind = left_out || same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
                                  ((preview_face & 2) && is_base_brow_kit(kept));
             kind_out += by_kind && !left_out ? 1 : 0;
@@ -1891,7 +1926,16 @@ bool wear_owned_piercing_or_grill(uint32_t kit)
 void note_booked_purchase()
 {
     log_state_after_purchase();
-    wear_owned_piercing_or_grill(g_put_on_owned.exchange(0, std::memory_order_relaxed));
+    // Around a purchase the game applies a second collection without a put-in record: that is no EQUIP. The piercing
+    // of the look, worn before, counted as put on after the set just bought and took it off (2026-12-23 09:08:30).
+    constexpr uint64_t kSamePurchaseMs = 1500;
+    const uint32_t put_on = g_put_on_owned.exchange(0, std::memory_order_relaxed);
+    const uint32_t bought = g_record_booked.load(std::memory_order_relaxed);
+    if (put_on && bought && put_on != bought &&
+        GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < kSamePurchaseMs)
+        log("%08X was not put on in the shop: that belongs to the purchase of %08X a moment ago", put_on, bought);
+    else
+        wear_owned_piercing_or_grill(put_on);
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
         GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)

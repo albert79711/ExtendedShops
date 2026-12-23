@@ -43,6 +43,10 @@ before the switch, not after it.
 ## Loading an NPC's outfit without the NPC
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
+1947 of the 5054 styles have no outfit in the mod's table: the game keeps most of them, but some come and go (tattoo
+`02CFD548` was out for minutes, 2026-12-23) and the mod cannot ask for them. A dressing waits for a worn kit out of the
+store; for a character picked in Play as it goes on without the tattoos and the like, which follow once their kit is back.
+
 `MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
 object. Its engine side can be called directly (`src/styles/npc_outfits.cpp`):
 
@@ -242,6 +246,9 @@ before that build.
   at each random look. The game stopped at `+0x3BF4` (its free, no allocator owns the pointer) taking down a part of
   the ped's look (`+0xDC5B30`, the array pointer at `+0x98`): the pointer was `13F800000`, its lower half exactly 1.0f.
   The write itself was not caught in the act.
+  The walk goes by distance since 2026-12-23: depth first, a block met at the end of a long way was not read further
+  though a shorter way led there too, so the places found changed from walk to walk (6 to 11). A second walk runs 4 s
+  after each write.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes

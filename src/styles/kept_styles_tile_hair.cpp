@@ -50,7 +50,7 @@ void end_check()
     g_tile_hair = {};
 }
 
-// The kits of the focused tile where it is a game's hairstyle with a headband and the look is its own, else none.
+// The kits of the focused tile where its item is no hair and brings a hairstyle and the look is its own, else none.
 std::vector<uint32_t> accessory_kits_due(uint32_t coll, uint32_t tile)
 {
     std::lock_guard<SafeMutex> g(g_filled_mutex);

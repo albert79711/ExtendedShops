@@ -1124,6 +1124,26 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
     }
 }
 
+// The player's last dressing left a kept style out, or was not done, because its kit was out of the store: it is due
+// once the kit is back, never over an open shop.
+static void redress_player_when_style_is_back(uint32_t model, const std::vector<uint32_t>& back)
+{
+    static uint32_t due = 0; // the lead it is due for
+    if (g_out_of_store.model != model) {
+        due = 0;
+        return;
+    }
+    for (uint32_t kit : back)
+        if (std::erase(g_out_of_store.kits, kit)) {
+            due = model;
+            log("kept NPC style %08X is back in the kit store: the player's look is loaded again in a moment", kit);
+        }
+    if (due != model || g_state != Dress::Idle || shop_menu_open() || rack_kit_asked_for())
+        return;
+    due = 0;
+    g_redress_asked = true;
+}
+
 // A kept style of the other character came back into the kit store after it had left (an NPC outfit that
 // brought it was given back, an NPC nearby went away): the ped standing by wore it meanwhile without its
 // model (17:59: Lucia bald beside Jason after a game start, in the world and in the wheel, until he
@@ -1135,6 +1155,7 @@ void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model
         std::lock_guard<SafeMutex> g(g_kit_back_mutex);
         back.swap(g_kit_back);
     }
+    redress_player_when_style_is_back(model, back);
     if (!back.empty() && g_companion.valid() && g_companion_model && g_companion_model != model) {
         std::vector<uint32_t> theirs;
         {

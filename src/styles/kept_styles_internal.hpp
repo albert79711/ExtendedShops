@@ -201,6 +201,7 @@ bool describe(uint32_t kit, AppearanceItem& out);
 // describe() as purchases see it: NPC brows and lashes as the brow / lash make-up layer (shop/look_layers.hpp).
 bool describe_layer(uint32_t kit, AppearanceItem& out);
 bool is_game_hairstyle(uint32_t item);   // a hairstyle the game's barbers sell (not in the appearance table)
+bool brings_a_hairstyle(uint32_t item);  // an item that is no hair and brings a hairstyle, seen in a shop's look
 std::vector<uint32_t> game_hairstyles(); // all of them
 uint64_t slot_of(uint32_t kit);
 
@@ -243,6 +244,12 @@ extern double g_waited;
 extern uint32_t g_coll;
 extern EntityHandle g_dress_ped;
 extern std::atomic<bool> g_redress_asked;
+// Worn kits the store did not hold at the player's last dressing (script thread): once one is back, that dressing is due.
+struct KitsOutOfStore {
+    uint32_t model = 0;
+    std::vector<uint32_t> kits;
+};
+extern KitsOutOfStore g_out_of_store;
 extern std::atomic<bool> g_random_asked;
 extern std::atomic<uint32_t> g_clear_asked;
 extern std::atomic<uint32_t> g_clear_zone;
@@ -381,6 +388,7 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
 // lead's own kit of that place comes back; also for the other lead's ped. Returns how many kits change.
 // A face or body kit of the character the lead of `model` plays as now.
 bool is_played_character_kit(uint32_t model, uint32_t kit);
+bool play_as_change_waits(uint32_t model); // a picked character (or the way back) is not drawn on the lead yet
 size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t>& on_ped,
                                       std::vector<uint32_t>& take_off, std::vector<uint32_t>& put_extra);
 // Lashes (1) and brows (2) the played character's kits bring: the lead's own base kits stay out of the look.
@@ -456,15 +464,16 @@ struct FilledCollection {
     uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
-    int inserts = 0;                      // Style kits put in so far (the first is the one looked at)
-    std::vector<uint32_t> worn_out;       // Kits of the worn game item an NPC style looked at replaces
-    bool beard_off = false;               // The look of the Clean Shaven tile: no beard goes in
-    uint32_t held_tile = 0;               // A booked remove tile put in first: a pick only if more tiles follow
-    uint64_t filled_ms = 0;               // when the game last put a kit into it
-    uint32_t first_kit = 0;               // the style the shop put in first (the tile the look is for)
-    std::vector<uint32_t> kept_in;        // kept styles the mod put in last and that are still in
-    std::array<uint32_t, 2> last_two{};   // the kits put in last, the newest second
-    std::vector<uint32_t> accessory_kits; // a tile "hairstyle with a headband": hairstyle, garment, the tile's item
+    int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
+    std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
+    bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
+    uint32_t held_tile = 0;                // A booked remove tile put in first: a pick only if more tiles follow
+    uint64_t filled_ms = 0;                // when the game last put a kit into it
+    uint32_t first_kit = 0;                // the style the shop put in first (the tile the look is for)
+    std::vector<uint32_t> kept_in;         // kept styles the mod put in last and that are still in
+    uint32_t hairstyle = 0;                // the hairstyle a tile brings whose own item is no hair
+    std::vector<uint32_t> after_hairstyle; // the kits the shop put in after it
+    std::vector<uint32_t> accessory_kits;  // such a tile's kits: hairstyle, garment (not all have one), the tile's item
     std::vector<uint32_t> npc_in; // NPC styles the game put in so far (one worn without being kept can come first)
 };
 extern SafeMutex g_filled_mutex;
