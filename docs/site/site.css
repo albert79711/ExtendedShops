@@ -56,13 +56,13 @@
   /* room for the side menu's icons where the column would reach under them */
   @media (width >= 48rem) and (width < 120rem) { .column { padding-left: max(1.25rem, calc(6.25rem - (100vw - 80rem) / 2)); } }
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
-     front of it and reaching above the band */
+     front of it, the head just below the band's upper edge at every width */
   .scene { @apply relative [overflow-x:clip]; }
-  .scene { --bgw: 170%; --scale: .9; }
+  .scene { --bgw: 170%; --scale: .83; }
   @media (width >= 80rem) { .scene:not(.scene-hero) { --scale: .7; } }
-  .scene-hero { --bgw: 210%; }
-  @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .78; } }
-  @media (width >= 48rem) { .scene-hero { --shift: .2; } }
+  .scene-hero { --bgw: 210%; --scale: .92; }
+  @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .8; } }
+  @media (width >= 48rem) { .scene-hero { --shift: .2; --scale: .75; } }
   @media (prefers-reduced-motion: no-preference) {
     .scene { animation: drift-phone 28s ease-in-out infinite alternate; }
     @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 48s; } }

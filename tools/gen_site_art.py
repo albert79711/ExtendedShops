@@ -60,6 +60,7 @@ SCENES = {
     "skyline": ("drequan", "skyline", SUNSET, 0.6, 0.92),
     "terrace": ("mia", "terrace", SUNSET, 0.6, 0.92),
     "night-terrace": ("nastydimez", "night-terrace", DUSK, 0.6, 0.95),
+    "beach-day": ("jason-white", "beach", SUNSET, 0.6, 0.95),
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
