@@ -17,7 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Play as: over 200 characters of the story, with their face and body
 - New mod menu: opens anywhere with Ctrl+M or R3 + D-pad right, in English, German or French
 - Shop tiles in a 3 x 3 grid, everything in every shop or only what you pick
-- NPC styles with real names, brows and lashes of all NPCs, 32 new two-tone grillz
+- NPC styles with real names, brows and lashes of all NPCs, two-tone grillz
 - NPC styles fitted on demand, less stutter in shops, automatic repair for an invisible Jason or Lucia
 
 Restart needed: yes
@@ -109,8 +109,8 @@ Restart needed: yes
   for men (Jason) or women (Lucia). On in the preset Immersive, also after an update if you play with it; off in the
   others.</i></sub>
   </details>
-- <details><summary>Added 32 two-tone grillz</summary>
-  <sub><i>Gold with coloured stones, and white with gold stones, in the studio.</i></sub>
+- <details><summary>Added two-tone grillz in 8 colour combinations</summary>
+  <sub><i>Gold with coloured stones, and white with gold stones, for two designs per character in the studio.</i></sub>
   </details>
 - <details><summary>NPC grillz shown with the grill camera, colours per character</summary>
   <sub><i>NPC grillz show the open mouth with the grill camera. Grill colours list only the designs of the character

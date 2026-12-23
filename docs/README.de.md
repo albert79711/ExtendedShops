@@ -62,7 +62,7 @@ Story-Figuren spielen.
   deinen Styles, deinem Geld und deinem Spielstand
 - **Ein neues Menü** mit deiner Figur in der Mitte, einer Seite für das Sortiment jedes Shops und Tasten, die du ändern kannst
 - **Shop-Kacheln im 3-x-3-Raster** und Namen wie "Wavy Lob" statt "NPC Hairstyle 17"
-- **Brauen und Wimpern** aller NPCs und 32 zweifarbige Grillz
+- **Brauen und Wimpern** aller NPCs und zweifarbige Grillz in 8 Farbkombinationen
 - **Menü auf Englisch, Deutsch oder Französisch**, eigene Sprachen kannst du ergänzen
 - **NPC-Styles werden an deine Figur angepasst**, wenn du sie trägst oder ansiehst, statt alle auf einmal
 - **Reparatur für eine unsichtbare Figur nach dem Laden:** läuft automatisch. Falls nötig, nutze **Repair invisible
