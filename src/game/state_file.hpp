@@ -13,12 +13,11 @@
 
 namespace extshops {
 
+// Paths are wide only: fopen reads an 8-bit path in the ANSI code page, and a UTF-8 one with an umlaut in it names no
+// folder there.
 std::FILE* open_new_version(const std::wstring& path); // nullptr: the file cannot be written
 // False: the old version is still there (disk full, or another program held the file longer than a moment) and the new
 // one is lost.
 bool put_new_version(std::FILE* f, const std::wstring& path);
-// The same for a path in the process's own 8-bit encoding (what fopen takes).
-std::FILE* open_new_version(const std::string& path);
-bool put_new_version(std::FILE* f, const std::string& path);
 
 } // namespace extshops

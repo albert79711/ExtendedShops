@@ -9,6 +9,18 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### General
+
+- <details><summary>Saved styles are restored after a power cut</summary>
+  <sub><i>The mod keeps a copy of its own files (bought NPC styles, Play as characters, play stats, your sorting) from
+  the last start. If a power cut or a Windows crash leaves one of them empty, the copy is put back.</i></sub>
+  </details>
+
+### Bug Fixes
+
+- **Play as**
+  - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
+
 ## [1.3.0] - 2026-12-23
 
 ### Highlights

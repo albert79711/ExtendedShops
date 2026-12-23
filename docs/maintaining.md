@@ -133,13 +133,16 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   files at a time: a few seconds after a small change, about two minutes from nothing. `./build.sh clean` starts over.
 - The build must stay free of warnings. The version is `kVersion` in `src/plugin/plugin_main.cpp`.
 - `tests/run.sh` builds and runs the tests of the units that need no game (needs Wine on Linux; the CI runs them on
-  Windows). A unit that can be tested without the game gets its test there.
+  Windows). Their sources are listed in `tests/sources.txt` (CMake reads it too). A unit that can be tested without the
+  game gets its test there.
 - `tools/format.sh` formats the hand-written C++ with clang-format 18 (`.clang-format`); the CI fails on unformatted
   code. Run it before every commit that touches C++.
 - `CMakeLists.txt` builds the same thing for editors (`compile_commands.json`); `build.sh` is the build that counts.
 - `tools/esconvert` (Rust): `cargo build --release`. Scripts in `tools/`: `pip install -r tools/requirements.txt`.
 - The CI (`.github/workflows/build.yml`) has four jobs: build, tests, format, reports (cppcheck and clippy findings
-  in the run summary). Actions are pinned to a commit, not to a tag.
+  in the run summary). Actions are pinned to a commit, not to a tag. `build` also runs the converter's tests
+  (`cargo test`). `release.yml` runs both sets of tests first and publishes nothing when one fails. The Linux runner and
+  Rust version of the builds are pinned in both files: raise them on purpose, in both together.
 
 ## Repository layout in full
 - `src/<module>/`, one folder per module. A new file goes into the module it belongs to; a new folder only for a new

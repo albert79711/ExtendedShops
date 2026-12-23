@@ -335,16 +335,24 @@ void write_game_folder_for_the_window()
     }
 }
 
-// A run of the converter window is under way when the game starts: the window ends it and the game goes on where it
-// stopped (convert_running.txt and the journal), so the two never fit at the same time. Waits up to 5 s for the
-// window's esconvert to end. Returns true when a window run was taken over.
-bool take_over_window_run()
+// Asks the converter window to end its run, without waiting. False: no window has one.
+bool ask_window_for_its_run()
 {
     HANDLE ev = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHandOverEvent);
     if (!ev)
         return false;
     SetEvent(ev);
     CloseHandle(ev);
+    return true;
+}
+
+// A run of the converter window is under way when the game starts: the window ends it and the game goes on where it
+// stopped (convert_running.txt and the journal), so the two never fit at the same time. Waits up to 5 s for the
+// window's esconvert to end: only for the start, never in the tick. Returns true when a window run was taken over.
+bool take_over_window_run()
+{
+    if (!ask_window_for_its_run())
+        return false;
     for (int i = 0; i < 50 && named_mutex_exists(kEsconvertMutex); ++i)
         Sleep(100);
     log(named_mutex_exists(kEsconvertMutex)
@@ -1141,7 +1149,7 @@ static void refresh_old_conversion()
     }
     if (marker) {
         if (!redone && esconvert_running_elsewhere())
-            take_over_window_run(); // a window opened after the game started; the run goes on at the next look
+            ask_window_for_its_run(); // a window opened after the game started; the run goes on at the next look
         if (redone || esconvert_running_elsewhere())
             return;
         redone = checked = true;

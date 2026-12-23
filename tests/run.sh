@@ -13,19 +13,24 @@ cd "$(dirname "$0")/.."
 
 CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
 command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
+
+# fopen reads a path in the ANSI code page: a UTF-8 one with an umlaut in it (a Windows user name) names no folder there
+if grep -rnE '(^|[^_[:alnum:]])fopen\(' src --include='*.cpp' --include='*.hpp' | grep -v 'src/generated/'; then
+    echo "use _wfopen with a wide path instead of fopen" >&2
+    exit 1
+fi
+
 mkdir -p build
+# tests/sources.txt: what the tests are built from (also read by CMakeLists.txt)
 "$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc -Isdk -Ithird_party/vise \
-    tests/tests.cpp src/game/text.cpp src/game/language.cpp src/generated/language_files.cpp src/game/state_file.cpp src/game/log.cpp src/game/game_call_mark.cpp src/game/hook_count.cpp src/plugin/config.cpp \
-    src/plugin/hot_reload.cpp src/game/game_image.cpp src/game/sha256.cpp src/game/model_hash.cpp src/plugin/release_info.cpp src/plugin/update_test_source.cpp src/ui/markdown.cpp \
-    src/dev/recorder_filter.cpp src/plugin/install_check_lists.cpp src/shop/style_copies.cpp src/shop/virtual_items.cpp src/shop/npc_garments.cpp src/shop/garment_prices.cpp src/shop/shop_ranges.cpp src/shop/hair_bodies.cpp src/game/safe_lock.cpp src/game/thread_stop.cpp src/game/zip_file.cpp \
-    src/game/mod_files.cpp src/game/other_mods.cpp src/plugin/folder_migration.cpp src/fit/body_fit_crash.cpp src/fit/convert_files.cpp src/fit/face_files.cpp src/plugin/mod_api.cpp \
-    src/styles/play_as_picks.cpp src/styles/kept_lists.cpp src/styles/look_backup_file.cpp src/game/saved_state.cpp src/shop/tile_places.cpp src/shop/rack_looks.cpp src/shop/shop_tabs.cpp src/shop/wardrobe_shelves.cpp \
+    $(tr -d '\r' < tests/sources.txt) \
     -static -o build/tests.exe -lbcrypt
 
 if [[ "$(uname -s)" == Linux ]]; then
     WINE="$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)"
     # Wine 9 ends with "free(): invalid pointer" at its start in a shell with a very full environment: a bare one here
-    env -i PATH="$PATH" HOME="$HOME" WINEPREFIX="${WINEPREFIX:-$HOME/.wine}" WINEDEBUG=-all "$WINE" build/tests.exe
+    # (with a UTF-8 locale, or no file name outside ASCII can be made)
+    env -i LC_ALL=C.UTF-8 PATH="$PATH" HOME="$HOME" WINEPREFIX="${WINEPREFIX:-$HOME/.wine}" WINEDEBUG=-all "$WINE" build/tests.exe
 else
     build/tests.exe
 fi

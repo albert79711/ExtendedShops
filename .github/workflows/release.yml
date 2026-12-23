@@ -40,9 +40,23 @@ permissions:
   actions: write  # start the VirusTotal scan of a release published here
 
 jobs:
+  tests:
+    # The units that need no game (text, state files, the ini), built with MinGW and run on Windows itself.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Build and run the tests
+        shell: bash
+        run: CXX=g++ tests/run.sh
+
   release:
-    runs-on: ubuntu-latest
+    needs: tests # nothing is published when a test fails
+    # Pinned, so a release does not change its compilers unasked: raise both here and in build.yml together
+    runs-on: ubuntu-26.04
     env:
+      RUSTUP_TOOLCHAIN: 1.100.1
       VERSION: ${{ inputs.version }}
       TAG: v${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -76,6 +90,12 @@ jobs:
 
       - name: Build ExtendedShops.asi
         run: ./build.sh
+
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+
+      - name: Run the converter's tests
+        run: cargo test --locked --manifest-path tools/esconvert/Cargo.toml
 
       - name: Build esconvert.exe (style converter)
         if: hashFiles('tools/esconvert/Cargo.toml') != ''

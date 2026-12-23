@@ -189,6 +189,52 @@ void saved_state_survives_a_held_file()
     DeleteFileW(unread.c_str());
 }
 
+void emptied_saved_state_comes_back_from_its_copy()
+{
+    const std::wstring path = temp_folder() + L"emptied.txt", backup = path + L".bak";
+    const auto put = [&](const std::string& bytes) {
+        std::FILE* f = _wfopen(path.c_str(), L"wb");
+        CHECK(f != nullptr);
+        if (!f)
+            return;
+        std::fwrite(bytes.data(), 1, bytes.size(), f);
+        std::fclose(f);
+    };
+    DeleteFileW(path.c_str());
+    DeleteFileW(backup.c_str());
+    std::string text;
+    CHECK(write_saved_state(path, "first\n"));
+    CHECK(!exists(backup)); // the copy is made at the next read, not at the write
+    CHECK(read_saved_state(path, text) && text == "first\n" && read_all(backup) == "first\n");
+
+    CHECK(write_saved_state(path, "second\n"));
+    CHECK(read_all(backup) == "first\n");
+    for (const std::string& broken : {std::string(), std::string(4096, '\0')}) {
+        put(broken);
+        CHECK(read_saved_state(path, text) && text == "first\n");
+        CHECK(read_all(path) == "first\n" && read_all(backup) == "first\n");
+    }
+    CHECK(write_saved_state(path, "third, longer\n"));
+    CHECK(read_saved_state(path, text) && read_all(backup) == "third, longer\n");
+
+    // held while it is read: neither the file nor its copy is touched
+    HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(!read_saved_state(path, text));
+    CloseHandle(held);
+    CHECK(read_all(path) == "third, longer\n" && read_all(backup) == "third, longer\n");
+
+    // gone or emptied on purpose stays so
+    CHECK(drop_saved_state(path) && !exists(backup));
+    CHECK(write_saved_state(path, "fourth\n") && read_saved_state(path, text) && exists(backup));
+    DeleteFileW(path.c_str());
+    CHECK(!read_saved_state(path, text) && text.empty() && !exists(path) && !exists(backup));
+    CHECK(write_saved_state(path, "fifth\n") && read_saved_state(path, text) && exists(backup));
+    CHECK(write_saved_state(path, "") && !exists(backup));
+    CHECK(read_saved_state(path, text) && text.empty());
+    drop_saved_state(path);
+    DeleteFileW((path + L".unread").c_str());
+}
+
 // Every list of KeptStyles.txt comes back as it was written, through the file as well.
 void kept_lists_round_trip()
 {
@@ -377,16 +423,21 @@ void state_file_replaces_the_old_one_whole()
     CHECK(read_all(path) == "second\n");
     CHECK(!exists(path + L".tmp"));
 
-    // the same through an 8-bit path
-    const std::string narrow_path = narrow(path);
-    f = open_new_version(narrow_path);
+    DeleteFileW(path.c_str());
+
+    // a folder with letters outside ASCII, its path kept as UTF-8 text on the way (as the converter's folder is)
+    const std::wstring dir = temp_folder() + L"M\u00FCller \u6E38\u620F\\";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::string utf8 = narrow(dir) + "state.txt";
+    f = open_new_version(wide(utf8));
     CHECK(f != nullptr);
     if (!f)
         return;
     std::fputs("third\n", f);
-    put_new_version(f, narrow_path);
-    CHECK(read_all(path) == "third\n");
-    DeleteFileW(path.c_str());
+    CHECK(put_new_version(f, wide(utf8)));
+    CHECK(read_all(dir + L"state.txt") == "third\n");
+    DeleteFileW((dir + L"state.txt").c_str());
+    RemoveDirectoryW(dir.c_str());
 }
 
 void ini_is_written_with_defaults_and_keeps_changes()
@@ -2613,6 +2664,7 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();
+    emptied_saved_state_comes_back_from_its_copy();
     kept_lists_round_trip();
     body_of_a_character_is_compared();
     broken_kept_lists_keep_what_is_readable();
