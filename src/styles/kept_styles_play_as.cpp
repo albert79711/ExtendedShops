@@ -1093,8 +1093,11 @@ std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHa
     char word[32];
     for (uint32_t k : theirs) {
         const uint32_t place = place_of(k);
+        // one of theirs at a place is enough: a head can be two kits, one of them the same on every character
+        const bool drawn = std::any_of(theirs.begin(), theirs.end(),
+                                       [&](uint32_t t) { return place_of(t) == place && has(on_lead, t); });
         if ((place == kEyesCategory || place == kHeadCategory || place == kHandsCategory || place == kFeetCategory) &&
-            !has(on_lead, k)) {
+            !drawn) {
             std::snprintf(word, sizeof word, " %08X (%s)", k,
                           place == kEyesCategory    ? "eyes"
                           : place == kHeadCategory  ? "head"
