@@ -122,6 +122,7 @@ Restart needed: yes
 - Random Look: categories you switch off stay off after a restart
 - NPC brows show their own name and price instead of "Subtle Natural"
 - After loading, the make-up tick sits on the NPC make-up bought last
+- A facial hair color of the game bought over an NPC one stays on
 - <details><summary>Piercing Sets tab lists each set once</summary>
   <sub><i>79 sets were copies of six others.</i></sub>
   </details>

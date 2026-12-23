@@ -1118,6 +1118,7 @@ EntityHandle served_lead_left_over(const vise::Host& host, uint32_t& model);
 // Right before a shop look goes on a ped: filled for the other lead, it gets the styles of its own.
 void fill_look_for_its_lead(uint32_t coll, uint32_t model);
 bool style_of_kind(uint32_t kit, uint32_t groups, int sub);
+bool is_game_facial_colour(uint32_t kit); // a beard colour of the game's own
 bool tile_takes_place_of(uint32_t tile, uint32_t kept);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;

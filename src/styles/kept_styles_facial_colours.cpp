@@ -41,6 +41,9 @@ std::map<uint32_t, FacialColours> g_facial_colours;
 
 void note_facial_colour_bought(uint32_t model, uint32_t kit)
 {
+    // The game's own colour takes the one place: no NPC colour is worn beside it.
+    if (is_game_facial_colour(kit) && g_facial_colours.erase(model))
+        g_dirty = true;
     const int page = facial_colour_page(kit);
     if (!page)
         return;
