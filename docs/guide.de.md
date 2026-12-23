@@ -1452,8 +1452,9 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 - **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
   Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
   ab.
-- **Manche Tattoos von Jason erscheinen nach dem Laden verspätet.** Sie kommen nach einigen Sekunden von selbst
-  zurück. Sie gehen nicht verloren.
+- **Tattoos kommen und gehen manchmal.** Manche Tattoos von Jason erscheinen nach dem Laden verspätet, und hin und
+  wieder verschwindet ein Tattoo für eine Weile und taucht wieder auf. Sie kommen von selbst zurück und gehen nicht
+  verloren.
 - **Gekaufte NPC-Kleidung erscheint verspätet.** Nach dem Laden oder einem Charakterwechsel dauert es ein paar Sekunden,
   bis deine Figur sie wieder trägt.
 - **Schuhe verdecken die Fußnägel im Nagelstudio.** Deine Figur behält dort die Schuhe an. Sie können deshalb die

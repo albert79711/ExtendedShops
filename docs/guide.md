@@ -1416,8 +1416,8 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
   the game instead and save.
 - **Some NPC grillz need two presses to take off.** This happens after a load if you took the grillz off and put them
   on again before. The first press only marks them as worn, the second one takes them off.
-- **Some of Jason's tattoos appear late after a load.** They come back on their own after a few seconds. They are
-  not lost.
+- **Tattoos sometimes come and go.** Some of Jason's tattoos appear late after a load, and now and then a tattoo
+  disappears for a while and shows up again. They come back on their own and are not lost.
 - **Bought NPC clothing appears late.** After a load or a character switch it takes a few seconds until your character
   wears it again.
 - **Shoes cover the toenails in the nail salon.** Your character keeps the shoes on there, so the shoes can hide the
