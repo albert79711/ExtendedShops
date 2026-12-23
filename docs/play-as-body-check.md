@@ -21,7 +21,9 @@ SAME | Cal | 0123456789ABCDEF | 208 controls compared, 0 off, 4 off against one 
 ```
 
 - `off`: body controls (the shape of face and body) more than 0.05 away from the character's, up to 40, each
-  with the lead's value, the one read from the character at the pick and its ped's now (`none`: no such control); `off against one ped alone`: the count
+  with the lead's value, the one read from the character at the pick and its ped's now (`none`: no such control. A `none` for the
+  lead with the learnt value equal to the character's was nearly all that was left on 2026-12-23: the lead's look lists only
+  the controls of the parts it wears, so most likely the character's clothes bring them); `off against one ped alone`: the count
   before the other peds were looked at; `left from the lead`: controls only the lead's own body has (told, not counted as a fault)
 - `height`: the lead's height factor minus the character's; more than 0.003 counts
 - `body parts`: head, eyes, torso and legs of the character that the lead's look does not draw

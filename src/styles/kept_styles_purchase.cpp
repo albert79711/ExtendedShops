@@ -59,6 +59,17 @@ void note_focus_kit(uint32_t coll, uint32_t kit)
 // beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
 std::atomic<uint32_t> g_beard_off_item{0};
 
+// The sub page of a kind that takes in both facial hair colours, the beard's (4) and the moustache's (6): the game's
+// own colour is one item in the one place the inventory has for them.
+constexpr int kBothFacialColours = 46;
+
+bool is_of_page(const AppearanceItem& style, int sub)
+{
+    if (sub == kBothFacialColours)
+        return style.group == StyleGroup::FacialHair && (style.sub_page == 4 || style.sub_page == 6);
+    return sub < 0 || style.sub_page == sub;
+}
+
 } // namespace
 
 void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
@@ -85,9 +96,15 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
                                      [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
     if (k == std::end(kShopItemKinds) || k->item != kit)
         return false;
+    // The game's beard colours, which the price table files under hair: never hair here, their looks lost the kept NPC
+    // hairstyle (08:22: bald in Facial Hair Color). Unknown, a worn NPC beard colour went into their looks and took
+    // the bought colour's place in the inventory (2026-12-23, 30808F68 over 02B38545: count 0 after 0.12 s).
+    if (k->by_shop_name_only) {
+        groups = group_bit(StyleGroup::FacialHair);
+        sub = kBothFacialColours;
+        return true;
+    }
     switch (k->kind) {
-    // Not hair - the price table lists the game's beard colours as kind 0 too, and their looks lost the
-    // kept NPC hairstyle (08:22: bald in Facial Hair Color).
     case PriceKind::FacialHair:
         groups = group_bit(StyleGroup::FacialHair);
         sub = 3;
@@ -117,7 +134,14 @@ bool kept_styles_parts::style_of_kind(uint32_t kit, uint32_t groups, int sub)
     if (!groups || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
         !(groups & group_bit(a.group)))
         return false;
-    return sub < 0 || a.sub_page == sub;
+    return is_of_page(a, sub);
+}
+
+bool kept_styles_parts::is_game_facial_colour(uint32_t kit)
+{
+    uint32_t groups = 0;
+    int sub = -1;
+    return game_item_kind(kit, groups, sub) && sub == kBothFacialColours;
 }
 
 namespace {
@@ -125,12 +149,13 @@ namespace {
 // A hair or beard style of the mod's that this save's inventory still holds for `model` although no list of the
 // mod's names it (left by an earlier version). A game item bought for its slot replaces it whatever its page: Jason's
 // NPC moustache 7BF39BA2 came back from the shop's look and took a bought game beard's place (round 18, 18:09:11).
-bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups)
+// A beard colour replaces colours only, the beard stays.
+bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups, int sub)
 {
     constexpr uint32_t kOneSlotGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair);
     AppearanceItem a{};
     if (!is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) || !describe_layer(kit, a) ||
-        !(groups & kOneSlotGroups & group_bit(a.group)))
+        !(groups & kOneSlotGroups & group_bit(a.group)) || (sub == kBothFacialColours && !is_of_page(a, sub)))
         return false;
     std::lock_guard<SafeMutex> g(g_mutex);
     const auto it = g_kept.find(model);
@@ -1044,7 +1069,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                     remove_collection_item(coll, k);
             const uint32_t player = filled.model;
             for (uint32_t k : filled.npc_in)
-                if (k != kit && (style_of_kind(k, gk, sub) || is_leftover_of_group(player, k, gk)))
+                if (k != kit && (style_of_kind(k, gk, sub) || is_leftover_of_group(player, k, gk, sub)))
                     came_first += remove_collection_item(coll, k) ? 1 : 0;
             g_dressing = false;
             static std::atomic<int> lines{0};
@@ -1052,7 +1077,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 log("shop look %08X: %zu worn NPC styles put in before %08X of the same kind left out", coll,
                     came_first, kit);
         } else if (filled.kind_tile && (style_of_kind(kit, filled.kind_groups, filled.kind_sub) ||
-                                        is_leftover_of_group(filled.model, kit, filled.kind_groups))) {
+                                        is_leftover_of_group(filled.model, kit, filled.kind_groups, filled.kind_sub))) {
             g_dressing = true;
             remove_collection_item(coll, kit);
             g_dressing = false;
@@ -1490,7 +1515,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
             if (kit != in && !is_own_kit(kit) && !is_base_face_kit(kit) &&
-                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)))
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups, sub)))
                 off.push_back(kit);
     // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
     // brought it back): the shop's ped is looked at as well.
@@ -1499,7 +1524,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
         for (uint32_t kit : on)
             if (kit != in && !is_own_kit(kit) && !is_base_face_kit(kit) &&
-                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups)) &&
+                (style_of_kind(kit, groups, sub) || is_leftover_of_group(model, kit, groups, sub)) &&
                 std::find(off.begin(), off.end(), kit) == off.end())
                 off.push_back(kit);
     const bool was = g_dressing.exchange(true);
@@ -1522,9 +1547,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     }
     if (stored)
         for (const AppearanceItem& style : kVirtualStyleKits)
-            if (const AppearanceItem k = look_layer_of(style);
-                k.hash != in && !is_own_kit(k.hash) && !is_base_face_kit(k.hash) && (groups & group_bit(k.group)) &&
-                (sub < 0 || k.sub_page == sub))
+            if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_own_kit(k.hash) &&
+                                                               !is_base_face_kit(k.hash) &&
+                                                               (groups & group_bit(k.group)) && is_of_page(k, sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     use_up_worn_leftovers_no_list_holds(model, off);
@@ -1585,9 +1610,9 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
     const std::vector<uint32_t> own = is_virtual_item(in) ? std::vector<uint32_t>{} : kits_of_item(in);
     g_dressing = true;
     for (const AppearanceItem& style : kVirtualStyleKits)
-        if (const AppearanceItem k = look_layer_of(style);
-            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub) &&
-            std::find(own.begin(), own.end(), k.hash) == own.end()) {
+        if (const AppearanceItem k = look_layer_of(style); k.hash != in && !is_reset_item(k.hash) &&
+                                                           (groups & group_bit(k.group)) && is_of_page(k, sub) &&
+                                                           std::find(own.begin(), own.end(), k.hash) == own.end()) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
