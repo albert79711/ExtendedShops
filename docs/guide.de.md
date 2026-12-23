@@ -1408,6 +1408,8 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
   Fußnägel verdecken, die du dir gerade ansiehst.
 - **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
   trägt.
+- **Das Fenster des Konverters lässt sich nicht scrollen.** Das passiert, wenn du `ExtendedShops Converter.exe` selbst
+  startest.
 
 <a name="fehler-gefunden"></a>
 

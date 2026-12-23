@@ -219,6 +219,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
   Fußnägel verdecken, die du dir gerade ansiehst.
 - **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
   trägt.
+- **Das Fenster des Konverters lässt sich nicht scrollen.** Das passiert, wenn du `ExtendedShops Converter.exe` selbst
+  startest.
 
 <a name="geplant"></a>
 
