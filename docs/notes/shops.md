@@ -325,11 +325,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - The mod's item records turned kits the game passed over into items (issue 829: 2 of 4 outfits empty). An NPC garment
   fails the check when it is not owned, and also when it is owned but `npc_clothing=0`: its record stays in the tables,
   `UNLOCK_IS_VISIBLE` says no. `shop/saved_outfits.cpp` answers the check for the mod's kits as the game does without the
-  mod. Read from the decompiled script; the emptying itself was not seen in the game yet.
+  mod. Seen in the game with `npc_clothing=0` (2026-12-24): dev.4311, which could not read the list, had an outfit with
+  an NPC piece emptied at the first opening; with dev.4312 all four stayed, also after a restart and a save and load.
 - A saved outfit holds clothing only: wearing one left a removed NPC beard off (1.3.1-dev.4311, 2026-12-24).
 - `_GET_ELEMENTS_OF_OUTFIT` hands out an array object, not a plain count and cells (dev.4311 could not read it that way).
-  It is read as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28); not
-  checked in the game yet.
+  It is laid out as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28).
+- Open: over a save and a game restart an outfit loses NPC pieces, whatever `npc_clothing` says (slot `9C0B9D3B`: 6
+  entries with 4 NPC kits before, 2 with 1 after). The entries are gone, not only their kits unloaded. A load without a
+  restart kept them. Whether the save or the start drops them is not known.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 
