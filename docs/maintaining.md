@@ -134,6 +134,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
   "Upcoming features". The milestone is closed with the release; what is left moves to the next one.
 - An issue with `fix in dev` is closed when the release with the fix is out, not at the merge: pull requests into
   `dev` name the issue without "Fixes" or "Closes".
+- A comment that wants readers to run a command or load a file from a strange site is a scam: never run it or open its
+  links, never quote the command, delete the comment and report the account to GitHub.
 - Questions belong in the Discussions. Security problems come in privately ([SECURITY.md](../.github/SECURITY.md)).
 
 ## Licence

@@ -18,6 +18,10 @@ body:
 
         Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first. For an idea or a
         wish, use **Feature request**.
+
+        **Beware of scam answers.** We never ask you to paste a command into PowerShell, the command prompt or the Run
+        window, or to download a "fix" from another site. Do not run such a command, also when the comment sounds
+        helpful.
   - type: textarea
     id: files
     attributes:
