@@ -6,14 +6,29 @@ body:
   - type: markdown
     attributes:
       value: |
-        Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first. An idea or a wish? Use
-        **Feature request** instead.
+        ## ⚠️ Attach the logs (report zip)
 
-        **Quickest way:** in the mod's menu (pause menu → ExtendedShops), **Help → Report a problem on GitHub**. It
-        packs the logs into a zip in `bin\plugins\ExtendedShops\reports\` (your Windows user name and computer name
-        are taken out), opens this form with version, runner and start filled in, and puts the zip on the clipboard:
-        drag the zip into the last field (or click
-        into it and press Ctrl+V). The mod sends nothing by itself.
+        **Without the logs we can rarely find the cause.** The mod packs them for you:
+
+        1. In the game, open the pause menu → **ExtendedShops** → **Help** → **Report a problem on GitHub**.
+        2. This form opens in your browser and the zip is on the clipboard.
+        3. Click into the first field below and press **Ctrl+V**, or drag the zip into it.
+
+        Your Windows user name and computer name are taken out of the zip. The mod sends nothing by itself.
+
+        Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first. For an idea or a
+        wish, use **Feature request**.
+  - type: textarea
+    id: files
+    attributes:
+      label: Report zip with the logs
+      description: >
+        Paste the zip here with Ctrl+V or drag it in. It is in bin\plugins\ExtendedShops\reports\. A screenshot does not
+        replace it. If the mod's menu does not open, attach these files from bin\plugins\ExtendedShops\ instead:
+        ExtendedShops.log, the logs folder as a zip and, after a crash, the .previous.log files. bin\vise.log helps too.
+      placeholder: "Drag ExtendedShops_report_....zip in here. If you have no logs, write why."
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
@@ -79,13 +94,7 @@ body:
         2. Open Creative Styles
         3. ...
   - type: textarea
-    id: files
+    id: screenshots
     attributes:
-      label: Report zip and screenshots
-      description: >
-        The zip from bin\plugins\ExtendedShops\reports\ (drag it in or paste it with Ctrl+V), and a screenshot if it is about
-        something you see. Without the mod's menu, attach by hand from bin\plugins\ExtendedShops\: ExtendedShops.log,
-        the logs folder (zip it first) and, after a crash, the .previous.log files, since the next start begins new
-        logs. bin\vise.log helps too.
-    validations:
-      required: true
+      label: Screenshots
+      description: Optional. Helps when the problem is visible in the game.
