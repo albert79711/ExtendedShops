@@ -122,6 +122,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures, issues a
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md`, `docs/notes/log-codes.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - `CLAUDE.md`, this file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
+- `.github/workflows/scam-comments.yml` hides comments of strangers that hold a command which loads and starts a program
+  (`tools/hide_scam_comment.py`, rules and `--test` in it). A wrongly hidden comment: "..." > Unhide. A new trick gets a
+  rule and a made-up example there, never the real command.
 
 ## Issues, labels and milestones
 - Every issue gets one kind (`bug`, `feature request`, `documentation`, `question`), one or two `area: ...` and, while it
