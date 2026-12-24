@@ -1753,7 +1753,8 @@ bool is_own_code(const void* address)
     if (I == g_children_in_slot_item && c->arg_count >= 5 && c->args && c->result && (c->result[0] & 0xFF) &&
         (c->args[2] >> 32) != 0x4BDD4939u && c->args[4] > 0x10000)
         remove_prompt_on_slot_child(low(c->args[2]), reinterpret_cast<uint8_t*>(c->args[4]));
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !is_own_outfit_call()) {
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }

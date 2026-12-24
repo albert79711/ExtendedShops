@@ -1118,6 +1118,10 @@ void use_kept_lists_locked(KeptLists lists); // all but the "free" lines
 // kept_styles_per_save.cpp: each save wears its own styles; a loaded save's lists count from then on.
 void kept_lists_per_save_tick(bool loading);
 void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
+// kept_styles_saved_outfits.cpp: the player's saved outfits keep their NPC clothing over a game start.
+void saved_outfits_tick(bool loading);
+void saved_outfits_hand_over(std::vector<uint64_t>& out);
+size_t saved_outfits_take_over(const std::vector<uint64_t>& in); // how many outfits wait for a kit
 // The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
 // the kept lists; both move the API's change count.
 void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "styles/kept_lists.hpp"
 
+#include "styles/save_numbers.hpp"
 #include "styles/worn_look.hpp"
 
 #include <algorithm>
@@ -24,34 +25,6 @@ void add_kit(KitLists& lists, uint32_t model, uint32_t kit, size_t most)
 }
 
 constexpr char kSaveForm[] = "1\n"; // first line of a save's lists
-
-// A number as six printable characters of six bits each: eight hex digits would hold a quarter less.
-constexpr size_t kNumberSize = 6;
-
-void add_number(std::string& text, uint32_t n)
-{
-    for (size_t i = 0; i < kNumberSize; ++i, n >>= 6)
-        text += static_cast<char>('0' + (n & 63));
-}
-
-bool numbers_from(const std::string& text, std::vector<uint32_t>& out)
-{
-    if (text.size() % kNumberSize)
-        return false;
-    for (size_t at = 0; at < text.size(); at += kNumberSize) {
-        uint64_t n = 0;
-        for (size_t i = kNumberSize; i-- > 0;) {
-            const int bits = text[at + i] - '0';
-            if (bits < 0 || bits > 63)
-                return false;
-            n = n << 6 | static_cast<uint64_t>(bits);
-        }
-        if (n > 0xFFFFFFFFull)
-            return false;
-        out.push_back(static_cast<uint32_t>(n));
-    }
-    return true;
-}
 
 // One line: what it is, the ped model, the kits
 void add_save_line(std::string& text, char what, uint32_t model, const std::vector<uint32_t>& kits)

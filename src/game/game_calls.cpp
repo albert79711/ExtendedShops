@@ -364,6 +364,8 @@ bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint6
 // The script that runs a native the mod hooks (research: which program builds a list). Optional.
 constexpr NativeSite kScriptHashSite = {"SCRIPT::GET_HASH_OF_THIS_SCRIPT_NAME", 0xA3D9B69F43D36D80ull, 0x0445E0B0u};
 Handler g_script_hash_handler = nullptr;
+constexpr NativeSite kElementsSite = {"MISC::_GET_ELEMENTS_OF_OUTFIT", 0x279EBA5C6B88DD2Full, 0x03E85370u};
+Handler g_elements_handler = nullptr;
 
 } // namespace
 
@@ -1241,6 +1243,7 @@ bool resolve_game_calls(uintptr_t image_base, std::string& details)
     resolve_sites(image_base, kInventorySites, kInventoryCallCount, g_inventory_handlers, details);
     resolve_sites(image_base, kBookingSites, kBookingCallCount, g_booking_handlers, details);
     resolve_sites(image_base, &kScriptHashSite, 1, &g_script_hash_handler, details);
+    resolve_sites(image_base, &kElementsSite, 1, &g_elements_handler, details);
     resolve_discovery_calls(image_base, details);
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {
@@ -1336,6 +1339,35 @@ uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit)
         return 0;
     const uint32_t handle = static_cast<uint32_t>(res[0]);
     return handle == 0xFFFFFFFFu ? 0 : handle;
+}
+
+uint32_t stored_outfit_in(uint32_t character, uint32_t outfit)
+{
+    uint64_t res[4];
+    if (!character || !outfit || !call_character(kOutfitHandle, {character, outfit}, res))
+        return 0;
+    const uint32_t handle = static_cast<uint32_t>(res[0]);
+    return handle == 0xFFFFFFFFu ? 0 : handle;
+}
+
+bool elements_of_collection(uint32_t coll, const void*& list)
+{
+    list = nullptr;
+    if (!coll || !g_elements_handler)
+        return false;
+    uint64_t out[4] = {}, res[4] = {};
+    uint64_t args[] = {coll, reinterpret_cast<uint64_t>(&out[0]), 0};
+    NativeCallContext c{args, res, 3, 0};
+    const GameCallMark mark("game", kElementsSite.name);
+    g_elements_handler(&c);
+    if (res[0] & 0xFF)
+        list = reinterpret_cast<const void*>(out[0]);
+    return true;
+}
+
+bool insert_collection_entry(uint32_t coll, uint64_t entry)
+{
+    return coll && static_cast<uint32_t>(entry) && call_bool(kInsertItem, {coll, entry});
 }
 
 bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit)
