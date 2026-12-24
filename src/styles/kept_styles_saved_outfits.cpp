@@ -56,12 +56,12 @@ std::string g_in_save;
 
 bool is_mods(uint32_t key) { return is_virtual_item(key) || is_npc_garment(key); }
 
-// The game fills up what a lost top, pair of trousers or shoes leaves bare. A lost jacket leaves nothing bare.
-bool stands_in_for(uint32_t stand_in, uint32_t lost)
-{
-    return is_game_garment(stand_in) && is_npc_garment(lost) && !is_jacket(lost) &&
-           (garment_regions(stand_in) & (garment_regions(lost) | garment_half_regions(lost))) != 0;
-}
+// Half-dressed places (a bra, a jacket) stay open for a garment of the game over or under them.
+const OutfitPieces kPieces = {
+    [](uint32_t key) { return is_game_garment(key) && garment_regions(key) != 0; },
+    [](uint32_t key) { return is_npc_garment(key); },
+    [](uint32_t a, uint32_t b) { return (garment_regions(a) & garment_regions(b)) != 0; },
+};
 
 const char* name_of(uint32_t character) { return character == character_of_model(kLuciaModel) ? "Lucia" : "Jason"; }
 
@@ -117,7 +117,7 @@ std::string keys_of(const OutfitEntries& entries)
 void look_for_lost_entries(uint32_t character, uint32_t slot, const OutfitEntries& now)
 {
     const SavedOutfit* const known = outfit_in(g_record, character, slot);
-    const OutfitEntries stand_ins = known ? outfit_stand_ins(known->entries, now, stands_in_for) : OutfitEntries{};
+    const OutfitEntries stand_ins = known ? outfit_stand_ins(known->entries, now, kPieces) : OutfitEntries{};
     const OutfitEntries own = outfit_without(now, stand_ins);
     const OutfitEntries lost = known ? outfit_entries_lost(known->entries, own, is_mods) : OutfitEntries{};
     if (lost.empty()) {
@@ -195,20 +195,22 @@ bool put_into_outfit(uint32_t character, uint32_t slot, const OutfitEntries& ent
     return put;
 }
 
-// What the game put in for pieces that are back in the outfit goes out of it.
+// What the game put in goes out: at once where the piece of its place is back, the rest once the outfit is whole.
 void take_stand_ins_out(WaitingOutfit& w, const OutfitEntries& back)
 {
     const OwnOutfitCalls own;
     const uint32_t coll = stored_outfit_in(w.character, w.slot);
+    if (!coll)
+        return;
     std::erase_if(w.stand_ins, [&](uint64_t s) {
         const uint32_t item = static_cast<uint32_t>(s);
-        const bool replaced = coll && std::any_of(back.begin(), back.end(), [&](uint64_t e) {
-                                  return stands_in_for(item, static_cast<uint32_t>(e));
-                              });
-        if (replaced)
+        const bool out = w.entries.empty() || std::any_of(back.begin(), back.end(), [&](uint64_t e) {
+                             return kPieces.covers(item, static_cast<uint32_t>(e));
+                         });
+        if (out)
             log("%s's saved outfit %08X: %08X, put in by the game, taken out (the game answered %d)",
                 name_of(w.character), w.slot, item, remove_collection_item(coll, item) ? 1 : 0);
-        return replaced;
+        return out;
     });
 }
 
@@ -237,8 +239,8 @@ void give_back_to(WaitingOutfit& w)
     w.entries = outfit_without(known->entries, *now);
     take_stand_ins_out(w, outfit_without(come, w.entries));
     log("%s's saved outfit %08X: put back%s (the game answered %d), %zu of %zu entries now, still missing:%s",
-        name_of(w.character), w.slot, keys_of(come).c_str(), taken ? 1 : 0, now->size(), known->entries.size(),
-        keys_of(w.entries).c_str());
+        name_of(w.character), w.slot, keys_of(come).c_str(), taken ? 1 : 0, known->entries.size() - w.entries.size(),
+        known->entries.size(), keys_of(w.entries).c_str());
 }
 
 // NPC clothing comes with an NPC's outfit: a few of them at a time, one piece of each.

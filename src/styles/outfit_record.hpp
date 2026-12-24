@@ -40,13 +40,18 @@ void set_outfit(SavedOutfits& outfits, const SavedOutfit& outfit);
 OutfitEntries outfit_entries_lost(const OutfitEntries& record, const OutfitEntries& now,
                                   const std::function<bool(uint32_t)>& is_mods);
 
-// Whether game clothing (`stand_in`) covers the place of `lost`
-using StandsInFor = std::function<bool(uint32_t stand_in, uint32_t lost)>;
+// What outfit_stand_ins asks about an entry's key
+struct OutfitPieces {
+    std::function<bool(uint32_t)> of_the_game;      // a garment of the game that covers a place on the body by itself
+    std::function<bool(uint32_t)> of_the_mod;       // NPC clothing, the only pieces a load drops
+    std::function<bool(uint32_t, uint32_t)> covers; // whether the two cover the same place
+};
 
-// Where a lost top leaves an outfit bare, the game puts a top of its own into the outfit the lead wears, before the
-// mod can look (2026-12-24). Those entries of `now` that are not in `record` but stand in for one it lost; none when
-// any other new entry is there: that is another outfit.
-OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const StandsInFor& stands_in);
+// Where an outfit leaves the body bare after a load, the game puts clothing of its own into the one the lead wears,
+// before the mod can look (2026-12-24): in place of a lost piece, or where the player had saved nothing. Those entries
+// of `now` that are not in `record`; none when one of them is in the place of a piece that a load does not drop or that
+// is still there: that is another outfit.
+OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const OutfitPieces& pieces);
 OutfitEntries outfit_without(const OutfitEntries& entries, const OutfitEntries& left_out);
 
 // Whether the outfit is still the recorded one that waits for `waiting`: all else is there, nothing new.
