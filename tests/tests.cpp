@@ -677,6 +677,21 @@ void wardrobe_studio_is_told_by_its_mark()
     CHECK(other_mod_folder(OtherMod::WardrobeStudio).empty());
 }
 
+// A garment the racks leave out stays an item (bought before, it is still worn and kept), and what is shown in its place
+// is never a game item.
+void garments_left_out_of_racks_stay_items()
+{
+    for (const GarmentPair& p : garment_pairs()) {
+        if (!is_left_out_of_racks(p.key))
+            continue;
+        CHECK(is_npc_garment(p.key) && garment_template(p.key) != 0);
+        if (const uint32_t shown = garment_drawn_for(p.key))
+            CHECK(is_npc_garment(shown) && shown != p.key);
+    }
+    // Eris Basics Track Shorts, sold by the stores themselves: off the racks, no other item named for it
+    CHECK(is_npc_garment(0x4A0273B1u) && is_left_out_of_racks(0x4A0273B1u) && garment_drawn_for(0x4A0273B1u) == 0);
+}
+
 void npc_garments_follow_the_range_of_their_rack()
 {
     RuleSettings s;
@@ -2807,6 +2822,7 @@ int main()
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
+    garments_left_out_of_racks_stay_items();
     npc_garments_follow_the_range_of_their_rack();
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();

@@ -202,6 +202,8 @@ another mod gives your character.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
+- **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
+  tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
 
 <a name="upcoming"></a>
 
