@@ -9,6 +9,7 @@
 // with the played lead's kept styles, and Lucia left the nail salon with Jason's hair and grillz (2026-12-22 21:17).
 #include "styles/kept_styles_internal.hpp"
 
+#include "dev/ui_research.hpp"
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
@@ -20,6 +21,10 @@ namespace {
 std::atomic<uint64_t> g_served_lo{0}, g_served_hi{0}, g_served_dressed_ms{0};
 std::atomic<uint32_t> g_served_model{0};
 std::atomic<uint32_t> g_rack_lead{0}; // see rack_lead_model; 0: none open since its last close was worked off
+
+// The wardrobe shows NPC garments as a rack does. Known from its menu while it is open: the game reads the wardrobe's
+// lists in the background after a rack has closed, so asked then the answer would be wrong. Script thread.
+bool g_rack_is_wardrobe = false;
 
 // A salon, barber or studio menu, or a clothing store's rack
 bool some_shop_is_open() { return in_style_shop() || rack_kit_asked_for(); }
@@ -102,10 +107,13 @@ uint32_t shop_lead_model()
 void note_whose_rack_is_open(const vise::Host& host)
 {
     static uint32_t told = 0;
+    static bool was_open = false;
     if (!rack_kit_asked_for()) {
         told = 0;
+        was_open = false;
         return;
     }
+    g_rack_is_wardrobe = menu_is_wardrobe() && (!std::exchange(was_open, true) || g_rack_is_wardrobe);
     const uint32_t played = g_player_model.load(std::memory_order_relaxed);
     const EntityHandle ped = rack_leads_ped();
     const uint32_t named = ped.valid() ? entity_model(host, ped) : 0;
@@ -125,6 +133,8 @@ uint32_t rack_lead_model()
     const uint32_t lead = rack_kit_asked_for() ? g_rack_lead.load(std::memory_order_relaxed) : 0;
     return lead ? lead : g_player_model.load(std::memory_order_relaxed);
 }
+
+bool closed_rack_was_wardrobe() { return g_rack_is_wardrobe; }
 
 uint32_t take_lead_of_closed_rack() { return g_rack_lead.exchange(0, std::memory_order_relaxed); }
 

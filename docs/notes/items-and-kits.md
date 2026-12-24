@@ -49,14 +49,63 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - Write the new array pointer first, then the larger count: a reader in between sees the old count on the
   longer array.
 - VISE 0.9.5 and newer hook the lookup `0xB1ED80` too, for clothing other mods add (`VISE::_ITEM_INFO_ADD`): once a
-  session, at the first call, and only while the function's first 16 bytes are the game's. The mod takes its own hook
-  off once the tables are extended, lets VISE place its hook and goes back in front (`shop/vise_clothing.cpp`; read
-  from VISE 0.9.7's source, works in game with 1.2.2-dev.4257). Both sides publish new arrays: one that still holds the mod's
-  entries counts as extended (`takes_over_grown_array`).
+  session, at the first call, and only while the function's first 16 bytes are the game's. The mod's hook therefore sits
+  behind those bytes (`shop/item_lookup_stub.hpp`): push rsi, push rdi, `sub rsp, 28h`, key to esi, database to rdi and
+  a call of the check `0x93E910`, whose answer (al) the code from byte 16 on tests. The stub undoes them and goes to the
+  mod's lookup; the mod's call of the game's lookup does them again. VISE places its hook when a mod asks for it.
+- Up to 1.3.1-dev.4315 (1.3.0 too) the mod took its hook off while a save was loading and had VISE place its five hooks.
+  VISE stops every thread of the game for each and lists the threads anew while they are stopped. One of seven starts
+  stood still there (2026-12-24, 12:41): the mod's last line was the call of `VISE::_ITEM_INFO_ADD`, VISE's log had no
+  hook installed, 199 of 200 threads were stopped. Which lock VISE waited for is not known.
+- Both sides publish new arrays: one that still holds the mod's entries counts as extended (`takes_over_grown_array`).
 - `VISE::_ITEM_SET_ADD_TO_NODE` puts another mod's item into the game's own list of a clothing rack, at any time. The
   mod answers a rack from a list made once, so each ask looks for items that are new in the game's list
   (`take_items_other_mods_put_on_rack`). VISE's counter functions hook four `PLAYER::` interaction natives, again only
   on untouched code: the developer trace leaves those alone when VISE offers them (`wide_trace_leave_rack_natives`).
+
+## The kit store counts its holders (2026-12-24)
+
+- Store 0 (`[0xAB566C0]`): a slot is 12 bytes, hash, record index and at +8 a 16-bit count. Every loaded outfit that
+  names a kit counts once; at 0 the kit leaves and the store's last record moves into the gap, so neither a record's
+  address nor its index may be kept.
+- Insert `0x3E4A090(store, const u32* kit)`: a kit that is there only gets its count raised and nothing but the hash is
+  read; for one that is not there a whole record is copied from the caller. Remove `0x3E4A410(0xAB566B0, store, hash)`
+  takes the lock itself. Lock `0x4B40` / unlock `0x4D9DAB0` on `0x98D4618`, one thread may take it more than once.
+- NPC outfits given back took the kits of worn tattoos and garments along: tattoos came and went, and the game's own
+  dressing after a load found no kit. `fit/kit_hold.cpp` counts the mod as one holder more for what the leads keep or
+  wear, only while the kit is in the store and under the lock. Nothing is given back during a session.
+- Of five worn NPC garments a load brought back two or three (issue 839, logs of 1.3.0). The mod remembered the one put
+  on last; the others came back only where the inventory still marked them worn, and an older pair of boots that had
+  kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. When it takes the
+  marks off is not known: `kept_styles_worn_look.cpp` writes the moment to `styles.log` ("lost its worn mark"). Since
+  then the save holds the whole look (`styles/worn_look.hpp`).
+- The game saves 1 to 2 s after the wardrobe closes (2026-12-24, dev.4311). Taking a garment off or putting an outfit on
+  there takes the worn marks off at once, before the lead is dressed anew, so the marks count for the save. A game
+  start dropped three of five marks without a line in the log.
+- After a load the game's scripts can work an item transaction off (`_INVENTORY_APPLY_ITEM_COLLECTION`, reason
+  `C2BB4AFA`, no key pressed) and dress the lead with `_ADD_INVENTORY_ITEM_TO_PED`: NPC glasses lost their mark and came
+  off (2026-12-24, 6 s after the loading screen; at another load of the same day it came before the mod's dressing and
+  did no harm). What the transaction is for is not known. The mod looks once, 6 s after its dressing.
+- Where the save has the lead wear nothing (NPC trousers and shoes, no top), the game may put clothing of its own on at a
+  load. It is told by its place, which nothing in the worn look dresses (`put_on_where_bare`), and comes off with the
+  mod's dressing; it does not enter the worn look. From the first look at the dressed lead on, or once a clothing store
+  or the wardrobe was open, what is put there counts as worn.
+  With those clothes comes a bracelet of the game's (`6539DB49` on Lucia, dev.4316), which goes too
+  (`game_extras_on`). Lucia keeps a top on when she would have no bra under it (`kept_for_decency`). The wardrobe takes
+  off no trousers or shoes, and Lucia's tank top stays under what she takes off.
+- An NPC shirt put on and taken off again in one wardrobe visit was put on again as it closed (dev.4316, 2 of 2): at the
+  second press the wardrobe asks for no garment any more, so the press was not seen. The worn mark goes at once and
+  counts now (`note_picked_garment_taken_off`).
+- A look names a garment with its way of wearing (part tag: trousers `1AB6387F` as `0CA9532A` without a belt, as
+  `44E21C90` with one). The mod's dressing named the plain way, so after a load the trousers had a belt, though the
+  saved outfit held the right tag (dev.4317, 3 of 4 starts). The way is read off a copy of the lead's look and kept
+  beside the worn look (`kept_styles_worn_ways.cpp`, save line `a`, `way` in KeptStyles.txt); a garment without a known
+  one goes on in the first way it lists, as the stores put it on (`garment_first_way`).
+- Lucia's piercing set `022B34A7` went off for good as the styles were put on anew 20 s after a start with her save
+  (2 of 2, dev.4317): taken off and applied in one tick, the game left it off, though the look named it. Why this one and
+  none of Jason's is not known. What such a renewal loses goes on once more (`put_back_what_a_renewal_lost`).
+- The game's dressing at a character switch looks like a wardrobe that closes (outfit "Nightwear", 5 s before the mod
+  dresses the lead). Until the mod's dressing after a load is through, it says nothing about what is worn.
 
 ## Character kit files
 
@@ -112,14 +161,21 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
   alone (dev.406) did not keep them on, nor did the shown-slot list (407), the colour (408), all properties of
   `11E6C54D` or palette names 0 (probe dev.409). With the whole record of `5E8B3D38` the template stayed on all six
-  peds. Taking away the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
+  peds. Taking away the parts' map of hidden zones `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
   kits other kits are made from) and the store's field +0x54, with the real grill's properties and colour, was still
   not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
   palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
   kits other kits are made from use it, the kits made from them name real materials. With the materials of
   `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs. `fit/kit_templates.cpp` writes
-  the materials of their game grill into the store's own parts, clears the choice maps, sets +0x54 0 and gives them
-  the colour of the game's grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+  the materials of their game grill into the store's own parts, sets +0x54 0 and gives them the colour of the game's
+  grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+- Part +0x40 is the part's own layer and the map `35FF19D7` the zones it hides, per layer (u32 layer, 32 bytes of zone
+  bits; a vertex names its zone in the first byte of slot 26). Only templates name them, the kits made from them
+  inherit both. Piercing sets and grills hold every piece in one model and hide zones of layer `275822C4`: each part
+  slot (way of wearing) leaves out other pieces. Set `piercingsmulti_fr1_020` (template `D1BDBEB4`): ears 0, 1, 11, 33,
+  34, nostrils 10 and 16/17, brows 21 and 26, bridge 31, septum 32 (the brow and nose pieces are only in the `+hi`
+  model); an NPC wears it in way `C259C4D2`, which hides all but 0, 10 and 16. The mod cleared both fields in the
+  shared templates up to 1.3.0, so NPCs showed every piece (issue 848, read from the files 2026-12-24).
 - The kit store owns a record's parts array and frees it: when it removes a record it moves the last one into its
   slot (+0x3E4A894, the 184-byte part array assign +0x55682B0 frees the old parts and their lists through +0x3AB0).
   +0x3AB0 asks each of the game's allocators whether it owns the pointer and stops at `int3` +0x3BF4 when none does.
@@ -170,5 +226,10 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
   game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
   kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).
+  Game make-ups with brows or lashes of their own have the same fault: EA0CE93C puts on DC1FC815 and BB0A7FD4, both
+  NPC styles. 0.1 s after the purchase the lashes take the worn mark, and the shop's remove takes only them off.
+  Hiding the kits from the item lookups as for beards is not enough (tried 2026-12-24, taken back): with count 0 they
+  count as shown and not bought (`take_off_unbought_previews`), which takes them off and the mark with them, and a
+  remove of the game's item leaves the kits on (`on_item_used_up` passes over game items).
   The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop
   items were asked for their kits, these three pairs are the whole list.

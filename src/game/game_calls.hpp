@@ -80,6 +80,12 @@ bool remove_collection_item(uint32_t coll, uint32_t item); // MISC::_REMOVE_OUTF
 uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit = nullptr);
 // The same for any of the two characters (hashes 072B3FF4 and D058819F).
 uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit = nullptr);
+// The collection of one of the character's stored outfits, 0: there is none.
+uint32_t stored_outfit_in(uint32_t character, uint32_t outfit);
+// MISC::_GET_ELEMENTS_OF_OUTFIT: `list` gets the script's array object of the collection's entries, nullptr when it
+// has none. False: the call is missing.
+bool elements_of_collection(uint32_t coll, const void*& list);
+bool insert_collection_entry(uint32_t coll, uint64_t entry); // key and tag as such a list holds them
 // MISC::_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT: what the game's scripts do after a look changed.
 bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_t outfit);
 // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION: hair, tattoos ... without the clothes. The game keeps that

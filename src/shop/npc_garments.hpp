@@ -47,6 +47,9 @@ int npc_garment_body(uint32_t key);
 // A headband or tie that the barbers' hairstyles bring along (both leads can buy them): filed with the female headwear,
 // but no NPC's outfit holds it.
 bool is_hairstyle_headband(uint32_t key);
+
+// Shoes or boots, the game's or an NPC's: what covers the toes.
+bool is_footwear(uint32_t kit);
 // The game garment whose item records an NPC garment copies, 0 = none.
 uint32_t garment_template(uint32_t key);
 // Every NPC garment and its template, sorted by key (for the item tables).
@@ -71,7 +74,8 @@ std::array<uint32_t, 2> wardrobe_types();
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
 // A garment no rack offers: another one shows its look, or the game cannot draw it.
 bool is_left_out_of_racks(uint32_t kit);
-// The garment that shows the look of one left out (a copy, or a bare template that draws nothing itself), else 0.
+// The garment to show in place of one left out (a copy, or a bare template that draws nothing itself), else 0. A copy of
+// a game item has none: one bought before stays the item it is.
 uint32_t garment_drawn_for(uint32_t kit);
 // Whether a store sells an NPC garment: `list` is the stock list the game asks about. Returns -1 when the list is
 // no clothing store's (the game's answer stands), else 0 / 1.
@@ -111,8 +115,19 @@ bool is_main_top(uint32_t kit);
 // A crop T-shirt (the game's or an NPC's): made to be worn alone, it shows through any top over it
 bool is_crop_top(uint32_t kit);
 
-// Whether a lead wears only one of the two at a time: both dress the same part of the body, or are of one kind
+// A real jacket (the game's or an NPC's), not one of the bags, straps or armour that hang on the jacket racks too
+bool is_jacket(uint32_t kit);
+
+// Whether a lead wears only one of the two at a time: both dress the same part of the body, are both jackets, or are
+// of one kind
 bool garments_share_a_place(uint32_t a, uint32_t b);
+// The parts of the body (as bits) a garment, the game's or an NPC's, dresses by itself: a shirt the upper body, a dress
+// that and the legs, boots the feet; 0 for what is worn beside others (glasses, bracelets, a jacket).
+uint8_t garment_regions(uint32_t kit);
+// The parts it covers only partly or over other clothes: a jacket, a bikini, underwear.
+uint8_t garment_half_regions(uint32_t kit);
+// The parts nobody is bare at with it: what it dresses, or covers as underwear or a swimsuit. Not a jacket.
+uint8_t garment_decent_regions(uint32_t kit);
 
 // Taking the NPC clothing off a lead: `off` comes off, the game garments `put_on` go on in its place where the body
 // would be bare without it, `stay` are left on because the lead owns nothing of the game to wear there.

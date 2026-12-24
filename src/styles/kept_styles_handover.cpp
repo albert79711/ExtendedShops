@@ -10,8 +10,11 @@
 // look for the shop's, gave no tick to the make-up bought last and left unbought previews on.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/ui_research.hpp"
+#include "fit/kit_hold.hpp"
 
 namespace extshops {
+
+using namespace kept_styles_parts;
 
 namespace {
 
@@ -69,6 +72,10 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     play_as_pick_hand_over(out["play_as_pick"]);
     stance_hand_over(out["stance_written"]);
     parked_underwear_hand_over(out["parked_underwear"]);
+    held_kits_hand_over(out["held_kits"]);
+    late_garments_hand_over(out["late_garments"]);
+    garments_check_hand_over(out["garments_check"]);
+    saved_outfits_hand_over(out["saved_outfits"]);
     out["menu_kind"] = tile_row_menu_hand_over();
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
@@ -90,6 +97,10 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         const auto it = in.find(name);
         return it == in.end() ? none : it->second;
     };
+    const size_t held = held_kits_take_over(list("held_kits"));
+    const size_t late = late_garments_take_over(list("late_garments"));
+    const size_t checked = garments_check_take_over(list("garments_check"));
+    const size_t outfits = saved_outfits_take_over(list("saved_outfits"));
     const std::vector<uint64_t>& visit = list("visit");
     if (visit.size() < kVisitCount)
         return "no shop visit handed over";
@@ -143,13 +154,15 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
         "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles, "
         "%zu play-as picks, %zu stance places written, %zu styles a clothing store took off, "
-        "%zu kits of the other lead's underwear only%s",
+        "%zu kits of the other lead's underwear only, %zu kits held in the store, "
+        "%zu worn garments still waiting for their kits, %zu garments of the last look still "
+        "to be checked, %zu saved outfits waiting for a kit%s",
         static_cast<unsigned long long>(visit[kOtherPedLo]), static_cast<unsigned long long>(visit[kOtherPedHi]),
         seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
         just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance, lost_at_rack,
-        parked, menu_is_wardrobe() ? ", a wardrobe's menu" : "");
+        parked, held, late, checked, outfits, menu_is_wardrobe() ? ", a wardrobe's menu" : "");
     return line;
 }
 

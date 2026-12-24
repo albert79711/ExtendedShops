@@ -51,6 +51,12 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   pictures. It holds, besides buying, removing, saving and loading with both leads: a look through a barber's tabs with
   one lead, then a load of a save that plays the other, and a purchase there within 40 s (both ways). The mod took looks
   of before the load for the new ones (2026-12-23), a sequence no round had held.
+- Before a promotion `tools/check_other_mods.py` compares every hook with the public sources of the mods in
+  `tools/other_mods.json` (`tools/promote_dev.sh` runs it and stops at something new). A mod that compares a function's
+  first bytes at its start switches a feature off when a hook of ours has changed them, as Kerosene's Body Shape did
+  with 1.3.0. Read each new place in their source; then move the hook or enter the place under `known` with the reason,
+  `"open": true` when it does break something. Only sources that are public are seen: nothing is copied from them, and
+  "nothing new" does not replace a round beside the mod. A mod a player reports trouble with is added to the list.
 
 ## Converter and installer
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
@@ -90,7 +96,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
   The stores' English names there are in `tools/store_names.tsv`.
 - After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
-  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files) and
+  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files and the runtime
+  hashes data) and
+  `gen_jacket_rack_places.py` (what hangs on the jacket racks without being a jacket),
   `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last
   `gen_garment_prices.py` (what each piece costs, after who wears it; it also reads the cuts).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)

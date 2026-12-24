@@ -26,6 +26,7 @@
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
+#include "plugin/mod_api_styles.hpp"
 #include "plugin/update_test_source.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/npc_garments.hpp"
@@ -35,7 +36,6 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
-#include "shop/vise_clothing.hpp"
 #include "shop/wardrobe_shelves.hpp"
 #include "dev/start_watch.hpp"
 #include "ui/folder_pick.hpp"
@@ -48,7 +48,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.3.0";
+constexpr const char* kVersion = "1.3.1";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -645,15 +645,6 @@ void say_reload_is_done(double dt)
     }
 }
 
-// VISE's clothing function for other mods, as soon as the item tables are ready (or at once when the mod adds no styles
-// to them): shop/vise_clothing.hpp.
-void make_room_for_vise_clothing(const extshops::RuleSettings& s)
-{
-    const bool extends_tables = s.enabled && s.npc_styles && s.book_npc_styles;
-    if (g_hooked && !extshops::is_vise_clothing_settled() && (!extends_tables || extshops::item_tables_extended()))
-        extshops::vise_clothing_tick(g_host);
-}
-
 // "Version X loaded" once per game start. Not on the first start with the mod (1.0.2): the setup window
 // opens at the same moment and says it all.
 void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
@@ -804,8 +795,6 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
-    extshops::tick_step("VISE clothing");
-    make_room_for_vise_clothing(s);
     extshops::tick_step("hair variants");
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
@@ -1565,6 +1554,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         warn_about_failed_hooks(r);
 
     take_over_from_copy_before();
+    extshops::mod_api_publish(extshops::mod_api_source(kVersion)); // other mods ask about the styles (docs/mod-api.md)
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1579,6 +1569,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     log_line("shutting down (hot reload or the game is closing)");
+    extshops::mod_api_retire(); // calls of other mods go to the next copy from now on
     // The tick goes first: nothing below may be torn down while a tick could still run on it.
     if (vise_handle_valid(g_tick)) {
         h.unregister_tick(g_tick);

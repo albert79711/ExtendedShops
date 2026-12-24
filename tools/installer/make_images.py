@@ -17,7 +17,8 @@ The logo, the welcome picture and the fonts come from make_look.py.
 
 1. images/s01..s08.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b08.png (the same
    frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
-2. images/f01..f18.jpg: the overview's feature shots (1.9 : 1, shown whole so the shop menu is visible). Captions:
+2. images/f01..f18.jpg: the overview's feature shots (16 : 9 like the screen, so the shop
+   menu's top and bottom lines are not cut off). Captions:
    kShopShots in installer.cpp, same order.
 """
 import os, sys
@@ -36,10 +37,13 @@ kSlides = [
 ]
 # one shot per caption of kShopShots; (shot, x, y, zoom) where a small window must fill the frame
 kShots = [
-    "barber-npc-tab.jpg", "partner-tab.jpg", "hair-variants.jpg", "same-hair.jpg", "same-hair-group.jpg",
-    ("N10d.jpg", 0.5, 0.2, 2), "face-tattoo.jpg", "makeup-tabs.jpg", "nails.jpg", "piercings.jpg",
-    "grillz-two-tone.jpg", "tattoo-camera.jpg", "npc-clothing-lucia.jpg", "npc-clothing.jpg", "play-as.jpg",
-    ("N23b.jpg", 0.5, 0.3, 1.2), "random-panel.jpg", "menu-shops.jpg",
+    "docs/screenshots/barber-npc-tab.jpg", "docs/screenshots/partner-tab.jpg", "docs/screenshots/hair-variants.jpg",
+    "docs/images/shots/feat-same-hair.jpg", "docs/images/shots/feat-same-hair-group.jpg",
+    ("docs/images/shots/person-cal.jpg", 0.5, 0.2, 2), "face-tattoo.jpg", "docs/screenshots/makeup-tabs.jpg",
+    "docs/screenshots/nails.jpg", "docs/screenshots/piercings.jpg",
+    "docs/screenshots/grillz-two-tone.jpg", "docs/screenshots/tattoo-camera.jpg",
+    "docs/screenshots/npc-clothing-lucia.jpg", "docs/screenshots/npc-clothing.jpg", "docs/screenshots/play-as.jpg",
+    ("N23b.jpg", 0.5, 0.3, 1.2), "docs/screenshots/random-panel.jpg", "docs/screenshots/menu-shops.jpg",
 ]
 
 def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):
@@ -63,6 +67,6 @@ for i, (name, fx, fy, zoom) in enumerate(kSlides, 1):
     small.save(os.path.join(out, f"b{i:02d}.png"), optimize=True)
 for i, name in enumerate([] if slides_only else kShots, 1):
     name, fx, fy, zoom = name if isinstance(name, tuple) else (name, 0.5, 0.5, 1)
-    pic = cover(load(name), 1280, 674, fx, fy, zoom)
+    pic = cover(load(name), 1280, 720, fx, fy, zoom)
     pic.save(os.path.join(out, f"f{i:02d}.jpg"), quality=86)
 print(len(kSlides), "slides" + ("" if slides_only else f", {len(kShots)} feature shots"))

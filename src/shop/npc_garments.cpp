@@ -11,6 +11,7 @@
 #include "game/safe_lock.hpp"
 #include "generated/garment_copies.hpp"
 #include "generated/garment_groups.hpp"
+#include "generated/jacket_rack_places.hpp"
 #include "generated/npc_garments.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/virtual_items.hpp"
@@ -117,8 +118,9 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
 
 } // namespace
 
-// A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
-// it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
+// A garment the racks leave out (generated/garment_copies.hpp): it draws the same as another one (the look
+// is offered once), or it is a bare template that draws nothing on the lead (its colour kits are offered), or the game
+// has no models for it.
 uint32_t garment_drawn_for(uint32_t kit)
 {
     const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
@@ -485,6 +487,11 @@ uint8_t dressed_regions(uint16_t kind)
     return kind_starts_with(kind, {"boots", "shoes"}) ? kFeet : 0;
 }
 
+} // namespace
+
+bool is_footwear(uint32_t kit) { return dressed_regions(garment_kind(kit)) == kFeet; }
+
+namespace {
 uint8_t half_dressed_regions(uint16_t kind)
 {
     if (kind_starts_with(kind, {"swimsuit", "lingerie"}))
@@ -518,12 +525,48 @@ uint32_t stand_in_for(uint8_t region, const std::vector<uint32_t>& off, const st
 }
 } // namespace
 
+namespace {
+// The category of what hangs on a jacket rack without being a jacket (a bag, a badge); 0: not one of those.
+uint32_t no_jacket_category(uint32_t kit)
+{
+    const auto* it = std::lower_bound(std::begin(kNoJackets), std::end(kNoJackets), kit,
+                                      [](const JacketRackPlace& p, uint32_t key) { return p.kit < key; });
+    return it != std::end(kNoJackets) && it->kit == kit ? it->category : 0;
+}
+} // namespace
+
+bool is_jacket(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"jacket"}) && !no_jacket_category(kit); }
+
 bool garments_share_a_place(uint32_t a, uint32_t b)
 {
+    if (is_jacket(a) && is_jacket(b))
+        return true; // a denim jacket and a bomber are two kinds, but one is worn in place of the other
+    if (no_jacket_category(a) != no_jacket_category(b))
+        return false; // a bag is sold on the jacket rack and worn over a jacket
     const uint16_t kind_a = garment_kind(a), kind_b = garment_kind(b);
     if (kind_a == 0xFFFF || kind_b == 0xFFFF)
         return false;
     return kind_a == kind_b || (dressed_regions(kind_a) & dressed_regions(kind_b)) != 0;
+}
+
+uint8_t garment_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    return kind == 0xFFFF ? 0 : dressed_regions(kind);
+}
+
+uint8_t garment_half_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    return kind == 0xFFFF ? 0 : half_dressed_regions(kind);
+}
+
+uint8_t garment_decent_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    if (kind == 0xFFFF)
+        return 0;
+    return dressed_regions(kind) | (kind_starts_with(kind, {"jacket", "gilet"}) ? 0 : half_dressed_regions(kind));
 }
 
 GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned)

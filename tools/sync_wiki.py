@@ -39,9 +39,11 @@ PAGES = {
         ("settings", "Settings", "The mod's menu, every ini switch, texts, files"),
         ("help-sorting", "Help-sort-styles", "Sort styles into the right tabs, find copies, send in your sorting"),
         ("translate", "Translate-the-mod", "Add your language to the menu, no programming needed"),
-        ("protagonist-swap", "Protagonist-Swap", "The mod Protagonist Swap beside ExtendedShops: settings, pictures, limits"),
+        ("other-mods", "Other-mods", "How ExtendedShops works with every other mod, and the mods with their own page"),
+        ("protagonist-swap", "Protagonist-Swap", "Settings, pictures, limits"),
         ("modmee", "Modmee", "Modmee Character Editor: support, previews, faces"),
-        ("other-mods", "Other-mods", "Character editors, trainers, vise-menu"),
+        ("kerosene", "Kerosene", "Body Shape and Play as, the loader ViceHook, Heavy Weight"),
+        ("wardrobe-studio", "Wardrobe-Studio", "NPC clothing beside Wardrobe Studio"),
         ("troubleshooting", "Troubleshooting", "Mod doesn't start, empty tab, missing style, getting a save back"),
         ("known-issues", "Known-issues", "What does not work yet"),
         ("found-a-bug", "Report-a-bug", "What to send"),
@@ -58,9 +60,11 @@ PAGES = {
         ("einstellungen", "Einstellungen", "Das Menü des Mods, jeder ini-Schalter, Texte, Dateien"),
         ("sortieren-helfen", "Styles-sortieren-helfen", "Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken"),
         ("mod-uebersetzen", "Mod-uebersetzen", "Füge dem Menü deine Sprache hinzu, ohne Programmieren"),
-        ("protagonist-swap", "Mit-Protagonist-Swap", "Der Mod Protagonist Swap neben ExtendedShops: Einstellungen, Bilder, Grenzen"),
+        ("andere-mods", "Andere-Mods", "Wie sich ExtendedShops mit jedem anderen Mod verhält, und die Mods mit eigener Seite"),
+        ("protagonist-swap", "Mit-Protagonist-Swap", "Einstellungen, Bilder, Grenzen"),
         ("modmee", "Mit-Modmee", "Modmee Character Editor: Unterstützung, Vorschauen, Gesichter"),
-        ("andere-mods", "Andere-Mods", "Charakter-Editoren, Trainer, vise-menu"),
+        ("kerosene", "Mit-Kerosene", "Body Shape und Play as, der Loader ViceHook, Heavy Weight"),
+        ("wardrobe-studio", "Mit-Wardrobe-Studio", "NPC-Kleidung neben Wardrobe Studio"),
         ("hilfe", "Hilfe-bei-Problemen", "Mod startet nicht, leerer Tab, Style weg, Spielstand zurückholen"),
         ("bekannte-probleme", "Bekannte-Probleme", "Was noch nicht klappt"),
         ("fehler-gefunden", "Fehler-melden", "Was du schicken kannst"),
@@ -69,8 +73,22 @@ PAGES = {
         ("credits-und-lizenz", "Credits-und-Lizenz", "Credits, Lizenz, Urheberrecht"),
     ],
 }
+# pages listed below another one, indented in the sidebar and on the home page
+UNDER = {
+    "Other-mods": ("Protagonist-Swap", "Modmee", "Kerosene", "Wardrobe-Studio"),
+    "Andere-Mods": ("Mit-Protagonist-Swap", "Mit-Modmee", "Mit-Kerosene", "Mit-Wardrobe-Studio"),
+}
 HOME = {"docs/guide.md": "Home", "docs/guide.de.md": "Startseite"}
 NOTE = "<!-- Written by tools/sync_wiki.py from {src}. Edit that file in the repository, not this page. -->\n"
+
+
+def parent_of(page):
+    return next((parent for parent, pages in UNDER.items() if page in pages), None)
+
+
+def page_title(page):
+    """The page's name as a link shows it; below its parent the German pages lose the "Mit" that tells them apart."""
+    return (page.removeprefix("Mit-") if parent_of(page) else page).replace("-", " ")
 
 
 def slug(heading):
@@ -129,7 +147,8 @@ def convert(body, src, page, anchors):
 
 def home(src, other):
     german = src.endswith(".de.md")
-    rows = "\n".join(f"| **[{page.replace('-', ' ')}]({page})** | {line} |" for _, page, line in PAGES[src])
+    rows = "\n".join(f"| &nbsp;&nbsp;&nbsp;[{page_title(page)}]({page}) | {line} |" if parent_of(page)
+                     else f"| **[{page_title(page)}]({page})** | {line} |" for _, page, line in PAGES[src])
     if german:
         return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=3" alt="ExtendedShops" width="100%"></p>\n\n'
                 f"**Deutsch** · [English]({HOME[other]})\n\n"
@@ -150,7 +169,7 @@ def sidebar():
     out = [f"**[ExtendedShops]({WEB})**", "", f"[Download]({WEB}/releases)", ""]
     for src, title in (("docs/guide.md", "English"), ("docs/guide.de.md", "Deutsch")):
         out += [f"**[{title}]({HOME[src]})**", ""]
-        out += [f"- [{page.replace('-', ' ')}]({page})" for _, page, _ in PAGES[src]]
+        out += [f"{'  ' if parent_of(page) else ''}- [{page_title(page)}]({page})" for _, page, _ in PAGES[src]]
         out.append("")
     return "\n".join(out)
 
@@ -165,8 +184,11 @@ def main():
         pages[HOME[src]] = home(src, other)
         for i, (page, body) in enumerate(parts[src][0]):
             twin = PAGES[other][i][1]
+            parent = parent_of(page)
             switch = (f"[English]({twin}) · **Deutsch** · [Übersicht]({HOME[src]})" if src.endswith(".de.md")
                       else f"**English** · [Deutsch]({twin}) · [Overview]({HOME[src]})")
+            if parent:
+                switch += f" · [{page_title(parent)}]({parent})"
             pages[page] = NOTE.format(src=src) + switch + "\n\n" + convert(body, src, page, anchors)
     for old in glob.glob(os.path.join(wiki, "*.md")):
         os.remove(old)

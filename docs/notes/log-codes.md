@@ -30,7 +30,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W09` | rack colours: the store script's copy of the rack list was not found; the tile keeps its colour | the store script keeps its tiles elsewhere (game update) or the rack closed during the search | `src/shop/rack_colours.cpp` |
 | `SHOP-W10` | clothing rack: too little free script memory for a very long rack; it showed only its first tiles instead of stopping the game | a rack of over 1,317 tiles (each colour its own tile) while the game's 13 MB script memory is in use | `src/shop/native_hooks_lists.cpp` |
 | `SHOP-W11` | wardrobe shelves: the game's shop catalog is not loaded; bought NPC clothing stays out of the wardrobe | the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it | `src/shop/wardrobe_shelves.cpp` |
-| `SHOP-W12` | the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after a load until the next game start | another mod changed the same place at the same moment | `src/shop/vise_clothing.cpp` |
+| `SHOP-W12` | no longer written (up to 1.3.1-dev.4315: the item lookup hook was not back beside VISE's) | kept so the code is never used again | - |
 | `SHOP-W13` | a hairstyle's variant could not be put on the barber's preview, the tile keeps the one before | the variant's kit or look did not load in time | `src/styles/hair_variants.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
@@ -48,9 +48,10 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W14` | the loaded save plays a lead as a character the mod's file does not hold: the lead plays as itself | `data\play_as.txt` was deleted or comes from another PC; pick the character again | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W15` | the character picked (or the way back) could not be put into the save's data: the next save keeps the pick it had | VISE refused it (a save was being read, or its save data is off) | `src/styles/kept_styles_play_as.cpp` |
 | `STYL-W16` | a character was picked to play as, but VISE offers no save data: no pick is kept | VISE older than 0.5.2 (update it), or VISE could not wrap the game's save API | `src/styles/kept_styles_play_as.cpp` |
-| `STYL-W17` | after a load, worn NPC garments were not put on again: their kits did not come | the outfit of an NPC that wears them was not loaded within 10 s (the game busy, or the garment table changed) | `src/styles/kept_styles_character_steps.cpp` |
+| `STYL-W17` | after a load, worn NPC garments were not put on again yet: their kits did not come (put on once they do) | the outfit of an NPC that wears them was not loaded within 10 s (the game busy, or the garment table changed) | `src/styles/kept_styles_character_steps.cpp` |
 | `STYL-W18` | a lead without a head or body did not get the own base kits back | the game did not take the kits, or another mod takes them off again | `src/styles/kept_styles_missing_body.cpp` |
 | `STYL-W19` | the styles worn could not be put into the save's data: that save shares the list of all saves | VISE refused it, or one save wears more than fits into its 4096 bytes | `src/styles/kept_styles_per_save.cpp` |
+| `STYL-W20` | the saved outfits could not be put into the save's data whole: NPC clothing may leave them at a game start | VISE refused it, or the outfits need more than 4096 bytes | `src/styles/kept_styles_saved_outfits.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

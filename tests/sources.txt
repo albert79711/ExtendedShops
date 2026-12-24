@@ -6,6 +6,7 @@ src/game/state_file.cpp
 src/game/log.cpp
 src/game/game_call_mark.cpp
 src/game/hook_count.cpp
+src/game/body_control_stub.cpp
 src/plugin/config.cpp
 src/plugin/hot_reload.cpp
 src/game/game_image.cpp
@@ -16,6 +17,7 @@ src/plugin/update_test_source.cpp
 src/ui/markdown.cpp
 src/dev/recorder_filter.cpp
 src/plugin/install_check_lists.cpp
+src/shop/item_lookup_stub.cpp
 src/shop/style_copies.cpp
 src/shop/virtual_items.cpp
 src/shop/npc_garments.cpp
@@ -34,9 +36,12 @@ src/fit/face_files.cpp
 src/plugin/mod_api.cpp
 src/styles/play_as_picks.cpp
 src/styles/kept_lists.cpp
+src/styles/worn_look.cpp
+src/styles/outfit_record.cpp
 src/styles/look_backup_file.cpp
 src/game/saved_state.cpp
 src/shop/tile_places.cpp
 src/shop/rack_looks.cpp
 src/shop/shop_tabs.cpp
 src/shop/wardrobe_shelves.cpp
+src/shop/saved_outfits.cpp

@@ -192,10 +192,11 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Modmee Character Editor:** noch nicht vollständig unterstützt. Modmee kann gekaufte Styles entfernen, wenn es
   seinen eigenen Look anlegt. Dafür ist ein Update von Modmee nötig.
   [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)
-- **Deaktivierte Funktionen:** Play as ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist. NPC-Kleidung
-  ist deaktiviert, solange Wardrobe Studio geladen ist.
-- **Trainer, Kleider-Mods und andere Mods:** [Andere Mods im
-  Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
+- **Kerosene:** nutzt einen anderen Mod-Loader, du verwendest es also auf eigene Gefahr. Seine Regler unter Body Shape
+  haben kaum oder keine Wirkung, solange du Play as nutzt. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Kerosene)
+- **Wardrobe Studio:** NPC-Kleidung ist deaktiviert, solange es geladen ist. [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Wardrobe-Studio)
+- **Play as** ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist.
+- **Alle anderen Mods:** [Andere Mods im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
 
 <a name="bekannte-probleme"></a>
 
@@ -204,25 +205,17 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
   falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
 - **Einige NPC-Kleidung wird falsch dargestellt.** Ein Teil kann eine Stelle des Körpers verdecken oder unsichtbar
-  sein. Nicht alle der 27.800 Teile wurden im Spiel geprüft. In einer Umkleide oder am Kleiderschrank kannst du ein
-  Teil ausziehen. Bitte [melde](#fehler-gefunden) solche Teile und sammle mehrere davon, mit Namen, in einem Bericht.
+  sein, und manche Hemden stechen durch eine Jacke. Nicht alle der 27.800 Teile wurden im Spiel geprüft. In einer
+  Umkleide oder am Kleiderschrank kannst du ein Teil ausziehen. Bitte [melde](#fehler-gefunden) solche Teile und sammle
+  mehrere davon, mit Namen, in einem Bericht.
+- **Eine ausgeblendete Jacke wird beim Kauf eines Hemds ausgezogen.** Blendest du deine Jacke im Laden aus und kaufst
+  dann ein Hemd, trägst du die Jacke danach nicht mehr. Das Spiel macht das bei seinen eigenen Hemden genauso. Blende
+  die Jacke vor dem Kauf wieder ein oder ziehe sie am Kleiderschrank wieder an.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
-  Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
-  ab.
-- **Tattoos kommen und gehen manchmal.** Manche Tattoos von Jason erscheinen nach dem Laden verspätet, und hin und
-  wieder verschwindet ein Tattoo für eine Weile und taucht wieder auf. Sie kommen von selbst zurück und gehen nicht
-  verloren.
-- **Gekaufte NPC-Kleidung erscheint verspätet.** Nach dem Laden oder einem Charakterwechsel dauert es ein paar Sekunden,
-  bis deine Figur sie wieder trägt.
-- **Schuhe verdecken die Fußnägel im Nagelstudio.** Deine Figur behält dort die Schuhe an. Sie können deshalb die
-  Fußnägel verdecken, die du dir gerade ansiehst.
-- **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
-  trägt.
-- **Das Fenster des Konverters lässt sich nicht scrollen.** Das passiert, wenn du `ExtendedShops Converter.exe` selbst
-  startest.
+- **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
+  Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
 
 <a name="geplant"></a>
 
@@ -260,9 +253,7 @@ Fehlerberichten](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods Seite für Seite, jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | Bilder aus dem Spiel |
 | **[Hilfe&nbsp;bei&nbsp;Problemen](https://github.com/iMex6K/ExtendedShops/wiki/Hilfe-bei-Problemen)** | Menü öffnet sich nicht, Tab ist leer, Style fehlt, Spielstand zurückholen |
-| **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)** | Einstellungen für Protagonist Swap zusammen mit ExtendedShops, Grenzen |
-| **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)** | Modmee Character Editor: Unterstützung, Vorschauen, Gesichter |
-| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
+| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Wie sich ExtendedShops mit jedem anderen Mod verhält, und je eine Seite für [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap), [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee), [Kerosene](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Kerosene) und [Wardrobe Studio](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Wardrobe-Studio) |
 | **[Styles sortieren](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
 | **[Mod übersetzen](https://github.com/iMex6K/ExtendedShops/wiki/Mod-uebersetzen)** | Füge dem Menü deine Sprache hinzu, ohne Programmieren |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), Bauen |

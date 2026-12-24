@@ -17,6 +17,7 @@
 #include "shop/rack_looks.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/remove_prompt.hpp"
+#include "shop/saved_outfits.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/log.hpp"
@@ -273,6 +274,7 @@ size_t g_apply_to_ped = SIZE_MAX;
 size_t g_fetch_kits = SIZE_MAX;
 size_t g_has_tag = SIZE_MAX;
 size_t g_has_any_tag = SIZE_MAX;
+size_t g_is_key_valid = SIZE_MAX;
 
 // Tags the shop script asks an item for to pick the badge next to its name (one badge, in this order):
 // "EXCLUSIVE", "ULTIMATE EDITION", "VINTAGE VICE CITY PACK". An NPC style would answer like the item it copies,
@@ -1297,6 +1299,11 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    if (c->arg_count >= 1 && c->args && c->result &&
+        saved_outfit_check_passes_over(I == g_is_key_valid, low(c->args[0]))) {
+        c->result[0] = 0;
+        return;
+    }
     if (I == g_add_to_ped || I == g_apply_with_overrides)
         play_as_note_look_put_on();
     if (I == g_insert_outfit_item || I == g_apply_with_overrides)
@@ -1746,7 +1753,8 @@ bool is_own_code(const void* address)
     if (I == g_children_in_slot_item && c->arg_count >= 5 && c->args && c->result && (c->result[0] & 0xFF) &&
         (c->args[2] >> 32) != 0x4BDD4939u && c->args[4] > 0x10000)
         remove_prompt_on_slot_child(low(c->args[2]), reinterpret_cast<uint8_t*>(c->args[4]));
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !is_own_outfit_call()) {
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }
@@ -1860,6 +1868,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_has_tag = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG") == 0)
             g_has_any_tag = i;
+        else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_IS_KEY_VALID") == 0)
+            g_is_key_valid = i;
         else if (std::strcmp(name, "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED") == 0)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
