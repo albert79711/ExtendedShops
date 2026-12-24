@@ -170,15 +170,6 @@ bool is_leftover_of_group(uint32_t model, uint32_t kit, uint32_t groups, int sub
                kept_styles_parts::g_use_up.end();
 }
 
-// Kits the mod lists as NPC styles too: no items while the game dresses from a look.
-std::vector<uint32_t> npc_styles_among(const std::vector<uint32_t>& kits)
-{
-    std::vector<uint32_t> styles;
-    std::copy_if(kits.begin(), kits.end(), std::back_inserter(styles),
-                 [](uint32_t kit) { return is_virtual_item(kit); });
-    return styles;
-}
-
 // 0.32.232 (07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
 // other direction of 0.32.230. The game item of that kind the player wears (asked of the inventory, kept 2 s) and
 // the kits its outfit names. The character's own face set (base brows, lashes, brow colour and texture) is not part of
@@ -223,8 +214,14 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
             if (real != k.item && !is_base_face_kit(real))
                 slot.second.push_back(real);
     }
-    if (group == StyleGroup::FacialHair)
-        set_kits_of_worn_game_items(npc_styles_among(slot.second));
+    if (group == StyleGroup::FacialHair) {
+        // the kits among them that the mod lists as NPC styles too are no items while the game dresses from a look
+        std::vector<uint32_t> also_npc_styles;
+        for (uint32_t kit : slot.second)
+            if (is_virtual_item(kit))
+                also_npc_styles.push_back(kit);
+        set_kits_of_worn_game_items(also_npc_styles);
+    }
     return slot.second;
 }
 
@@ -232,12 +229,6 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group, bool asked_afresh
 
 // For the other units: the kits of the game beard the player wears (the studio takes it off with the hair).
 std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(StyleGroup::FacialHair); }
-
-// A lead is about to be dressed from a look: a game make-up worn keeps its worn mark (native_hooks.cpp).
-void hide_worn_makeup_kits_of_lead()
-{
-    hide_kits_of_worn_makeup(npc_styles_among(worn_game_kits_of_kind(StyleGroup::Makeup, true)));
-}
 
 // The mod's own dressing books the inventory like the game's: a look applied a moment after a game beard was bought
 // took the beard's count again, its kit worn as an NPC style instead (round 24, 06:32:41.418, D34B1C10 -> 24ADB8C0).
@@ -1869,10 +1860,7 @@ void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll, true); }
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     // the lead the purchase was for: the player, or the one standing by whom the shop served
-    const EntityHandle ped{ped_lo, ped_hi};
-    const uint32_t model = lead_model_of_ped(ped);
-    if (model && model == shop_lead_model() && ped == ped_of_lead(model))
-        hide_worn_makeup_kits_of_lead();
+    const uint32_t model = lead_model_of_ped({ped_lo, ped_hi});
     if (!model || model != g_record_model.load(std::memory_order_relaxed))
         return;
     uint32_t in = 0;

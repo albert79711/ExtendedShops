@@ -52,8 +52,6 @@ void remove_hooks();
 // The kits the game items of beard kind the player wears put on the ped, where the mod lists that same kit as an NPC
 // style of its own (kit = item): while the game dresses a ped from a look, such a kit is no item (item lookup).
 void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits);
-// The same for the game make-up a lead wears who is about to be dressed from a look; none = nothing is hidden.
-void hide_kits_of_worn_makeup(const std::vector<uint32_t>& kits);
 // The game is about to dress a ped from a look (INVENTORY::_ADD_INVENTORY_ITEM_TO_PED).
 void note_game_dresses_from_look();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).

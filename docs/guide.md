@@ -1414,6 +1414,8 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
+- **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
+  tile can show them as not applied. To take such a make-up off, use "Remove Mod Makeup" at the barber.
 - **Of several pieces of NPC clothing worn at once, one can be missing after a restart.** The piece you bought last
   stays on. The other one is still yours: put it on again in a shop or at the wardrobe.
 

@@ -209,6 +209,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
+- **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
+  Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Makeup" ab.
 - **Trägst du mehrere Teile NPC-Kleidung gleichzeitig, kann nach einem Neustart eines fehlen.** Das zuletzt gekaufte
   Teil bleibt an. Das andere gehört dir weiterhin: Ziehe es im Laden oder am Kleiderschrank wieder an.
 

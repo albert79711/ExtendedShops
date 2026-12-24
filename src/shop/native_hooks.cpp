@@ -510,23 +510,15 @@ constexpr size_t kGameWornKits = 8;
 std::atomic<uint32_t> g_game_worn_kits[kGameWornKits];
 std::atomic<uint64_t> g_game_dresses_until{0};
 constexpr uint64_t kGameDressingMs = 1500; // the inventory follows the look within a few frames
-// The same for a game make-up with brows or lashes that are NPC styles too (EA0CE93C puts on DC1FC815 and BB0A7FD4):
-// BB0A7FD4 took its worn mark 0.1 s after the purchase, and the shop's remove then took only the lashes off
-// (2026-12-24). Only while a lead is dressed, not a shop's ped: these styles have tiles of their own.
-std::atomic<uint32_t> g_worn_makeup_kits[kGameWornKits];
-std::atomic<uint64_t> g_lead_dressed_until{0};
-
-bool holds_kit(const std::atomic<uint32_t> (&kits)[kGameWornKits], uint32_t key)
-{
-    return std::any_of(std::begin(kits), std::end(kits),
-                       [key](const auto& kit) { return kit.load(std::memory_order_relaxed) == key; });
-}
 
 bool is_hidden_kit_of_worn_game_item(uint32_t key)
 {
-    const uint64_t now = GetTickCount64();
-    return (now < g_game_dresses_until.load(std::memory_order_relaxed) && holds_kit(g_game_worn_kits, key)) ||
-           (now < g_lead_dressed_until.load(std::memory_order_relaxed) && holds_kit(g_worn_makeup_kits, key));
+    if (GetTickCount64() >= g_game_dresses_until.load(std::memory_order_relaxed))
+        return false;
+    for (const auto& kit : g_game_worn_kits)
+        if (kit.load(std::memory_order_relaxed) == key)
+            return true;
+    return false;
 }
 
 // Developer (round 4166: bought NPC garments are not listed in the wardrobe, which never looks them up): a file
@@ -829,13 +821,6 @@ void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits)
 {
     for (size_t i = 0; i < kGameWornKits; ++i)
         g_game_worn_kits[i].store(i < kits.size() ? kits[i] : 0, std::memory_order_relaxed);
-}
-
-void hide_kits_of_worn_makeup(const std::vector<uint32_t>& kits)
-{
-    for (size_t i = 0; i < kGameWornKits; ++i)
-        g_worn_makeup_kits[i].store(i < kits.size() ? kits[i] : 0, std::memory_order_relaxed);
-    g_lead_dressed_until.store(kits.empty() ? 0 : GetTickCount64() + kGameDressingMs, std::memory_order_relaxed);
 }
 
 void note_game_dresses_from_look()
