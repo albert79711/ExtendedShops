@@ -26,20 +26,20 @@ namespace {
 
 // A kit record (0x58 bytes, character_kits_streamed.zmt, the same in the store): +8 part count, +0x10 parts (184 bytes
 // each), +0x1C colour field, +0x20 three tint bytes, +0x54 a field the store fills (0 in the file).
-// A part's map 35FF19D7 (+0x58, reference +0x60, u16 counts +0x68) holds choices only template kits have: the 1271
-// kits other kits are made from carry such lists on their parts, no kit made from one does. The look build leaves a
-// kit with such parts off every ped. The probe of 2026-12-16 (dev.409, copies loop on Jason, Lucia and four NPCs)
-// narrowed it down: with the whole record of 5E8B3D38 (made from 3B367C8F) the template stayed on all six peds;
-// kittype garment, the shown-slot list, the other properties, the colour or palette names 0 alone did not help.
-// Without the part lists and +0x54 (dev.423), with the real grill's properties and colour too, they still went
-// missing. What decided it (dev.441, 2026-12-16 16:45): the parts' materials. Templates draw with the palette set
-// D2288F45 / 13B3A5B9 / 8DC90D48 and a palette name (+0x40), which only the 601 kits other kits are made from use;
-// with the materials of the game's grill made from it in each slot, both templates stayed on Jason and four NPCs.
+// What keeps a template off every ped is the materials of its parts (dev.441, 2026-12-16 16:45): templates draw with
+// the palette set D2288F45 / 13B3A5B9 / 8DC90D48, which only the 601 kits other kits are made from use; with the
+// materials of the game's grill made from it in each slot, both templates stayed on Jason and four NPCs. Kittype
+// garment, the shown-slot list, the other properties and the colour alone did not help.
 // So the template wears the materials of its game grill; the store's field +0x54 is made as on that grill.
+// The records are shared: every kit made from a template takes from it what it does not name itself. Two fields of a
+// part only templates name, so they are never touched here: its own layer (+0x40, 8FF4334D on piercings: masks and
+// headgear hide it) and the zones it hides (map 35FF19D7, +0x58, reference +0x60, u16 counts +0x68). A piercing set
+// holds every piece in one model and leaves out by these zones what a way of wearing does not show. With the lists
+// cleared (1.1.3-dev.492 to 1.3.0) NPCs wore all pieces of their set (issue 848, 2026-12-24).
 // NPC piercing sets that are templates (generated/piercing_templates.hpp, 2026-12-18: empty tiles in the Piercing
 // Sets tab) wear the material of a kit made from them, from the table: such a kit is often not in the store.
-constexpr size_t kPartSize = 184, kChoicesAt = 0x60, kChoicesSize = 16, kMaxParts = 32;
-constexpr size_t kMaterialsAt = 0x10, kMaterialsSize = 24, kPaletteNameAt = 0x40;
+constexpr size_t kPartSize = 184, kMaxParts = 32;
+constexpr size_t kMaterialsAt = 0x10, kMaterialsSize = 24;
 constexpr size_t kStoreFieldAt = 0x54;
 
 struct TemplateKit {
@@ -70,7 +70,7 @@ bool read_parts_of(uint32_t kit, std::vector<uint8_t>& out, uint32_t& count)
     return read(parts, out.data(), out.size());
 }
 
-// Each part takes the materials and palette name of the grill's part in the same slot (its first part where it has
+// Each part takes the materials of the grill's part in the same slot (its first part where it has
 // none: every part of a grill shows the same model).
 void take_materials_of_grill(uint8_t* parts, uint32_t count, const std::vector<uint8_t>& grill, uint32_t grill_count)
 {
@@ -81,19 +81,14 @@ void take_materials_of_grill(uint8_t* parts, uint32_t count, const std::vector<u
             if (std::memcmp(grill.data() + size_t(j) * kPartSize, part, 4) == 0)
                 from = grill.data() + size_t(j) * kPartSize;
         std::memcpy(part + kMaterialsAt, from + kMaterialsAt, kMaterialsSize);
-        std::memcpy(part + kPaletteNameAt, from + kPaletteNameAt, 4);
     }
 }
 
-// Every part in the one material of the table, without a palette name.
+// Every part in the one material of the table.
 void take_materials(uint8_t* parts, uint32_t count, const uint64_t* materials)
 {
-    const uint32_t no_palette = 0;
-    for (uint32_t i = 0; i < count; ++i) {
-        uint8_t* const part = parts + size_t(i) * kPartSize;
-        std::memcpy(part + kMaterialsAt, materials, kMaterialsSize);
-        std::memcpy(part + kPaletteNameAt, &no_palette, 4);
-    }
+    for (uint32_t i = 0; i < count; ++i)
+        std::memcpy(parts + size_t(i) * kPartSize + kMaterialsAt, materials, kMaterialsSize);
 }
 
 // The store's field +0x54 as on the game's grill (0)
@@ -106,10 +101,10 @@ void clear_store_field(uintptr_t rec)
     }
 }
 
-// The template's parts made wearable in the store's own array: choice lists off, materials of the kit made from it.
+// The template's parts made wearable in the store's own array: the materials of the kit made from it.
 // Done in place: the record and its parts belong to the game, which frees and moves them (a record removed from the
 // store, 2026-12-18 00:32 crash at +0x3BF4: the game's free found an array the mod had allocated and stopped).
-// The choice lists stay allocated (the game frees them only through the part). False while nothing could be read.
+// False while nothing could be read.
 bool make_parts_wearable(uintptr_t rec, const TemplateKit& k, uint32_t& count)
 {
     uint64_t parts = 0;
@@ -128,17 +123,12 @@ bool make_parts_wearable(uintptr_t rec, const TemplateKit& k, uint32_t& count)
             return false;
         take_materials_of_grill(want.data(), count, grill, grill_count);
     }
-    for (uint32_t i = 0; i < count; ++i)
-        std::memset(want.data() + size_t(i) * kPartSize + kChoicesAt, 0, kChoicesSize);
     clear_store_field(rec);
     if (want == now)
         return true;
     for (uint32_t i = 0; i < count; ++i) {
-        const size_t at = size_t(i) * kPartSize;
-        auto* const part = reinterpret_cast<uint8_t*>(parts + at);
-        write_game_memory(part + kChoicesAt, want.data() + at + kChoicesAt, kChoicesSize);
-        write_game_memory(part + kMaterialsAt, want.data() + at + kMaterialsAt, kMaterialsSize);
-        write_game_memory(part + kPaletteNameAt, want.data() + at + kPaletteNameAt, 4);
+        const size_t at = size_t(i) * kPartSize + kMaterialsAt;
+        write_game_memory(reinterpret_cast<void*>(parts + at), want.data() + at, kMaterialsSize);
     }
     return true;
 }
@@ -171,7 +161,7 @@ void keep_template_wearable(const TemplateKit& k, TemplateState& state)
     char line[200];
     std::snprintf(line, sizeof line,
                   "kit %08X is a template: its %u parts in the materials of the kit %08X made from it, "
-                  "without the template's choice lists, colour tints %06X",
+                  "colour tints %06X",
                   k.kit, unsigned(count), unsigned(k.made_from_it), unsigned(k.tints));
     log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
 }

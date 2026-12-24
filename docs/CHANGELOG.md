@@ -43,6 +43,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed NPC grillz that needed two presses to take off after a load
   - Fixed shoes covering the toenails in the nail salon
   - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
+  - <details><summary>Fixed NPCs such as Mia wearing piercings the game hides</summary>
+    <sub><i>Some NPC piercing sets now also show fewer pieces on Jason and Lucia, as on the NPCs.</i></sub>
+    </details>
 - **Clothing**
   - <details><summary>Fixed worn NPC clothing missing after a load when several pieces were worn</summary>
     <sub><i>Only the piece put on last was sure to come back; the game filled the rest with its own clothes. Every save
