@@ -77,6 +77,10 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - The game saves 1 to 2 s after the wardrobe closes (2026-12-24, dev.4311). Taking a garment off or putting an outfit on
   there takes the worn marks off at once, before the lead is dressed anew, so the marks count for the save. A game
   start dropped three of five marks without a line in the log.
+- After a load the game's scripts can work an item transaction off (`_INVENTORY_APPLY_ITEM_COLLECTION`, reason
+  `C2BB4AFA`, no key pressed) and dress the lead with `_ADD_INVENTORY_ITEM_TO_PED`: NPC glasses lost their mark and came
+  off (2026-12-24, 6 s after the loading screen; at another load of the same day it came before the mod's dressing and
+  did no harm). What the transaction is for is not known. The mod looks once, 6 s after its dressing.
 
 ## Character kit files
 
