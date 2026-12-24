@@ -45,6 +45,11 @@ when the work touches one of them.
   twice one header. No new global where a parameter or a struct of the unit does.
 - Engine hooks are installed by a `hook_*` function beside their detours, called in order by `install_hooks`; every
   hook checks the first bytes of its target first.
+- Other mods compare the first bytes of a game function at their start and switch a feature off when a hook changed
+  them. So a new engine hook goes in behind the first 16 bytes where the code allows it
+  (`game/body_control_stub.cpp`), only once its feature is used and as late as it can. `tools/check_other_mods.py`
+  reports a new hook on a function's start; one that has to be there goes under `at_start` in
+  `tools/other_mods.json`, and the pull request says why.
 - A detour made once per entry of a table (a template over the site number) only passes its number and its caller
   on to one shared function; the work is never in the template (190 copies of one body were 2.3 MB and a minute
   of every build).

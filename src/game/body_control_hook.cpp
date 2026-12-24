@@ -7,6 +7,7 @@
 #include "game/body_control_hook.hpp"
 
 #include "dev/dev_triggers.hpp"
+#include "game/body_control_stub.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_code.hpp"
 #include "game/log.hpp"
@@ -23,12 +24,10 @@ namespace extshops {
 namespace {
 
 // (body, control hash, value): writes the value into the body's table, or into its map while the table is not built.
+// Hooked behind its first bytes, which other mods check and hook themselves (game/body_control_stub.hpp).
 constexpr uint32_t kSetControlRva = 0x04F95310;
-constexpr uint8_t kSetControlCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55,
-                                       0x53, 0x48, 0x83, 0xEC, 0x58, 0xC5, 0xF8, 0x29, 0x7C, 0x24, 0x40,
-                                       0xC5, 0xF8, 0x29, 0x74, 0x24, 0x30, 0x80, 0xB9, 0xE8, 0x00};
-using SetControl = uint64_t (*)(void* body, uint32_t hash, float value, uint64_t fourth);
-SetControl g_orig_set_control = nullptr;
+constexpr uint8_t kSetControlCode[] = {0xC5, 0xF8, 0x29, 0x7C, 0x24, 0x40, 0xC5, 0xF8,
+                                       0x29, 0x74, 0x24, 0x30, 0x80, 0xB9, 0xE8, 0x00}; // from kSetterStartSize on
 
 // Developer research: builds a body's table anew (body, part list) and carries the values over.
 constexpr uint32_t kRebuildControlsRva = 0x054F9A40;
@@ -79,7 +78,7 @@ void note_seen(const Seen& now)
 
 uintptr_t rva_of(const void* caller) { return reinterpret_cast<uintptr_t>(caller) - g_base; }
 
-uint64_t detour_set_control(void* body, uint32_t hash, float value, uint64_t fourth)
+float filter_set_control(void* body, uint32_t hash, float value, const void* caller)
 {
     const GameCallMark mark("game", "body control set");
     // Whenever it comes: a colour whose model is still loading goes on seconds after the rack asked for it, and the
@@ -89,9 +88,9 @@ uint64_t detour_set_control(void* body, uint32_t hash, float value, uint64_t fou
         const int place = g_kept.place_of(body);
         const bool watched = hash == kWatchedControls[0] || hash == kWatchedControls[1];
         if (place >= 0 || watched)
-            note_seen({body, rva_of(__builtin_return_address(0)), place, false, 1, wanted != value, hash, value, 0});
+            note_seen({body, rva_of(caller), place, false, 1, wanted != value, hash, value, 0});
     }
-    return g_orig_set_control(body, hash, wanted, fourth);
+    return wanted;
 }
 
 uint64_t detour_rebuild_controls(void* body, void* parts, uint64_t third, uint64_t fourth)
@@ -116,20 +115,30 @@ const char* name_of_place(int place)
     return place < 0 ? "another ped" : kNames[place];
 }
 
+void hook_body_controls()
+{
+    std::string details;
+    g_body_control_filter = &filter_set_control;
+    hook_code(g_base, kSetControlRva + kSetterStartSize, kSetControlCode, sizeof kSetControlCode, &body_control_stub,
+              &g_body_control_rest, "body control setter", details);
+    if (dev_triggers())
+        hook_code(g_base, kRebuildControlsRva, kRebuildControlsCode, sizeof kRebuildControlsCode,
+                  &detour_rebuild_controls, &g_orig_rebuild_controls, "body control table", details);
+    if (const MH_STATUS on = MH_ApplyQueued(); on != MH_OK)
+        details += std::string("enabling failed: ") + MH_StatusToString(on) + "\n";
+    log_info(LogArea::Styles, "play as: " + details.substr(0, details.size() - 1));
+}
+
 } // namespace
 
-void hook_body_controls(uintptr_t image_base, std::string& details)
-{
-    g_base = image_base;
-    hook_code(image_base, kSetControlRva, kSetControlCode, sizeof kSetControlCode, &detour_set_control,
-              &g_orig_set_control, "body control setter", details);
-    if (dev_triggers())
-        hook_code(image_base, kRebuildControlsRva, kRebuildControlsCode, sizeof kRebuildControlsCode,
-                  &detour_rebuild_controls, &g_orig_rebuild_controls, "body control table", details);
-}
+void set_body_control_hook_base(uintptr_t image_base) { g_base = image_base; }
 
 void keep_body_controls_of(size_t place, const void* body, const std::vector<BodyControl>& controls)
 {
+    // Once, and it stays until the unload: another mod may have put its own hook on the setter meanwhile.
+    static bool hooked = false;
+    if (body && !controls.empty() && g_base && !std::exchange(hooked, true))
+        hook_body_controls();
     g_kept.keep(place, body, controls);
 }
 

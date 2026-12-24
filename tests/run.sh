@@ -20,6 +20,15 @@ if grep -rnE '(^|[^_[:alnum:]])fopen\(' src --include='*.cpp' --include='*.hpp' 
     exit 1
 fi
 
+# The unit tests call the mod API themselves, so they pass when the plugin no longer offers it (lost in a merge
+# 2026-12-17, 1.3.0 went out without it)
+for call in mod_api_publish mod_api_retire; do
+    if ! grep -qE "^[[:space:]]*extshops::$call\(" src/plugin/plugin_main.cpp; then
+        echo "src/plugin/plugin_main.cpp does not call $call: other mods cannot use the mod API" >&2
+        exit 1
+    fi
+done
+
 mkdir -p build
 # tests/sources.txt: what the tests are built from (also read by CMakeLists.txt)
 "$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc -Isdk -Ithird_party/vise \

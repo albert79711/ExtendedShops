@@ -19,9 +19,7 @@ der Mod innen funktioniert. Die [README](README.de.md) ist die Kurzfassung. Im
 - [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
 - [Styles sortieren helfen](#sortieren-helfen): [Sortieren](#styles-in-die-richtigen-tabs-sortieren) · [Kopien finden](#gleich-aussehende-styles-finden) · [Einschicken](#deine-sortierung-einschicken)
 - [Den Mod übersetzen](#mod-uebersetzen): [Übersetzung anlegen](#eine-übersetzung-anlegen) · [Worauf achten](#worauf-du-achten-musst) · [Einschicken](#deine-übersetzung-einschicken)
-- [Protagonist Swap](#protagonist-swap): [Einrichten](#einrichten) · [Grenzen](#grenzen)
-- [Modmee](#modmee)
-- [Andere Mods](#andere-mods)
+- [Andere Mods](#andere-mods): [Protagonist Swap](#protagonist-swap) · [Modmee](#modmee) · [Kerosene](#kerosene) · [Wardrobe Studio](#wardrobe-studio)
 - [Hilfe bei Problemen](#hilfe): [Der Mod startet nicht](#der-mod-startet-nicht) · [Shops und Styles](#shops-und-styles) · [Deine Figur](#deine-figur) · [Spielstand zurückholen](#einen-spielstand-zurückholen)
 - [Bekannte Probleme](#bekannte-probleme)
 - [Fehler gefunden?](#fehler-gefunden)
@@ -433,7 +431,8 @@ weibliche.
   Voreinstellung Immersive ist sie an, in den anderen aus
 - Deine Wahl wird pro Spielstand gespeichert, für Jason und Lucia getrennt
 - **Andere Mods:** Play as ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist. Die Seite zeigt dann,
-  welcher Mod der Grund ist
+  welcher Mod der Grund ist. Neben [Kerosene](#kerosene) funktioniert es, Kerosenes Körper-Regler haben dann aber
+  kaum oder keine Wirkung
 
 ### Zufalls-Look
 
@@ -1310,12 +1309,45 @@ Die Namen der NPC-Styles und der NPC-Kleidung, die Logs, die Einzelheiten der In
 Uninstaller und das Fenster des Konverters lassen sich nicht übersetzen. Mehr dazu steht unter
 [Translating](translating.md) (englisch).
 
+<a name="andere-mods"></a>
+
+<img src="images/readme/section-other-mods.de.jpg?v=5" alt="Andere Mods" width="100%">
+
+Die meisten Mods funktionieren ohne weitere Einstellungen zusammen mit ExtendedShops. Der erste Teil gilt für jeden Mod,
+die Seiten darunter für die Mods, über die wir mehr wissen. Mods mit bekannten Konflikten stehen auch in der Übersicht
+des Setups und auf der Menüseite **Help**.
+
+### Mods mit eigener Seite
+
+| Mod | Funktioniert zusammen | Was du wissen solltest |
+|---|---|---|
+| **[Protagonist Swap](#protagonist-swap)** | Ja, mit zwei Einstellungen | Play as ist deaktiviert |
+| **[Modmee](#modmee)** | Teilweise | Kann gekaufte Styles entfernen, Play as ist deaktiviert |
+| **[Kerosene](#kerosene)** | Auf eigene Gefahr, es nutzt einen anderen Mod-Loader | Body Shape hat kaum oder keine Wirkung, solange du als andere Figur spielst |
+| **[Wardrobe Studio](#wardrobe-studio)** | Ja | NPC-Kleidung ist deaktiviert |
+
+### Wie sich ExtendedShops bei jedem anderen Mod verhält
+
+- **Looks anderer Mods:** ExtendedShops überschreibt keinen Look, den ein anderer Mod deiner Figur gibt. Es zieht seine
+  Styles nur nach dem Laden eines Spielstands, nach einem Figurenwechsel und beim Kauf an.
+  - Enthält der Look des anderen Mods keinen Style einer Art, bleibt dein gekaufter Style dieser Art an.
+  - Enthält er einen eigenen Style dieser Art, ersetzt dieser deinen, auch nach dem Laden eines Spielstands.
+  - Der ersetzte Style gehört dir weiter. Um ihn wieder zu tragen, ziehe ihn in einem Shop an.
+- **Körper-Regler anderer Mods:** Sie funktionieren wie gewohnt, solange Jason und Lucia ihren eigenen Körper haben. Nutzt du
+  [Play as](#play-as), behält ExtendedShops den Körper der gewählten Figur bei, und die Regler haben kaum oder keine
+  Wirkung. Das ist so vorgesehen.
+- **Mods, die dieselben Spielfunktionen ändern**, etwa die Textsuche: ExtendedShops ruft auch deren Änderungen auf.
+- **Andere Mod-Loader:** ExtendedShops ist nur mit VISE getestet. Andere Loader nutzt du auf eigene Gefahr.
+- **vise-menu** ist optional. Sein <kbd>F4</kbd>-Menü hat einen Eintrag, der das Menü des Mods öffnet.
+
 <a name="protagonist-swap"></a>
 
 <img src="images/readme/section-protagonist-swap.de.jpg?v=6" alt="Protagonist Swap" width="100%">
 
 Du kannst **Protagonist Swap** zusammen mit ExtendedShops nutzen. Dafür sind die folgenden Einstellungen nötig. [Play
-as](#play-as), die Figurenauswahl von ExtendedShops, ist deaktiviert, solange Protagonist Swap geladen ist.
+as](#play-as), die Figurenauswahl von ExtendedShops, ist deaktiviert, solange Protagonist Swap geladen ist, weil beide
+Mods Jason und Lucia einen anderen Look geben. Die dort gewählte Figur bleibt gespeichert und wird ohne Protagonist Swap
+wieder verwendet.
 
 ### Einrichten
 
@@ -1362,28 +1394,43 @@ nötig.
   in Modmees `modmee.ini` die Zeile `dress_gate=0` ein. Ohne diese Zeile ersetzt Modmee die Outfits der Vorschau-Figur
   des Shops.
 - **Gesichter:** ExtendedShops [passt die Styles](#passend-für-deinen-körper) an die Gesichter von Modmee-Figuren an.
-- **[Play as](#play-as)** ist deaktiviert, solange Modmee geladen ist.
+- **[Play as](#play-as)** ist deaktiviert, solange Modmee geladen ist, weil beide Mods Jason und Lucia einen anderen
+  Look geben. Die dort gewählte Figur bleibt gespeichert und wird ohne Modmee wieder verwendet.
+- **Körper-Regler:** ExtendedShops 1.3.0 schaltet sie ab. In späteren Versionen ist das behoben.
+- **Importierte Figuren:** Modmee kann sie nicht laden, solange ExtendedShops installiert ist, weil beide Mods dieselbe
+  Spielfunktion brauchen. Entferne ExtendedShops aus dem Ordner des Spiels, solange du sie nutzen willst.
 
-<a name="andere-mods"></a>
+<a name="kerosene"></a>
 
-<img src="images/readme/section-other-mods.de.jpg?v=5" alt="Andere Mods" width="100%">
+## Kerosene
 
-Die meisten Mods funktionieren ohne weitere Einstellungen zusammen mit ExtendedShops. Mods mit bekannten Konflikten
-stehen in der Übersicht des Setups und auf der Menüseite **Help**.
+**Kerosene** ist ein Mod-Menü, das auf dem Mod-Loader ViceHook läuft, nicht auf VISE. ExtendedShops ist nur mit VISE
+getestet. Beide Loader zusammen nutzt du auf eigene Gefahr.
 
-- **Charakter-Editoren, Trainer und Kleider-Mods:** ExtendedShops überschreibt keinen Look, den ein anderer Mod deiner
-  Figur gibt. Es zieht seine Styles nur nach dem Laden eines Spielstands, nach einem Figurenwechsel und beim Kauf an.
-  - Enthält der Look des anderen Mods keinen Style einer Art, bleibt dein gekaufter Style dieser Art an.
-  - Enthält er einen eigenen Style dieser Art, ersetzt dieser deinen, auch nach dem Laden eines Spielstands.
-  - Der ersetzte Style gehört dir weiter. Um ihn wieder zu tragen, ziehe ihn in einem Shop an.
-- **Wardrobe Studio:** Solange Wardrobe Studio geladen ist, ist [NPC-Kleidung](#npc-kleidung) deaktiviert. Haare,
-  Bärte, Tattoos und alle anderen Styles sind nicht betroffen. Bereits gekaufte NPC-Kleidung kann aus deinem
-  Spielstand verloren gehen, wenn Wardrobe Studio das Teil nicht selbst enthält. Behalte eine Kopie deines Spielstands
-  von vor der Installation von Wardrobe Studio.
-- **Protagonist Swap** und **Modmee** haben eigene Kapitel: [Protagonist Swap](#protagonist-swap), [Modmee](#modmee).
-- **Mods, die dieselben Spielfunktionen hooken**, etwa die Textsuche, funktionieren weiter. ExtendedShops ruft auch
-  deren Hooks auf.
-- **vise-menu** ist optional. Sein <kbd>F4</kbd>-Menü hat einen Eintrag, der das Menü des Mods öffnet.
+- **Kleidung und Haare**, die du in Kerosenes Kleiderschrank anziehst, folgen den [Regeln für jeden anderen
+  Mod](#andere-mods).
+- **Body Shape:** Die Regler funktionieren, solange Jason und Lucia ihren eigenen Körper haben. Nutzt du [Play as](#play-as),
+  behält ExtendedShops den Körper der gewählten Figur bei, und die Regler haben kaum oder keine Wirkung. Das ist so
+  vorgesehen. Um sie wieder zu nutzen, wähle auf der Menüseite **Play as** Jason oder Lucia, oder schalte dort **Body
+  shape and height** aus.
+- **Heavy Weight**, eine Erweiterung für Kerosene, ändert denselben Körper. Dafür gilt das Gleiche.
+- **Body Shape ist gesperrt:** ExtendedShops 1.3.0 schaltet Body Shape und Heavy Weight ab. In späteren Versionen ist
+  das behoben. Aktualisiere ExtendedShops und starte das Spiel neu.
+- **ExtendedShops startet nicht mehr:** Die Loader von VISE und Kerosene heißen beide `xinput1_4.dll`. Ersetzt der
+  Installer von Kerosene die Datei von VISE, startet VISE nicht mehr. Die ersetzte Datei liegt im Ordner
+  `Kerosene-backup`.
+- **Controller:** Kerosene 0.14.5 behebt laut seinem Changelog Tastendrücke, die doppelt zählten. Aktualisiere
+  Kerosene, wenn sich der Controller seltsam verhält.
+
+<a name="wardrobe-studio"></a>
+
+## Wardrobe Studio
+
+Solange **Wardrobe Studio** geladen ist, ist [NPC-Kleidung](#npc-kleidung) deaktiviert. Haare, Bärte, Tattoos und alle
+anderen Styles sind nicht betroffen.
+
+Bereits gekaufte NPC-Kleidung kann aus deinem Spielstand verloren gehen, wenn Wardrobe Studio das Teil nicht selbst
+enthält. Behalte eine Kopie deines Spielstands von vor der Installation von Wardrobe Studio.
 
 <a name="hilfe"></a>
 

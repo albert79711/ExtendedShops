@@ -55,6 +55,7 @@
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
+#include "game/body_control_stub.hpp"
 #include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
 #include "game/log.hpp"
@@ -2566,6 +2567,69 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
+struct SetterCall {
+    void* body;
+    uint64_t hash;
+    float value;
+    uint64_t fourth;
+};
+SetterCall g_filter_saw, g_setter_got;
+const void* g_filter_caller = nullptr;
+
+float half_of_value(void* body, uint32_t hash, float value, const void* caller)
+{
+    g_filter_saw = {body, hash, value, 0};
+    g_filter_caller = caller;
+    return value / 2;
+}
+
+uint64_t note_setter_call(void* body, uint64_t hash, float value, uint64_t fourth)
+{
+    g_setter_got = {body, hash, value, fourth};
+    return 0x1234567890ull;
+}
+
+// A setter with the game's first 16 bytes, hooked behind them: the bytes other mods check stay, only the value changes.
+void the_body_control_hook_changes_only_the_value()
+{
+    static constexpr uint8_t kStart[kSetterStartSize] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                         0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x58};
+    static constexpr uint8_t kEnd[] = {0xFF, 0x15, 0x11, 0,    0,    0,                // call [behind this code]
+                                       0x48, 0x83, 0xC4, 0x58,                         // add rsp, 58h
+                                       0x5B, 0x5D, 0x5F, 0x5E,                         // pop rbx, rbp, rdi, rsi
+                                       0x41, 0x5C, 0x41, 0x5D, 0x41, 0x5E, 0x41, 0x5F, // pop r12 to r15
+                                       0xC3};
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    std::memcpy(code, kStart, sizeof kStart);
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    std::memcpy(code + 16, kJump, sizeof kJump);
+    const auto stub = reinterpret_cast<uint64_t>(&body_control_stub);
+    std::memcpy(code + 22, &stub, 8);
+    uint8_t* rest = code + 64;
+    std::memcpy(rest, kEnd, sizeof kEnd);
+    const auto note = reinterpret_cast<uint64_t>(&note_setter_call);
+    std::memcpy(rest + 6 + 0x11, &note, 8);
+
+    g_body_control_filter = &half_of_value;
+    g_body_control_rest = reinterpret_cast<void (*)()>(rest);
+    int body = 0;
+    const auto setter = reinterpret_cast<uint64_t (*)(void*, uint32_t, float, uint64_t)>(code);
+    CHECK(setter(&body, 0x083E8443u, 0.5f, 0x1122334455667788ull) == 0x1234567890ull);
+    CHECK(g_filter_saw.body == &body && g_filter_saw.hash == 0x083E8443u && g_filter_saw.value == 0.5f);
+    CHECK(g_setter_got.body == &body && uint32_t(g_setter_got.hash) == 0x083E8443u && g_setter_got.value == 0.25f);
+    CHECK(g_setter_got.fourth == 0x1122334455667788ull);
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&note_setter_call), &here, sizeof here);
+    VirtualQuery(g_filter_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the setter or the stub
+    g_body_control_filter = nullptr;
+    g_body_control_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
 // The two values the game's animations move are no part of a character: read as 0 they took its torso away.
 void a_character_leaves_the_games_own_controls_alone()
 {
@@ -2816,6 +2880,7 @@ int main()
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
     a_character_leaves_the_games_own_controls_alone();
+    the_body_control_hook_changes_only_the_value();
     a_face_read_too_early_is_not_used();
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();

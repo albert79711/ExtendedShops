@@ -26,6 +26,7 @@
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
+#include "plugin/mod_api_styles.hpp"
 #include "plugin/update_test_source.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/npc_garments.hpp"
@@ -1565,6 +1566,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         warn_about_failed_hooks(r);
 
     take_over_from_copy_before();
+    extshops::mod_api_publish(extshops::mod_api_source(kVersion)); // other mods ask about the styles (docs/mod-api.md)
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1579,6 +1581,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     log_line("shutting down (hot reload or the game is closing)");
+    extshops::mod_api_retire(); // calls of other mods go to the next copy from now on
     // The tick goes first: nothing below may be torn down while a tick could still run on it.
     if (vise_handle_valid(g_tick)) {
         h.unregister_tick(g_tick);

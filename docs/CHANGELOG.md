@@ -50,6 +50,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - **Setup and Converter**
   - Fixed the converter window not scrolling
   - Fixed screenshots in the Setup being cut off
+- **Other Mods**
+  - Fixed the Body Shape menu of Kerosene and its add-on Heavy Weight being switched off by ExtendedShops 1.3.0
+  - Fixed the body sliders of Modmee being switched off by ExtendedShops 1.3.0
+  - Fixed the mod API not being available to other mods
 
 ## [1.3.0] - 2026-12-23
 
