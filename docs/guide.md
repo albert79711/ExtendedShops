@@ -1300,7 +1300,7 @@ page **Help**.
   - If the other mod's look has no style of a kind, your bought style of that kind stays on.
   - If the other mod's look has its own style of that kind, it replaces yours, also after loading a save.
   - You still own the replaced style. To wear it again, put it on in a shop.
-- **Body sliders of other mods:** they work as usual while you play as Jason or Lucia. If you use [Play as](#play-as),
+- **Body sliders of other mods:** they work as usual while Jason and Lucia have their own body. If you use [Play as](#play-as),
   ExtendedShops keeps the body of the character you chose, so the sliders have little or no effect. This is intended.
 - **Mods that change the same game functions**, such as the text lookup: ExtendedShops calls their changes as well.
 - **Other mod loaders:** ExtendedShops is only tested with VISE. You use other loaders at your own risk.
@@ -1370,9 +1370,8 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 **Kerosene** is a mod menu that runs on the mod loader ViceHook, not on VISE. ExtendedShops is only tested with VISE.
 You use both loaders together at your own risk.
 
-- **Shops and styles** are not changed by ExtendedShops because of Kerosene. For clothes and hair you put on in
-  Kerosene's wardrobe, the [rules for every other mod](#other-mods) apply.
-- **Body Shape:** the sliders work while you play as Jason or Lucia. If you use [Play as](#play-as), ExtendedShops
+- **Clothes and hair** you put on in Kerosene's wardrobe follow the [rules for every other mod](#other-mods).
+- **Body Shape:** the sliders work while Jason and Lucia have their own body. If you use [Play as](#play-as), ExtendedShops
   keeps the body of the character you chose, so the sliders have little or no effect. This is intended. To use
   them again, select Jason or Lucia on the menu page **Play as**, or switch off **Body shape and height** there.
 - **Heavy Weight**, an add-on for Kerosene, changes the same body. The same applies to it.

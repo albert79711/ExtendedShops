@@ -1333,7 +1333,7 @@ des Setups und auf der Menüseite **Help**.
   - Enthält der Look des anderen Mods keinen Style einer Art, bleibt dein gekaufter Style dieser Art an.
   - Enthält er einen eigenen Style dieser Art, ersetzt dieser deinen, auch nach dem Laden eines Spielstands.
   - Der ersetzte Style gehört dir weiter. Um ihn wieder zu tragen, ziehe ihn in einem Shop an.
-- **Körper-Regler anderer Mods:** Sie funktionieren wie gewohnt, solange du als Jason oder Lucia spielst. Nutzt du
+- **Körper-Regler anderer Mods:** Sie funktionieren wie gewohnt, solange Jason und Lucia ihren eigenen Körper haben. Nutzt du
   [Play as](#play-as), behält ExtendedShops den Körper der gewählten Figur bei, und die Regler haben kaum oder keine
   Wirkung. Das ist so vorgesehen.
 - **Mods, die dieselben Spielfunktionen ändern**, etwa die Textsuche: ExtendedShops ruft auch deren Änderungen auf.
@@ -1407,9 +1407,9 @@ nötig.
 **Kerosene** ist ein Mod-Menü, das auf dem Mod-Loader ViceHook läuft, nicht auf VISE. ExtendedShops ist nur mit VISE
 getestet. Beide Loader zusammen nutzt du auf eigene Gefahr.
 
-- **Shops und Styles** ändert ExtendedShops wegen Kerosene nicht. Für Kleidung und Haare, die du in Kerosenes
-  Kleiderschrank anziehst, gelten die [Regeln für jeden anderen Mod](#andere-mods).
-- **Body Shape:** Die Regler funktionieren, solange du als Jason oder Lucia spielst. Nutzt du [Play as](#play-as),
+- **Kleidung und Haare**, die du in Kerosenes Kleiderschrank anziehst, folgen den [Regeln für jeden anderen
+  Mod](#andere-mods).
+- **Body Shape:** Die Regler funktionieren, solange Jason und Lucia ihren eigenen Körper haben. Nutzt du [Play as](#play-as),
   behält ExtendedShops den Körper der gewählten Figur bei, und die Regler haben kaum oder keine Wirkung. Das ist so
   vorgesehen. Um sie wieder zu nutzen, wähle auf der Menüseite **Play as** Jason oder Lucia, oder schalte dort **Body
   shape and height** aus.
