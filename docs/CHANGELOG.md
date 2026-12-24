@@ -20,6 +20,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - **Play as**
   - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
+- **Other Mods**
+  - Fixed the Body Shape menu of Kerosene and its add-on Heavy Weight being switched off by ExtendedShops 1.3.0
 
 ## [1.3.0] - 2026-12-23
 
