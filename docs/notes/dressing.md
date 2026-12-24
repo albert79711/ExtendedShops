@@ -420,7 +420,8 @@ before that build.
   goes through this setter is an inference from the code (16 callers, best candidate `0x556CB00`), not seen in the
   game yet: with `developer=1` the styles log names the callers ("dev: body controls of ... set").
 - The setter's first 16 bytes stay the game's (2026-12-24): Kerosene compares them once at its start and locks its Body
-  Shape menu for the session when they differ, its add-on Heavy Weight does the same and puts its own jump there. The
+  Shape menu for the session when they differ, its add-on Heavy Weight does the same and puts its own jump there. Modmee checks
+  the same 16 bytes for its body controls, ViceHook searches for the first 36 at its start (`pedBodySet`). The
   hook sits at byte 16, between two instructions, and reaches the mod through `game/body_control_stub.cpp`. Any mod may
   come first; the mod's value is the last one written. It goes in only once a lead is drawn as a character, and Play as
   rests beside Kerosene, whose sliders write the same controls and sizes.
