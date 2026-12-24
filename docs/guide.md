@@ -1367,14 +1367,16 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
 
 ## Kerosene
 
-**Kerosene** is a mod menu that runs on the mod loader ViceHook, not on VISE. ExtendedShops is only tested with VISE.
-You use both loaders together at your own risk.
+**Kerosene** is a mod menu for the mod loader ViceHook. VISE 0.9.8 can load it too: copy `Kerosene.asi` and the folder
+`Kerosene` into the folder `mods` beside VISE. Kerosene 0.14.5 was tested with ExtendedShops this way. You use ViceHook's
+own loader beside VISE at your own risk.
 
 - **Clothes and hair** you put on in Kerosene's wardrobe follow the [rules for every other mod](#other-mods).
 - **Body Shape:** the sliders work while Jason and Lucia have their own body. If you use [Play as](#play-as), ExtendedShops
   keeps the body of the character you chose, so the sliders have little or no effect. This is intended. To use
   them again, select Jason or Lucia on the menu page **Play as**, or switch off **Body shape and height** there.
-- **Heavy Weight**, an add-on for Kerosene, changes the same body. The same applies to it.
+- **Heavy Weight**, an add-on for Kerosene, changes the same body. The same applies to it. After you used Play as, its
+  fat levels can show only in part. Restart the game in that case.
 - **Body Shape is locked:** ExtendedShops 1.3.0 switches Body Shape and Heavy Weight off. This is fixed in later
   versions. Update ExtendedShops and restart the game.
 - **ExtendedShops no longer starts:** the loaders of VISE and Kerosene are both called `xinput1_4.dll`. If Kerosene's
