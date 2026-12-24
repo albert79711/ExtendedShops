@@ -51,6 +51,12 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   pictures. It holds, besides buying, removing, saving and loading with both leads: a look through a barber's tabs with
   one lead, then a load of a save that plays the other, and a purchase there within 40 s (both ways). The mod took looks
   of before the load for the new ones (2026-12-23), a sequence no round had held.
+- Before a promotion `tools/check_other_mods.py` compares every hook with the public sources of the mods in
+  `tools/other_mods.json` (`tools/promote_dev.sh` runs it and stops at something new). A mod that compares a function's
+  first bytes at its start switches a feature off when a hook of ours has changed them, as Kerosene's Body Shape did
+  with 1.3.0. Read each new place in their source; then move the hook or enter the place under `known` with the reason,
+  `"open": true` when it does break something. Only sources that are public are seen: nothing is copied from them, and
+  "nothing new" does not replace a round beside the mod. A mod a player reports trouble with is added to the list.
 
 ## Converter and installer
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
@@ -90,7 +96,9 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `tools/gen_npc_garments.py` when it gets the `docs` folder as its last argument: run it so, never edit them by hand.
   The stores' English names there are in `tools/store_names.tsv`.
 - After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
-  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files) and
+  per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files and the runtime
+  hashes data) and
+  `gen_jacket_rack_places.py` (what hangs on the jacket racks without being a jacket),
   `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last
   `gen_garment_prices.py` (what each piece costs, after who wears it; it also reads the cuts).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
@@ -133,13 +141,16 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   files at a time: a few seconds after a small change, about two minutes from nothing. `./build.sh clean` starts over.
 - The build must stay free of warnings. The version is `kVersion` in `src/plugin/plugin_main.cpp`.
 - `tests/run.sh` builds and runs the tests of the units that need no game (needs Wine on Linux; the CI runs them on
-  Windows). A unit that can be tested without the game gets its test there.
+  Windows). Their sources are listed in `tests/sources.txt` (CMake reads it too). A unit that can be tested without the
+  game gets its test there.
 - `tools/format.sh` formats the hand-written C++ with clang-format 18 (`.clang-format`); the CI fails on unformatted
   code. Run it before every commit that touches C++.
 - `CMakeLists.txt` builds the same thing for editors (`compile_commands.json`); `build.sh` is the build that counts.
 - `tools/esconvert` (Rust): `cargo build --release`. Scripts in `tools/`: `pip install -r tools/requirements.txt`.
 - The CI (`.github/workflows/build.yml`) has four jobs: build, tests, format, reports (cppcheck and clippy findings
-  in the run summary). Actions are pinned to a commit, not to a tag.
+  in the run summary). Actions are pinned to a commit, not to a tag. `build` also runs the converter's tests
+  (`cargo test`). `release.yml` runs both sets of tests first and publishes nothing when one fails. The Linux runner and
+  Rust version of the builds are pinned in both files: raise them on purpose, in both together.
 
 ## Repository layout in full
 - `src/<module>/`, one folder per module. A new file goes into the module it belongs to; a new folder only for a new

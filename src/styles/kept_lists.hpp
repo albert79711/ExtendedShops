@@ -26,13 +26,16 @@ struct FacialColours {
     bool operator==(const FacialColours&) const = default;
 };
 
-using KitLists = std::map<uint32_t, std::vector<uint32_t>>; // ped model (character_look: head kit) -> kits
+using KitLists = std::map<uint32_t, std::vector<uint32_t>>;        // ped model (character_look: head kit) -> kits
+using WornWays = std::map<uint32_t, std::map<uint32_t, uint32_t>>; // ped model -> garment -> its way of wearing
 
 struct KeptLists {
     KitLists kept, off, own_hair, character_look, own_face, other_mod_slots;
     KitLists free; // "free" lines of 0.32.13 to 0.32.19: read, never written
     std::map<uint32_t, FacialColours> facial_colours;
     std::map<uint32_t, uint32_t> worn_garment;
+    KitLists worn_look; // every NPC garment worn and the clothes beside them (styles/worn_look.hpp)
+    WornWays worn_ways; // how those are worn: without a belt, hood up, sleeves rolled up ...
     // "else" lines: kept styles only other saves wear. A save without lists of its own (made before saves had them)
     // takes them back onto `kept`.
     KitLists elsewhere;
@@ -44,7 +47,7 @@ std::string kept_lists_text(const KeptLists& lists);
 KeptLists kept_lists_from(const std::string& text);
 
 // What one save wears of these lists, as short text for the mod's data in the save (game/save_data.hpp, 4096 bytes):
-// kept, off, slots of another mod, beard and moustache colour, worn garment.
+// kept, off, slots of another mod, beard and moustache colour, worn garment, worn look and its ways of wearing.
 std::string save_lists_text(const KeptLists& lists);
 // False for a text of another form: the save says nothing.
 bool save_lists_from(const std::string& text, KeptLists& lists);

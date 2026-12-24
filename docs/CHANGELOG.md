@@ -9,6 +9,82 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-24
+
+### Highlights
+
+- NPC clothing you wear comes back complete after a load
+- NPC clothing and tattoos no longer appear late after a load
+- Body sliders of Kerosene, Heavy Weight and Modmee work again
+- Saved outfits keep their clothes, also NPC clothing and after a restart
+- Hood and zip can be changed in the wardrobe again
+- 18 more NPC pieces that the stores already sell removed
+
+Restart needed: yes
+
+### General
+
+- <details><summary>Saved styles are restored after a power cut</summary>
+  <sub><i>The mod keeps a copy of its own files (bought NPC styles, Play as characters, play stats, your sorting) from
+  the last start. If a power cut or a Windows crash leaves one of them empty, the copy is put back.</i></sub>
+  </details>
+
+### Clothing Stores
+
+- <details><summary>Removed 18 pieces of NPC clothing that the stores already sell themselves</summary>
+  <sub><i>For example the Eris Basics Track Shorts or the Los Santos Pounders Pants. If you bought one of them, you keep
+  it.</i></sub>
+  </details>
+
+### Updates and Setup
+
+- <details><summary>Setup shows a note about other mod loaders</summary>
+  <sub><i>If ViceHook, Kerosene, LuzHook, VIper or ScriptHook VI is in the runner folder, the Overview shows a note:
+  ExtendedShops is only tested with VISE. The note does not stop the install.</i></sub>
+  </details>
+
+### Bug Fixes
+
+- **General**
+  - Fixed the game sometimes standing still while a save loads
+- **Clothing and Wardrobe**
+  - Fixed saved outfits being emptied when the wardrobe is opened
+  - <details><summary>Fixed saved outfits losing NPC clothing after a game restart</summary>
+    <sub><i>Every save now remembers what your saved outfits hold. An outfit that already lost pieces has to be saved
+    once more in the wardrobe.</i></sub>
+    </details>
+  - <details><summary>Fixed worn NPC clothing missing after a load when several pieces were worn</summary>
+    <sub><i>Only the piece put on last was sure to come back; the game filled the rest with its own clothes. Every save
+    now remembers all pieces you wear. Put them on once more with this version, then save.</i></sub>
+    </details>
+  - Fixed bought NPC clothing appearing late after a load or a character switch
+  - Fixed NPC clothing that was not loaded yet missing from a saved outfit when you put it on
+  - Fixed the game putting on clothes after a load where you wore or saved none, for example no top
+  - Fixed NPC clothing losing how it was worn after a load, for example with or without a belt
+  - Fixed NPC clothing being put on again after you put it on and took it off in the same visit
+  - Fixed hood and zip not changing with Up and Down in the wardrobe
+  - Fixed an older NPC jacket coming back in place of the jacket picked last
+  - Fixed some bought NPC tops not being put on
+  - Fixed a purchase in a clothing store doing nothing shortly after a load
+- **Barber and Tattoo Studio**
+  - Fixed tattoos that came and went or appeared late after a load
+  - Fixed an NPC piercing coming off shortly after the start of the game
+  - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
+  - Fixed the headband of your own hairstyle missing after you removed an NPC hairstyle
+  - Fixed NPC grillz that needed two presses to take off after a load
+  - Fixed shoes covering the toenails in the nail salon
+  - <details><summary>Fixed NPCs such as Mia wearing piercings the game hides</summary>
+    <sub><i>Some NPC piercing sets now also show fewer pieces on Jason and Lucia, as on the NPCs.</i></sub>
+    </details>
+- **Other Mods**
+  - Fixed the body sliders of Kerosene, Heavy Weight and Modmee being switched off by ExtendedShops 1.3.0
+  - Fixed the mod API not being available to other mods
+- **Play as**
+  - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
+- **Setup and Converter**
+  - Fixed the converter window not scrolling
+  - Fixed screenshots in the Setup being cut off
+
 ## [1.3.0] - 2026-12-23
 
 ### Highlights
@@ -710,7 +786,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.2...v1.2.0

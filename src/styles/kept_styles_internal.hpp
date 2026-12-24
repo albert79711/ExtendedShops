@@ -122,6 +122,9 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 // garment at a load while its kit is not in the kit store yet (round 4141): the mod puts it on again after the load.
 // g_mutex held.
 extern std::map<uint32_t, uint32_t> g_worn_garment;
+// Per lead: all NPC garments it wears and the game's clothes beside them (styles/worn_look.hpp). g_mutex held.
+extern std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
+extern WornWays g_worn_ways; // how it wears those (kept_styles_worn_ways.cpp). g_mutex held.
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
 // The inventory has one place for both: the save holds one of the two, the other one reads count 0.
 extern std::map<uint32_t, FacialColours> g_facial_colours;    // per model, KeptStyles.txt "colours"; g_mutex held
@@ -297,6 +300,45 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model);
 // kept_styles_switch.cpp: the lead played before and now (0: not known yet), every look round.
 void note_played_lead(uint32_t before, uint32_t now);
 void hold_worn_garments_of_both_leads(); // every look round, also while a save loads
+// kept_styles_worn_look.cpp: everything the leads wear, for the next load (g_worn_look).
+std::vector<uint32_t> worn_look_of(uint32_t model);
+// Right after a load: the save holds what the lead wore, and `kit` is not among it.
+bool save_knows_garment_as_off(uint32_t model, uint32_t kit);
+void worn_look_picked(uint32_t model, uint32_t kit); // put on at a rack
+void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
+void worn_look_brought_by_save(bool brought); // whether the save just loaded holds what its leads wear
+void worn_look_load_begins();                 // every look round of a loading screen
+// The dressing after a load: `garments` (what the inventory marks worn) becomes what the lead wore in that save.
+void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments);
+// Has the next dressing put `garments` on whose kits are there, in place of what the game put there for them. Those
+// without a kit go on once it comes. Returns how many those are.
+size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& garments);
+void worn_look_after_own_dressing(uint32_t model);
+void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe);
+void worn_look_player_dressed();                       // by the game's scripts or another mod; any thread
+bool worn_look_tick(EntityHandle ped, uint32_t model); // every look round; true: a dressing began
+void load_garments_of_saved_outfits();                 // every look round
+void late_garments_hand_over(std::vector<uint64_t>& out);
+size_t late_garments_take_over(const std::vector<uint64_t>& in);
+// kept_styles_worn_ways.cpp: the way of wearing a garment (without a belt, hood up, sleeves rolled up ...).
+void note_worn_ways(EntityHandle ped, uint32_t model); // read off the lead, for the garments of its worn look
+void forget_worn_way(uint32_t model, uint32_t kit);    // picked anew: worn as the game puts it on
+// Those of `garments` the lead wears in another way than the record says.
+std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model,
+                                                const std::vector<uint32_t>& garments);
+// insert_kit for a kit of the lead's look: a garment goes in the way it was worn, else the way the stores put it on.
+bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
+// kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
+// did not come on leaves nobody bare, `off` goes on again there.
+void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
+                               bool give_back);
+bool garments_check_waits();
+void forget_newest_garment_if_among(uint32_t model, const std::vector<uint32_t>& off);
+void forget_garments_check();
+void garments_check_hand_over(std::vector<uint64_t>& out);
+size_t garments_check_take_over(const std::vector<uint64_t>& in);
+void garments_did_not_come_on(uint32_t model, const std::vector<uint32_t>& kits); // tried again, twice at most
+std::string keys_text(const std::vector<uint32_t>& kits); // " 0013BAB1 ...", " none"; for the log
 // The NPC garment bought last per lead, once the inventory marked it worn (0: none).
 uint32_t worn_garment_of(uint32_t model);
 // The game's own dressing right after a character switch, which is no shop's preview.
@@ -441,6 +483,7 @@ size_t play_as_pick_take_over(const std::vector<uint64_t>& in);
 // the stance places the mod wrote (kept_styles_play_as_stance.cpp): place, then the factor's bits
 void stance_hand_over(std::vector<uint64_t>& out);
 size_t stance_take_over(const std::vector<uint64_t>& in);
+extern std::vector<uint32_t> g_put_on_anew; // taken off and put on anew by the dressing that g_verify_at looks at
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
@@ -465,6 +508,7 @@ struct FilledCollection {
     uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
+    uint8_t tile_face = 0;                 // Lashes (1) and brows (2) the game make-up in the look brings
     int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
     bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
@@ -1086,6 +1130,10 @@ void use_kept_lists_locked(KeptLists lists); // all but the "free" lines
 // kept_styles_per_save.cpp: each save wears its own styles; a loaded save's lists count from then on.
 void kept_lists_per_save_tick(bool loading);
 void backup_takes_lists_of_save(); // a backup left by the session before gets the loaded save's lists
+// kept_styles_saved_outfits.cpp: the player's saved outfits keep their NPC clothing over a game start.
+void saved_outfits_tick(bool loading);
+void saved_outfits_hand_over(std::vector<uint64_t>& out);
+size_t saved_outfits_take_over(const std::vector<uint64_t>& in); // how many outfits wait for a kit
 // The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
 // the kept lists; both move the API's change count.
 void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);
@@ -1109,6 +1157,7 @@ void purchase_was_for_lead_standing_by(uint32_t bought_for, EntityHandle& ped, u
 void note_whose_rack_is_open(const vise::Host& host); // every tick
 uint32_t rack_lead_model();                     // whose clothing rack is open, the played lead without one. Any thread.
 uint32_t take_lead_of_closed_rack();            // once after it closed: whose it was, 0: no rack was open
+bool closed_rack_was_wardrobe();                // that rack was the wardrobe showing NPC garments
 EntityHandle rack_leads_ped();                  // the lead a rack named last, not the ped it shows its looks on
 uint32_t stored_outfit_of_lead(uint32_t model); // the collection the character's look is stored in, 0: not known
 uint32_t inventory_of_lead_or_last(uint32_t model); // a swap mod's model has none: the inventory checked last
@@ -1157,9 +1206,11 @@ struct WearMark {
     bool only_if_on_ped = false;         // a garment: bought to wear only when the lead wears it after the purchase
     bool replaced_read = false;          // `replaced` was worked out from the look the shop showed (`look`)
     std::vector<uint32_t> replaced = {}; // garments marked worn that the bought look left out
-    bool wear = false;      // the store put it on the lead (buy and wear, wear): it has to be on afterwards
-    bool look_read = false; // `look` was taken while the shop still showed it
-    WornLook look = {};     // what the ped wore in the bought look
+    bool wear = false;           // the store put it on the lead (buy and wear, wear): it has to be on afterwards
+    bool marked_once = false;    // the game marked it worn since the press
+    uint64_t unmarked_since = 0; // that mark went again while the menu was open
+    bool look_read = false;      // `look` was taken while the shop still showed it
+    WornLook look = {};          // what the ped wore in the bought look
 };
 extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;
@@ -1226,6 +1277,8 @@ void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+void forget_worn_garments_of_the_load_before();
+bool is_npc_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);

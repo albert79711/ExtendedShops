@@ -6,6 +6,9 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "styles/kept_lists.hpp"
 
+#include "styles/save_numbers.hpp"
+#include "styles/worn_look.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <sstream>
@@ -22,34 +25,6 @@ void add_kit(KitLists& lists, uint32_t model, uint32_t kit, size_t most)
 }
 
 constexpr char kSaveForm[] = "1\n"; // first line of a save's lists
-
-// A number as six printable characters of six bits each: eight hex digits would hold a quarter less.
-constexpr size_t kNumberSize = 6;
-
-void add_number(std::string& text, uint32_t n)
-{
-    for (size_t i = 0; i < kNumberSize; ++i, n >>= 6)
-        text += static_cast<char>('0' + (n & 63));
-}
-
-bool numbers_from(const std::string& text, std::vector<uint32_t>& out)
-{
-    if (text.size() % kNumberSize)
-        return false;
-    for (size_t at = 0; at < text.size(); at += kNumberSize) {
-        uint64_t n = 0;
-        for (size_t i = kNumberSize; i-- > 0;) {
-            const int bits = text[at + i] - '0';
-            if (bits < 0 || bits > 63)
-                return false;
-            n = n << 6 | static_cast<uint64_t>(bits);
-        }
-        if (n > 0xFFFFFFFFull)
-            return false;
-        out.push_back(static_cast<uint32_t>(n));
-    }
-    return true;
-}
 
 // One line: what it is, the ped model, the kits
 void add_save_line(std::string& text, char what, uint32_t model, const std::vector<uint32_t>& kits)
@@ -126,6 +101,21 @@ std::string kept_lists_text(const KeptLists& lists)
         std::snprintf(line, sizeof line, "garment %08X %08X\n", model, kit);
         text += line;
     }
+    if (!lists.worn_look.empty())
+        text += "; \"worn\": the NPC clothing the lead wears and the game's clothes beside it (put on again after a "
+                "load).\n";
+    for (const auto& [model, kits] : lists.worn_look)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "worn %08X %08X\n", model, k);
+            text += line;
+        }
+    if (!lists.worn_ways.empty())
+        text += "; \"way\": how the lead wears a garment (its part tag: without a belt, hood up ...).\n";
+    for (const auto& [model, ways] : lists.worn_ways)
+        for (const auto& [kit, way] : ways) {
+            std::snprintf(line, sizeof line, "way %08X %08X %08X\n", model, kit, way);
+            text += line;
+        }
     if (!lists.elsewhere.empty())
         text += "; \"else\": styles only other saves wear (each save keeps its own list).\n";
     for (const auto& [model, kits] : lists.elsewhere)
@@ -148,13 +138,18 @@ KeptLists kept_lists_from(const std::string& text)
         {"free", &lists.free, kMaxKeptPerCharacter},      {"ownhair", &lists.own_hair, 8},
         {"charlook", &lists.character_look, 32},          {"face", &lists.own_face, 8},
         {"else", &lists.elsewhere, kMaxKeptPerCharacter}, {"other", &lists.other_mod_slots, kMaxKeptPerCharacter},
-        {"off", &lists.off, 4 * kMaxKeptPerCharacter}};
+        {"off", &lists.off, 4 * kMaxKeptPerCharacter},    {"worn", &lists.worn_look, kMostInWornLook}};
     std::istringstream lines(text);
     for (std::string line; std::getline(lines, line);) {
         unsigned model = 0, kit = 0, second = 0;
         char word[12] = {};
         if (std::sscanf(line.c_str(), "colours %x %x %x", &model, &kit, &second) == 3 && model) {
             lists.facial_colours[model] = {kit, second};
+            continue;
+        }
+        if (std::sscanf(line.c_str(), "way %x %x %x", &model, &kit, &second) == 3 && model && kit && second) {
+            if (auto& ways = lists.worn_ways[model]; ways.size() < kMostInWornLook)
+                ways[kit] = second;
             continue;
         }
         if (std::sscanf(line.c_str(), "garment %x %x", &model, &kit) == 2 && model && kit) {
@@ -189,6 +184,16 @@ std::string save_lists_text(const KeptLists& lists)
         add_save_line(text, 'c', model, {pair.beard, pair.moustache});
     for (const auto& [model, kit] : lists.worn_garment)
         add_save_line(text, 'g', model, {kit});
+    for (const auto& [model, kits] : lists.worn_look)
+        if (!kits.empty())
+            add_save_line(text, 'l', model, kits); // versions up to 1.3.0 pass over it
+    for (const auto& [model, ways] : lists.worn_ways) {
+        std::vector<uint32_t> pairs;
+        for (const auto& [kit, way] : ways)
+            pairs.insert(pairs.end(), {kit, way});
+        if (!pairs.empty())
+            add_save_line(text, 'a', model, pairs);
+    }
     return text;
 }
 
@@ -225,6 +230,13 @@ bool save_lists_from(const std::string& text, KeptLists& lists)
         case 'g':
             read.worn_garment[model] = numbers[1];
             break;
+        case 'l':
+            add_all(read.worn_look, kMostInWornLook);
+            break;
+        case 'a':
+            for (size_t i = 1; i + 1 < numbers.size() && i < 2 * kMostInWornLook; i += 2)
+                read.worn_ways[model][numbers[i]] = numbers[i + 1];
+            break;
         default:
             break; // of a later version
         }
@@ -248,6 +260,8 @@ void take_lists_of_save(KeptLists& now, const KeptLists& save)
     now.other_mod_slots = save.other_mod_slots;
     now.facial_colours = save.facial_colours;
     now.worn_garment = save.worn_garment;
+    now.worn_look = save.worn_look;
+    now.worn_ways = save.worn_ways;
 }
 
 void take_lists_for_older_save(KeptLists& now)
@@ -256,6 +270,8 @@ void take_lists_for_older_save(KeptLists& now)
         for (uint32_t kit : kits)
             add_kit(now.kept, model, kit, kMaxKeptPerCharacter);
     now.elsewhere.clear();
+    now.worn_look.clear(); // of the save played before
+    now.worn_ways.clear();
 }
 
 } // namespace extshops

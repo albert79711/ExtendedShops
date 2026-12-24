@@ -68,6 +68,12 @@ extern std::unordered_set<uint32_t> g_done;
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
 bool kit_probe_ok();
 uintptr_t probe_kit_record(uint32_t kit);
+// A kit in store 0: its record (0: not there) and how many of the game's holders keep it there.
+struct KitSlot {
+    uintptr_t record = 0;
+    uint16_t references = 0;
+};
+KitSlot probe_kit_slot(uint32_t kit);
 void build_index();
 uintptr_t kit_record(uint32_t kit);
 // A few kits' records: the probe once it agrees, else one whole index for all asks of this object.

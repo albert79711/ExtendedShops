@@ -65,7 +65,7 @@ void drop_old_fit()
         while (FindNextFileW(search, &found));
         FindClose(search);
     }
-    if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "w")) {
+    if (FILE* f = _wfopen(wide(body_dir() + "body_copies.txt").c_str(), L"w")) {
         fprintf(f, "%s\n", kBodyFitHeader);
         fclose(f);
     }
@@ -76,7 +76,7 @@ void drop_old_fit()
 std::vector<std::string> file_lines(const std::string& path)
 {
     std::vector<std::string> lines;
-    FILE* f = fopen(path.c_str(), "r");
+    FILE* f = _wfopen(wide(path).c_str(), L"r");
     if (!f)
         return lines;
     std::string line;
@@ -136,7 +136,7 @@ void take_run_lines(DWORD code)
     for (const std::string& line : file_lines(body_dir() + "reskin.txt"))
         if (is_zones_line(line) && set_body_zone_map(line))
             zones.push_back(line);
-    if (FILE* f = fopen((body_dir() + "reskin.txt").c_str(), "r")) {
+    if (FILE* f = _wfopen(wide(body_dir() + "reskin.txt").c_str(), L"r")) {
         char line[512];
         unsigned long long original = 0, copy = 0;
         char body[8] = {}, path[300] = {};
@@ -160,7 +160,7 @@ void take_run_lines(DWORD code)
                        return !line.compare(0, 10, z, 0, 10);
                    });
         });
-        if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "w")) {
+        if (FILE* f = _wfopen(wide(body_dir() + "body_copies.txt").c_str(), L"w")) {
             fprintf(f, "%s\n", kBodyFitHeader);
             for (const std::string& line : before)
                 fputs(line.c_str(), f);
@@ -172,7 +172,7 @@ void take_run_lines(DWORD code)
         copies_log(std::to_string(zones.size()) + " map(s) of the lead's body zones onto a big body read");
     }
     const bool is_new = GetFileAttributesW(wide(body_dir() + "body_copies.txt").c_str()) == INVALID_FILE_ATTRIBUTES;
-    if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "a")) {
+    if (FILE* f = _wfopen(wide(body_dir() + "body_copies.txt").c_str(), L"a")) {
         if (is_new)
             fprintf(f, "%s\n", kBodyFitHeader);
         for (const std::vector<std::string>* lines : {&added, &none})
@@ -302,7 +302,7 @@ bool copies_fit_kits_for_body(const std::vector<uint32_t>& kits, int body, const
         return false; // all fitted (or tried) already
     CreateDirectoryW(wide(body_dir()).c_str(), nullptr);
     const std::string list = body_dir() + "reskin_list.txt";
-    FILE* f = fopen(list.c_str(), "w");
+    FILE* f = _wfopen(wide(list).c_str(), L"w");
     if (!f)
         return false;
     // every part model asked for: esconvert leaves out what has no lead body tag or belongs to the head, names those

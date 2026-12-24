@@ -26,9 +26,11 @@
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "ui/native_view_key.hpp"
+#include "shop/item_lookup_stub.hpp"
 #include "shop/hair_bodies.hpp"
 #include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/saved_outfits.hpp"
 #include "shop/garment_prices.hpp"
 #include "generated/garment_prices.hpp"
 #include "generated/garment_groups.hpp"
@@ -54,6 +56,7 @@
 #include "game/game_image.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
+#include "game/body_control_stub.hpp"
 #include "game/kept_body_controls.hpp"
 #include "game/hook_target.hpp"
 #include "game/log.hpp"
@@ -68,6 +71,9 @@
 #include "fit/face_files.hpp"
 #include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
+#include "styles/garment_search.hpp"
+#include "styles/outfit_record.hpp"
+#include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -189,6 +195,52 @@ void saved_state_survives_a_held_file()
     DeleteFileW(unread.c_str());
 }
 
+void emptied_saved_state_comes_back_from_its_copy()
+{
+    const std::wstring path = temp_folder() + L"emptied.txt", backup = path + L".bak";
+    const auto put = [&](const std::string& bytes) {
+        std::FILE* f = _wfopen(path.c_str(), L"wb");
+        CHECK(f != nullptr);
+        if (!f)
+            return;
+        std::fwrite(bytes.data(), 1, bytes.size(), f);
+        std::fclose(f);
+    };
+    DeleteFileW(path.c_str());
+    DeleteFileW(backup.c_str());
+    std::string text;
+    CHECK(write_saved_state(path, "first\n"));
+    CHECK(!exists(backup)); // the copy is made at the next read, not at the write
+    CHECK(read_saved_state(path, text) && text == "first\n" && read_all(backup) == "first\n");
+
+    CHECK(write_saved_state(path, "second\n"));
+    CHECK(read_all(backup) == "first\n");
+    for (const std::string& broken : {std::string(), std::string(4096, '\0')}) {
+        put(broken);
+        CHECK(read_saved_state(path, text) && text == "first\n");
+        CHECK(read_all(path) == "first\n" && read_all(backup) == "first\n");
+    }
+    CHECK(write_saved_state(path, "third, longer\n"));
+    CHECK(read_saved_state(path, text) && read_all(backup) == "third, longer\n");
+
+    // held while it is read: neither the file nor its copy is touched
+    HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(!read_saved_state(path, text));
+    CloseHandle(held);
+    CHECK(read_all(path) == "third, longer\n" && read_all(backup) == "third, longer\n");
+
+    // gone or emptied on purpose stays so
+    CHECK(drop_saved_state(path) && !exists(backup));
+    CHECK(write_saved_state(path, "fourth\n") && read_saved_state(path, text) && exists(backup));
+    DeleteFileW(path.c_str());
+    CHECK(!read_saved_state(path, text) && text.empty() && !exists(path) && !exists(backup));
+    CHECK(write_saved_state(path, "fifth\n") && read_saved_state(path, text) && exists(backup));
+    CHECK(write_saved_state(path, "") && !exists(backup));
+    CHECK(read_saved_state(path, text) && text.empty());
+    drop_saved_state(path);
+    DeleteFileW((path + L".unread").c_str());
+}
+
 // Every list of KeptStyles.txt comes back as it was written, through the file as well.
 void kept_lists_round_trip()
 {
@@ -202,6 +254,8 @@ void kept_lists_round_trip()
     lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
     lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    lists.worn_look = {{kLuciaLine, {0xB2613700u, 0x43183DF6u}}};
+    lists.worn_ways = {{kLuciaLine, {{0xB2613700u, 0x0CA9532Au}, {0x43183DF6u, 0x44E21C90u}}}};
     lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
     CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
     CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
@@ -277,6 +331,98 @@ void body_of_a_character_is_compared()
     CHECK(!compare_bodies({}, character).same() && !compare_bodies(lead, {}).read); // not read is never "the same"
 }
 
+// Issue 839: of five worn pieces of NPC clothing a load brought back two or three.
+void all_worn_garments_come_back()
+{
+    constexpr uint32_t kBracelet = 0x153B7ECEu, kGlasses = 0x43183DF6u, kTankTop = 0x22A087EEu, kShorts = 0x4535499Cu,
+                       kCowboyBoots = 0x35354747u, kBikerBoots = 0x20CD03A6u;
+    const auto game = [](const std::string& kind) {
+        const auto* it = std::find_if(std::begin(kGameGarments), std::end(kGameGarments), [&](const GameGarment& g) {
+            return std::string(kGarmentKindNames[g.kind]).rfind(kind, 0) == 0;
+        });
+        return it == std::end(kGameGarments) ? 0u : it->item;
+    };
+    const uint32_t default_shirt = game("shirtcasual"), default_pants = game("pantsjeans");
+    CHECK(default_shirt && default_pants);
+    const auto all = [](uint32_t) { return true; };
+    const auto none = [](uint32_t) { return false; };
+    const auto sorted = [](Garments kits) {
+        std::sort(kits.begin(), kits.end());
+        return kits;
+    };
+
+    Garments record;
+    for (uint32_t kit : {kBikerBoots, default_shirt, kBracelet, kGlasses, kTankTop, kShorts, kCowboyBoots})
+        record = worn_look_after_pick(record, kit);
+    const Garments worn = {kBracelet, kGlasses, kTankTop, kShorts, kCowboyBoots};
+    CHECK(record == worn); // the biker boots and the shirt gave way
+
+    // The load: the older boots kept their mark, the game filled in for the top and the shorts.
+    CHECK(sorted(garments_to_put_back({kBracelet, kGlasses, kBikerBoots}, record, all)) == sorted(worn));
+    CHECK(garments_to_put_back({kBikerBoots}, {}, all) == Garments{kBikerBoots});      // a save without a record
+    CHECK(garments_to_put_back({kBikerBoots}, record, none) == Garments{kBikerBoots}); // sold: the marks count
+    const Garments on = {default_shirt, default_pants, kBracelet, kGlasses, kBikerBoots};
+    CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
+    CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
+
+    // Saved without a top, or without trousers and shoes: what the game puts there is not worn
+    CHECK(put_on_where_bare({kShorts, kCowboyBoots}, {}, {default_shirt, kShorts, kCowboyBoots}) ==
+          Garments{default_shirt});
+    CHECK(put_on_where_bare({kTankTop}, {}, {kTankTop, default_pants}) == Garments{default_pants});
+    CHECK(put_on_where_bare({kGlasses}, {}, {kGlasses, default_shirt, default_pants}) ==
+          (Garments{default_shirt, default_pants}));
+    CHECK(put_on_where_bare(record, {}, on).empty());                                  // every place was dressed
+    CHECK(put_on_where_bare({default_pants}, {}, {default_pants, kBracelet}).empty()); // worn beside others
+    CHECK(put_on_where_bare({kShorts}, {kTankTop}, {default_shirt, kShorts}).empty()); // the top is still to come
+    CHECK(put_on_where_bare({}, {}, {default_shirt, default_pants}).empty());          // a save without a record
+
+    // With the clothes the game puts on comes a bracelet of its own
+    const uint32_t bangle = game("bracelet"), bra = game("brasports"), jacket = game("jacket");
+    CHECK(bangle && bra && jacket);
+    CHECK(game_extras_on(worn, {default_shirt, bangle, bra, kBracelet, kGlasses}) == Garments{bangle});
+    CHECK(game_extras_on({bangle, kShorts}, {default_shirt, bangle}).empty());
+    CHECK(game_extras_on({}, {bangle}).empty());
+    // Lucia: no top off without a bra under it, a jacket does not count
+    CHECK(kept_for_decency({default_shirt, default_pants}, {kShorts, jacket}) == Garments{default_shirt});
+    CHECK(kept_for_decency({default_shirt}, {kShorts, bra}).empty());
+    CHECK(kept_for_decency({default_shirt}, {kTankTop}).empty());
+
+    // Glasses dress no part of the body by themselves: the same kind takes their place
+    const auto kind_of = [](uint32_t kit) {
+        const auto* it = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),
+                                      [&](const NpcGarment& g) { return g.kit == kit; });
+        return it == std::end(kNpcGarments) ? 0xFFFF : int(it->kind);
+    };
+    const int glasses_kind = kind_of(kGlasses);
+    const auto* glasses = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments), [&](const NpcGarment& g) {
+        return g.kit != kGlasses && g.kind == glasses_kind && is_sellable_garment(g.kit);
+    });
+    CHECK(glasses != std::end(kNpcGarments));
+    CHECK(worn_look_after_pick({glasses->kit, kBracelet}, kGlasses) == (Garments{kBracelet, kGlasses}));
+    CHECK(garments_to_put_back({glasses->kit}, {kGlasses}, all) == Garments{kGlasses});
+    CHECK(stand_ins_of({kGlasses}, {}, {glasses->kit, kBracelet}, {kGlasses}) == Garments{glasses->kit});
+
+    // Looked at before the kits came: nothing is forgotten, no stand-in is taken for worn. A pick counts.
+    CHECK(worn_look_followed(record, on, none, false) == record);
+    CHECK(worn_look_followed(record, on, all, false) ==
+          (Garments{kBracelet, kGlasses, default_shirt, default_pants, kBikerBoots}));
+    CHECK(worn_look_followed(record, {kTankTop, kShorts, kCowboyBoots}, all, true) ==
+          (Garments{kTankTop, kShorts, kCowboyBoots})); // glasses and bracelet taken off in the wardrobe
+    // The game took the glasses off again after the load had put them on
+    CHECK(garments_lost_after_load(record, {kBracelet, kTankTop, kShorts, kCowboyBoots}, all) == Garments{kGlasses});
+    CHECK(garments_lost_after_load(record, {kBracelet, kTankTop, kShorts, kCowboyBoots}, none).empty());
+    CHECK(garments_lost_after_load(record, {glasses->kit, kBracelet, kTankTop, kShorts, kCowboyBoots}, all).empty());
+    CHECK(garments_lost_after_load(record, {}, all).empty()); // undressed for a scene
+    // The wardrobe has just closed: its marks count before the lead is looked at
+    CHECK(worn_look_after_wardrobe(record, {kGlasses}, {}) == (Garments{kBracelet, kTankTop, kShorts, kCowboyBoots}));
+    CHECK(worn_look_after_wardrobe(record, worn, {default_shirt, default_pants}) ==
+          (Garments{default_shirt, default_pants}));
+    CHECK(worn_look_after_wardrobe({glasses->kit, kBracelet}, {}, {kGlasses}) == (Garments{kBracelet, kGlasses}));
+    CHECK(worn_look_after_wardrobe(record, {}, {}) == record);
+    CHECK(worn_look_followed(record, {}, all, false) == record); // undressed for a scene
+    CHECK(worn_look_followed({}, worn, all, false) == worn);     // the first look with this version
+}
+
 // Each save wears its own styles: an older save loaded in between changes nothing about them.
 void each_save_keeps_its_own_lists()
 {
@@ -287,6 +433,8 @@ void each_save_keeps_its_own_lists()
     newer.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
     newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
+    newer.worn_look = {{kJasonLine, {0x1A971AFAu, 0x35354747u}}};
+    newer.worn_ways = {{kJasonLine, {{0x1A971AFAu, 0x0CA9532Au}, {0x35354747u, 0xF656C40Fu}}}};
     const std::string in_newer = save_lists_text(newer);
     KeptLists read;
     CHECK(save_lists_from(in_newer, read) && read == newer);
@@ -296,6 +444,7 @@ void each_save_keeps_its_own_lists()
     // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
     KeptLists now = newer;
     take_lists_for_older_save(now);
+    CHECK(now.worn_look.empty() && now.worn_ways.empty());
     now.kept[kJasonLine].push_back(0x5572C232u);
     now.worn_garment.clear();
     const std::string in_older = save_lists_text(now);
@@ -377,16 +526,21 @@ void state_file_replaces_the_old_one_whole()
     CHECK(read_all(path) == "second\n");
     CHECK(!exists(path + L".tmp"));
 
-    // the same through an 8-bit path
-    const std::string narrow_path = narrow(path);
-    f = open_new_version(narrow_path);
+    DeleteFileW(path.c_str());
+
+    // a folder with letters outside ASCII, its path kept as UTF-8 text on the way (as the converter's folder is)
+    const std::wstring dir = temp_folder() + L"M\u00FCller \u6E38\u620F\\";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::string utf8 = narrow(dir) + "state.txt";
+    f = open_new_version(wide(utf8));
     CHECK(f != nullptr);
     if (!f)
         return;
     std::fputs("third\n", f);
-    put_new_version(f, narrow_path);
-    CHECK(read_all(path) == "third\n");
-    DeleteFileW(path.c_str());
+    CHECK(put_new_version(f, wide(utf8)));
+    CHECK(read_all(dir + L"state.txt") == "third\n");
+    DeleteFileW((dir + L"state.txt").c_str());
+    RemoveDirectoryW(dir.c_str());
 }
 
 void ini_is_written_with_defaults_and_keeps_changes()
@@ -576,6 +730,21 @@ void wardrobe_studio_is_told_by_its_mark()
     CHECK(other_mod_folder(OtherMod::WardrobeStudio).empty());
 }
 
+// A garment the racks leave out stays an item (bought before, it is still worn and kept), and what is shown in its place
+// is never a game item.
+void garments_left_out_of_racks_stay_items()
+{
+    for (const GarmentPair& p : garment_pairs()) {
+        if (!is_left_out_of_racks(p.key))
+            continue;
+        CHECK(is_npc_garment(p.key) && garment_template(p.key) != 0);
+        if (const uint32_t shown = garment_drawn_for(p.key))
+            CHECK(is_npc_garment(shown) && shown != p.key);
+    }
+    // Eris Basics Track Shorts, sold by the stores themselves: off the racks, no other item named for it
+    CHECK(is_npc_garment(0x4A0273B1u) && is_left_out_of_racks(0x4A0273B1u) && garment_drawn_for(0x4A0273B1u) == 0);
+}
+
 void npc_garments_follow_the_range_of_their_rack()
 {
     RuleSettings s;
@@ -625,6 +794,22 @@ void npc_clothing_off_leaves_nobody_bare()
     CHECK(garments_share_a_place(npc_shirt, tee) && garments_share_a_place(npc_dress, jeans));
     CHECK(!garments_share_a_place(npc_shirt, jeans) && !garments_share_a_place(npc_jacket, tee));
     CHECK(!garments_share_a_place(npc_shirt, 1u)); // no garment at all
+
+    // Any two jackets take each other's place; a bag or body armour sold on the same rack is worn beside them
+    const auto npc_jacket_of = [&](const char* kind, bool real) {
+        for (const NpcGarment& g : kNpcGarments)
+            if (starts(g.kind, kind) && is_jacket(g.kit) == real)
+                return g.kit;
+        return 0u;
+    };
+    const uint32_t bomber = npc_jacket_of("jacketbomber", true), denim = npc_jacket_of("jacketdenim", true),
+                   no_jacket = npc_jacket_of("jacketbomber", false), game_denim = game("jacketdenim");
+    constexpr uint32_t kGameArmour = 0x03FC7FC1u;
+    CHECK(bomber && denim && no_jacket && is_jacket(game_denim) && !is_jacket(kGameArmour) && !is_jacket(tee));
+    CHECK(garments_share_a_place(bomber, denim) && garments_share_a_place(bomber, game_denim));
+    CHECK(!garments_share_a_place(bomber, no_jacket) && garments_share_a_place(no_jacket, no_jacket));
+    CHECK(!garments_share_a_place(bomber, kGameArmour) && !garments_share_a_place(bomber, tee));
+    CHECK(worn_look_after_pick({denim, no_jacket, tee}, bomber) == (Kits{no_jacket, tee, bomber}));
 
     GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
     CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
@@ -1115,12 +1300,6 @@ void hook_target_tells_game_code_from_another_mods_jump()
     const uint8_t absolute[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00, 0x10, 0x20,
                                 0x30, 0x40, 0x50, 0x60, 0x00, 0x00, 0x35};
     CHECK(hook_target_kind(absolute, code, sizeof code) == HookTarget::kForeignJump);
-
-    CHECK(short_jump_destination(code) == nullptr);
-    const uint8_t back[] = {0xE9, 0xF6, 0xFF, 0xFF, 0xFF};
-    CHECK(short_jump_destination(back) == back - 5);
-    const uint8_t ahead[] = {0xE9, 0x10, 0x00, 0x00, 0x00};
-    CHECK(short_jump_destination(ahead) == ahead + 0x15);
 }
 
 // The Settings row's copy in the pause list, as the game, the mod and VISE (0.9.1 and newer) name it.
@@ -2498,6 +2677,132 @@ void a_played_body_keeps_its_controls()
     CHECK(kept.value_for(&body, 0x083E8443u, 0.75f) == 0.75f);
 }
 
+struct SetterCall {
+    void* body;
+    uint64_t hash;
+    float value;
+    uint64_t fourth;
+};
+SetterCall g_filter_saw, g_setter_got;
+const void* g_filter_caller = nullptr;
+
+float half_of_value(void* body, uint32_t hash, float value, const void* caller)
+{
+    g_filter_saw = {body, hash, value, 0};
+    g_filter_caller = caller;
+    return value / 2;
+}
+
+uint64_t note_setter_call(void* body, uint64_t hash, float value, uint64_t fourth)
+{
+    g_setter_got = {body, hash, value, fourth};
+    return 0x1234567890ull;
+}
+
+// A setter with the game's first 16 bytes, hooked behind them: the bytes other mods check stay, only the value changes.
+void the_body_control_hook_changes_only_the_value()
+{
+    static constexpr uint8_t kStart[kSetterStartSize] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                         0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x58};
+    static constexpr uint8_t kEnd[] = {0xFF, 0x15, 0x11, 0,    0,    0,                // call [behind this code]
+                                       0x48, 0x83, 0xC4, 0x58,                         // add rsp, 58h
+                                       0x5B, 0x5D, 0x5F, 0x5E,                         // pop rbx, rbp, rdi, rsi
+                                       0x41, 0x5C, 0x41, 0x5D, 0x41, 0x5E, 0x41, 0x5F, // pop r12 to r15
+                                       0xC3};
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    std::memcpy(code, kStart, sizeof kStart);
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    std::memcpy(code + 16, kJump, sizeof kJump);
+    const auto stub = reinterpret_cast<uint64_t>(&body_control_stub);
+    std::memcpy(code + 22, &stub, 8);
+    uint8_t* rest = code + 64;
+    std::memcpy(rest, kEnd, sizeof kEnd);
+    const auto note = reinterpret_cast<uint64_t>(&note_setter_call);
+    std::memcpy(rest + 6 + 0x11, &note, 8);
+
+    g_body_control_filter = &half_of_value;
+    g_body_control_rest = reinterpret_cast<void (*)()>(rest);
+    int body = 0;
+    const auto setter = reinterpret_cast<uint64_t (*)(void*, uint32_t, float, uint64_t)>(code);
+    CHECK(setter(&body, 0x083E8443u, 0.5f, 0x1122334455667788ull) == 0x1234567890ull);
+    CHECK(g_filter_saw.body == &body && g_filter_saw.hash == 0x083E8443u && g_filter_saw.value == 0.5f);
+    CHECK(g_setter_got.body == &body && uint32_t(g_setter_got.hash) == 0x083E8443u && g_setter_got.value == 0.25f);
+    CHECK(g_setter_got.fourth == 0x1122334455667788ull);
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&note_setter_call), &here, sizeof here);
+    VirtualQuery(g_filter_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the setter or the stub
+    g_body_control_filter = nullptr;
+    g_body_control_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
+int g_lookup_checks = 0;
+const void* g_lookup_caller = nullptr;
+
+uint64_t count_lookup_check()
+{
+    ++g_lookup_checks;
+    return 0xFFFFFFFFFFFFFF00ull;
+}
+
+const void* rest_of_lookup(const void* database, uint32_t key)
+{
+    return key == 7 ? nullptr : static_cast<const char*>(database) + key;
+}
+
+// The mod's lookup: a key the game does not know is answered with another one's record.
+const void* lookup_with_more_items(const void* database, uint32_t key)
+{
+    g_lookup_caller = __builtin_return_address(0);
+    const void* found = game_item_lookup(database, key);
+    return found ? found : game_item_lookup(database, 40);
+}
+
+// A lookup with the game's first 16 bytes, hooked behind them: they stay, the mod's lookup gets what the game asked.
+void the_item_lookup_hook_leaves_the_first_bytes()
+{
+    static constexpr uint8_t kStart[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF, 0xE8};
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    static constexpr uint8_t kRest[] = {0x89, 0xF2, 0x48, 0x89, 0xF9,       // mov edx, esi; mov rcx, rdi
+                                        0xFF, 0x15, 7,    0,    0,    0,    // call [behind this code]
+                                        0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E, // add rsp, 28h; pop rdi; pop rsi
+                                        0xC3};
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    const auto put = [&](size_t at, const auto& what) { std::memcpy(code + at, &what, sizeof what); };
+    put(0, kStart);
+    put(12, int32_t(0x80 - kItemLookupStartSize)); // the check the first bytes call
+    put(16, kJump);
+    put(22, reinterpret_cast<uint64_t>(&item_lookup_stub));
+    put(0x40, kRest);
+    put(0x40 + 18, reinterpret_cast<uint64_t>(&rest_of_lookup));
+    put(0x80, kJump);
+    put(0x86, reinterpret_cast<uint64_t>(&count_lookup_check));
+
+    g_item_lookup_detour = &lookup_with_more_items;
+    g_item_lookup_check = reinterpret_cast<void (*)()>(code + 0x80);
+    g_item_lookup_rest = reinterpret_cast<void (*)()>(code + 0x40);
+    const char database[64] = {};
+    const auto lookup = reinterpret_cast<ItemDefLookupFn>(code);
+    CHECK(lookup(database, 5) == database + 5);
+    CHECK(g_lookup_checks == 2); // once in the first bytes, once in the mod's call of the game's lookup
+    CHECK(lookup(database, 7) == database + 40);
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&rest_of_lookup), &here, sizeof here);
+    VirtualQuery(g_lookup_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the lookup or the stub
+    g_item_lookup_detour = nullptr;
+    g_item_lookup_check = nullptr;
+    g_item_lookup_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
 // The two values the game's animations move are no part of a character: read as 0 they took its torso away.
 void a_character_leaves_the_games_own_controls_alone()
 {
@@ -2602,8 +2907,160 @@ void the_native_view_key_counts_no_press_twice()
     CHECK(pad.pressed(true, false, 4030, 0));
 }
 
+// A garment remembered in outfit 5 of 6 is looked for in all six, also the ones before it, and again after a pause.
+void garment_search_tries_every_outfit()
+{
+    GarmentSearch s;
+    s.start(4);
+    s.outfits = 6;
+    std::vector<uint32_t> tried{s.outfit};
+    while (s.next(1000))
+        tried.push_back(s.outfit);
+    CHECK((tried == std::vector<uint32_t>{4, 5, 0, 1, 2, 3}));
+    CHECK(!s.round_due(1000 + 4999, 1000));
+    CHECK(s.round_due(1000 + 5000, 1000));
+    s.next_round();
+    CHECK(s.outfit == 4 && !s.round_due(99999, 0));
+    for (int round = 2; round <= 4; ++round) {
+        while (s.next(1000)) {
+        }
+        CHECK(s.rounds == round);
+        if (round < 4)
+            s.next_round();
+    }
+    CHECK(!s.round_due(900000, 1000)); // nobody asked for it since
+    CHECK(s.round_due(900000, 1001));
+    CHECK(!s.round_due(1000 + 39999, 2000)); // the pauses grow
+    GarmentSearch one;
+    one.start(0);
+    CHECK(!one.next(1) && one.outfit == 0);
+}
+
+// The own brows and lashes are no items in the game and get none from the mod.
+void own_brows_and_lashes_stay_no_items()
+{
+    const uint32_t own_brows = 0x2E50B2E8u, npc_brows = 0x61320ED3u;
+    set_style_template_by_kit(own_brows, 0x515A57C5u);
+    force_style_template(virtual_style_index(own_brows), 0x515A57C5u);
+    CHECK(is_virtual_item(own_brows) && virtual_template(own_brows) == 0);
+    force_style_template(virtual_style_index(npc_brows), 0x515A57C5u);
+    CHECK(virtual_template(npc_brows) == 0x515A57C5u);
+}
+
+// An array object as a native hands it to a script: count at +8, entry size at +0x10, the entries from +0x28.
+std::vector<uint64_t> script_list(const std::vector<uint64_t>& entries)
+{
+    std::vector<uint64_t> list{0x1234, entries.size(), sizeof(uint64_t), 0, 0};
+    list.insert(list.end(), entries.begin(), entries.end());
+    return list;
+}
+
+// Issue 829 (2026-12-24): a kit of the mod in a saved outfit counted as an item the player does not own, and the wardrobe
+// emptied the outfit. The game's own items are still checked.
+void a_saved_outfit_is_checked_without_the_mods_kits()
+{
+    constexpr uint32_t kPencilMustacheItem = 0x013D77F8, kPencilMustacheKit = 0x9CE0FB76, kOwnBrows = 0xF63C8256;
+    const uint64_t kit_tag = uint64_t(kKitRefTag) << 32;
+    const std::vector<uint64_t> outfit =
+        script_list({kPencilMustacheItem, kit_tag | kPencilMustacheKit, kit_tag | kOwnBrows, 0xF40317DB});
+    CHECK(is_saved_outfit_slot(0x880274E1) && !is_saved_outfit_slot(0xA714BF1A));
+    const auto asks = [](uint32_t key) { return saved_outfit_check_passes_over(true, key); };
+    CHECK(!asks(kPencilMustacheKit)); // no check is running
+    uint32_t count = 0;
+    CHECK(saved_outfit_listed(outfit.data(), &count) == 2 && count == 4);
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
+    CHECK(!asks(kPencilMustacheItem) && !saved_outfit_check_passes_over(false, kPencilMustacheKit));
+    CHECK(asks(kPencilMustacheKit));
+    CHECK(!asks(kPencilMustacheKit)); // once per entry: a shop asking next gets the item
+    CHECK(!asks(0xF40317DB) && asks(kOwnBrows));
+    // listed for something else than the check: the shelves built next get the items
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
+    CHECK(!asks(kPencilMustacheKit) && !asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
+    CHECK(!saved_outfit_check_passes_over(false, kPencilMustacheItem));
+    CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    const std::vector<uint64_t> kit_first = script_list({kit_tag | kOwnBrows, kPencilMustacheItem});
+    CHECK(saved_outfit_listed(kit_first.data()) == 1 && asks(kOwnBrows) && !asks(kOwnBrows));
+    std::vector<uint64_t> broken = outfit;
+    broken[2] = 0x20; // entries of another kind
+    CHECK(saved_outfit_listed(outfit.data()) == 2 && saved_outfit_listed(broken.data()) == -1);
+    CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    CHECK(saved_outfit_listed(nullptr) == -1);
+    // Their NPC garments are remembered once, for their kits
+    const std::vector<uint64_t> with_garments = script_list({0x35354747u, 0x22A087EEu, 0x35354747u, 0u});
+    uint64_t listed_ms = 0;
+    CHECK(garments_of_saved_outfits().empty() && saved_outfit_listed(with_garments.data()) == 3);
+    CHECK((garments_of_saved_outfits(&listed_ms) == std::vector<uint32_t>{0x35354747u, 0x22A087EEu}) && listed_ms);
+}
+
+// A game start drops NPC clothing from the saved outfits: the save's record tells what goes back.
+void saved_outfits_get_their_entries_back()
+{
+    constexpr uint32_t kJason = 0x072B3FF4u, kLucia = 0xD058819Fu, kSlot = 0x9C0B9D3Bu;
+    const uint64_t tag = uint64_t(kKitRefTag) << 32;
+    const uint64_t shirt = tag | 0x35354747u, jeans = tag | 0x22A087EEu, boots = 0x24890903u;
+    const auto is_mods = [](uint32_t key) { return key != 0x24890903u; };
+    const OutfitEntries whole{shirt, jeans, boots};
+    CHECK((outfit_entries_lost(whole, {boots}, is_mods) == OutfitEntries{shirt, jeans}));
+    CHECK(outfit_entries_lost(whole, {jeans, boots, shirt}, is_mods).empty());
+    CHECK(outfit_entries_lost(whole, {boots, tag | 0x1u}, is_mods).empty()); // another outfit
+    CHECK(outfit_entries_lost(whole, {}, is_mods).empty());                  // may have been deleted
+    CHECK(outfit_entries_lost({shirt, jeans}, {}, is_mods).size() == 2);
+    // the same piece in another wear style is no loss
+    CHECK(outfit_entries_lost({shirt}, {uint64_t(0x1234) << 32 | 0x35354747u}, is_mods).empty());
+
+    CHECK(outfit_still_waits(whole, {shirt, jeans}, {boots}) && outfit_still_waits(whole, {shirt}, {jeans, boots}));
+    CHECK(!outfit_still_waits(whole, {shirt}, {boots}));           // a piece was taken out meanwhile
+    CHECK(!outfit_still_waits(whole, {shirt}, {boots, tag | 1u})); // saved over
+    CHECK(!outfit_still_waits(whole, {}, whole));
+
+    // the game's own clothing in the place of a lost piece or in a bare one; `boots` is a pair of the game here
+    const uint64_t game_top = 0x62D2E13Bu, game_jeans = 0x0E4CE3C3u, game_boots = 0x46CEFAECu, hat = 0x1u;
+    const auto place = [&](uint32_t key) {
+        const auto is = [key](uint64_t e) { return key == static_cast<uint32_t>(e); };
+        return is(shirt) || is(game_top) ? 1 : is(jeans) || is(game_jeans) ? 2 : is(boots) || is(game_boots) ? 3 : 0;
+    };
+    const OutfitPieces pieces{
+        [&](uint32_t key) { return key == game_top || key == game_jeans || key == game_boots; },
+        [&](uint32_t key) { return key == static_cast<uint32_t>(shirt) || key == static_cast<uint32_t>(jeans); },
+        [&](uint32_t a, uint32_t b) { return place(a) && place(a) == place(b); }};
+    CHECK((outfit_stand_ins(whole, {boots, jeans, game_top}, pieces) == OutfitEntries{game_top}));
+    CHECK((outfit_stand_ins(whole, {boots, game_top, game_jeans}, pieces) == OutfitEntries{game_top, game_jeans}));
+    CHECK((outfit_stand_ins({jeans, boots}, {boots, game_top, game_jeans}, pieces).size() == 2)); // saved without a top
+    CHECK(outfit_stand_ins(whole, {boots, jeans, shirt, game_top}, pieces).empty());              // the shirt is there
+    CHECK(outfit_stand_ins(whole, {game_boots, game_top}, pieces).empty()); // no load drops the game's boots
+    CHECK(outfit_stand_ins(whole, {boots, game_top, hat}, pieces).empty());
+    CHECK(outfit_stand_ins(whole, {boots}, pieces).empty());
+    CHECK((outfit_without({boots, game_top}, {game_top}) == OutfitEntries{boots}));
+
+    SavedOutfits outfits, read;
+    set_outfit(outfits, {kJason, kSlot, whole});
+    set_outfit(outfits, {kLucia, kSlot, {jeans}});
+    set_outfit(outfits, {kLucia, kSlot, {shirt}});
+    CHECK(outfits.size() == 2 && outfit_in(outfits, kLucia, kSlot)->entries == OutfitEntries{shirt});
+    size_t left_out = 9;
+    const std::string text = outfits_text(outfits, 4096, &left_out);
+    CHECK(!left_out && outfits_from(text, read) && read == outfits);
+    CHECK(outfits_text(outfits, text.size() - 1, &left_out).size() < text.size() && left_out == 1);
+    CHECK(!outfits_from("", read) && !outfits_from("2\n", read) && read == outfits);
+    CHECK(!outfits_from(text.substr(0, text.size() - 4), read) && read == outfits); // cut off
+    CHECK(outfits_from(outfits_text({}, 4096), read) && read.empty());
+    set_outfit(outfits, {kLucia, kSlot, {}});
+    CHECK(outfits.size() == 1 && !outfit_in(outfits, kLucia, kSlot));
+
+    // all twenty slots with ten entries each fit into a save
+    SavedOutfits full;
+    for (const uint32_t who : {kJason, kLucia})
+        for (const uint32_t slot : kSavedOutfitSlots)
+            set_outfit(full, {who, slot, OutfitEntries(10, shirt)});
+    outfits_text(full, 4096, &left_out);
+    CHECK(full.size() == 20 && !left_out);
+}
+
 int main()
 {
+    own_brows_and_lashes_stay_no_items();
+    garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();
@@ -2613,10 +3070,12 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     saved_state_survives_a_held_file();
+    emptied_saved_state_comes_back_from_its_copy();
     kept_lists_round_trip();
     body_of_a_character_is_compared();
     broken_kept_lists_keep_what_is_readable();
     each_save_keeps_its_own_lists();
+    all_worn_garments_come_back();
     look_backup_round_trip();
     converter_folder_is_read_the_same_by_game_and_window();
     fitting_switch_takes_over_the_kinds_of_an_older_ini();
@@ -2628,6 +3087,7 @@ int main()
     shop_ranges_are_set_for_shops_categories_and_tabs();
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
+    garments_left_out_of_racks_stay_items();
     npc_garments_follow_the_range_of_their_rack();
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
@@ -2675,11 +3135,15 @@ int main()
     npc_hair_knows_the_body_it_is_made_for();
     a_played_body_keeps_its_controls();
     a_character_leaves_the_games_own_controls_alone();
+    the_body_control_hook_changes_only_the_value();
+    the_item_lookup_hook_leaves_the_first_bytes();
     a_face_read_too_early_is_not_used();
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     the_native_view_key_counts_no_press_twice();
+    a_saved_outfit_is_checked_without_the_mods_kits();
+    saved_outfits_get_their_entries_back();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

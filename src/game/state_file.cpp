@@ -30,15 +30,6 @@ bool replace_file(const std::wstring& tmp, const std::wstring& path)
     return false;
 }
 
-std::wstring wide_path(const std::string& path)
-{
-    const int n = MultiByteToWideChar(CP_ACP, 0, path.data(), static_cast<int>(path.size()), nullptr, 0);
-    std::wstring out(static_cast<size_t>(n > 0 ? n : 0), L'\0');
-    if (n > 0)
-        MultiByteToWideChar(CP_ACP, 0, path.data(), static_cast<int>(path.size()), out.data(), n);
-    return out;
-}
-
 } // namespace
 
 std::FILE* open_new_version(const std::wstring& path) { return _wfopen((path + L".tmp").c_str(), L"w"); }
@@ -54,9 +45,5 @@ bool put_new_version(std::FILE* f, const std::wstring& path)
     SetLastError(error);
     return false;
 }
-
-std::FILE* open_new_version(const std::string& path) { return open_new_version(wide_path(path)); }
-
-bool put_new_version(std::FILE* f, const std::string& path) { return put_new_version(f, wide_path(path)); }
 
 } // namespace extshops

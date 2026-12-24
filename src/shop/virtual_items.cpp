@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "game/safe_lock.hpp"
 #include "shop/virtual_items.hpp"
+#include "shop/look_layers.hpp"
 #include "shop/mod_actions.hpp"
 
 #include "generated/virtual_hair.hpp"
@@ -185,16 +186,21 @@ void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
         set_style_template(i, real_item);
 }
 
+// The characters' own brows and lashes are no items in the game. With a template they became make-ups to it, in the
+// game's one make-up slot: buying a make-up that brings them (Subtle Natural 6F7E211C) booked the brows as the make-up
+// taken out, and the one just bought lost its worn mark (2026-12-24).
+static bool stays_without_item(size_t index) { return is_base_face_kit(kVirtualStyleKits[index].hash); }
+
 void force_style_template(size_t index, uint32_t real_item)
 {
-    if (index < std::size(g_style_templates) && real_item &&
+    if (index < std::size(g_style_templates) && !stays_without_item(index) && real_item &&
         g_style_templates[index].exchange(real_item, std::memory_order_relaxed) != real_item)
         g_templates_changed.fetch_add(1, std::memory_order_relaxed);
 }
 
 void set_style_template(size_t index, uint32_t real_item)
 {
-    if (index >= std::size(g_style_templates))
+    if (index >= std::size(g_style_templates) || stays_without_item(index))
         return;
     uint32_t none = 0;
     if (g_style_templates[index].compare_exchange_strong(none, real_item, std::memory_order_relaxed) && real_item)

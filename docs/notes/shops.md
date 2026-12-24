@@ -198,6 +198,16 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - `garment_groups.hpp` and `item_names.hpp` are made from `npc_garments.hpp`: whenever that table changes, run
   `tools/gen_garment_groups.py` and `tools/gen_item_names.py` too. Without it a new piece takes the name of the game's
   piece it copies and has no tile of its own cut (760 pieces up to 1.2.2-dev.4260, `tests/run.sh` tells).
+- The prompt "Show/Hide ..." of racks and wardrobe hides one garment per body place (region and layer). It takes the
+  garments from the lead's stored outfit where there is one, else from the ped, and of two in one place the last listed.
+  Hiding takes the piece out of the look being built (`_REMOVE_OUTFIT_COLLECTION_ITEM`). In the game (2026-12-24,
+  1.3.1-dev.4311): a shirt bought while the jacket is hidden takes the jacket off, a shirt of the game's own just like an
+  NPC's (its worn mark is gone before the mod reads the marks); bought while it shows, the jacket stays on. The key goes
+  round jacket, T-shirt, nothing; at "T-shirt" the game lays the T-shirt worn last under the shirt, and it stays on.
+- An NPC shirt can poke through a jacket: the game's shirts have models of their own for under a jacket (part tags), the
+  NPC shirts tried (`24890903`, `052AE6B1`, `499964A2`) have none.
+- Every real jacket, the game's or an NPC's, is of kit category `B82D0DBA`; bags, straps, armour, badges and aprons on
+  the jacket racks are of others (`jacket_rack_places.hpp`, `is_jacket`).
 
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new
@@ -241,6 +251,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   that off does not reach the fresh binding, which swallows the keys.
 - Fix: a vertical adjust hotkey (+0x90 set, +0x94 bit 0) that registers off while a shop menu is open is unregistered
   again (+0x2332F20). Tested: up / down in openings 1-3 of barber categories, held keys, racks, tattoo studio.
+- The wardrobe counts as an open shop menu too (its looks are built with the same native), so the fix also took its key
+  away: up / down are the wear styles there (hood up, unzipped). Since 2026-12-24 the key is left alone in the wardrobe.
+  Read from the code after a player's report, not tested in the game yet.
 - Input path learned: +0x583F9B0 -> +0x22BEDA0 (top input scope) -> +0x22BEE30 (listener lists; another mod hooks it)
   -> +0x22BF0F0 per listener; the first non-zero answer keeps a message. Move(component, dx, dy) +0x232FFC0 /
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
@@ -301,6 +314,40 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   tabs `70734FA0` (T-Shirts, Tank Tops, Crop Tops, Baseball Caps). Tops, Footwear and One Pieces hold shelves and groups
   side by side, so their own shelf mixes hoodies, sweatshirts ... Two more small types (`18A93C8A`, `78A16518`) have the
   same root; what they are is not known.
+
+## The wardrobe's check of the saved outfits (2026-12-24)
+
+- Listing a saved outfit, the shared script (func_76BB79, func_606EBD) asks for the stored outfit
+  (`_GET_HANDLE_OF_PERSCHAR_OUTFIT`), its entries (`_GET_ELEMENTS_OF_OUTFIT`) and goes through them. An entry that is no
+  item (`_ITEMDATABASE_IS_KEY_VALID`) is passed over. An item must be visible (`UNLOCK_IS_VISIBLE`) and owned
+  (func_605414), else the slot gets a new empty collection, which the next save makes final. Items of the types
+  `47D7C9DA`, `851EBBD3` and `3D13303B` are only taken out of the outfit.
+- The mod's item records turned kits the game passed over into items (issue 829: 2 of 4 outfits empty). An NPC garment
+  fails the check when it is not owned, and also when it is owned but `npc_clothing=0`: its record stays in the tables,
+  `UNLOCK_IS_VISIBLE` says no. `shop/saved_outfits.cpp` answers the check for the mod's kits as the game does without the
+  mod. Seen in the game with `npc_clothing=0` (2026-12-24): dev.4311, which could not read the list, had an outfit with
+  an NPC piece emptied at the first opening; with dev.4312 all four stayed, also after a restart and a save and load.
+- A saved outfit holds clothing only: wearing one left a removed NPC beard off (1.3.1-dev.4311, 2026-12-24).
+- `_GET_ELEMENTS_OF_OUTFIT` hands out an array object, not a plain count and cells (dev.4311 could not read it that way).
+  It is laid out as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28).
+- Over a save and a game restart an outfit loses NPC pieces, also with `npc_clothing=1` (slot `9C0B9D3B`: 6 entries with
+  4 NPC kits before, 2 with 1 after). The entries are gone, not only their kits unloaded. A load without a restart kept
+  them. Probably (not proven) entries whose kits are not in the kit store yet have no category and take each other's
+  place while the save is read: one was left.
+- So every save holds what its outfits with kits of the mod hold (`styles/outfit_record.cpp`, VISE's save data
+  `ExtendedShops.outfits`, key and tag per entry), and after a load `styles/kept_styles_saved_outfits.cpp` puts back
+  what is missing, each entry once its kit is in the store. The outfits are read once after a load, as the wardrobe's
+  scripts list them and as its menu closes, never on a timer. VISE reads a name only at loads that begin after it was
+  first asked for: after the update to this version a fresh game start is needed. Seen
+  in the game with dev.4314 (2026-12-24): Jason's outfits were whole after three restarts, one deleted and one saved
+  over stayed as the player left them, also with `npc_clothing=0` in between.
+- Where a lost top, pair of trousers or shoes leaves an outfit bare, the game may put clothing of its own in before the
+  mod can look. Lucia's outfit in slot `E251A9C6`, which she wore, came back from the save with the game's top `62D2E13B`
+  in place of the NPC top `0C02D6AB`; dev.4314 took that for another outfit and the piece was lost for good. Such a
+  stand-in is told by its place on the body (`outfit_stand_ins`) and goes out again once the NPC piece is back. It also
+  comes where the player had saved nothing: an outfit of NPC trousers and shoes got a top (dev.4315).
+- The list ticks every saved outfit whose entries are exactly what the ped's base outfit holds (func_02B8EE,
+  func_00580F), so two outfits with the same content are both ticked, without the mod too.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

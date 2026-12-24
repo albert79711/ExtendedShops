@@ -132,9 +132,13 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_last_ped)) {
-        if (loading)
+        if (loading) {
             drop_garment_mark_before_load();
+            worn_look_load_begins();
+        }
         look_for_missing_body_after_load();
+        drop_look_still_loading("a load or a new player ped");
+        forget_worn_garments_of_the_load_before();
         g_last_ped = ped;
         g_retry_at = 0.0;
         g_refresh_at = 0.0;
@@ -220,7 +224,9 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model)
             return true;
         }
     }
-    if (g_refresh_at > 0.0) {
+    // Never over an open shop: at a rack the lead's look is the shop's, so a dressing there builds its tiles anew, and a
+    // purchase pressed in that moment never started (2026-12-23 21:15:30, 16 s after a load).
+    if (g_refresh_at > 0.0 && !shop_menu_open() && !shop_menu_open_for_guard() && !rack_kit_asked_for()) {
         g_refresh_at -= 0.5;
         if (g_refresh_at <= 0.0) {
             g_refresh_at = 0.0;

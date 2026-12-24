@@ -8,6 +8,10 @@
 // time): read and written as game/state_file.hpp does, but nothing about them fails silently. A file another program
 // holds is tried again for a moment; what still fails is a warning in the log, once per file until it works again. A
 // file that was there but could not be read is copied to "<name>.unread" before the first new version replaces it.
+// After a power cut Windows can leave a file empty or full of zero bytes. So every file that is read well is copied to
+// "<name>.bak" (at the reading, not at each write: no work during play, and by the next start the copy is on the disk
+// for good), and an empty one is put back from that copy (CORE-W10). A file that is gone was deleted on purpose (by the
+// mod or by the player to start over): it takes its copy with it.
 #pragma once
 
 #include <cstdio>
@@ -25,7 +29,7 @@ std::FILE* new_saved_state(const std::wstring& path);
 bool put_saved_state(std::FILE* f, const std::wstring& path); // false: the old version is still there
 bool write_saved_state(const std::wstring& path, const std::string& text);
 
-// Deletes it: one left behind would be put back at the next start.
+// Deletes it and its copy: one left behind would be put back at the next start.
 bool drop_saved_state(const std::wstring& path);
 
 } // namespace extshops

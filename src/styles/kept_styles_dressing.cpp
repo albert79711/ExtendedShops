@@ -490,17 +490,26 @@ namespace {
 uint32_t g_store_model = 0;
 uint32_t g_store_refused_for = 0; // the lead whose look was not written because of underwear only or the random look
 
+// The dressing about to start puts clothes on or takes some off.
+bool dressing_changes_clothes()
+{
+    const auto garment = [](uint32_t kit) { return is_npc_garment(kit) || is_game_garment(kit); };
+    return std::any_of(g_put_on_extra.begin(), g_put_on_extra.end(), garment) ||
+           std::any_of(g_take_off.begin(), g_take_off.end(), garment);
+}
+
 void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 {
     if (!g_options.wheel_look || model != g_player_model.load(std::memory_order_relaxed))
         return;
-    // Again whenever the list or the character changed, else once a minute at most (the game's scripts overwrite
-    // the stored appearance after a switch of characters).
+    // Again whenever the list, the clothes or the character changed, else once a minute at most (the game's scripts
+    // overwrite the stored appearance after a switch of characters). The wardrobe reads the clothes it shows and hides
+    // from the stored outfit.
     static std::vector<uint32_t> last_kits;
     static uint32_t last_model = 0;
     static uint64_t last_ms = 0;
     const uint64_t now = GetTickCount64();
-    if (model == last_model && kits == last_kits && now - last_ms < 60000)
+    if (model == last_model && kits == last_kits && now - last_ms < 60000 && !dressing_changes_clothes())
         return;
     last_kits = kits;
     last_model = model;
@@ -1094,6 +1103,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         std::vector<uint32_t> look = on_ped;
         look.insert(look.end(), kits.begin(), kits.end());
         look.insert(look.end(), put_extra.begin(), put_extra.end());
+        // What this look takes off is no top beside the others: the game's shirt that stood in for an NPC top after a
+        // load would else count as the one worn last, and the NPC top went out in its place.
+        std::erase_if(look, [&](uint32_t k) {
+            return std::find(take_off.begin(), take_off.end(), k) != take_off.end() &&
+                   std::find(kits.begin(), kits.end(), k) == kits.end() &&
+                   std::find(put_extra.begin(), put_extra.end(), k) == put_extra.end();
+        });
         const std::vector<uint32_t> tops = tops_left_out_of_look(ped, model, look);
         for (uint32_t kit : tops)
             tank_top_out = tank_top_out || wears(on_ped, ped_parts, kit);
@@ -1118,10 +1134,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         for (uint32_t kit : take_off)
             remove_collection_item(coll, kit);
         for (uint32_t kit : put_extra)
-            if (!insert_kit(coll, kit)) {
+            if (!insert_as_worn(coll, model, kit)) {
                 // The studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
                 remove_slot_rivals(coll, kit);
-                const bool in2 = insert_kit(coll, kit);
+                const bool in2 = insert_as_worn(coll, model, kit);
                 log("dressing: kit %08X did not go into the look, %s", kit,
                     in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
             }
@@ -1134,7 +1150,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             if (std::find(kits.begin(), kits.end(), kit) != kits.end())
                 return false; // a kept style: below
             remove_collection_item(coll, kit);
-            return !insert_kit(coll, kit);
+            return !insert_as_worn(coll, model, kit);
         });
         free_newest_makeup_mark(kits, model, players);
         // dev.191: one line with all styles instead of one per style (~36 lines a dressing, ~800 in a copy check
@@ -1381,6 +1397,7 @@ void poll_dressing(double dt)
         const bool player = g_dress_ped.lo == g_player_lo.load(std::memory_order_relaxed) &&
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
+        g_put_on_anew = ok && player ? g_renew_now : std::vector<uint32_t>{};
         if (ok && !player) {
             play_as_note_companion_dressed(g_dress_ped);
             portrait_refresh_redraw(1);
