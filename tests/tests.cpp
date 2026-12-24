@@ -363,6 +363,17 @@ void all_worn_garments_come_back()
     CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
     CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
 
+    // Saved without a top, or without trousers and shoes: what the game puts there is not worn
+    CHECK(put_on_where_bare({kShorts, kCowboyBoots}, {}, {default_shirt, kShorts, kCowboyBoots}) ==
+          Garments{default_shirt});
+    CHECK(put_on_where_bare({kTankTop}, {}, {kTankTop, default_pants}) == Garments{default_pants});
+    CHECK(put_on_where_bare({kGlasses}, {}, {kGlasses, default_shirt, default_pants}) ==
+          (Garments{default_shirt, default_pants}));
+    CHECK(put_on_where_bare(record, {}, on).empty());                                  // every place was dressed
+    CHECK(put_on_where_bare({default_pants}, {}, {default_pants, kBracelet}).empty()); // worn beside others
+    CHECK(put_on_where_bare({kShorts}, {kTankTop}, {default_shirt, kShorts}).empty()); // the top is still to come
+    CHECK(put_on_where_bare({}, {}, {default_shirt, default_pants}).empty());          // a save without a record
+
     // Glasses dress no part of the body by themselves: the same kind takes their place
     const auto kind_of = [](uint32_t kit) {
         const auto* it = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),
@@ -2932,15 +2943,23 @@ void saved_outfits_get_their_entries_back()
     CHECK(!outfit_still_waits(whole, {shirt}, {boots, tag | 1u})); // saved over
     CHECK(!outfit_still_waits(whole, {}, whole));
 
-    // the game put a top of its own in for the lost shirt; a pair of trousers beside it was the player
-    const uint64_t game_top = 0x62D2E13Bu, game_jeans = 0x0E4CE3C3u;
-    const StandsInFor stands_in = [&](uint32_t in, uint32_t lost) {
-        return in == game_top && lost == static_cast<uint32_t>(shirt);
+    // the game's own clothing in the place of a lost piece or in a bare one; `boots` is a pair of the game here
+    const uint64_t game_top = 0x62D2E13Bu, game_jeans = 0x0E4CE3C3u, game_boots = 0x46CEFAECu, hat = 0x1u;
+    const auto place = [&](uint32_t key) {
+        const auto is = [key](uint64_t e) { return key == static_cast<uint32_t>(e); };
+        return is(shirt) || is(game_top) ? 1 : is(jeans) || is(game_jeans) ? 2 : is(boots) || is(game_boots) ? 3 : 0;
     };
-    CHECK((outfit_stand_ins(whole, {boots, jeans, game_top}, stands_in) == OutfitEntries{game_top}));
-    CHECK(outfit_stand_ins(whole, {boots, game_top, game_jeans}, stands_in).empty());
-    CHECK(outfit_stand_ins(whole, {boots, jeans, shirt, game_top}, stands_in).empty()); // the shirt is there
-    CHECK(outfit_stand_ins(whole, {boots}, stands_in).empty());
+    const OutfitPieces pieces{
+        [&](uint32_t key) { return key == game_top || key == game_jeans || key == game_boots; },
+        [&](uint32_t key) { return key == static_cast<uint32_t>(shirt) || key == static_cast<uint32_t>(jeans); },
+        [&](uint32_t a, uint32_t b) { return place(a) && place(a) == place(b); }};
+    CHECK((outfit_stand_ins(whole, {boots, jeans, game_top}, pieces) == OutfitEntries{game_top}));
+    CHECK((outfit_stand_ins(whole, {boots, game_top, game_jeans}, pieces) == OutfitEntries{game_top, game_jeans}));
+    CHECK((outfit_stand_ins({jeans, boots}, {boots, game_top, game_jeans}, pieces).size() == 2)); // saved without a top
+    CHECK(outfit_stand_ins(whole, {boots, jeans, shirt, game_top}, pieces).empty());              // the shirt is there
+    CHECK(outfit_stand_ins(whole, {game_boots, game_top}, pieces).empty()); // no load drops the game's boots
+    CHECK(outfit_stand_ins(whole, {boots, game_top, hat}, pieces).empty());
+    CHECK(outfit_stand_ins(whole, {boots}, pieces).empty());
     CHECK((outfit_without({boots, game_top}, {game_top}) == OutfitEntries{boots}));
 
     SavedOutfits outfits, read;

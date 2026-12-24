@@ -344,7 +344,8 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - Where a lost top, pair of trousers or shoes leaves an outfit bare, the game may put clothing of its own in before the
   mod can look. Lucia's outfit in slot `E251A9C6`, which she wore, came back from the save with the game's top `62D2E13B`
   in place of the NPC top `0C02D6AB`; dev.4314 took that for another outfit and the piece was lost for good. Such a
-  stand-in is told by its place on the body (`outfit_stand_ins`) and goes out again once the NPC piece is back.
+  stand-in is told by its place on the body (`outfit_stand_ins`) and goes out again once the NPC piece is back. It also
+  comes where the player had saved nothing: an outfit of NPC trousers and shoes got a top (dev.4315).
 - The list ticks every saved outfit whose entries are exactly what the ped's base outfit holds (func_02B8EE,
   func_00580F), so two outfits with the same content are both ticked, without the mod too.
 

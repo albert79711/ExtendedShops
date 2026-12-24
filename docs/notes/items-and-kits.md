@@ -81,6 +81,10 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   `C2BB4AFA`, no key pressed) and dress the lead with `_ADD_INVENTORY_ITEM_TO_PED`: NPC glasses lost their mark and came
   off (2026-12-24, 6 s after the loading screen; at another load of the same day it came before the mod's dressing and
   did no harm). What the transaction is for is not known. The mod looks once, 6 s after its dressing.
+- Where the save has the lead wear nothing (NPC trousers and shoes, no top), the game may put clothing of its own on at a
+  load. It is told by its place, which nothing in the worn look dresses (`put_on_where_bare`), and comes off with the
+  mod's dressing; it does not enter the worn look. From the first look at the dressed lead on, or once a clothing store
+  or the wardrobe was open, what is put there counts as worn.
 
 ## Character kit files
 

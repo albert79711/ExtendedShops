@@ -93,6 +93,23 @@ Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, c
     return out;
 }
 
+Garments put_on_where_bare(const Garments& record, const Garments& still_missing, const Garments& on)
+{
+    Garments out;
+    if (record.empty()) // nothing known about what was worn
+        return out;
+    uint8_t dressed = 0;
+    for (uint32_t kit : record)
+        dressed |= garment_regions(kit);
+    for (uint32_t kit : on)
+        if (is_game_garment(kit) && garment_regions(kit) && !(garment_regions(kit) & dressed) && !has(record, kit) &&
+            std::none_of(record.begin(), record.end(), [&](uint32_t k) { return garments_share_a_place(kit, k); }) &&
+            std::none_of(still_missing.begin(), still_missing.end(),
+                         [&](uint32_t piece) { return takes_the_place_of(kit, piece); }))
+            out.push_back(kit);
+    return out;
+}
+
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned)
 {

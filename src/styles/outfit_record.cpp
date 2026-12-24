@@ -63,15 +63,17 @@ OutfitEntries outfit_entries_lost(const OutfitEntries& record, const OutfitEntri
     return lost;
 }
 
-OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const StandsInFor& stands_in)
+OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const OutfitPieces& pieces)
 {
-    const OutfitEntries lost = outfit_without(record, now);
     const OutfitEntries added = outfit_without(now, record);
-    const bool all_stand_in = std::all_of(added.begin(), added.end(), [&](uint64_t e) {
-        return std::any_of(lost.begin(), lost.end(),
-                           [&](uint64_t l) { return stands_in(static_cast<uint32_t>(e), static_cast<uint32_t>(l)); });
-    });
-    return all_stand_in ? added : OutfitEntries{};
+    const auto in_a_taken_place = [&](uint64_t e) {
+        const uint32_t key = static_cast<uint32_t>(e);
+        return !pieces.of_the_game(key) || std::any_of(record.begin(), record.end(), [&](uint64_t r) {
+            return pieces.covers(key, static_cast<uint32_t>(r)) &&
+                   (holds(now, r) || !pieces.of_the_mod(static_cast<uint32_t>(r)));
+        });
+    };
+    return std::any_of(added.begin(), added.end(), in_a_taken_place) ? OutfitEntries{} : added;
 }
 
 OutfitEntries outfit_without(const OutfitEntries& entries, const OutfitEntries& left_out)

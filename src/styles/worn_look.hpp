@@ -47,6 +47,10 @@ Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmark
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,
                       const Garments& record);
 
+// What the game put on where the record leaves the body bare (no top over NPC trousers): its garments that dress a part
+// of the body none of the record dresses. What stands in for one of `still_missing` is not among them.
+Garments put_on_where_bare(const Garments& record, const Garments& still_missing, const Garments& on);
+
 // `marked`: what the inventory marks worn. Without garments the record knows a replacement for (an older pair of boots
 // that kept its mark), and with the pieces of the record named by `owned` that have no mark any more.
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
