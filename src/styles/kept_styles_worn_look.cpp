@@ -38,6 +38,7 @@ struct LeadLook {
     bool wardrobe = false;               // it has just closed, its marks count until the first look
     bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
     bool put_back = false;               // a save was loaded and this lead was not dressed since
+    bool fresh_from_save = false;        // as the save dressed the lead: what the game added in a bare place is no pick
     std::vector<uint32_t> late;          // worn, but the kit is not there yet: put on once it is
     std::map<uint32_t, int> tries;       // of those: how often a dressing left one off since the load
     std::map<uint32_t, uint64_t> marked; // garment -> when its worn mark was seen last
@@ -118,6 +119,9 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
                 l.late.push_back(kit);
     } else {
         now = worn_look_followed(before, on, in_store, l.shop && !newest_awaited);
+        if (l.fresh_from_save && g_from_save)
+            for (uint32_t kit : put_on_where_bare(before, {}, on))
+                std::erase(now, kit);
     }
     const int other_body = is_lucia_model(model) ? 2 : 1;
     std::erase_if(now, [&](uint32_t kit) {
@@ -259,7 +263,7 @@ void worn_look_load_begins()
 {
     for (LeadLook& l : g_looks) {
         l = {};
-        l.put_back = true;
+        l.put_back = l.fresh_from_save = true;
     }
     g_scripts_dressed_ms = 0;
     forget_garments_check();
@@ -308,6 +312,10 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
         Garments all_missing = missing;
         all_missing.insert(all_missing.end(), l.late.begin(), l.late.end());
         in_place = stand_ins_of(come, all_missing, on, record);
+        if (l.fresh_from_save && g_from_save)
+            for (uint32_t kit : put_on_where_bare(record, all_missing, on))
+                if (!has(in_place, kit))
+                    in_place.push_back(kit);
     }
     std::erase_if(come, [&](uint32_t kit) { return has(on, kit); });
     for (uint32_t kit : come)
@@ -349,6 +357,7 @@ void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe)
         return;
     look_soon(model, kAfterShopMs, style_shop ? "a style shop" : "a clothing store or wardrobe");
     LeadLook& l = look_of(model);
+    l.fresh_from_save = l.fresh_from_save && style_shop;
     l.shop = !style_shop;
     l.style_shop = style_shop;
     l.wardrobe = wardrobe;
@@ -393,6 +402,8 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
             continue;
         l.due = 0;
         l.shop = l.style_shop = l.marks = false;
+        if (!l.put_back && l.late.empty()) // dressed as in the save: from here on what goes on is worn
+            l.fresh_from_save = false;
     }
     return false;
 }

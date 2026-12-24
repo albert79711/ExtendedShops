@@ -363,6 +363,17 @@ void all_worn_garments_come_back()
     CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
     CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
 
+    // Saved without a top, or without trousers and shoes: what the game puts there is not worn
+    CHECK(put_on_where_bare({kShorts, kCowboyBoots}, {}, {default_shirt, kShorts, kCowboyBoots}) ==
+          Garments{default_shirt});
+    CHECK(put_on_where_bare({kTankTop}, {}, {kTankTop, default_pants}) == Garments{default_pants});
+    CHECK(put_on_where_bare({kGlasses}, {}, {kGlasses, default_shirt, default_pants}) ==
+          (Garments{default_shirt, default_pants}));
+    CHECK(put_on_where_bare(record, {}, on).empty());                                  // every place was dressed
+    CHECK(put_on_where_bare({default_pants}, {}, {default_pants, kBracelet}).empty()); // worn beside others
+    CHECK(put_on_where_bare({kShorts}, {kTankTop}, {default_shirt, kShorts}).empty()); // the top is still to come
+    CHECK(put_on_where_bare({}, {}, {default_shirt, default_pants}).empty());          // a save without a record
+
     // Glasses dress no part of the body by themselves: the same kind takes their place
     const auto kind_of = [](uint32_t kit) {
         const auto* it = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),
