@@ -949,6 +949,18 @@ void forget_shop_looks()
 
 bool brings_a_hairstyle(uint32_t item) { return !kits_of_hairstyle_item(item).empty(); }
 
+namespace {
+// Lashes (1) and brows (2) a make-up of the game's brings in kits of its own: 0 for one whose outfit holds the lead's.
+uint8_t face_parts_of_game_makeup(uint32_t item)
+{
+    const std::vector<uint32_t> kits = kits_of_item(item);
+    uint8_t face = style_face_parts(kits);
+    for (uint32_t kit : kits)
+        face &= static_cast<uint8_t>(~((is_base_lash_kit(kit) ? 1 : 0) | (is_base_brow_kit(kit) ? 2 : 0)));
+    return face;
+}
+} // namespace
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     // look_trail.request (developer): the look a watched kit goes into is followed from here on
@@ -1076,6 +1088,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             filled.kind_tile = kit;
             filled.kind_groups = gk;
             filled.kind_sub = sub;
+            if ((gk & group_bit(StyleGroup::Makeup)) && !is_reset_item(kit) && !reset_action_of_item(kit))
+                filled.tile_face = face_parts_of_game_makeup(kit);
             std::vector<uint32_t> kept;
             {
                 std::lock_guard<SafeMutex> g(g_mutex);
@@ -1212,12 +1226,15 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // A previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
     // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
     const uint8_t preview_face = is_reset_item(kit) ? 0 : style_face_parts(std::vector<uint32_t>{kit});
-    if (preview_face) {
+    // The same for a game make-up whose outfit brings them: the own ones go in before it or after it.
+    const bool tile_or_own = kit == filled.kind_tile || is_base_face_kit(kit);
+    const uint8_t look_face = tile_or_own ? preview_face | filled.tile_face : preview_face;
+    if (look_face) {
         g_dressing = true;
         size_t out = 0;
         for (uint32_t b :
              {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u}) {
-            if (!(((preview_face & 1) && is_base_lash_kit(b)) || ((preview_face & 2) && is_base_brow_kit(b))))
+            if (!(((look_face & 1) && is_base_lash_kit(b)) || ((look_face & 2) && is_base_brow_kit(b))))
                 continue;
             if (remove_collection_item(coll, b)) {
                 ++out;
@@ -1228,7 +1245,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
         const uint32_t player = filled.model;
         if (!is_lead_model(player))
-            for (uint32_t own : own_face_kits_of(player, preview_face))
+            for (uint32_t own : own_face_kits_of(player, look_face))
                 if (own != kit && remove_collection_item(coll, own)) {
                     ++out;
                     if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
@@ -1238,9 +1255,9 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         static std::atomic<int> lines{0};
         if (out && lines.fetch_add(1) < 30)
             log("shop preview %08X: %08X brings its own %s: %zu base kits out of the preview", coll, kit,
-                preview_face == 3  ? "lashes and brows"
-                : preview_face & 1 ? "lashes"
-                                   : "brows",
+                look_face == 3  ? "lashes and brows"
+                : look_face & 1 ? "lashes"
+                                : "brows",
                 out);
     }
     [&] {

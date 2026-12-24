@@ -465,6 +465,7 @@ struct FilledCollection {
     uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
+    uint8_t tile_face = 0;                 // Lashes (1) and brows (2) the game make-up in the look brings
     int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
     bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
