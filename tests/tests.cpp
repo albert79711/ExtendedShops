@@ -14,6 +14,7 @@
 
 #include "dev/recorder_filter.hpp"
 #include "fit/body_fit_crash.hpp"
+#include "fit/garment_ways.hpp"
 #include "game/language.hpp"
 #include "game/language_files.hpp"
 #include "game/pointer_path.hpp"
@@ -744,6 +745,46 @@ void garments_left_out_of_racks_stay_items()
     }
     // Eris Basics Track Shorts, sold by the stores themselves: off the racks, no other item named for it
     CHECK(is_npc_garment(0x4A0273B1u) && is_left_out_of_racks(0x4A0273B1u) && garment_drawn_for(0x4A0273B1u) == 0);
+}
+
+// A garment whose way in the stores has only the material nobody set is drawn in one that has a colour (issue 865).
+void garments_without_colour_are_drawn_in_another_way()
+{
+    using namespace copies_parts;
+    constexpr uint32_t kPlain = 0x44E21C90u, kOpen = 0x1E2F0834u, kKnotted = 0x3D26F8C9u;
+    constexpr std::array<uint64_t, 3> kUnset = {0xD2288F458AC8C7E2u, 0x13B3A5B916AC7F30u, 0x8DC90D4805245ED9u};
+    const auto part = [](uint32_t way, uint64_t model, int hides, std::array<uint64_t, 3> material) {
+        WornPart made;
+        made.way = way;
+        made.model = model;
+        made.hides = hides;
+        for (int zone = 0; zone < hides; ++zone)
+            made.zones[zone / 8] |= static_cast<uint8_t>(1u << (zone % 8));
+        made.material = material;
+        return made;
+    };
+    // The Hiking Sneakers: the colour kit names parts of its own, the plain one is the template's; both ways listed
+    KitParts colour, base;
+    colour.parts = {part(kOpen, 0, -1, {1, 0, 0}), part(kKnotted, 0, -1, {1, 0, 0})};
+    base.parts = {part(kPlain, 7, 10, kUnset), part(kOpen, 8, 10, {5, 6, 7}), part(kKnotted, 7, 12, {5, 6, 7})};
+    base.lists_ways = true;
+    base.ways = {kPlain, kOpen};
+    CHECK(worn_in_way(all_parts({colour, base}), kOpen).material == (std::array<uint64_t, 3>{1, 6, 7}));
+    CHECK(way_with_colour({colour, base}, kPlain) == kOpen);
+    CHECK(way_with_colour({colour, base}, kKnotted) == kKnotted); // has its colour
+    // No list: the way with the same model goes before one that hides the same zones
+    base.lists_ways = false;
+    base.ways.clear();
+    CHECK(way_with_colour({colour, base}, kPlain) == kKnotted);
+    // Made for under a jacket: hides too much, so the other model is taken, and without that the way stays
+    base.parts[2] = part(kKnotted, 7, 98, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kOpen);
+    base.parts[1] = part(kOpen, 0, 10, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kPlain);
+    // A part that sets one field has a colour of its own
+    colour.parts.push_back(part(kPlain, 0, -1, {1, 0, 0}));
+    base.parts[1] = part(kOpen, 8, 10, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kPlain);
 }
 
 void npc_garments_follow_the_range_of_their_rack()
@@ -3091,6 +3132,7 @@ int main()
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
     garments_left_out_of_racks_stay_items();
+    garments_without_colour_are_drawn_in_another_way();
     npc_garments_follow_the_range_of_their_rack();
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
