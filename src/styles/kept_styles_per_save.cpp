@@ -46,6 +46,10 @@ std::string text_for_save()
     if (text.size() > kMostInSave) {
         lists.worn_look.clear(); // the styles count more
         text = save_lists_text(lists);
+        static bool told = false;
+        if (!std::exchange(told, true))
+            log("the clothing worn does not fit into the save's data beside the styles: after a load only the "
+                "piece put on last is sure to come back");
     }
     return text.size() > kMostInSave ? std::string{} : text;
 }

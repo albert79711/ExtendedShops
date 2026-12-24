@@ -362,6 +362,21 @@ void all_worn_garments_come_back()
     CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
     CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
 
+    // Glasses dress no part of the body by themselves: the same kind takes their place
+    const auto kind_of = [](uint32_t kit) {
+        const auto* it = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),
+                                      [&](const NpcGarment& g) { return g.kit == kit; });
+        return it == std::end(kNpcGarments) ? 0xFFFF : int(it->kind);
+    };
+    const int glasses_kind = kind_of(kGlasses);
+    const auto* glasses = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments), [&](const NpcGarment& g) {
+        return g.kit != kGlasses && g.kind == glasses_kind && is_sellable_garment(g.kit);
+    });
+    CHECK(glasses != std::end(kNpcGarments));
+    CHECK(worn_look_after_pick({glasses->kit, kBracelet}, kGlasses) == (Garments{kBracelet, kGlasses}));
+    CHECK(garments_to_put_back({glasses->kit}, {kGlasses}, all) == Garments{kGlasses});
+    CHECK(stand_ins_of({kGlasses}, {}, {glasses->kit, kBracelet}, {kGlasses}) == Garments{glasses->kit});
+
     // Looked at before the kits came: nothing is forgotten, no stand-in is taken for worn. A pick counts.
     CHECK(worn_look_followed(record, on, none, false) == record);
     CHECK(worn_look_followed(record, on, all, false) ==
