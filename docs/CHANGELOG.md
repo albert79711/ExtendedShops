@@ -16,6 +16,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   the last start. If a power cut or a Windows crash leaves one of them empty, the copy is put back.</i></sub>
   </details>
 
+### Clothing Stores
+
+- <details><summary>18 pieces of NPC clothing that the stores already sell themselves are no longer listed twice</summary>
+  <sub><i>For example the Eris Basics Track Shorts or the Los Santos Pounders Pants. If you bought one of them, you keep
+  it.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Wardrobe**
