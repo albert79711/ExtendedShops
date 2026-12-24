@@ -41,3 +41,4 @@ src/shop/tile_places.cpp
 src/shop/rack_looks.cpp
 src/shop/shop_tabs.cpp
 src/shop/wardrobe_shelves.cpp
+src/shop/saved_outfits.cpp

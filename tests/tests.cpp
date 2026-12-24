@@ -29,6 +29,7 @@
 #include "shop/hair_bodies.hpp"
 #include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
+#include "shop/saved_outfits.hpp"
 #include "shop/garment_prices.hpp"
 #include "generated/garment_prices.hpp"
 #include "generated/garment_groups.hpp"
@@ -2717,6 +2718,26 @@ void the_native_view_key_counts_no_press_twice()
     CHECK(pad.pressed(true, false, 4030, 0));
 }
 
+// Issue 829 (2026-12-24): a kit of the mod in a saved outfit counted as an item the player does not own, and the wardrobe
+// emptied the outfit. The game's own items are still checked.
+void a_saved_outfit_is_checked_without_the_mods_kits()
+{
+    constexpr uint32_t kPencilMustacheItem = 0x013D77F8, kPencilMustacheKit = 0x9CE0FB76, kOwnBrows = 0xF63C8256;
+    const uint64_t kit_tag = uint64_t(kKitRefTag) << 32;
+    const uint64_t outfit[] = {4, kPencilMustacheItem, kit_tag | kPencilMustacheKit, kit_tag | kOwnBrows, 0xF40317DB};
+    CHECK(is_saved_outfit_slot(0x880274E1) && !is_saved_outfit_slot(0xA714BF1A));
+    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit)); // no check is running
+    CHECK(saved_outfit_check_begins(outfit) == 2);
+    CHECK(!saved_outfit_check_passes_over(kPencilMustacheItem) && !saved_outfit_check_passes_over(0xF40317DB));
+    CHECK(saved_outfit_check_passes_over(kPencilMustacheKit));
+    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit)); // once per entry: a shop asking next gets the item
+    CHECK(saved_outfit_check_passes_over(kOwnBrows));
+    const uint64_t broken[] = {uint64_t(1) << 40};
+    CHECK(saved_outfit_check_begins(outfit) == 2 && saved_outfit_check_begins(broken) == -1);
+    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit));
+    CHECK(saved_outfit_check_begins(nullptr) == -1);
+}
+
 int main()
 {
     texts_come_in_the_language_in_use();
@@ -2797,6 +2818,7 @@ int main()
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
     the_native_view_key_counts_no_press_twice();
+    a_saved_outfit_is_checked_without_the_mods_kits();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }
