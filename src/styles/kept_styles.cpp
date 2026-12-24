@@ -177,6 +177,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_off;
 std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 std::map<uint32_t, uint32_t> g_worn_garment;
 std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
+WornWays g_worn_ways;
 
 // ped model -> the kits of the game's own hairstyle the character wore last (seen on the ped outside the shops), so
 // a remove tile can give the character its own hair back. Guarded by g_mutex.
@@ -307,6 +308,7 @@ KeptLists kept_lists_now_locked()
     lists.facial_colours = g_facial_colours;
     lists.worn_garment = g_worn_garment;
     lists.worn_look = g_worn_look;
+    lists.worn_ways = g_worn_ways;
     lists.elsewhere = g_kept_elsewhere;
     return lists;
 }
@@ -365,6 +367,7 @@ void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
     g_other_mod_slots = std::move(lists.other_mod_slots);
     g_worn_garment = std::move(lists.worn_garment);
     g_worn_look = std::move(lists.worn_look);
+    g_worn_ways = std::move(lists.worn_ways);
     g_facial_colours = std::move(lists.facial_colours);
 }
 

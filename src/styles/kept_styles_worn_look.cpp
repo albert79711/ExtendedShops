@@ -133,6 +133,7 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
             keys_text(before).c_str(), g_last_event);
         set_worn_look(model, now);
     }
+    note_worn_ways(ped, model);
     if (ask_marks)
         ask_for_worn_marks(inv, now, on);
 }
@@ -179,14 +180,19 @@ void follow_marks_of_wardrobe(EntityHandle ped, uint32_t model, LeadLook& l)
             return !has(before, kit) && belongs_into_worn_look(kit) && inventory_item_worn(inv, kit);
         });
     const Garments now = worn_look_after_wardrobe(before, unmarked, marked_on);
-    if (now == before)
+    if (now == before) {
+        if (!l.put_back)
+            note_worn_ways(ped, model); // the wardrobe changes them without a new pick
         return;
+    }
     log("%s's wardrobe closed: worn now:%s (before:%s; lost their worn mark in it:%s)",
         is_lucia_model(model) ? "Lucia" : "Jason", keys_text(now).c_str(), keys_text(before).c_str(),
         keys_text(unmarked).c_str());
     for (uint32_t kit : unmarked)
         l.marked.erase(kit);
     set_worn_look(model, now);
+    if (!l.put_back)
+        note_worn_ways(ped, model);
     forget_newest_garment_if_among(model, unmarked); // else the load puts that one on again
 }
 
@@ -268,8 +274,10 @@ bool save_knows_garment_as_off(uint32_t model, uint32_t kit)
 
 void worn_look_picked(uint32_t model, uint32_t kit)
 {
-    if (is_lead_model(model))
-        set_worn_look(model, worn_look_after_pick(worn_look_of(model), kit));
+    if (!is_lead_model(model))
+        return;
+    set_worn_look(model, worn_look_after_pick(worn_look_of(model), kit));
+    forget_worn_way(model, kit);
 }
 
 void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits)
@@ -337,6 +345,9 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
         if (l.fresh_from_save && g_from_save)
             add_what_the_game_put_on(in_place, model, record, all_missing, on, come);
     }
+    if (read && l.fresh_from_save && g_from_save)
+        for (uint32_t kit : garments_worn_another_way(ped, model, come))
+            g_renew_on_apply[model].push_back(kit);
     std::erase_if(come, [&](uint32_t kit) { return has(on, kit); });
     for (uint32_t kit : come)
         if (!has(g_put_on_extra, kit))

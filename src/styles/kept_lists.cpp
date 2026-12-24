@@ -109,6 +109,13 @@ std::string kept_lists_text(const KeptLists& lists)
             std::snprintf(line, sizeof line, "worn %08X %08X\n", model, k);
             text += line;
         }
+    if (!lists.worn_ways.empty())
+        text += "; \"way\": how the lead wears a garment (its part tag: without a belt, hood up ...).\n";
+    for (const auto& [model, ways] : lists.worn_ways)
+        for (const auto& [kit, way] : ways) {
+            std::snprintf(line, sizeof line, "way %08X %08X %08X\n", model, kit, way);
+            text += line;
+        }
     if (!lists.elsewhere.empty())
         text += "; \"else\": styles only other saves wear (each save keeps its own list).\n";
     for (const auto& [model, kits] : lists.elsewhere)
@@ -138,6 +145,11 @@ KeptLists kept_lists_from(const std::string& text)
         char word[12] = {};
         if (std::sscanf(line.c_str(), "colours %x %x %x", &model, &kit, &second) == 3 && model) {
             lists.facial_colours[model] = {kit, second};
+            continue;
+        }
+        if (std::sscanf(line.c_str(), "way %x %x %x", &model, &kit, &second) == 3 && model && kit && second) {
+            if (auto& ways = lists.worn_ways[model]; ways.size() < kMostInWornLook)
+                ways[kit] = second;
             continue;
         }
         if (std::sscanf(line.c_str(), "garment %x %x", &model, &kit) == 2 && model && kit) {
@@ -175,6 +187,13 @@ std::string save_lists_text(const KeptLists& lists)
     for (const auto& [model, kits] : lists.worn_look)
         if (!kits.empty())
             add_save_line(text, 'l', model, kits); // versions up to 1.3.0 pass over it
+    for (const auto& [model, ways] : lists.worn_ways) {
+        std::vector<uint32_t> pairs;
+        for (const auto& [kit, way] : ways)
+            pairs.insert(pairs.end(), {kit, way});
+        if (!pairs.empty())
+            add_save_line(text, 'a', model, pairs);
+    }
     return text;
 }
 
@@ -214,6 +233,10 @@ bool save_lists_from(const std::string& text, KeptLists& lists)
         case 'l':
             add_all(read.worn_look, kMostInWornLook);
             break;
+        case 'a':
+            for (size_t i = 1; i + 1 < numbers.size() && i < 2 * kMostInWornLook; i += 2)
+                read.worn_ways[model][numbers[i]] = numbers[i + 1];
+            break;
         default:
             break; // of a later version
         }
@@ -238,6 +261,7 @@ void take_lists_of_save(KeptLists& now, const KeptLists& save)
     now.facial_colours = save.facial_colours;
     now.worn_garment = save.worn_garment;
     now.worn_look = save.worn_look;
+    now.worn_ways = save.worn_ways;
 }
 
 void take_lists_for_older_save(KeptLists& now)
@@ -247,6 +271,7 @@ void take_lists_for_older_save(KeptLists& now)
             add_kit(now.kept, model, kit, kMaxKeptPerCharacter);
     now.elsewhere.clear();
     now.worn_look.clear(); // of the save played before
+    now.worn_ways.clear();
 }
 
 } // namespace extshops

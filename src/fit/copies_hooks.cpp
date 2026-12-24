@@ -1641,6 +1641,15 @@ uint32_t way_with_a_neck(const std::vector<KitParts>& records)
     return best.way;
 }
 
+uint32_t first_way_with_a_model(const std::vector<KitParts>& records, const std::vector<uint32_t>& ways)
+{
+    const std::vector<WornPart> chain = all_parts(records);
+    for (const uint32_t way : ways)
+        if (worn_in_way(chain, way).model)
+            return way;
+    return 0;
+}
+
 // The mod's dressing and the stored look name a garment the plain way, also one whose list of ways does not have it:
 // Raul's Shirt (02D5C4D4) is worn in 8E14AAC1 by the racks, and after a load, worn plain, the body under it was gone
 // (2026-12-22). Such a garment is worn in the first way it lists that shows a model, as the stores wear it. 0:
@@ -1650,11 +1659,7 @@ uint32_t first_listed_way(const std::vector<KitParts>& records)
     const auto lists = std::find_if(records.begin(), records.end(), [](const KitParts& r) { return r.lists_ways; });
     if (lists == records.end() || std::find(lists->ways.begin(), lists->ways.end(), kKitRefTag) != lists->ways.end())
         return 0;
-    const std::vector<WornPart> chain = all_parts(records);
-    for (const uint32_t way : lists->ways)
-        if (worn_in_way(chain, way).model)
-            return way;
-    return 0;
+    return first_way_with_a_model(records, lists->ways);
 }
 
 // Some NPC garments are made for one way of wearing only: the shirt 1D30FFF6 holds the part CEF342B1 (sleeves rolled
@@ -2034,6 +2039,14 @@ std::string hook_counts_text()
     return grills.empty() ? std::string(line) : std::string(line) + "; " + grills;
 }
 
+uint32_t first_way_of(uint32_t kit)
+{
+    std::vector<KitParts> records;
+    if (!read_kit_chain(0, kit, records))
+        return 0;
+    const auto lists = std::find_if(records.begin(), records.end(), [](const KitParts& r) { return r.lists_ways; });
+    return lists == records.end() ? 0 : first_way_with_a_model(records, lists->ways);
+}
 } // namespace extshops::copies_parts
 
 namespace extshops {
@@ -2053,6 +2066,11 @@ bool copies_kit_models_loaded(uint32_t kit)
 uint32_t garment_way_with_a_part(uint32_t kit, uint32_t way)
 {
     return copies_parts::g_base && is_npc_garment(kit) ? copies_parts::way_with_a_part(0, kit, way) : way;
+}
+
+uint32_t garment_first_way(uint32_t kit)
+{
+    return copies_parts::g_base && is_npc_garment(kit) ? copies_parts::first_way_of(kit) : 0;
 }
 
 using namespace copies_parts;

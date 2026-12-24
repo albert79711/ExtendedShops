@@ -1134,10 +1134,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         for (uint32_t kit : take_off)
             remove_collection_item(coll, kit);
         for (uint32_t kit : put_extra)
-            if (!insert_kit(coll, kit)) {
+            if (!insert_as_worn(coll, model, kit)) {
                 // The studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
                 remove_slot_rivals(coll, kit);
-                const bool in2 = insert_kit(coll, kit);
+                const bool in2 = insert_as_worn(coll, model, kit);
                 log("dressing: kit %08X did not go into the look, %s", kit,
                     in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
             }
@@ -1150,7 +1150,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             if (std::find(kits.begin(), kits.end(), kit) != kits.end())
                 return false; // a kept style: below
             remove_collection_item(coll, kit);
-            return !insert_kit(coll, kit);
+            return !insert_as_worn(coll, model, kit);
         });
         free_newest_makeup_mark(kits, model, players);
         // dev.191: one line with all styles instead of one per style (~36 lines a dressing, ~800 in a copy check
@@ -1397,6 +1397,7 @@ void poll_dressing(double dt)
         const bool player = g_dress_ped.lo == g_player_lo.load(std::memory_order_relaxed) &&
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
+        g_put_on_anew = ok && player ? g_renew_now : std::vector<uint32_t>{};
         if (ok && !player) {
             play_as_note_companion_dressed(g_dress_ped);
             portrait_refresh_redraw(1);

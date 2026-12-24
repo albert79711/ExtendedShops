@@ -53,6 +53,7 @@ void forget_the_next_dressing()
     g_put_on_extra.clear();
     g_hair_before_load.clear();
     g_verify_at = 0;
+    g_put_on_anew.clear();
 }
 
 } // namespace

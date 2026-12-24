@@ -255,6 +255,7 @@ void kept_lists_round_trip()
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
     lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
     lists.worn_look = {{kLuciaLine, {0xB2613700u, 0x43183DF6u}}};
+    lists.worn_ways = {{kLuciaLine, {{0xB2613700u, 0x0CA9532Au}, {0x43183DF6u, 0x44E21C90u}}}};
     lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
     CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
     CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
@@ -433,6 +434,7 @@ void each_save_keeps_its_own_lists()
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
     newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
     newer.worn_look = {{kJasonLine, {0x1A971AFAu, 0x35354747u}}};
+    newer.worn_ways = {{kJasonLine, {{0x1A971AFAu, 0x0CA9532Au}, {0x35354747u, 0xF656C40Fu}}}};
     const std::string in_newer = save_lists_text(newer);
     KeptLists read;
     CHECK(save_lists_from(in_newer, read) && read == newer);
@@ -442,7 +444,7 @@ void each_save_keeps_its_own_lists()
     // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
     KeptLists now = newer;
     take_lists_for_older_save(now);
-    CHECK(now.worn_look.empty());
+    CHECK(now.worn_look.empty() && now.worn_ways.empty());
     now.kept[kJasonLine].push_back(0x5572C232u);
     now.worn_garment.clear();
     const std::string in_older = save_lists_text(now);

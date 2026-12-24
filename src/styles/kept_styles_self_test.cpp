@@ -608,6 +608,7 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
 }
 
+std::vector<uint32_t> g_put_on_anew;
 uint64_t g_verify_at = 0; // a moment after the mod dressed the player: note which kept styles did go on
 
 // 1.1.3 per-character copies (developer=1, 2026-12-16 07:02 local: "give all NPCs and both characters the same

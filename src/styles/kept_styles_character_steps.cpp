@@ -1651,6 +1651,19 @@ void log_styles_left_off(EntityHandle ped, const std::vector<uint32_t>& missing)
 
 namespace kept_styles_parts {
 
+// The mod took these worn styles off to put them on anew in the same look, and the game left some off: a piercing set
+// at each start with a save of Lucia's (2 of 2, 2026-12-24). They go on once more, now that they are off.
+bool put_back_what_a_renewal_lost(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& missing)
+{
+    std::vector<uint32_t> lost = std::exchange(g_put_on_anew, {});
+    std::erase_if(lost, [&](uint32_t kit) { return std::find(missing.begin(), missing.end(), kit) == missing.end(); });
+    if (lost.empty() || shop_menu_open())
+        return false;
+    log("worn styles the game left off as they were put on anew go on again:%s", keys_text(lost).c_str());
+    start_dressing(ped, model, true); // nothing is put on anew in it, so this comes once
+    return true;
+}
+
 // A moment after the mod dressed the player, once: a hairstyle the load lost goes on again, a bare head gets the own
 // hairstyle. Nothing here runs on a timer (2026-12-15: no check whether our styles are still on, for other
 // mods' sake).
@@ -1664,6 +1677,8 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
         log_styles_left_off(ped, missing);
     take_off_removed_styles_again(ped, model);
     mark_worn_grill_after_load(ped, model);
+    if (put_back_what_a_renewal_lost(ped, model, missing))
+        return true;
     return put_back_hair_lost_in_load(ped, model) || put_own_hair_on_bare_head(ped, model);
 }
 } // namespace kept_styles_parts
