@@ -9,6 +9,7 @@
 #include "shop/native_hooks_internal.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/saved_outfits.hpp"
 #include "shop/vise_clothing.hpp"
 #include "fit/copies.hpp"
 
@@ -758,6 +759,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         {kUnlockLootable, reinterpret_cast<void*>(&detour_lootable), &g_orig_lootable},
         {kGetItemSetEntries, reinterpret_cast<void*>(&detour_set_entries), &g_orig_set_entries},
         {kGetItemSubsets, reinterpret_cast<void*>(&detour_subsets), &g_orig_subsets},
+        {kSavedOutfitHandleSite, reinterpret_cast<void*>(&detour_saved_outfit_handle), &g_orig_saved_outfit_handle},
+        {kOutfitElementsSite, reinterpret_cast<void*>(&detour_outfit_elements), &g_orig_outfit_elements},
     };
     for (const NativeHook& h : native_hooks)
         r.count(hook(image_base, h.site, h.detour, h.original, r.details));
