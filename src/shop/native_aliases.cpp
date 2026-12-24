@@ -266,6 +266,7 @@ size_t g_apply_item_collection = SIZE_MAX;
 size_t g_using_component = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
+size_t g_kit_ways = SIZE_MAX;
 size_t g_included_kits = SIZE_MAX;
 thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked about on this thread
 size_t g_fillout_ui_data = SIZE_MAX;
@@ -906,6 +907,32 @@ void call_with_alias(size_t site, NativeCallContext* c)
     }
 }
 
+// _GET_EXPANDED_KIT_HASHES(0, kit) -> the ways a garment can be worn in (its property 1C65C1AA), null when it lists
+// none. Some seconds after a lead put a mask on, a script of the story looks through its ways for a pulled down one
+// and does not check for null: most likely how the game ended with the NPC mask C961C1DE (issue 864, 2026-12-24).
+// 158 of the 498 NPC masks list no way, the masks of the stores nearly all do. Such a garment is worn the plain way alone, so the list
+// of a game mask that has just that one answers.
+void answer_ways_of_garment(size_t site, NativeCallContext* c)
+{
+    constexpr uint32_t kMaskWornPlain = 0x7DA2183Bu;
+    g_orig[site](c);
+    if (c->arg_count < 2 || !c->args || !c->result || c->result[0] || !is_npc_garment(low(c->args[1])))
+        return;
+    const uint64_t asked = c->args[1];
+    c->args[1] = with_low(asked, kMaskWornPlain);
+    g_orig[site](c);
+    c->args[1] = asked;
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> told;
+    std::lock_guard<SafeMutex> g(mutex);
+    if (!told.insert(low(asked)).second)
+        return;
+    char line[160];
+    std::snprintf(line, sizeof line, "NPC garment %08X lists no ways of wearing: %s", low(asked),
+                  c->result[0] ? "the game is told the plain one" : "the game mask's list is missing too");
+    log_info(LogArea::Shop, line);
+}
+
 // Who called a native: null for the game itself and for this mod, else the calling module's file name (another
 // mod, or VISE on behalf of a script or plugin).
 uintptr_t g_game_from = 0, g_game_to = 0;
@@ -1295,6 +1322,10 @@ bool is_own_code(const void* address)
         if (c->arg_count >= 2 && c->args && c->result) {
             remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
         }
+        return;
+    }
+    if (I == g_kit_ways) {
+        answer_ways_of_garment(I, c);
         return;
     }
     const HookTimer timer(Timed::ItemNatives);
@@ -1848,6 +1879,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
             g_kit_exists = i;
+        else if (std::strcmp(name, "MISC::_GET_EXPANDED_KIT_HASHES") == 0)
+            g_kit_ways = i;
         else if (std::strcmp(name, "MISC::_GET_INCLUDED_KITS_FOR_MODEL") == 0)
             g_included_kits = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)
