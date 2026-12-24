@@ -48,4 +48,9 @@ Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, c
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned);
 
+// The jacket that stays on under a bought top `kit`, of the garments `left_out` that are marked worn but missing in the
+// look the store showed: hidden there with the game's own "Show/Hide" prompt, or by a tile seen before, not replaced.
+// `on`: what the lead wears now. 0: none.
+uint32_t jacket_that_stays(uint32_t kit, const Garments& left_out, const Garments& on, const Garments& record);
+
 } // namespace extshops

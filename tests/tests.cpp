@@ -758,6 +758,31 @@ void npc_clothing_off_leaves_nobody_bare()
     CHECK(!garments_share_a_place(npc_shirt, jeans) && !garments_share_a_place(npc_jacket, tee));
     CHECK(!garments_share_a_place(npc_shirt, 1u)); // no garment at all
 
+    // Any two jackets take each other's place; a bag or body armour sold on the same rack is worn beside them
+    const auto npc_jacket_of = [&](const char* kind, bool real) {
+        for (const NpcGarment& g : kNpcGarments)
+            if (starts(g.kind, kind) && is_jacket(g.kit) == real)
+                return g.kit;
+        return 0u;
+    };
+    const uint32_t bomber = npc_jacket_of("jacketbomber", true), denim = npc_jacket_of("jacketdenim", true),
+                   no_jacket = npc_jacket_of("jacketbomber", false), game_denim = game("jacketdenim");
+    constexpr uint32_t kGameArmour = 0x03FC7FC1u;
+    CHECK(bomber && denim && no_jacket && is_jacket(game_denim) && !is_jacket(kGameArmour) && !is_jacket(tee));
+    CHECK(garments_share_a_place(bomber, denim) && garments_share_a_place(bomber, game_denim));
+    CHECK(!garments_share_a_place(bomber, no_jacket) && garments_share_a_place(no_jacket, no_jacket));
+    CHECK(!garments_share_a_place(bomber, kGameArmour) && !garments_share_a_place(bomber, tee));
+    CHECK(worn_look_after_pick({denim, no_jacket, tee}, bomber) == (Kits{no_jacket, tee, bomber}));
+
+    // A jacket hidden in the store stays under a bought shirt; an older one that only kept its mark does not
+    const uint32_t hoodie = npc("hoodie");
+    CHECK(hoodie && jacket_that_stays(npc_shirt, {tee, denim}, {npc_shirt, denim}, {}) == denim);
+    CHECK(jacket_that_stays(npc_shirt, {tee, denim, bomber}, {npc_shirt}, {bomber, tee}) == bomber);
+    CHECK(jacket_that_stays(npc_shirt, {denim}, {npc_shirt, bomber}, {denim}) == 0);
+    CHECK(jacket_that_stays(npc_shirt, {tee, denim}, {npc_shirt}, {tee}) == 0);
+    CHECK(jacket_that_stays(hoodie, {denim}, {hoodie}, {denim}) == 0);
+    CHECK(jacket_that_stays(bomber, {denim}, {denim}, {denim}) == 0);
+
     GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
     CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
     p = plan_garments_off({npc_shirt, npc_jeans}, {tee});

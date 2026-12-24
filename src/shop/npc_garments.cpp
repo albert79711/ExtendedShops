@@ -11,6 +11,7 @@
 #include "game/safe_lock.hpp"
 #include "generated/garment_copies.hpp"
 #include "generated/garment_groups.hpp"
+#include "generated/jacket_rack_places.hpp"
 #include "generated/npc_garments.hpp"
 #include "shop/shop_ranges.hpp"
 #include "shop/virtual_items.hpp"
@@ -453,6 +454,12 @@ bool is_main_top(uint32_t kit)
     return kind_starts_with(g ? g->kind : kind_of_game_item(kit), {"shirt", "tshirt", "sweatshirt", "hoodie"});
 }
 
+bool is_top_worn_under_a_jacket(uint32_t kit)
+{
+    const NpcGarment* g = find_garment(kit);
+    return kind_starts_with(g ? g->kind : kind_of_game_item(kit), {"tanktop", "shirt", "tshirt", "sweatshirt"});
+}
+
 bool is_crop_top(uint32_t kit)
 {
     const NpcGarment* g = find_garment(kit);
@@ -524,8 +531,24 @@ uint32_t stand_in_for(uint8_t region, const std::vector<uint32_t>& off, const st
 }
 } // namespace
 
+namespace {
+// The category of what hangs on a jacket rack without being a jacket (a bag, a badge); 0: not one of those.
+uint32_t no_jacket_category(uint32_t kit)
+{
+    const auto* it = std::lower_bound(std::begin(kNoJackets), std::end(kNoJackets), kit,
+                                      [](const JacketRackPlace& p, uint32_t key) { return p.kit < key; });
+    return it != std::end(kNoJackets) && it->kit == kit ? it->category : 0;
+}
+} // namespace
+
+bool is_jacket(uint32_t kit) { return kind_starts_with(garment_kind(kit), {"jacket"}) && !no_jacket_category(kit); }
+
 bool garments_share_a_place(uint32_t a, uint32_t b)
 {
+    if (is_jacket(a) && is_jacket(b))
+        return true; // a denim jacket and a bomber are two kinds, but one is worn in place of the other
+    if (no_jacket_category(a) != no_jacket_category(b))
+        return false; // a bag is sold on the jacket rack and worn over a jacket
     const uint16_t kind_a = garment_kind(a), kind_b = garment_kind(b);
     if (kind_a == 0xFFFF || kind_b == 0xFFFF)
         return false;

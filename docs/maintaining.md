@@ -98,6 +98,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - After every change of `src/generated/npc_garments.hpp` run the tools that read it: `gen_garment_groups.py` (one tile
   per cut), `gen_garment_copies.py` (copies and empty pieces left out; needs all the per-model kit files and the runtime
   hashes data) and
+  `gen_jacket_rack_places.py` (what hangs on the jacket racks without being a jacket),
   `gen_item_names.py` (a garment type without a name goes into `tools/item_names/type_names.tsv`), and last
   `gen_garment_prices.py` (what each piece costs, after who wears it; it also reads the cuts).
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)

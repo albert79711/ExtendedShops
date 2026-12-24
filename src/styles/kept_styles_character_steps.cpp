@@ -21,6 +21,7 @@
 #include "shop/rack_overview.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/npc_outfits.hpp"
+#include "styles/worn_look.hpp"
 
 namespace extshops {
 
@@ -878,10 +879,43 @@ std::vector<uint32_t> garments_the_bought_look_left_out(uint32_t inv, uint32_t k
     return out;
 }
 
-void take_off_replaced_garments(uint32_t inv, uint32_t kit, const std::vector<uint32_t>& replaced)
+// The jacket the store only hid under a bought top (jacket_that_stays); 0: none. `off`: the lead does not wear it now.
+uint32_t jacket_left_on(const WearMark& job, bool* off)
+{
+    std::vector<uint32_t> on, parts;
+    if (!job.replaced_read || g_underwear_on || !ped_worn_kits(ped_of_lead(job.model), on, parts))
+        return 0;
+    const uint32_t jacket = jacket_that_stays(job.kit, job.replaced, on, worn_look_of(job.model));
+    *off = jacket && !wears(on, parts, jacket);
+    return jacket;
+}
+
+// The store dressed the lead without that jacket: it goes on again. True: it is being put on.
+bool put_hidden_jacket_back(const WearMark& job)
+{
+    bool off = false;
+    const uint32_t jacket = job.jacket_seen_to ? 0 : jacket_left_on(job, &off);
+    if (!off || job.pass >= 8 || !kit_in_store_now(jacket))
+        return false;
+    if (g_state != Dress::Idle)
+        return true; // the next pass
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit != job.kit)
+            return false;
+        g_wear_mark.jacket_seen_to = true;
+        g_wear_mark.due_ms = GetTickCount64() + 3000;
+    }
+    log("bought NPC garment %08X: the jacket %08X was only hidden in the store, it is put on again", job.kit, jacket);
+    g_put_on_extra.push_back(jacket);
+    start_dressing(ped_of_lead(job.model), job.model, true);
+    return true;
+}
+
+void take_off_replaced_garments(uint32_t inv, uint32_t kit, const std::vector<uint32_t>& replaced, uint32_t stays)
 {
     for (uint32_t item : replaced) {
-        if (inventory_item_equipped(inv, item) != 1)
+        if (item == stays || inventory_item_equipped(inv, item) != 1)
             continue;
         int64_t answer = -1;
         const TakeOff done = take_off_inventory_item(inv, item, &answer);
@@ -1077,8 +1111,10 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
     }
     if (g_state != Dress::Idle)
         return true;
+    bool jacket_off = false;
+    const uint32_t jacket = jacket_left_on(job, &jacket_off);
     if (job.replaced_read)
-        take_off_replaced_garments(inv, job.kit, job.replaced);
+        take_off_replaced_garments(inv, job.kit, job.replaced, jacket);
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_wear_mark.kit != job.kit)
@@ -1091,6 +1127,8 @@ bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
     if (!ped.valid())
         return false; // the lead it was bought for is gone: never on the other one
     g_put_on_extra.push_back(job.kit);
+    if (jacket_off && kit_in_store_now(jacket))
+        g_put_on_extra.push_back(jacket);
     start_dressing(ped, job.model, true);
     return true;
 }
@@ -1162,10 +1200,16 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
     const bool on_ped = !job.only_if_on_ped || style_on_ped(ped, job.kit);
     if (count && !on_ped && put_on_garment_the_rack_lost(job, inv))
         return;
+    if (count && on_ped && job.only_if_on_ped && put_hidden_jacket_back(job))
+        return;
     int64_t answer = -1;
-    if (count && !worn && on_ped && job.only_if_on_ped)
+    if (count && !worn && on_ped && job.only_if_on_ped) {
+        bool jacket_off = false;
+        const uint32_t jacket = jacket_left_on(job, &jacket_off);
         take_off_replaced_garments(
-            inv, job.kit, job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, ped));
+            inv, job.kit, job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, ped),
+            jacket);
+    }
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8 || (job.only_if_on_ped && g_options.developer))
         log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
