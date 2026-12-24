@@ -1376,7 +1376,7 @@ own loader beside VISE at your own risk.
   keeps the body of the character you chose, so the sliders have little or no effect. This is intended. To use
   them again, select Jason or Lucia on the menu page **Play as**, or switch off **Body shape and height** there.
 - **Heavy Weight**, an add-on for Kerosene, changes the same body. The same applies to it. After you used Play as, its
-  fat levels can show only in part. Restart the game in that case.
+  fat levels can show only in part. Load a save in that case. You do not have to restart the game.
 - **Body Shape is locked:** ExtendedShops 1.3.0 switches Body Shape and Heavy Weight off. This is fixed in later
   versions. Update ExtendedShops and restart the game.
 - **ExtendedShops no longer starts:** the loaders of VISE and Kerosene are both called `xinput1_4.dll`. If Kerosene's

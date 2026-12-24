@@ -1415,7 +1415,8 @@ eigenen Loader von ViceHook neben VISE nutzt du auf eigene Gefahr.
   vorgesehen. Um sie wieder zu nutzen, wähle auf der Menüseite **Play as** Jason oder Lucia, oder schalte dort **Body
   shape and height** aus.
 - **Heavy Weight**, eine Erweiterung für Kerosene, ändert denselben Körper. Dafür gilt das Gleiche. Nachdem du Play as
-  genutzt hast, wirken seine Fettstufen eventuell nur teilweise. Starte in dem Fall das Spiel neu.
+  genutzt hast, wirken seine Fettstufen eventuell nur teilweise. Lade in dem Fall einen Spielstand. Ein Neustart des
+  Spiels ist nicht nötig.
 - **Body Shape ist gesperrt:** ExtendedShops 1.3.0 schaltet Body Shape und Heavy Weight ab. In späteren Versionen ist
   das behoben. Aktualisiere ExtendedShops und starte das Spiel neu.
 - **ExtendedShops startet nicht mehr:** Die Loader von VISE und Kerosene heißen beide `xinput1_4.dll`. Ersetzt der
