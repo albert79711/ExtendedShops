@@ -34,6 +34,8 @@ constexpr uint64_t kCheckMs = 100; // the script checks the entries right after 
 thread_local uint32_t t_slot = 0, t_handle = 0;
 thread_local std::vector<uint32_t> t_pass_over;
 thread_local uint64_t t_pass_over_until = 0;
+thread_local uint32_t t_first_entry = 0;
+thread_local bool t_check_began = false;
 
 void log_check(uint32_t slot, uint64_t entries, int passed_over)
 {
@@ -50,7 +52,8 @@ void log_check(uint32_t slot, uint64_t entries, int passed_over)
         std::snprintf(line, sizeof line, "saved outfit %08X: its entries could not be read, checked as the game does",
                       slot);
     else
-        std::snprintf(line, sizeof line, "saved outfit %08X: %llu entries, %d kits of the mod passed over in the check",
+        std::snprintf(line, sizeof line,
+                      "saved outfit %08X: %llu entries, %d of them kits of the mod, no items in the wardrobe's check",
                       slot, static_cast<unsigned long long>(entries), passed_over);
     log_write(LogLevel::Info, LogArea::Shop, nullptr, line);
 }
@@ -62,9 +65,10 @@ bool is_saved_outfit_slot(uint32_t slot)
     return std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots);
 }
 
-int saved_outfit_check_begins(const uint64_t* entries)
+int saved_outfit_listed(const uint64_t* entries)
 {
     t_pass_over.clear();
+    t_check_began = false;
     if (!entries || !readable_now(entries, sizeof *entries) || entries[0] > kMostEntries ||
         !readable_now(entries, (entries[0] + 1) * sizeof *entries))
         return -1;
@@ -73,19 +77,21 @@ int saved_outfit_check_begins(const uint64_t* entries)
         if (is_virtual_item(key) || is_npc_garment(key))
             t_pass_over.push_back(key);
     }
+    t_first_entry = entries[0] ? static_cast<uint32_t>(entries[1]) : 0;
     t_pass_over_until = GetTickCount64() + kCheckMs;
     return static_cast<int>(t_pass_over.size());
 }
 
-bool saved_outfit_check_passes_over(uint32_t key)
+bool saved_outfit_check_passes_over(bool asks_for_validity, uint32_t key)
 {
     if (t_pass_over.empty())
         return false;
-    if (GetTickCount64() > t_pass_over_until) {
+    if (GetTickCount64() > t_pass_over_until || (!t_check_began && !(asks_for_validity && key == t_first_entry))) {
         t_pass_over.clear();
         return false;
     }
-    const auto it = std::find(t_pass_over.begin(), t_pass_over.end(), key);
+    t_check_began = true;
+    const auto it = asks_for_validity ? std::find(t_pass_over.begin(), t_pass_over.end(), key) : t_pass_over.end();
     if (it == t_pass_over.end())
         return false;
     t_pass_over.erase(it);
@@ -97,6 +103,7 @@ void detour_saved_outfit_handle(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_saved_outfit_handle");
     const uint32_t slot = c->arg_count >= 2 && c->args ? static_cast<uint32_t>(c->args[1]) : 0;
     g_orig_saved_outfit_handle(c);
+    t_pass_over.clear(); // a check that failed asks for the handle again to empty the outfit: it is over
     t_slot = slot && c->result && is_saved_outfit_slot(slot) ? slot : 0;
     t_handle = t_slot ? static_cast<uint32_t>(c->result[0]) : 0;
 }
@@ -112,7 +119,7 @@ void detour_outfit_elements(NativeCallContext* c)
     if (!slot || !out || handle != t_handle || !c->result || !(c->result[0] & 0xFF) || !readable_now(out, sizeof *out))
         return;
     const auto* entries = reinterpret_cast<const uint64_t*>(out[0]);
-    const int passed_over = saved_outfit_check_begins(entries);
+    const int passed_over = saved_outfit_listed(entries);
     log_check(slot, passed_over < 0 ? 0 : entries[0], passed_over);
 }
 
