@@ -1449,8 +1449,6 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Trägst du mehrere Teile NPC-Kleidung gleichzeitig, kann nach einem Neustart eines fehlen.** Das zuletzt gekaufte
-  Teil bleibt an. Das andere gehört dir weiterhin: Ziehe es im Laden oder am Kleiderschrank wieder an.
 
 <a name="fehler-gefunden"></a>
 

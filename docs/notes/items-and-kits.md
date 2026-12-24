@@ -69,6 +69,11 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - NPC outfits given back took the kits of worn tattoos and garments along: tattoos came and went, and the game's own
   dressing after a load found no kit. `fit/kit_hold.cpp` counts the mod as one holder more for what the leads keep or
   wear, only while the kit is in the store and under the lock. Nothing is given back during a session.
+- Of five worn NPC garments a load brought back two or three (issue 839, logs of 1.3.0). The mod remembered the one put
+  on last; the others came back only where the inventory still marked them worn, and an older pair of boots that had
+  kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. When it takes the
+  marks off is not known: `kept_styles_worn_look.cpp` writes the moment to `styles.log` ("lost its worn mark"). Since
+  then the save holds the whole look (`styles/worn_look.hpp`).
 
 ## Character kit files
 

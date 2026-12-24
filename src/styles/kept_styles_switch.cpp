@@ -73,20 +73,20 @@ void note_played_lead(uint32_t before, uint32_t now)
 
 void hold_worn_garments_of_both_leads()
 {
-    static uint32_t held[2] = {};
+    static std::unordered_set<uint32_t> held[2];
     const uint32_t leads[2] = {kJasonModel, kLuciaModel};
     for (int i = 0; i < 2; ++i) {
-        const uint32_t kit = worn_garment_of(leads[i]);
-        if (kit == held[i])
-            continue;
-        held[i] = kit;
-        if (!kit)
-            continue;
-        npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
-        char line[140];
-        std::snprintf(line, sizeof line, "%s wears NPC garment %08X: its outfit is held for the session",
-                      is_lucia_model(leads[i]) ? "Lucia" : "Jason", kit);
-        log(line);
+        std::vector<uint32_t> worn = worn_look_of(leads[i]);
+        std::erase_if(worn, [](uint32_t kit) { return !is_npc_garment(kit); });
+        if (const uint32_t newest = worn_garment_of(leads[i]))
+            worn.push_back(newest);
+        for (uint32_t kit : worn) {
+            if (!held[i].insert(kit).second)
+                continue;
+            npc_garment_holder_wanted(garment_holder_model(kit), kit, true);
+            log("%s wears NPC garment %08X: its outfit is held for the session",
+                is_lucia_model(leads[i]) ? "Lucia" : "Jason", kit);
+        }
     }
 }
 

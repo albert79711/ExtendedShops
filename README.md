@@ -202,8 +202,6 @@ another mod gives your character.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
-- **Of several pieces of NPC clothing worn at once, one can be missing after a restart.** The piece you bought last
-  stays on. The other one is still yours: put it on again in a shop or at the wardrobe.
 
 <a name="upcoming"></a>
 

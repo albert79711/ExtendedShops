@@ -70,6 +70,7 @@
 #include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
+#include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -250,6 +251,7 @@ void kept_lists_round_trip()
     lists.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     lists.facial_colours = {{kJasonLine, {0xAAAA0001u, 0xAAAA0002u}}, {kLuciaLine, {0u, 0xAAAA0003u}}};
     lists.worn_garment = {{kLuciaLine, 0xB2613700u}};
+    lists.worn_look = {{kLuciaLine, {0xB2613700u, 0x43183DF6u}}};
     lists.elsewhere = {{kJasonLine, {0x5572C232u}}};
     CHECK(kept_lists_from(kept_lists_text(lists)) == lists);
     CHECK(kept_lists_from(kept_lists_text({})) == KeptLists{});
@@ -325,6 +327,50 @@ void body_of_a_character_is_compared()
     CHECK(!compare_bodies({}, character).same() && !compare_bodies(lead, {}).read); // not read is never "the same"
 }
 
+// Issue 839: of five worn pieces of NPC clothing a load brought back two or three.
+void all_worn_garments_come_back()
+{
+    constexpr uint32_t kBracelet = 0x153B7ECEu, kGlasses = 0x43183DF6u, kTankTop = 0x22A087EEu, kShorts = 0x4535499Cu,
+                       kCowboyBoots = 0x35354747u, kBikerBoots = 0x20CD03A6u;
+    const auto game = [](const std::string& kind) {
+        const auto* it = std::find_if(std::begin(kGameGarments), std::end(kGameGarments), [&](const GameGarment& g) {
+            return std::string(kGarmentKindNames[g.kind]).rfind(kind, 0) == 0;
+        });
+        return it == std::end(kGameGarments) ? 0u : it->item;
+    };
+    const uint32_t default_shirt = game("shirtcasual"), default_pants = game("pantsjeans");
+    CHECK(default_shirt && default_pants);
+    const auto all = [](uint32_t) { return true; };
+    const auto none = [](uint32_t) { return false; };
+    const auto sorted = [](Garments kits) {
+        std::sort(kits.begin(), kits.end());
+        return kits;
+    };
+
+    Garments record;
+    for (uint32_t kit : {kBikerBoots, default_shirt, kBracelet, kGlasses, kTankTop, kShorts, kCowboyBoots})
+        record = worn_look_after_pick(record, kit);
+    const Garments worn = {kBracelet, kGlasses, kTankTop, kShorts, kCowboyBoots};
+    CHECK(record == worn); // the biker boots and the shirt gave way
+
+    // The load: the older boots kept their mark, the game filled in for the top and the shorts.
+    CHECK(sorted(garments_to_put_back({kBracelet, kGlasses, kBikerBoots}, record, all)) == sorted(worn));
+    CHECK(garments_to_put_back({kBikerBoots}, {}, all) == Garments{kBikerBoots});      // a save without a record
+    CHECK(garments_to_put_back({kBikerBoots}, record, none) == Garments{kBikerBoots}); // sold: the marks count
+    const Garments on = {default_shirt, default_pants, kBracelet, kGlasses, kBikerBoots};
+    CHECK(sorted(stand_ins_of(worn, {}, on, record)) == sorted(Garments{default_shirt, default_pants, kBikerBoots}));
+    CHECK(stand_ins_of({kShorts}, {kTankTop}, on, record) == Garments{default_pants}); // the top is still to come
+
+    // Looked at before the kits came: nothing is forgotten, no stand-in is taken for worn. A pick counts.
+    CHECK(worn_look_followed(record, on, none, false) == record);
+    CHECK(worn_look_followed(record, on, all, false) ==
+          (Garments{kBracelet, kGlasses, default_shirt, default_pants, kBikerBoots}));
+    CHECK(worn_look_followed(record, {kTankTop, kShorts, kCowboyBoots}, all, true) ==
+          (Garments{kTankTop, kShorts, kCowboyBoots}));          // glasses and bracelet taken off in the wardrobe
+    CHECK(worn_look_followed(record, {}, all, false) == record); // undressed for a scene
+    CHECK(worn_look_followed({}, worn, all, false) == worn);     // the first look with this version
+}
+
 // Each save wears its own styles: an older save loaded in between changes nothing about them.
 void each_save_keeps_its_own_lists()
 {
@@ -335,6 +381,7 @@ void each_save_keeps_its_own_lists()
     newer.other_mod_slots = {{kLuciaLine, {0x7B420F92u}}};
     newer.facial_colours = {{kJasonLine, {0xAAAA0001u, 0u}}};
     newer.worn_garment = {{kJasonLine, 0x1A971AFAu}};
+    newer.worn_look = {{kJasonLine, {0x1A971AFAu, 0x35354747u}}};
     const std::string in_newer = save_lists_text(newer);
     KeptLists read;
     CHECK(save_lists_from(in_newer, read) && read == newer);
@@ -344,6 +391,7 @@ void each_save_keeps_its_own_lists()
     // An older save without lists: what it wears joins the list, the newer save's garment is not in it.
     KeptLists now = newer;
     take_lists_for_older_save(now);
+    CHECK(now.worn_look.empty());
     now.kept[kJasonLine].push_back(0x5572C232u);
     now.worn_garment.clear();
     const std::string in_older = save_lists_text(now);
@@ -2733,6 +2781,7 @@ int main()
     body_of_a_character_is_compared();
     broken_kept_lists_keep_what_is_readable();
     each_save_keeps_its_own_lists();
+    all_worn_garments_come_back();
     look_backup_round_trip();
     converter_folder_is_read_the_same_by_game_and_window();
     fitting_switch_takes_over_the_kinds_of_an_older_ini();
