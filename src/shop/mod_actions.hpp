@@ -56,6 +56,7 @@ inline constexpr ResetAction kResetActions[] = {
     {0u, 0xE57D5A90u, group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows), ResetShop::Barber, 0u, 0xE57D5A30u},
 };
 inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
+inline constexpr uint32_t kNailsOffTile = 0xE57D5A37u;
 inline constexpr uint32_t kBarberOffTile = 0xE57D5A31u; // Remove Mod Styles in the barbers' main list
 // 0.32.376 (2026-12-14: Remove Mod Styles gives no tick, no sign that it was bought): these tiles are bought
 // for real like a hairstyle or beard of the game. The game books the tile into its slot, takes the worn item of that

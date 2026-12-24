@@ -38,6 +38,13 @@ constexpr bool is_base_face_kit(uint32_t k)
     return is_base_brow_kit(k) || is_base_lash_kit(k) || k == 0x776B20B8 || k == 0x72C83830;
 }
 
+// Lucia's own toenails, as the outfits the game itself has for her hold them beside her brows and lashes. They are in the
+// NPC nail tables too: a remove tile took them off with the mod's toenails and she had none any more (issue 863,
+// 2026-12-24). A bought pair takes their place; they come back with its removal (put_own_toenails_back).
+constexpr uint32_t kLuciasOwnToenails = 0x70DAE552u;
+constexpr bool is_own_toenail_kit(uint32_t k) { return k == kLuciasOwnToenails; }
+constexpr uint8_t kToenailsPage = 19;
+
 constexpr uint8_t kBrowMakeupPage = 15, kLashMakeupPage = 16;
 
 // Brows group pages 9 (lashes) and 10 (lash colours); 7 and 8 are brows and brow colours.

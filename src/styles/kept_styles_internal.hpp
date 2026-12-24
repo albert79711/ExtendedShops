@@ -146,6 +146,7 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 extern std::map<uint32_t, std::vector<uint32_t>> g_character_look;
 // The kit category of hairstyles (the game's, the NPCs', the story characters' own)
 constexpr uint32_t kHairKitCategory = 0x864B03AEu;
+constexpr uint32_t kToenailKitCategory = 0xC9469A2Bu;
 // The groups a swap mod's character keeps their own look in: what the remove tiles give back
 constexpr uint32_t kCharacterLookGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
                                           group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows);
@@ -523,7 +524,7 @@ struct FilledCollection {
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
-void forget_shop_looks(); // at a loading screen
+void forget_shop_looks(const char* why); // at a loading screen and at a character switch
 extern SafeMutex g_removed_mutex;
 extern std::unordered_set<uint32_t> g_removed_in_shop;
 
@@ -616,7 +617,7 @@ struct RemoveFilter {
     bool match(uint32_t key) const
     {
         AppearanceItem a{};
-        if (!describe(key, a) || !(groups & group_bit(a.group)))
+        if (!describe(key, a) || !(groups & group_bit(a.group)) || is_own_toenail_kit(key))
             return false;
         return a.group != StyleGroup::Hair || hair_sub < 0 || (a.sub_page == 1) == (hair_sub == 1);
     }
@@ -649,6 +650,10 @@ std::vector<uint32_t> kits_kept_out_by_request();
 // Kits of an earlier look_without.request list the newest one leaves out: they go back on (taken once)
 std::vector<uint32_t> take_kits_put_back_by_request();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
+// Lucia without any toenails gets her own ones into the next look. True: start a dressing for it.
+bool is_toenail_style(uint32_t kit);
+bool put_own_toenails_back(EntityHandle ped, uint32_t model);
+bool take_nails_off_jason(const vise::Host& host, EntityHandle ped, uint32_t model); // a tick step
 // kept_styles_garments_off.cpp: the NPC clothing the character wears goes into g_take_off (start a dressing after it);
 // false when some of it stays on because no clothing of the game is owned for its place.
 bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory);

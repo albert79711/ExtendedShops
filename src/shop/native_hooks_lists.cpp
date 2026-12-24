@@ -364,6 +364,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
             continue; // a palette test colour: developer=1 only
         if (is_left_out_copy(kit))
             continue; // the style it copies is listed (shop/style_copies.hpp)
+        if (is_own_toenail_kit(kit))
+            continue; // Lucia's own: Remove Mod Nails gives them back
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;

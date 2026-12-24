@@ -935,7 +935,7 @@ void forget_oldest_filled_look()
 
 // A loaded save gives the looks' numbers out anew: a look of Lucia's was taken for one filled for Jason before the load,
 // with what it had left out then, and a purchase half a minute after the load put his styles on her (2026-12-23).
-void forget_shop_looks()
+void forget_shop_looks(const char* why)
 {
     size_t looks = 0;
     {
@@ -944,7 +944,7 @@ void forget_shop_looks()
         g_filled.clear();
     }
     if (looks)
-        log("a save is loading: %zu shop looks of before are forgotten", looks);
+        log("%s: %zu shop looks of before are forgotten", why, looks);
 }
 
 bool brings_a_hairstyle(uint32_t item) { return !kits_of_hairstyle_item(item).empty(); }
@@ -1206,7 +1206,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // Never for the lead's own brows and lashes with their colours: five of the game's make-ups bring all four, and the
     // brow colour took the brows out as "shown before", the lash colour the lashes (2026-12-24, Subtle Natural 6F7E211C).
     if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
-                                !is_base_face_kit(kit) && describe_layer(kit, shown) &&
+                                !is_base_face_kit(kit) && !is_own_toenail_kit(kit) && describe_layer(kit, shown) &&
                                 (shown.group == StyleGroup::Makeup || shown.group == StyleGroup::Nails)) {
         g_dressing = true;
         size_t out = 0;
@@ -1216,12 +1216,27 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 remove_collection_item(coll, before))
                 ++out;
         }
+        if (shown.group == StyleGroup::Nails && shown.sub_page == kToenailsPage &&
+            remove_collection_item(coll, kLuciasOwnToenails) &&
+            std::find(filled.taken.begin(), filled.taken.end(), kLuciasOwnToenails) == filled.taken.end())
+            filled.taken.push_back(kLuciasOwnToenails);
         g_dressing = false;
         filled.npc_one_of_a_kind.assign(1, kit);
         static std::atomic<int> lines{0};
         if (out && lines.fetch_add(1) < 20)
             log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
+    }
+    // Lucia's own toenails come with the worn look, after the pair looked at: that one stays.
+    if (is_own_toenail_kit(kit) && std::any_of(filled.npc_in.begin(), filled.npc_in.end(), [](uint32_t k) {
+            return !is_own_toenail_kit(k) && is_toenail_style(k);
+        })) {
+        g_dressing = true;
+        const bool out = remove_collection_item(coll, kit);
+        g_dressing = false;
+        if (out && std::find(filled.taken.begin(), filled.taken.end(), kit) == filled.taken.end())
+            filled.taken.push_back(kit);
+        return;
     }
     // A previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
     // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
