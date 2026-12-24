@@ -1,0 +1,147 @@
+{
+  "mods": [
+    {"name": "Kerosene", "repository": "https://github.com/ACDevkit/kerosene"},
+    {"name": "Heavy Weight", "repository": "https://github.com/sweetbellly/heavy-weight-kerosene"},
+    {"name": "Modmee", "repository": "https://github.com/Modmee/modmee-character-editor"},
+    {"name": "VISE", "repository": "https://github.com/letilav0/VISE"},
+    {"name": "ViceHook", "repository": "https://github.com/0x000NULL/vicehook"}
+  ],
+  "known": [
+    {
+      "mod": "Kerosene",
+      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character (never beside Kerosene)",
+      "places": {
+        "0x4F95320": ["src/bodyshape.cpp"]
+      }
+    },
+    {
+      "mod": "Heavy Weight",
+      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character (never beside Kerosene)",
+      "places": {
+        "0x4F95320": ["heavy_weight.cpp"]
+      }
+    },
+    {
+      "mod": "Heavy Weight",
+      "why": "takes another mod's jump there and goes on behind it",
+      "places": {
+        "0x37580D0": ["heavy_weight.cpp"],
+        "0x37589B0": ["heavy_weight.cpp"],
+        "0x44CC9A0": ["heavy_weight.cpp"]
+      }
+    },
+    {
+      "mod": "Modmee",
+      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character (Play as rests beside Modmee)",
+      "places": {
+        "0x4F95320": ["source/src/plugin.cpp"]
+      }
+    },
+    {
+      "mod": "Modmee",
+      "why": "takes another mod's jump there and goes on behind it",
+      "places": {
+        "0x4F66AC0": ["source/src/iris_live.inc"],
+        "0xB1ED80": ["source/src/naked.inc"]
+      }
+    },
+    {
+      "mod": "Modmee",
+      "open": true,
+      "why": "importing characters is off while this hook is in: it compares the first 14 bytes",
+      "places": {
+        "0x257FE90": ["source/src/characters/pool.inc", "source/src/characters/single.inc"]
+      }
+    },
+    {
+      "mod": "ViceHook",
+      "why": "searches 35 bytes from the setter's start when it starts; our hook goes in only once a lead plays as a character",
+      "places": {
+        "0x4F95320": ["src/patterns.cpp"]
+      }
+    },
+    {
+      "mod": "ViceHook",
+      "why": "developer research only, never placed for a player",
+      "places": {
+        "0x4062610": ["src/patterns.cpp"]
+      }
+    },
+    {
+      "mod": "ViceHook",
+      "open": true,
+      "why": "searches for the function's start when it starts: its features that need it are off when ExtendedShops was first",
+      "places": {
+        "0xB1ED80": ["src/patterns.cpp"],
+        "0x37580D0": ["src/patterns.cpp"],
+        "0x4037A10": ["src/patterns.cpp"],
+        "0x2358620": ["src/patterns.cpp"]
+      }
+    },
+    {
+      "mod": "VISE",
+      "why": "developer research only, never placed for a player",
+      "places": {
+        "0x4062610": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"]
+      }
+    },
+    {
+      "mod": "VISE",
+      "why": "reads and places its own hooks when it starts, before it loads the plugins; ours chain onto them",
+      "places": {
+        "0x3E8C990": ["core/include/vise/shop_catalog.hpp"],
+        "0x3E8DA70": ["core/include/vise/shop_catalog.hpp"],
+        "0x3E8DFD0": ["core/include/vise/shop_catalog.hpp"],
+        "0x13B8A20": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
+        "0x15BE960": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
+        "0x2358620": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
+        "0x37580D0": ["core/src/core_dll.cpp", "core/src/game_ui.cpp", "core/src/vehicle_labels.inc", "profiles/1.0.2.1.json"],
+        "0x37589B0": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
+        "0x4037A10": ["core/src/core_dll.cpp"],
+        "0x44CC9A0": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
+        "0xB1ED80": ["core/src/native_items.cpp"],
+        "0x2EC3CA0": ["core/src/native_items.cpp"],
+        "0x65FB0": ["core/src/native_store.cpp"]
+      }
+    },
+    {
+      "mod": "Kerosene",
+      "why": "the row belongs to another function that starts the same, named beside it",
+      "places": {
+        "0x2358620": ["src/bodyshape.cpp"],
+        "0x4062610": ["src/metaped.cpp"]
+      }
+    },
+    {
+      "mod": "Heavy Weight",
+      "why": "the row belongs to another function that starts the same, named beside it",
+      "places": {
+        "0x54F9A40": ["heavy_weight.cpp"]
+      }
+    },
+    {
+      "mod": "Modmee",
+      "why": "the row belongs to another function that starts the same, named beside it",
+      "places": {
+        "0x100B0C0": ["source/src/iris_live.inc"],
+        "0x2358620": ["source/src/characters/single.inc"]
+      }
+    },
+    {
+      "mod": "ViceHook",
+      "why": "the row belongs to another function that starts the same, named beside it",
+      "places": {
+        "0x54F9A40": ["src/patterns.cpp"]
+      }
+    },
+    {
+      "mod": "VISE",
+      "why": "the row belongs to another function that starts the same, named beside it",
+      "places": {
+        "0x54F9A40": ["core/src/core_dll.cpp", "core/src/vehicle_labels.inc", "profiles/1.0.2.1.json"],
+        "0x13B8A20": ["core/src/native_items.cpp"],
+        "0x2358620": ["profiles/1.0.2.1.json"]
+      }
+    }
+  ]
+}
