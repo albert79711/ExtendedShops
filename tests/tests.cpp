@@ -68,6 +68,7 @@
 #include "fit/face_files.hpp"
 #include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
+#include "styles/garment_search.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -2653,8 +2654,38 @@ void the_native_view_key_counts_no_press_twice()
     CHECK(pad.pressed(true, false, 4030, 0));
 }
 
+// A garment remembered in outfit 5 of 6 is looked for in all six, also the ones before it, and again after a pause.
+void garment_search_tries_every_outfit()
+{
+    GarmentSearch s;
+    s.start(4);
+    s.outfits = 6;
+    std::vector<uint32_t> tried{s.outfit};
+    while (s.next(1000))
+        tried.push_back(s.outfit);
+    CHECK((tried == std::vector<uint32_t>{4, 5, 0, 1, 2, 3}));
+    CHECK(!s.round_due(1000 + 4999, 1000));
+    CHECK(s.round_due(1000 + 5000, 1000));
+    s.next_round();
+    CHECK(s.outfit == 4 && !s.round_due(99999, 0));
+    for (int round = 2; round <= 4; ++round) {
+        while (s.next(1000)) {
+        }
+        CHECK(s.rounds == round);
+        if (round < 4)
+            s.next_round();
+    }
+    CHECK(!s.round_due(900000, 1000)); // nobody asked for it since
+    CHECK(s.round_due(900000, 1001));
+    CHECK(!s.round_due(1000 + 39999, 2000)); // the pauses grow
+    GarmentSearch one;
+    one.start(0);
+    CHECK(!one.next(1) && one.outfit == 0);
+}
+
 int main()
 {
+    garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();
