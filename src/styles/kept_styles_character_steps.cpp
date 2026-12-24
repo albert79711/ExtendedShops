@@ -1066,6 +1066,48 @@ void note_garment_the_rack_puts_on(uint32_t model)
     log("NPC garment %08X: the rack puts it on the lead", kit);
 }
 
+// Put on and taken off again in the same visit: the wardrobe builds its look without the garment then, so the press is
+// not seen as one on its tile. The worn mark tells: the game set it at the pick and took it off again with the menu
+// open (2026-12-24, 2 of 2: the shirt was put on again as the wardrobe closed).
+void note_picked_garment_taken_off()
+{
+    constexpr uint64_t kStaysUnmarkedMs = 200;
+    uint32_t kit = 0, model = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_wear_mark.wear || !g_wear_mark.only_if_on_ped || !shop_menu_open())
+            return;
+        kit = g_wear_mark.kit;
+        model = g_wear_mark.model;
+    }
+    const uint32_t inv = inventory_of_model(model);
+    const int marked = inv && inventory_calls_ready() ? inventory_item_equipped(inv, kit) : -1;
+    if (marked < 0)
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit != kit)
+            return;
+        const uint64_t now = GetTickCount64();
+        if (marked) {
+            g_wear_mark.marked_once = true;
+            g_wear_mark.unmarked_since = 0;
+            return;
+        }
+        if (!g_wear_mark.marked_once)
+            return;
+        if (!g_wear_mark.unmarked_since)
+            g_wear_mark.unmarked_since = now;
+        if (now - g_wear_mark.unmarked_since < kStaysUnmarkedMs)
+            return;
+        g_wear_mark = {};
+    }
+    log("NPC garment %08X: picked to wear and taken off again in the same visit, it stays off", kit);
+    worn_look_taken_off(model, {kit});
+    if (worn_garment_of(model) == kit)
+        forget_worn_garment(model);
+}
+
 // The shop has closed and the garment picked to wear is not on the lead. True: it is being put on, or waited for.
 bool put_on_garment_the_rack_lost(const WearMark& job, uint32_t inv)
 {
@@ -1112,6 +1154,7 @@ void drop_garment_mark_before_load()
 void mark_bought_piercing_or_grill_worn(uint32_t model)
 {
     note_garment_the_rack_puts_on(rack_lead_model());
+    note_picked_garment_taken_off();
     // Until the dressing after a load is through, the lead wears what the game's stored look held: no pick of the
     // player's (round 4229: 0.5 s after the world was there the bought crop top was forgotten and lost its mark).
     if (g_after_load) {

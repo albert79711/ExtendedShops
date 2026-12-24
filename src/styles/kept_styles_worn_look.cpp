@@ -208,6 +208,28 @@ void check_garments_after_load(EntityHandle ped, uint32_t model, LeadLook& l)
     l.late.insert(l.late.end(), lost.begin(), lost.end());
 }
 
+// To `in_place`: what the game put on by itself at a load, in places the save leaves bare and beside its own clothes.
+// Lucia keeps a top on if she would have no bra under it.
+void add_what_the_game_put_on(Garments& in_place, uint32_t model, const Garments& record, const Garments& missing,
+                              const Garments& on, const Garments& come)
+{
+    Garments bare = put_on_where_bare(record, missing, on);
+    if (is_lucia_model(model)) {
+        Garments stays = come;
+        std::copy_if(on.begin(), on.end(), std::back_inserter(stays),
+                     [&](uint32_t kit) { return !has(bare, kit) && !has(in_place, kit); });
+        for (uint32_t kit : kept_for_decency(bare, stays))
+            std::erase(bare, kit);
+    }
+    if (!in_place.empty() || !bare.empty()) { // else the game added nothing by itself
+        const Garments extras = game_extras_on(record, on);
+        bare.insert(bare.end(), extras.begin(), extras.end());
+    }
+    for (uint32_t kit : bare)
+        if (!has(in_place, kit))
+            in_place.push_back(kit);
+}
+
 // The kit of a garment worn in the save came after the dressing that waited for it.
 bool put_late_garments_on(EntityHandle ped, uint32_t model, LeadLook& l)
 {
@@ -313,9 +335,7 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
         all_missing.insert(all_missing.end(), l.late.begin(), l.late.end());
         in_place = stand_ins_of(come, all_missing, on, record);
         if (l.fresh_from_save && g_from_save)
-            for (uint32_t kit : put_on_where_bare(record, all_missing, on))
-                if (!has(in_place, kit))
-                    in_place.push_back(kit);
+            add_what_the_game_put_on(in_place, model, record, all_missing, on, come);
     }
     std::erase_if(come, [&](uint32_t kit) { return has(on, kit); });
     for (uint32_t kit : come)
@@ -357,7 +377,8 @@ void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe)
         return;
     look_soon(model, kAfterShopMs, style_shop ? "a style shop" : "a clothing store or wardrobe");
     LeadLook& l = look_of(model);
-    l.fresh_from_save = l.fresh_from_save && style_shop;
+    // Not dressed yet since the load: the game's own dressing at a character switch looks like a wardrobe that closes
+    l.fresh_from_save = l.fresh_from_save && (style_shop || l.put_back);
     l.shop = !style_shop;
     l.style_shop = style_shop;
     l.wardrobe = wardrobe;

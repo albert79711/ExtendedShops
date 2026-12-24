@@ -126,6 +126,8 @@ bool garments_share_a_place(uint32_t a, uint32_t b);
 uint8_t garment_regions(uint32_t kit);
 // The parts it covers only partly or over other clothes: a jacket, a bikini, underwear.
 uint8_t garment_half_regions(uint32_t kit);
+// The parts nobody is bare at with it: what it dresses, or covers as underwear or a swimsuit. Not a jacket.
+uint8_t garment_decent_regions(uint32_t kit);
 
 // Taking the NPC clothing off a lead: `off` comes off, the game garments `put_on` go on in its place where the body
 // would be bare without it, `stay` are left on because the lead owns nothing of the game to wear there.

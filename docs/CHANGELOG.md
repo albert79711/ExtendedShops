@@ -41,6 +41,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
   - Fixed the game putting on clothes after a load where you wore or saved none, for example no top
   - Fixed wear styles (hood up, unzipped) that could not be changed with Up and Down
+  - Fixed NPC clothing being put on again after you put it on and took it off in the same visit
 - **Play as**
   - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
 - **Barber and Tattoo Studio**

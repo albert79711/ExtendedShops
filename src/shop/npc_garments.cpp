@@ -561,6 +561,14 @@ uint8_t garment_half_regions(uint32_t kit)
     return kind == 0xFFFF ? 0 : half_dressed_regions(kind);
 }
 
+uint8_t garment_decent_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    if (kind == 0xFFFF)
+        return 0;
+    return dressed_regions(kind) | (kind_starts_with(kind, {"jacket", "gilet"}) ? 0 : half_dressed_regions(kind));
+}
+
 GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned)
 {
     GarmentsOffPlan plan;
