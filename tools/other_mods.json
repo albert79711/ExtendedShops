@@ -6,6 +6,11 @@
     {"name": "VISE", "repository": "https://github.com/letilav0/VISE"},
     {"name": "ViceHook", "repository": "https://github.com/0x000NULL/vicehook"}
   ],
+  "at_start": [
+    "0x65FB0", "0x6132B0", "0x694620", "0xB1ED80", "0x100B0C0", "0x13B8A20", "0x15BE960", "0x1969970",
+    "0x1A87D70", "0x2332FF0", "0x2358620", "0x257FE90", "0x2795BD0", "0x2A38B70", "0x2BD1980", "0x2EC3CA0",
+    "0x33397F0", "0x37580D0", "0x3E4AB30", "0x4037A10", "0x4062610", "0x4F66AC0", "0x54F9A40"
+  ],
   "known": [
     {
       "mod": "Kerosene",

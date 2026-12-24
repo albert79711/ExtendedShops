@@ -115,7 +115,8 @@ def address_of(expression, numbers):
 
 
 def our_hooks(root):
-    """{address: (name, first bytes or [])} of every hook outside src/dev/, and the addresses placed by hook_code."""
+    """{address: (name, first bytes or [])} of every hook outside src/dev/, and the addresses where
+    hook_code goes onto a function's first bytes."""
     files = {}
     for folder, _, names in os.walk(os.path.join(root, "src")):
         for name in names:
@@ -128,7 +129,7 @@ def our_hooks(root):
         if path.endswith(".hpp"):
             shared.update(constants_of(text)[0])
     hooks = {}
-    engine = set()
+    on_first_bytes = set()
     for path, text in files.items():
         if not path.endswith(".cpp"):
             continue
@@ -138,7 +139,8 @@ def our_hooks(root):
             name = arguments[6].strip('"')
             address = address_of(arguments[1], {**shared, **numbers})
             hooks[address] = (name, codes.get(arguments[2], []))
-            engine.add(address)
+            if "+" not in arguments[1]:  # "k...Rva + bytes" goes in behind the start
+                on_first_bytes.add(address)
         for constant, (name, address) in sites.items():
             # beside its definition: a site in the table of hooks or handed to hook_native
             if re.search(r"(\{|hook_native\(\w+,)\s*" + constant + r"\s*,", text):
@@ -148,7 +150,7 @@ def our_hooks(root):
         hooks[int(address, 16)] = (name, [])
     if len(hooks) < 50:
         raise CheckError(f"only {len(hooks)} hooks found in {root}/src: this script no longer fits the code")
-    return hooks, engine
+    return hooks, on_first_bytes
 
 
 # The sources of the other mods
@@ -220,16 +222,14 @@ def places_in(text, hooks):
 def check(root, cache, offline, show_all):
     with open(os.path.join(root, "tools", "other_mods.json"), encoding="utf-8") as f:
         config = json.load(f)
-    hooks, engine = our_hooks(root)
+    hooks, on_first_bytes = our_hooks(root)
     known = {(k["mod"], int(hook, 16), file): k for k in config["known"] for hook, files in k["places"].items()
              for file in files}
     unused = set(known)
     new = 0
-    at_start = {int(address, 16) for address in config["at_start"]}
-    for address in sorted(engine - at_start):
-        if address % FUNCTION_ALIGNMENT == 0 and not any(0 < address - a <= LONGEST_COMPARE for a in SETTER_LIKE):
-            new += 1
-            print(f'NEW    our hook "{hooks[address][0]}" at 0x{address:X} changes the first bytes of a function')
+    for address in sorted(on_first_bytes - {int(address, 16) for address in config["at_start"]}):
+        new += 1
+        print(f'NEW    our hook "{hooks[address][0]}" at 0x{address:X} changes the first bytes of a function')
     for mod in config["mods"]:
         folder = os.path.join(cache, mod["name"].replace(" ", "_"))
         if not offline:
