@@ -6,7 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // What the leads wear of clothing, kept for the next load (the lists: styles/worn_look.hpp, issue 839).
 //
-// A pick at a rack changes the record at once, since the game saves about a second later. Everything else is read off
+// A pick at a rack changes the record at once, since the game saves about a second later; for the same reason the worn
+// marks the wardrobe changed count as soon as it closes (test of 2026-12-24). Everything else is read off
 // the lead a few seconds after an event (the mod's own dressing, a closed shop or wardrobe, the game's scripts dressing
 // the player), so that a load gives back what the player last saw. After a load it is put back once per lead: the one
 // played with the dressing after the load, the other one at the first switch.
@@ -30,6 +31,7 @@ struct LeadLook {
     uint64_t due = 0;       // when the lead is looked at next, 0: no event
     uint64_t first_due = 0; // the same for the first look after a clothing store or the wardrobe
     bool shop = false, style_shop = false;
+    bool wardrobe = false;               // it has just closed, its marks count until the first look
     bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
     bool put_back = false;               // a save was loaded and this lead was not dressed since
     std::vector<uint32_t> late;          // worn, but the kit is not there yet: put on once it is
@@ -147,6 +149,37 @@ void watch_worn_mark(uint32_t model, LeadLook& l)
     log("worn NPC garment %08X lost its worn mark within the last %.1f s (last event: %s)", kit,
         static_cast<double>(now - it->second) / 1000.0, g_last_event);
     l.marked.erase(it);
+}
+
+// The wardrobe marks what it puts on and unmarks what it takes off while it is open, and the game saves 1 to 2 s after
+// it closed: too soon for a look at the lead, who is dressed anew first (2026-12-24: glasses taken off were back after
+// the load). What the marks say wrongly the looks at the lead put right.
+void follow_marks_of_wardrobe(EntityHandle ped, uint32_t model, LeadLook& l)
+{
+    const uint32_t inv = inventory_of_model(model);
+    Garments on, parts, unmarked, marked_on;
+    if (!inv || !inventory_calls_ready() || !ped_worn_kits(ped, on, parts))
+        return;
+    const Garments before = worn_look_of(model);
+    // Only a mark seen before the wardrobe opened can have been lost in it
+    for (uint32_t kit : before)
+        if (l.marked.count(kit) && !inventory_item_worn(inv, kit))
+            unmarked.push_back(kit);
+    // While a kit is awaited, what is on in its place is no pick
+    if (l.late.empty())
+        std::copy_if(on.begin(), on.end(), std::back_inserter(marked_on), [&](uint32_t kit) {
+            return !has(before, kit) && belongs_into_worn_look(kit) && inventory_item_worn(inv, kit);
+        });
+    const Garments now = worn_look_after_wardrobe(before, unmarked, marked_on);
+    if (now == before)
+        return;
+    log("%s's wardrobe closed: worn now:%s (before:%s; lost their worn mark in it:%s)",
+        is_lucia_model(model) ? "Lucia" : "Jason", keys_text(now).c_str(), keys_text(before).c_str(),
+        keys_text(unmarked).c_str());
+    for (uint32_t kit : unmarked)
+        l.marked.erase(kit);
+    set_worn_look(model, now);
+    forget_newest_garment_if_among(model, unmarked); // else the load puts that one on again
 }
 
 // The kit of a garment worn in the save came after the dressing that waited for it.
@@ -279,7 +312,7 @@ void worn_look_after_own_dressing(uint32_t model)
     look_of(model).marks = true;
 }
 
-void worn_look_after_shop(uint32_t model, bool style_shop)
+void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe)
 {
     if (!is_lead_model(model))
         return;
@@ -287,6 +320,7 @@ void worn_look_after_shop(uint32_t model, bool style_shop)
     LeadLook& l = look_of(model);
     l.shop = !style_shop;
     l.style_shop = style_shop;
+    l.wardrobe = wardrobe;
     l.first_due = style_shop ? 0 : GetTickCount64() + kSoonAfterShopMs;
     l.marks = true;
 }
@@ -308,9 +342,13 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
         LeadLook& l = look_of(lead);
         const bool last_look = l.due && now >= l.due;
+        if (l.wardrobe && l.first_due && now < l.first_due)
+            if (const EntityHandle ped_of_wardrobe = ped_of_lead(lead); ped_of_wardrobe.valid())
+                follow_marks_of_wardrobe(ped_of_wardrobe, lead, l);
         if (!last_look && (!l.first_due || now < l.first_due))
             continue;
         l.first_due = 0;
+        l.wardrobe = false;
         // After a load the other lead stands by without what is still to be put back
         const EntityHandle leads_ped = ped_of_lead(lead);
         if (leads_ped.valid() && !(l.put_back && g_from_save))

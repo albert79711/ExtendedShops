@@ -68,6 +68,16 @@ Garments worn_look_after_pick(const Garments& record, uint32_t kit)
     return out;
 }
 
+Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmarked, const Garments& marked_on)
+{
+    Garments out = record;
+    std::erase_if(out, [&](uint32_t kit) { return has(unmarked, kit); });
+    for (uint32_t kit : marked_on)
+        if (!has(out, kit) && belongs_into_worn_look(kit))
+            out = worn_look_after_pick(out, kit);
+    return out;
+}
+
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,
                       const Garments& record)
 {
