@@ -115,21 +115,30 @@ const char* name_of_place(int place)
     return place < 0 ? "another ped" : kNames[place];
 }
 
+void hook_body_controls()
+{
+    std::string details;
+    g_body_control_filter = &filter_set_control;
+    hook_code(g_base, kSetControlRva + kSetterStartSize, kSetControlCode, sizeof kSetControlCode, &body_control_stub,
+              &g_body_control_rest, "body control setter", details);
+    if (dev_triggers())
+        hook_code(g_base, kRebuildControlsRva, kRebuildControlsCode, sizeof kRebuildControlsCode,
+                  &detour_rebuild_controls, &g_orig_rebuild_controls, "body control table", details);
+    if (const MH_STATUS on = MH_ApplyQueued(); on != MH_OK)
+        details += std::string("enabling failed: ") + MH_StatusToString(on) + "\n";
+    log_info(LogArea::Styles, "play as: " + details.substr(0, details.size() - 1));
+}
+
 } // namespace
 
-void hook_body_controls(uintptr_t image_base, std::string& details)
-{
-    g_base = image_base;
-    g_body_control_filter = &filter_set_control;
-    hook_code(image_base, kSetControlRva + kSetterStartSize, kSetControlCode, sizeof kSetControlCode,
-              &body_control_stub, &g_body_control_rest, "body control setter", details);
-    if (dev_triggers())
-        hook_code(image_base, kRebuildControlsRva, kRebuildControlsCode, sizeof kRebuildControlsCode,
-                  &detour_rebuild_controls, &g_orig_rebuild_controls, "body control table", details);
-}
+void set_body_control_hook_base(uintptr_t image_base) { g_base = image_base; }
 
 void keep_body_controls_of(size_t place, const void* body, const std::vector<BodyControl>& controls)
 {
+    // Once, and it stays until the unload: another mod may have put its own hook on the setter meanwhile.
+    static bool hooked = false;
+    if (body && !controls.empty() && g_base && !std::exchange(hooked, true))
+        hook_body_controls();
     g_kept.keep(place, body, controls);
 }
 

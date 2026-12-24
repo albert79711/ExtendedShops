@@ -12,13 +12,13 @@
 #include "game/kept_body_controls.hpp"
 
 #include <cstdint>
-#include <string>
 
 namespace extshops {
 
-// Optional: without it the values are written again after the look, as before.
-void hook_body_controls(uintptr_t image_base, std::string& details);
-// The body at `place` (KeptBodyControls) keeps these controls; nullptr: none.
+// Where the game's code is. The hook goes in only once a lead is drawn as a character, so whoever does not use Play as
+// keeps the game's own setter (2026-12-24). Optional: without it the values are written again after the look.
+void set_body_control_hook_base(uintptr_t image_base);
+// Script thread. The body at `place` (KeptBodyControls) keeps these controls; nullptr: none.
 void keep_body_controls_of(size_t place, const void* body, const std::vector<BodyControl>& controls);
 // Developer research: a look goes on a ped now, the setter's calls are written down for `ms` from here on.
 void body_controls_expect_look(uint32_t ms);

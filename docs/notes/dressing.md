@@ -422,7 +422,8 @@ before that build.
 - The setter's first 16 bytes stay the game's (2026-12-24): Kerosene compares them once at its start and locks its Body
   Shape menu for the session when they differ, its add-on Heavy Weight does the same and puts its own jump there. The
   hook sits at byte 16, between two instructions, and reaches the mod through `game/body_control_stub.cpp`. Any mod may
-  come first; the mod's value is the last one written.
+  come first; the mod's value is the last one written. It goes in only once a lead is drawn as a character, and Play as
+  rests beside Kerosene, whose sliders write the same controls and sizes.
 - Seen in the game (1.2.2-dev.4274): at a shop tile the look sets 49 controls from `+0x1184325` (35 kept at the
   character's) and 52 from `+0x3998155` (21 kept), through this setter; the flash is gone.
 - A skeleton read right after a load or a switch can be unposed: 253 or 280 bones, `SKEL_Head` `34C53E77` with rotation

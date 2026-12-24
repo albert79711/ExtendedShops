@@ -75,7 +75,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
     if (g_asked.exchange(false)) {
         g_repair = {now, true, true, 0, false};
         g_other_lead_waits = model;
-    } else if (g_other_lead_waits && model != g_other_lead_waits && is_lead_model(model) && !play_as_rests() &&
+    } else if (g_other_lead_waits && model != g_other_lead_waits && is_lead_model(model) && !other_mod_swaps_looks() &&
                play_as_name(model).empty()) {
         // One press is for both leads (2026-12-22); the other one's look can only be read once it is played
         g_repair = {now + kAfterLoadMs, true, true, 0, false};
@@ -86,7 +86,7 @@ bool bring_back_missing_body(EntityHandle ped, uint32_t model)
     const Repair at = g_repair;
     g_repair.due = 0;
     // Playing as someone the dressing looks after the lead's kits itself; another mod's look is that mod's
-    if (!is_lead_model(model) || play_as_rests() || !play_as_name(model).empty()) {
+    if (!is_lead_model(model) || other_mod_swaps_looks() || !play_as_name(model).empty()) {
         if (at.asked)
             tell(tr("Only for Jason and Lucia as themselves: end Play as or the other mod's look first."),
                  OverlayTone::Problem);

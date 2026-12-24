@@ -185,8 +185,8 @@ another mod gives your character.
   [More](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap)
 - **Modmee Character Editor:** not fully supported yet. Modmee can remove styles you bought when it applies its own
   look. This requires an update of Modmee. [More](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)
-- **Disabled features:** Play as is disabled while Protagonist Swap or Modmee is loaded. NPC clothing is disabled
-  while Wardrobe Studio is loaded.
+- **Disabled features:** Play as is disabled while Protagonist Swap, Modmee or Kerosene is loaded. NPC clothing is
+  disabled while Wardrobe Studio is loaded.
 - **Trainers, wardrobe mods and other mods:** [Other mods in the
   wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
 

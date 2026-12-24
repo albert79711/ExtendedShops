@@ -192,8 +192,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Modmee Character Editor:** noch nicht vollständig unterstützt. Modmee kann gekaufte Styles entfernen, wenn es
   seinen eigenen Look anlegt. Dafür ist ein Update von Modmee nötig.
   [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)
-- **Deaktivierte Funktionen:** Play as ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist. NPC-Kleidung
-  ist deaktiviert, solange Wardrobe Studio geladen ist.
+- **Deaktivierte Funktionen:** Play as ist deaktiviert, solange Protagonist Swap, Modmee oder Kerosene geladen ist.
+  NPC-Kleidung ist deaktiviert, solange Wardrobe Studio geladen ist.
 - **Trainer, Kleider-Mods und andere Mods:** [Andere Mods im
   Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
 

@@ -399,10 +399,12 @@ std::string play_as_name(uint32_t model);
 uint64_t play_as_character(uint32_t model); // the character's 64-bit model hash, 0 when it plays as itself
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
-// Another mod gives the leads their look itself (Modmee, Protagonist Swap): playing as a character through this mod
-// rests.
+// Another mod changes the leads' look or body itself (Modmee, Protagonist Swap, Kerosene): playing as a character
+// through this mod rests.
 bool play_as_rests();
-// That mod's name ("Modmee", "Protagonist Swap"); "" when play as does not rest.
+// Another mod puts whole looks on the leads itself (Modmee, Protagonist Swap): the leads' look is not repaired.
+bool other_mod_swaps_looks();
+// The mod play as rests for ("Modmee", "Protagonist Swap", "Kerosene"); "" when play as does not rest.
 std::string play_as_resting_for();
 
 // A character the PLAY AS page of the mod menu lists (kept_styles_met.cpp): its model, the name the game shows for it,

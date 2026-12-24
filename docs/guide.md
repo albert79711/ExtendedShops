@@ -420,8 +420,8 @@ Lucia.
   the story. A message appears when a new character is available. It is on in the preset Immersive and off in the
   others
 - Your choice is saved per save game, separately for Jason and Lucia
-- **Other mods:** Play as is disabled while Protagonist Swap or Modmee is loaded. The page then shows which mod is the
-  reason
+- **Other mods:** Play as is disabled while Protagonist Swap, Modmee or Kerosene is loaded. The page then shows which
+  mod is the reason
 
 ### Random look
 
@@ -1347,6 +1347,8 @@ setup's overview and on the menu page **Help**.
   Wardrobe Studio does not have the same piece. Keep a copy of your save from before you install Wardrobe Studio.
 - **Protagonist Swap** and **Modmee** have their own chapters: [Protagonist Swap](#protagonist-swap),
   [Modmee](#modmee).
+- **Kerosene:** [Play as](#play-as) is disabled while Kerosene is loaded, because both mods change the body of your
+  character. All other features and Kerosene's Body Shape menu are not affected.
 - **Mods that hook the same game functions**, such as the text lookup, keep working. ExtendedShops calls their hooks
   as well.
 - **vise-menu** is optional. Its <kbd>F4</kbd> menu has an entry that opens the mod's menu.

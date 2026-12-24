@@ -432,8 +432,8 @@ weibliche.
   nur Figuren, die du in der Story schon getroffen hast. Kommt eine neue Figur dazu, erscheint eine Meldung. In der
   Voreinstellung Immersive ist sie an, in den anderen aus
 - Deine Wahl wird pro Spielstand gespeichert, für Jason und Lucia getrennt
-- **Andere Mods:** Play as ist deaktiviert, solange Protagonist Swap oder Modmee geladen ist. Die Seite zeigt dann,
-  welcher Mod der Grund ist
+- **Andere Mods:** Play as ist deaktiviert, solange Protagonist Swap, Modmee oder Kerosene geladen ist. Die Seite
+  zeigt dann, welcher Mod der Grund ist
 
 ### Zufalls-Look
 
@@ -1381,6 +1381,8 @@ stehen in der Übersicht des Setups und auf der Menüseite **Help**.
   Spielstand verloren gehen, wenn Wardrobe Studio das Teil nicht selbst enthält. Behalte eine Kopie deines Spielstands
   von vor der Installation von Wardrobe Studio.
 - **Protagonist Swap** und **Modmee** haben eigene Kapitel: [Protagonist Swap](#protagonist-swap), [Modmee](#modmee).
+- **Kerosene:** [Play as](#play-as) ist deaktiviert, solange Kerosene geladen ist, weil beide Mods den Körper deiner
+  Figur verändern. Alle anderen Funktionen und Kerosenes Menü Body Shape sind nicht betroffen.
 - **Mods, die dieselben Spielfunktionen hooken**, etwa die Textsuche, funktionieren weiter. ExtendedShops ruft auch
   deren Hooks auf.
 - **vise-menu** ist optional. Sein <kbd>F4</kbd>-Menü hat einen Eintrag, der das Menü des Mods öffnet.
