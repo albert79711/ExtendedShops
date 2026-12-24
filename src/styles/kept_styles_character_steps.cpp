@@ -739,7 +739,7 @@ void recheck_garment_after_shop(uint32_t model)
         const uint64_t now = GetTickCount64();
         garment_recheck_of(model) = {
             model, {now + 3000, now + 6000}, true, 0, style_shop}; // the game dresses the lead anew first
-        worn_look_after_shop(model, style_shop, !bought_for && menu_is_wardrobe());
+        worn_look_after_shop(model, style_shop, bought_for ? closed_rack_was_wardrobe() : menu_is_wardrobe());
         closed_ms = now;
     }
     was_closed = closed;
