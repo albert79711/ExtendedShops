@@ -109,4 +109,16 @@ Garments garments_to_put_back(const Garments& marked, const Garments& record,
     return out;
 }
 
+Garments garments_lost_after_load(const Garments& record, const Garments& on,
+                                  const std::function<bool(uint32_t)>& in_store)
+{
+    Garments out;
+    if (std::none_of(record.begin(), record.end(), [&](uint32_t kit) { return has(on, kit); }))
+        return out;
+    for (uint32_t kit : record)
+        if (is_npc_garment(kit) && !has(on, kit) && in_store(kit) && !any_in_place_of(on, record, kit))
+            out.push_back(kit);
+    return out;
+}
+
 } // namespace extshops

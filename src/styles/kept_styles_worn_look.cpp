@@ -24,12 +24,16 @@ constexpr uint64_t kAfterOwnDressingMs = 4000;
 constexpr uint64_t kAfterShopMs = 6500; // the game dresses the lead anew first
 // A first look sooner, for a save right after a saved outfit was put on; the later one corrects it.
 constexpr uint64_t kSoonAfterShopMs = 1500;
+// Some seconds after a load the game's scripts may work an item transaction off and dress the lead from the inventory
+// once more: NPC glasses put back on 2.7 s before were off again and had lost their mark (2026-12-24).
+constexpr uint64_t kCheckAfterLoadMs = 6000;
 // The game changes the lead for a scene (the bed) and back again: only what stays is what the lead wears.
 constexpr uint64_t kAfterScriptsMs = 30000;
 
 struct LeadLook {
-    uint64_t due = 0;       // when the lead is looked at next, 0: no event
-    uint64_t first_due = 0; // the same for the first look after a clothing store or the wardrobe
+    uint64_t due = 0;        // when the lead is looked at next, 0: no event
+    uint64_t load_check = 0; // when what a load put on is looked at, once
+    uint64_t first_due = 0;  // the same for the first look after a clothing store or the wardrobe
     bool shop = false, style_shop = false;
     bool wardrobe = false;               // it has just closed, its marks count until the first look
     bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
@@ -182,6 +186,24 @@ void follow_marks_of_wardrobe(EntityHandle ped, uint32_t model, LeadLook& l)
     forget_newest_garment_if_among(model, unmarked); // else the load puts that one on again
 }
 
+// Once after a load: what the game took off again goes on again.
+void check_garments_after_load(EntityHandle ped, uint32_t model, LeadLook& l)
+{
+    if (!l.load_check || GetTickCount64() < l.load_check || garment_is_being_marked() || garments_check_waits())
+        return;
+    l.load_check = 0;
+    const uint32_t inv = inventory_of_model(model);
+    Garments on, parts;
+    if (l.shop || !inv || !inventory_calls_ready() || !ped_worn_kits(ped, on, parts)) // a shop visit since: a pick
+        return;
+    Garments lost = garments_lost_after_load(worn_look_of(model), on, kit_in_store_now);
+    std::erase_if(lost, [&](uint32_t kit) { return has(l.late, kit) || !inventory_item_count(inv, kit); });
+    if (lost.empty())
+        return;
+    log("after the load: the game took worn NPC garments off again, put on once more:%s", keys_text(lost).c_str());
+    l.late.insert(l.late.end(), lost.begin(), lost.end());
+}
+
 // The kit of a garment worn in the save came after the dressing that waited for it.
 bool put_late_garments_on(EntityHandle ped, uint32_t model, LeadLook& l)
 {
@@ -258,7 +280,10 @@ size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std
 {
     LeadLook& l = look_of(model);
     // Only now: a new ped while the dressing still waited for the kits starts the wait anew
-    l.put_back = l.put_back && !is_lead_model(model);
+    if (l.put_back && is_lead_model(model)) {
+        l.put_back = false;
+        l.load_check = g_from_save ? GetTickCount64() + kCheckAfterLoadMs : 0;
+    }
     const Garments record = worn_look_of(model);
     Garments come, missing, on, parts;
     // Underwear only (the random look): they go on once it is switched off
@@ -333,6 +358,7 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
         look_soon(model, kAfterScriptsMs, "the game's scripts dressed the player");
     if (!is_lead_model(model) || not_the_leads_own_look())
         return false;
+    check_garments_after_load(ped, model, look_of(model));
     if (put_late_garments_on(ped, model, look_of(model)))
         return true;
     watch_worn_mark(model, look_of(model));

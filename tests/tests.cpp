@@ -383,6 +383,11 @@ void all_worn_garments_come_back()
           (Garments{kBracelet, kGlasses, default_shirt, default_pants, kBikerBoots}));
     CHECK(worn_look_followed(record, {kTankTop, kShorts, kCowboyBoots}, all, true) ==
           (Garments{kTankTop, kShorts, kCowboyBoots})); // glasses and bracelet taken off in the wardrobe
+    // The game took the glasses off again after the load had put them on
+    CHECK(garments_lost_after_load(record, {kBracelet, kTankTop, kShorts, kCowboyBoots}, all) == Garments{kGlasses});
+    CHECK(garments_lost_after_load(record, {kBracelet, kTankTop, kShorts, kCowboyBoots}, none).empty());
+    CHECK(garments_lost_after_load(record, {glasses->kit, kBracelet, kTankTop, kShorts, kCowboyBoots}, all).empty());
+    CHECK(garments_lost_after_load(record, {}, all).empty()); // undressed for a scene
     // The wardrobe has just closed: its marks count before the lead is looked at
     CHECK(worn_look_after_wardrobe(record, {kGlasses}, {}) == (Garments{kBracelet, kTankTop, kShorts, kCowboyBoots}));
     CHECK(worn_look_after_wardrobe(record, worn, {default_shirt, default_pants}) ==

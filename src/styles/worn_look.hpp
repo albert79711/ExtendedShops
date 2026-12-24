@@ -52,4 +52,9 @@ Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, c
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned);
 
+// The NPC garments the game took off again after the load had put them on: off now with their kit there and nothing in
+// their place. None where the lead wears nothing of the record at all (undressed for a scene).
+Garments garments_lost_after_load(const Garments& record, const Garments& on,
+                                  const std::function<bool(uint32_t)>& in_store);
+
 } // namespace extshops
