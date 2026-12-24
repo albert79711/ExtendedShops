@@ -302,6 +302,17 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   side by side, so their own shelf mixes hoodies, sweatshirts ... Two more small types (`18A93C8A`, `78A16518`) have the
   same root; what they are is not known.
 
+## The wardrobe's check of the saved outfits (2026-12-24)
+
+- Listing a saved outfit, the shared script (func_76BB79, func_606EBD) asks for the stored outfit
+  (`_GET_HANDLE_OF_PERSCHAR_OUTFIT`), its entries (`_GET_ELEMENTS_OF_OUTFIT`) and goes through them. An entry that is no
+  item (`_ITEMDATABASE_IS_KEY_VALID`) is passed over. An item must be visible (`UNLOCK_IS_VISIBLE`) and owned
+  (func_605414), else the slot gets a new empty collection, which the next save makes final. Items of the types
+  `47D7C9DA`, `851EBBD3` and `3D13303B` are only taken out of the outfit.
+- The mod's item records turned kits the game passed over into items nobody owns (issue 829: 2 of 4 outfits empty).
+  `shop/saved_outfits.cpp` answers that one check for the mod's kits as the game does without the mod. Read from the
+  decompiled script; not checked in the game yet.
+
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 
 A remove tile the game does not book (Remove Mod Piercings, Tattoos, Grillz, Nails) stands on a game item and shows
