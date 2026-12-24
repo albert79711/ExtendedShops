@@ -19,6 +19,8 @@ Hooks of src/dev/ do not count. What was looked at stands under "known" in tools
 ("open": true for one that does switch something off and waits for a fix, listed every time); only what is not there is
 reported as new. Moving a hook or a new file of theirs makes it new again. The script only says where to look: whether
 something breaks is read in their source.
+For mods nobody knows yet: a hook_code hook on the first bytes of a game function that is not under "at_start" there is
+reported as new too. New hooks go in behind the first 16 bytes (CLAUDE.md, "How code is written here").
 
 usage: check_other_mods.py [--root FOLDER] [--cache FOLDER] [--offline] [--all]
   --root     the ExtendedShops tree to check (default: the one this script is in)
@@ -113,7 +115,7 @@ def address_of(expression, numbers):
 
 
 def our_hooks(root):
-    """{address: (name, first bytes or [])} of every hook outside src/dev/."""
+    """{address: (name, first bytes or [])} of every hook outside src/dev/, and the addresses placed by hook_code."""
     files = {}
     for folder, _, names in os.walk(os.path.join(root, "src")):
         for name in names:
@@ -126,6 +128,7 @@ def our_hooks(root):
         if path.endswith(".hpp"):
             shared.update(constants_of(text)[0])
     hooks = {}
+    engine = set()
     for path, text in files.items():
         if not path.endswith(".cpp"):
             continue
@@ -133,7 +136,9 @@ def our_hooks(root):
         for m in re.finditer(r"\bhook_code\(", text):
             arguments = call_arguments(text, m.end() - 1)
             name = arguments[6].strip('"')
-            hooks[address_of(arguments[1], {**shared, **numbers})] = (name, codes.get(arguments[2], []))
+            address = address_of(arguments[1], {**shared, **numbers})
+            hooks[address] = (name, codes.get(arguments[2], []))
+            engine.add(address)
         for constant, (name, address) in sites.items():
             # beside its definition: a site in the table of hooks or handed to hook_native
             if re.search(r"(\{|hook_native\(\w+,)\s*" + constant + r"\s*,", text):
@@ -143,7 +148,7 @@ def our_hooks(root):
         hooks[int(address, 16)] = (name, [])
     if len(hooks) < 50:
         raise CheckError(f"only {len(hooks)} hooks found in {root}/src: this script no longer fits the code")
-    return hooks
+    return hooks, engine
 
 
 # The sources of the other mods
@@ -215,11 +220,16 @@ def places_in(text, hooks):
 def check(root, cache, offline, show_all):
     with open(os.path.join(root, "tools", "other_mods.json"), encoding="utf-8") as f:
         config = json.load(f)
-    hooks = our_hooks(root)
+    hooks, engine = our_hooks(root)
     known = {(k["mod"], int(hook, 16), file): k for k in config["known"] for hook, files in k["places"].items()
              for file in files}
     unused = set(known)
     new = 0
+    at_start = {int(address, 16) for address in config["at_start"]}
+    for address in sorted(engine - at_start):
+        if address % FUNCTION_ALIGNMENT == 0 and not any(0 < address - a <= LONGEST_COMPARE for a in SETTER_LIKE):
+            new += 1
+            print(f'NEW    our hook "{hooks[address][0]}" at 0x{address:X} changes the first bytes of a function')
     for mod in config["mods"]:
         folder = os.path.join(cache, mod["name"].replace(" ", "_"))
         if not offline:
