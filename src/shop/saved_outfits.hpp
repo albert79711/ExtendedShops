@@ -30,11 +30,14 @@ void detour_outfit_elements(NativeCallContext* c);
 
 // Whether `slot` is one of the places the wardrobe keeps the player's saved outfits in.
 bool is_saved_outfit_slot(uint32_t slot);
-// The check of a saved outfit begins on this thread: `entries` is the script's array (count, then one 8-byte cell per
-// entry). Returns how many entries are the mod's kits, -1 when the array cannot be read.
-int saved_outfit_check_begins(const uint64_t* entries);
-// Whether this thread's check now asks about one of those entries: true once per entry.
-bool saved_outfit_check_passes_over(uint32_t key);
+// A saved outfit was listed on this thread and its check may follow: `entries` is the script's array (count, then one
+// 8-byte cell per entry). Returns how many entries are the mod's kits, -1 when the array cannot be read.
+int saved_outfit_listed(const uint64_t* entries);
+// The next item native on this thread: true when it is the check asking whether one of those entries is an item, once
+// per entry. Listing an outfit is not enough, the wardrobe also lists it to compare it with what is worn: only when the
+// very next item native asks about the first entry has the check begun. Else an owned NPC shirt that is also in a saved
+// outfit was no item for the shelves built right after.
+bool saved_outfit_check_passes_over(bool asks_for_validity, uint32_t key);
 
 // The NPC garments of the saved outfits a wardrobe has listed this session: the game leaves a garment out when its kit
 // is not in the kit store as the outfit is put on (issue 839). `listed_ms`: when one was listed last. Any thread.
