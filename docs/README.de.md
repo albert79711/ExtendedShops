@@ -209,11 +209,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
-  Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
-  ab.
-- **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
-  trägt.
+- **Trägst du mehrere Teile NPC-Kleidung gleichzeitig, kann nach einem Neustart eines fehlen.** Das zuletzt gekaufte
+  Teil bleibt an. Das andere gehört dir weiterhin: Ziehe es im Laden oder am Kleiderschrank wieder an.
 
 <a name="geplant"></a>
 
