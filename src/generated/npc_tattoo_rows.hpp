@@ -23,7 +23,7 @@ inline constexpr NpcTattooRow kNpcTattooRows[] = {
     {0x1F1E163Bu, 0x399A9C28u}, // tattoostomachlt -> tattoostomach
     {0x24F902A2u, 0xEC45046Eu}, // tattoofaceearltfrt -> tattoofacebrowlt
     {0x25FB1905u, 0xB28D1F1Au}, // tattoohandrtlt -> tattoohandrt
-    {0x34E67252u, 0xD5CF893Bu}, // tattoobodyrt -> tattootorsort
+    {0x34E67252u, 0xD37F7931u}, // tattoobodyrt -> tattootorsoctr
     {0x38E8FA91u, 0xEC45046Eu}, // tattoofacecheekrtlt -> tattoofacebrowlt
     {0x3C24A7CBu, 0x7BB43CD5u}, // tattoofacejawrt -> tattoofacetemplert
     {0x419601B4u, 0xEC45046Eu}, // tattoofaceforehead -> tattoofacebrowlt
@@ -45,15 +45,17 @@ inline constexpr NpcTattooRow kNpcTattooRows[] = {
     {0x8EC4F0AAu, 0x2EFC9CDCu}, // tattoobacklt -> tattoobackuprlt
     {0x9AB1C4DEu, 0xB9339A05u}, // tattooarmuprlt -> tattooarmuprltout
     {0x9D7FC81Cu, 0xEC45046Eu}, // tattoofacefull -> tattoofacebrowlt
-    {0x9F28E232u, 0x1F5890A9u}, // tattoobuttrt -> tattoohiplt (the studios sell nothing of it on its side)
+    {0x9F28E232u, 0x9410E79Cu}, // tattoobuttrt -> tattooleguprrtout
     {0xA34E73FAu, 0x7BB43CD5u}, // tattoofacebrowrt -> tattoofacetemplert
     {0xABB2213Bu, 0x2E3FF261u}, // tattooarmelbowlt -> tattooarmsleevelt
+    {0xB3024C9Fu, 0x7FEA21F5u}, // tattoowristrt -> tattooarmlwrrt
     {0xB7E33546u, 0xD37F7931u}, // tattoobodyfull -> tattootorsoctr
-    {0xB9AA0034u, 0xF13CC158u}, // tattoofeetrt -> tattoofeetlt (the studios sell nothing of it on its side)
+    {0xB9AA0034u, 0x509345D4u}, // tattoofeetrt -> tattooleglwrrt
     {0xBEFEC37Cu, 0xEC45046Eu}, // tattooheadbck -> tattoofacebrowlt
     {0xC14BD9A6u, 0x089B9D09u}, // tattooarmsleevertlt -> tattooarmsleevert
     {0xC7950F0Fu, 0xD37F7931u}, // tattootorsolt -> tattootorsoctr
     {0xD094F77Eu, 0x7BB43CD5u}, // tattoofacetemplertlt -> tattoofacetemplert
+    {0xD5CF893Bu, 0xD37F7931u}, // tattootorsort -> tattootorsoctr
     {0xD9BEBEF6u, 0xEC45046Eu}, // tattoofacechin -> tattoofacebrowlt
     {0xDB2820CBu, 0x7054A1BBu}, // tattoobackmidrt -> tattoobackuprrt
     {0xE85F0996u, 0x7054A1BBu}, // tattoobackrt -> tattoobackuprrt
@@ -63,10 +65,10 @@ inline constexpr NpcTattooRow kNpcTattooRows[] = {
     {0xED13B364u, 0x9410E79Cu}, // tattooleguprrt -> tattooleguprrtout
     {0xEDA11C9Au, 0xEC45046Eu}, // tattoofacebrowctr -> tattoofacebrowlt
     {0xF1BA7686u, 0x12926679u}, // tattooneckfull -> tattooneckctr
-    {0xF3A56B84u, 0x7FEA21F5u}, // tattooarmuprrt -> tattooarmlwrrt
+    {0xF3A56B84u, 0xB249C93Bu}, // tattooarmuprrt -> tattooarmshoulderrt
     {0xF969C61Bu, 0x7BB43CD5u}, // tattoofaceforeheadrt -> tattoofacetemplert
     {0xF97FA983u, 0xEC45046Eu}, // tattooforehead -> tattoofacebrowlt
-    {0xFD51EE81u, 0x7FEA21F5u}, // tattooarmelbowrt -> tattooarmlwrrt
+    {0xFD51EE81u, 0x089B9D09u}, // tattooarmelbowrt -> tattooarmsleevert
     {0xFDE1C3B3u, 0x399A9C28u}, // tattoostomachrt -> tattoostomach
 };
 

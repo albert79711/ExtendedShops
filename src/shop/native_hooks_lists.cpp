@@ -245,12 +245,9 @@ uint32_t usual_pose_item(uint32_t category, const std::vector<SetEntry>& merged,
             m.emplace(p.key, p.position);
         return m;
     }();
-    auto u = usual.find(category);
-    if (u == usual.end()) {
-        // A kit category only NPC tattoos have: the usual position of the studios' category whose row takes it.
-        category = row_category_of(category);
-        u = usual.find(category);
-    }
+    // A kit category no studio sells: the usual position of the studios' category whose row takes it.
+    category = row_category_of(category);
+    const auto u = usual.find(category);
     if (u == usual.end())
         return fallback;
     auto fits = [&](uint32_t item) {
@@ -297,22 +294,11 @@ const std::vector<size_t>& npc_style_order()
 
 namespace {
 
-// Kit categories of body tattoos no studio sells (their only game items, Alligator and Cherub, are "no shop" items),
-// so no row has a model of that kind and their 26 NPC tattoos stood in no tab (shop_coverage.txt, 1.1.0-dev.113).
-// The kit data names no zone (the pose position is shared with arm and back tattoos); they go with the torso's most
-// common kind: Alligator shares a property value only torso tattoos have, and the torso has Cherub & Masks.
-// Kit categories only NPC tattoos have go with the studios' category their name is closest to
+// Kit categories of tattoos no studio sells (only NPCs wear them, or their one game item is a "no shop" item), so no
+// row has a model of that kind: they go with the studios' category their name is closest to
 // (tools/gen_npc_tattoo_rows.py, generated/npc_tattoo_rows.hpp).
 uint32_t row_category_of(uint32_t category)
 {
-    constexpr uint32_t kTorsoCategory = 0x16AF092Eu;
-    switch (category) {
-    case 0xD5CF893Bu: // Alligator's
-    case 0xB3024C9Fu: // Cherub's
-        return kTorsoCategory;
-    default:
-        break;
-    }
     const auto* it = std::lower_bound(std::begin(kNpcTattooRows), std::end(kNpcTattooRows), category,
                                       [](const NpcTattooRow& r, uint32_t c) { return r.category < c; });
     return it != std::end(kNpcTattooRows) && it->category == category ? it->row_category : category;

@@ -8,8 +8,8 @@
 """Kit categories of NPC tattoos that no studio item has stand in no tab: a studio row takes the NPC tattoos of the kit
 categories its own items have (add_npc_styles). Their names say where they sit (tattoo + part + upr/lwr/... + lt/rt +
 frt/bck/out), so each one goes with the category of the studios' own tattoos whose name is closest: same body part,
-then the same side (else a neutral one; the other side only when the studios sell
-nothing else of that part, which the output and the table say), place and face of it.
+then the same side (else a neutral one), place and face of it. Where the studios sell the part on the other side alone
+(feet, hip, wrist), the part beside it on the right side takes them (SIDE_PART).
 
 Inputs (repository only): tools/tattoo_category_names.txt and src/generated/tattoo_poses.hpp (the kit categories of
 the game's tattoos). Writes src/generated/npc_tattoo_rows.hpp and prints each choice.
@@ -21,12 +21,18 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from joaat import joaat  # noqa: E402 (the shared name hash, tools/joaat.py)
+from joaat import joaat, tattoo_category_names  # noqa: E402 (the shared name hash, tools/joaat.py)
 
 PART = re.compile(r"^tattoo(arm|back|body|butt|chest|collar|face|feet|forehead|hand|head|hip|leg|legs|neck|ribs|"
                   r"stomach|torso|wrist)(.*)$")
 # Parts no studio sells a tattoo of go with the nearest part that has one.
 NEAREST_PART = {"body": "torso", "butt": "hip", "head": "face", "forehead": "face", "legs": "leg"}
+# The part and place beside a part the studios sell on the other side alone: a right foot goes with the right leg.
+SIDE_PART = {"feet": ("leg", "lwr"), "hip": ("leg", "upr"), "wrist": ("arm", "lwr")}
+# Places that sit next to each other: better than any other place, not as good as the same one.
+NEAR_PLACES = ({"upr", "shoulder"}, {"elbow", "sleeve"})
+# Categories tattoo_poses.hpp knows from one game tattoo each that no studio sells (Alligator, Cherub): no row has them.
+NOT_SOLD = {"tattootorsort", "tattoowristrt"}
 SIDES = ("rtlt", "ltrt", "lt", "rt", "ctr")
 FACES = ("frt", "bck", "out")
 NEUTRAL = ("", "ctr", "rtlt", "ltrt")
@@ -55,7 +61,8 @@ def closeness(a, b):
         side = 4
     else:
         side = 0
-    return side + 2 * (a[1] == b[1]) + (a[3] == b[3])
+    place = 2 if a[1] == b[1] else 1 if {a[1], b[1]} in NEAR_PLACES else 0
+    return side + place + (a[3] == b[3])
 
 
 def other_side(a, b):
@@ -63,18 +70,27 @@ def other_side(a, b):
 
 
 repo = sys.argv[1]
-names = [line.strip() for line in open(os.path.join(repo, "tools", "tattoo_category_names.txt"), encoding="utf-8")
-         if line.strip() and not line.startswith("#")]
+names = tattoo_category_names()
 poses = open(os.path.join(repo, "src", "generated", "tattoo_poses.hpp")).read().split("kTattooItemPositions")[0]
-sold = {int(h, 16) for h in re.findall(r"\{0x([0-9A-F]{8})u, 0x", poses)}
+sold = {int(h, 16) for h in re.findall(r"\{0x([0-9A-F]{8})u, 0x", poses)} - {joaat(n) for n in NOT_SOLD}
 
 hosts = [(n, parts_of(n)) for n in names if joaat(n) in sold and parts_of(n)]
 rows = []
+
+
+def closest(p):
+    return max(hosts, key=lambda h: (closeness(p, h[1]), -len(h[0]), h[0]))
+
+
 for name in names:
     cat, p = joaat(name), parts_of(name)
     if cat in sold or not p:
         continue
-    best = max(hosts, key=lambda h: (closeness(p, h[1]), h[0] == name, -len(h[0]), h[0]))
+    best = closest(p)
+    if other_side(p, best[1]) and p[0] in SIDE_PART:
+        part, place = SIDE_PART[p[0]]
+        p = (part, place) + p[2:]
+        best = closest(p)
     if closeness(p, best[1]) < 0:
         print("no studio category for %s (%08X)" % (name, cat))
         continue
