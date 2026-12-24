@@ -1189,8 +1189,10 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // category, but NPC make-ups have categories of their own, so they piled up on the preview ped
     // (2026-12-12). Only one of a kind is worn (one make-up of each category): the one shown before goes out. Switch:
     // [Developer] makeup_replace.
+    // Never for the lead's own brows and lashes with their colours: five of the game's make-ups bring all four, and the
+    // brow colour took the brows out as "shown before", the lash colour the lashes (2026-12-24, Subtle Natural 6F7E211C).
     if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
-                                describe_layer(kit, shown) &&
+                                !is_base_face_kit(kit) && describe_layer(kit, shown) &&
                                 (shown.group == StyleGroup::Makeup || shown.group == StyleGroup::Nails)) {
         g_dressing = true;
         size_t out = 0;
