@@ -375,6 +375,17 @@ void all_worn_garments_come_back()
     CHECK(put_on_where_bare({kShorts}, {kTankTop}, {default_shirt, kShorts}).empty()); // the top is still to come
     CHECK(put_on_where_bare({}, {}, {default_shirt, default_pants}).empty());          // a save without a record
 
+    // With the clothes the game puts on comes a bracelet of its own
+    const uint32_t bangle = game("bracelet"), bra = game("brasports"), jacket = game("jacket");
+    CHECK(bangle && bra && jacket);
+    CHECK(game_extras_on(worn, {default_shirt, bangle, bra, kBracelet, kGlasses}) == Garments{bangle});
+    CHECK(game_extras_on({bangle, kShorts}, {default_shirt, bangle}).empty());
+    CHECK(game_extras_on({}, {bangle}).empty());
+    // Lucia: no top off without a bra under it, a jacket does not count
+    CHECK(kept_for_decency({default_shirt, default_pants}, {kShorts, jacket}) == Garments{default_shirt});
+    CHECK(kept_for_decency({default_shirt}, {kShorts, bra}).empty());
+    CHECK(kept_for_decency({default_shirt}, {kTankTop}).empty());
+
     // Glasses dress no part of the body by themselves: the same kind takes their place
     const auto kind_of = [](uint32_t kit) {
         const auto* it = std::find_if(std::begin(kNpcGarments), std::end(kNpcGarments),

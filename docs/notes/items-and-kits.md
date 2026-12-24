@@ -90,6 +90,14 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   load. It is told by its place, which nothing in the worn look dresses (`put_on_where_bare`), and comes off with the
   mod's dressing; it does not enter the worn look. From the first look at the dressed lead on, or once a clothing store
   or the wardrobe was open, what is put there counts as worn.
+  With those clothes comes a bracelet of the game's (`6539DB49` on Lucia, dev.4316), which goes too
+  (`game_extras_on`). Lucia keeps a top on when she would have no bra under it (`kept_for_decency`). The wardrobe takes
+  off no trousers or shoes, and Lucia's tank top stays under what she takes off.
+- An NPC shirt put on and taken off again in one wardrobe visit was put on again as it closed (dev.4316, 2 of 2): at the
+  second press the wardrobe asks for no garment any more, so the press was not seen. The worn mark goes at once and
+  counts now (`note_picked_garment_taken_off`).
+- The game's dressing at a character switch looks like a wardrobe that closes (outfit "Nightwear", 5 s before the mod
+  dresses the lead). Until the mod's dressing after a load is through, it says nothing about what is worn.
 
 ## Character kit files
 

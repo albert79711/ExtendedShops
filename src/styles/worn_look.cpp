@@ -110,6 +110,29 @@ Garments put_on_where_bare(const Garments& record, const Garments& still_missing
     return out;
 }
 
+Garments game_extras_on(const Garments& record, const Garments& on)
+{
+    Garments out;
+    if (record.empty() || record.size() >= kMostInWornLook) // nothing known, or perhaps not all of it
+        return out;
+    for (uint32_t kit : on)
+        if (is_game_garment(kit) && !garment_regions(kit) && !garment_half_regions(kit) && !has(record, kit))
+            out.push_back(kit);
+    return out;
+}
+
+Garments kept_for_decency(const Garments& off, const Garments& stays)
+{
+    constexpr uint8_t kUpperBody = 1;
+    Garments out;
+    if (std::any_of(stays.begin(), stays.end(),
+                    [](uint32_t kit) { return (garment_decent_regions(kit) & kUpperBody) != 0; }))
+        return out;
+    std::copy_if(off.begin(), off.end(), std::back_inserter(out),
+                 [](uint32_t kit) { return (garment_decent_regions(kit) & kUpperBody) != 0; });
+    return out;
+}
+
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned)
 {

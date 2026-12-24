@@ -51,6 +51,13 @@ Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, c
 // of the body none of the record dresses. What stands in for one of `still_missing` is not among them.
 Garments put_on_where_bare(const Garments& record, const Garments& still_missing, const Garments& on);
 
+// The clothes the game puts on a lead it finds bare come with things worn beside them (a bracelet): the game's garments
+// on the lead that dress nothing and are not in the record. No underwear.
+Garments game_extras_on(const Garments& record, const Garments& on);
+
+// Of `off` what a woman has to keep on: a top without a bra or anything else at the upper body among `stays`.
+Garments kept_for_decency(const Garments& off, const Garments& stays);
+
 // `marked`: what the inventory marks worn. Without garments the record knows a replacement for (an older pair of boots
 // that kept its mark), and with the pieces of the record named by `owned` that have no mark any more.
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
