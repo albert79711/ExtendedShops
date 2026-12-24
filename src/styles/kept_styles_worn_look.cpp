@@ -234,6 +234,12 @@ std::vector<uint32_t> worn_look_of(uint32_t model)
     return it == g_worn_look.end() ? Garments{} : it->second;
 }
 
+bool save_knows_garment_as_off(uint32_t model, uint32_t kit)
+{
+    const Garments record = worn_look_of(model);
+    return g_from_save && look_of(model).put_back && !record.empty() && !has(record, kit);
+}
+
 void worn_look_picked(uint32_t model, uint32_t kit)
 {
     if (is_lead_model(model))
@@ -361,16 +367,20 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     check_garments_after_load(ped, model, look_of(model));
     if (put_late_garments_on(ped, model, look_of(model)))
         return true;
-    watch_worn_mark(model, look_of(model));
-    if (garment_is_being_marked() || garments_check_waits())
-        return false;
+    // The wardrobe's marks first: the watch forgets a mark once it has told that it is gone (test of 2026-12-24)
     const uint64_t now = GetTickCount64();
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
         LeadLook& l = look_of(lead);
+        const EntityHandle leads_ped = ped_of_lead(lead);
+        if (l.wardrobe && now < l.first_due && leads_ped.valid() && !garment_is_being_marked())
+            follow_marks_of_wardrobe(leads_ped, lead, l);
+    }
+    watch_worn_mark(model, look_of(model));
+    if (garment_is_being_marked() || garments_check_waits())
+        return false;
+    for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
+        LeadLook& l = look_of(lead);
         const bool last_look = l.due && now >= l.due;
-        if (l.wardrobe && l.first_due && now < l.first_due)
-            if (const EntityHandle ped_of_wardrobe = ped_of_lead(lead); ped_of_wardrobe.valid())
-                follow_marks_of_wardrobe(ped_of_wardrobe, lead, l);
         if (!last_look && (!l.first_due || now < l.first_due))
             continue;
         l.first_due = 0;

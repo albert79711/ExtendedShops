@@ -1391,6 +1391,12 @@ bool wait_for_worn_garments(uint32_t model)
         if (!read_worn_garments_of_save(model))
             return true;
         g_worn_garments_asked = true;
+        // Taken off in the wardrobe just before the save: the save's look says so, the garment put on last not yet
+        // (test of 2026-12-24, 2 of 2)
+        if (const uint32_t kit = worn_garment_of(model); kit && save_knows_garment_as_off(model, kit)) {
+            log("after the load: NPC garment %08X put on last was off in this save, it stays off", kit);
+            forget_worn_garment(model);
+        }
         // The garment the lead wore since buying it: the game dropped its mark if its kit was not there yet.
         if (const uint32_t kit = worn_garment_of(model);
             kit && std::find(g_worn_garments.begin(), g_worn_garments.end(), kit) == g_worn_garments.end()) {

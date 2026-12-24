@@ -301,6 +301,8 @@ void note_played_lead(uint32_t before, uint32_t now);
 void hold_worn_garments_of_both_leads(); // every look round, also while a save loads
 // kept_styles_worn_look.cpp: everything the leads wear, for the next load (g_worn_look).
 std::vector<uint32_t> worn_look_of(uint32_t model);
+// Right after a load: the save holds what the lead wore, and `kit` is not among it.
+bool save_knows_garment_as_off(uint32_t model, uint32_t kit);
 void worn_look_picked(uint32_t model, uint32_t kit); // put on at a rack
 void worn_look_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void worn_look_brought_by_save(bool brought); // whether the save just loaded holds what its leads wear
