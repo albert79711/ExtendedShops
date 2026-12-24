@@ -1299,8 +1299,8 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
-    if (I == g_is_key_valid && c->arg_count >= 1 && c->args && c->result &&
-        saved_outfit_check_passes_over(low(c->args[0]))) {
+    if (c->arg_count >= 1 && c->args && c->result &&
+        saved_outfit_check_passes_over(I == g_is_key_valid, low(c->args[0]))) {
         c->result[0] = 0;
         return;
     }

@@ -2703,16 +2703,25 @@ void a_saved_outfit_is_checked_without_the_mods_kits()
     const uint64_t kit_tag = uint64_t(kKitRefTag) << 32;
     const uint64_t outfit[] = {4, kPencilMustacheItem, kit_tag | kPencilMustacheKit, kit_tag | kOwnBrows, 0xF40317DB};
     CHECK(is_saved_outfit_slot(0x880274E1) && !is_saved_outfit_slot(0xA714BF1A));
-    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit)); // no check is running
-    CHECK(saved_outfit_check_begins(outfit) == 2);
-    CHECK(!saved_outfit_check_passes_over(kPencilMustacheItem) && !saved_outfit_check_passes_over(0xF40317DB));
-    CHECK(saved_outfit_check_passes_over(kPencilMustacheKit));
-    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit)); // once per entry: a shop asking next gets the item
-    CHECK(saved_outfit_check_passes_over(kOwnBrows));
+    const auto asks = [](uint32_t key) { return saved_outfit_check_passes_over(true, key); };
+    CHECK(!asks(kPencilMustacheKit)); // no check is running
+    CHECK(saved_outfit_listed(outfit) == 2);
+    CHECK(!asks(kPencilMustacheItem) && !saved_outfit_check_passes_over(false, kPencilMustacheKit));
+    CHECK(asks(kPencilMustacheKit));
+    CHECK(!asks(kPencilMustacheKit)); // once per entry: a shop asking next gets the item
+    CHECK(!asks(0xF40317DB) && asks(kOwnBrows));
+    // listed for something else than the check: the shelves built next get the items
+    CHECK(saved_outfit_listed(outfit) == 2);
+    CHECK(!asks(kPencilMustacheKit) && !asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    CHECK(saved_outfit_listed(outfit) == 2);
+    CHECK(!saved_outfit_check_passes_over(false, kPencilMustacheItem));
+    CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    const uint64_t kit_first[] = {2, kit_tag | kOwnBrows, kPencilMustacheItem};
+    CHECK(saved_outfit_listed(kit_first) == 1 && asks(kOwnBrows) && !asks(kOwnBrows));
     const uint64_t broken[] = {uint64_t(1) << 40};
-    CHECK(saved_outfit_check_begins(outfit) == 2 && saved_outfit_check_begins(broken) == -1);
-    CHECK(!saved_outfit_check_passes_over(kPencilMustacheKit));
-    CHECK(saved_outfit_check_begins(nullptr) == -1);
+    CHECK(saved_outfit_listed(outfit) == 2 && saved_outfit_listed(broken) == -1);
+    CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
+    CHECK(saved_outfit_listed(nullptr) == -1);
 }
 
 int main()

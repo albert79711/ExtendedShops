@@ -759,11 +759,14 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         {kUnlockLootable, reinterpret_cast<void*>(&detour_lootable), &g_orig_lootable},
         {kGetItemSetEntries, reinterpret_cast<void*>(&detour_set_entries), &g_orig_set_entries},
         {kGetItemSubsets, reinterpret_cast<void*>(&detour_subsets), &g_orig_subsets},
-        {kSavedOutfitHandleSite, reinterpret_cast<void*>(&detour_saved_outfit_handle), &g_orig_saved_outfit_handle},
-        {kOutfitElementsSite, reinterpret_cast<void*>(&detour_outfit_elements), &g_orig_outfit_elements},
     };
     for (const NativeHook& h : native_hooks)
         r.count(hook(image_base, h.site, h.detour, h.original, r.details));
+    // Not counted: a mod for the saved outfits may hold these two, the shops work without them.
+    hook(image_base, kSavedOutfitHandleSite, reinterpret_cast<void*>(&detour_saved_outfit_handle),
+         &g_orig_saved_outfit_handle, r.details);
+    hook(image_base, kOutfitElementsSite, reinterpret_cast<void*>(&detour_outfit_elements), &g_orig_outfit_elements,
+         r.details);
     hook_alert_buttons(image_base, r);
     const bool unlock_check =
         hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode, &detour_unlock_check,
