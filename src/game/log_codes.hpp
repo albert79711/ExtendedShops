@@ -74,10 +74,8 @@ inline constexpr LogCode kLogCodes[] = {
      "the wardrobe",
      "the game did not load its catalog (catalog_shop_sp) within two minutes, or a game update changed it",
      "shop/wardrobe_shelves.cpp"},
-    {"SHOP-W12",
-     "the mod's hook on the item lookup could not be put back beside VISE's; bought NPC styles may be missing after "
-     "a load until the next game start",
-     "another mod changed the same place at the same moment", "shop/vise_clothing.cpp"},
+    {"SHOP-W12", "no longer written (up to 1.3.1-dev.4315: the item lookup hook was not back beside VISE's)",
+     "kept so the code is never used again", "-"},
     {"SHOP-W13", "a hairstyle's variant could not be put on the barber's preview, the tile keeps the one before",
      "the variant's kit or look did not load in time", "styles/hair_variants.cpp"},
     {"SHOP-W07", "no longer written (up to 1.2.2-dev.4030: a style picture did not go into the picture store)",

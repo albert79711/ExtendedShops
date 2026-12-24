@@ -1425,13 +1425,6 @@ void dump_makeup_entries()
     }
 }
 
-bool item_tables_extended()
-{
-    std::lock_guard<SafeMutex> lock(g_extend_mutex);
-    return std::all_of(std::begin(g_tables), std::end(g_tables),
-                       [](const TableState& st) { return st.verified < 0 || st.db != nullptr; });
-}
-
 void item_tables_tick(uintptr_t image_base)
 {
     if (!image_base)
