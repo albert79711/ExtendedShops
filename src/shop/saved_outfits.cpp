@@ -1,0 +1,119 @@
+#include "shop/saved_outfits.hpp"
+
+#include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
+#include "game/log.hpp"
+#include "game/safe_lock.hpp"
+#include "shop/npc_garments.hpp"
+#include "shop/virtual_items.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <iterator>
+#include <mutex>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace extshops {
+
+Handler g_orig_saved_outfit_handle = nullptr;
+Handler g_orig_outfit_elements = nullptr;
+
+namespace {
+
+// The slots func_76BB79 checks; every other stored outfit it takes as it is.
+constexpr uint32_t kSavedOutfitSlots[] = {0x563E915A, 0x6D89BEDC, 0x880274E1, 0x9C0B9D3B, 0x9DC7A0B3,
+                                          0xB8A05664, 0xCA6379EA, 0xE251A9C6, 0xFD375F91, 0xFEFD631D};
+constexpr uint64_t kMostEntries = 512;
+constexpr uint64_t kCheckMs = 100; // the script checks the entries right after it listed them, without a pause
+
+// The script asks for the outfit's handle, its entries and each entry in one go on one thread.
+thread_local uint32_t t_slot = 0, t_handle = 0;
+thread_local std::vector<uint32_t> t_pass_over;
+thread_local uint64_t t_pass_over_until = 0;
+
+void log_check(uint32_t slot, uint64_t entries, int passed_over)
+{
+    static SafeMutex mutex;
+    static std::unordered_map<uint32_t, int> last; // slot -> count written last: one line per change
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        const auto [it, is_new] = last.try_emplace(slot, passed_over);
+        if (!is_new && std::exchange(it->second, passed_over) == passed_over)
+            return;
+    }
+    char line[160];
+    if (passed_over < 0)
+        std::snprintf(line, sizeof line, "saved outfit %08X: its entries could not be read, checked as the game does",
+                      slot);
+    else
+        std::snprintf(line, sizeof line, "saved outfit %08X: %llu entries, %d kits of the mod passed over in the check",
+                      slot, static_cast<unsigned long long>(entries), passed_over);
+    log_write(LogLevel::Info, LogArea::Shop, nullptr, line);
+}
+
+} // namespace
+
+bool is_saved_outfit_slot(uint32_t slot)
+{
+    return std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots);
+}
+
+int saved_outfit_check_begins(const uint64_t* entries)
+{
+    t_pass_over.clear();
+    if (!entries || !readable_now(entries, sizeof *entries) || entries[0] > kMostEntries ||
+        !readable_now(entries, (entries[0] + 1) * sizeof *entries))
+        return -1;
+    for (uint64_t i = 1; i <= entries[0]; ++i) {
+        const uint32_t key = static_cast<uint32_t>(entries[i]);
+        if (is_virtual_item(key) || is_npc_garment(key))
+            t_pass_over.push_back(key);
+    }
+    t_pass_over_until = GetTickCount64() + kCheckMs;
+    return static_cast<int>(t_pass_over.size());
+}
+
+bool saved_outfit_check_passes_over(uint32_t key)
+{
+    if (t_pass_over.empty())
+        return false;
+    if (GetTickCount64() > t_pass_over_until) {
+        t_pass_over.clear();
+        return false;
+    }
+    const auto it = std::find(t_pass_over.begin(), t_pass_over.end(), key);
+    if (it == t_pass_over.end())
+        return false;
+    t_pass_over.erase(it);
+    return true;
+}
+
+void detour_saved_outfit_handle(NativeCallContext* c)
+{
+    const GameCallMark mark("shop hook", "detour_saved_outfit_handle");
+    const uint32_t slot = c->arg_count >= 2 && c->args ? static_cast<uint32_t>(c->args[1]) : 0;
+    g_orig_saved_outfit_handle(c);
+    t_slot = slot && c->result && is_saved_outfit_slot(slot) ? slot : 0;
+    t_handle = t_slot ? static_cast<uint32_t>(c->result[0]) : 0;
+}
+
+void detour_outfit_elements(NativeCallContext* c)
+{
+    const GameCallMark mark("shop hook", "detour_outfit_elements");
+    const uint32_t handle = c->arg_count >= 2 && c->args ? static_cast<uint32_t>(c->args[0]) : 0;
+    const auto* out = handle ? reinterpret_cast<const uint64_t*>(c->args[1]) : nullptr;
+    g_orig_outfit_elements(c);
+    t_pass_over.clear();
+    const uint32_t slot = std::exchange(t_slot, 0);
+    if (!slot || !out || handle != t_handle || !c->result || !(c->result[0] & 0xFF) || !readable_now(out, sizeof *out))
+        return;
+    const auto* entries = reinterpret_cast<const uint64_t*>(out[0]);
+    const int passed_over = saved_outfit_check_begins(entries);
+    log_check(slot, passed_over < 0 ? 0 : entries[0], passed_over);
+}
+
+} // namespace extshops
