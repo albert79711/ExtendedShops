@@ -520,6 +520,9 @@ uint64_t detour_wrap_panel_columns(void* panel)
 // the second opening in a visit it registers off, the off never takes, and its binding swallows up / down before the
 // grid's navigation (rounds 4151-4157, docs/notes/shops.md). In the game's one-row list up / down had no other use. A
 // vertical adjust hotkey that registers off is unregistered again (+0x2332F20); one that is on stays.
+// Never in the wardrobe: it keeps the one row, and up / down are its wear styles (hood up, unzipped). There the key
+// registers off as well and is switched on for the pieces that have some, which an unregistered key cannot follow
+// (a player's report of 2026-12-24).
 constexpr uint32_t kHotkeyRegisterRva = 0x02332FF0u;
 constexpr uint8_t kHotkeyRegisterCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48,
                                            0x8B, 0x79, 0x48, 0x48, 0x85, 0xFF, 0x74, 0x4B};
@@ -561,7 +564,7 @@ uint64_t detour_hotkey_register(void* hotkey, void* a2, void* a3, void* a4)
     const GameCallMark mark("shop hook", "detour_hotkey_register");
     const uint64_t answer = g_orig_hotkey_register(hotkey, a2, a3, a4);
     const auto* h = static_cast<const uint8_t*>(hotkey);
-    if (!is_vertical_adjust_hotkey(h) || !is_hotkey_off(h) || !shop_menu_open_for_guard())
+    if (!is_vertical_adjust_hotkey(h) || !is_hotkey_off(h) || menu_is_wardrobe() || !shop_menu_open_for_guard())
         return answer;
     g_hotkey_unregister(hotkey);
     if (g_log && g_hotkey_lines++ < 3)
