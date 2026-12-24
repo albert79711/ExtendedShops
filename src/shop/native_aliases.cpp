@@ -910,8 +910,8 @@ void call_with_alias(size_t site, NativeCallContext* c)
 // _GET_EXPANDED_KIT_HASHES(0, kit) -> the ways a garment can be worn in (its property 1C65C1AA), null when it lists
 // none. Some seconds after a lead put a mask on, a script of the story looks through its ways for a pulled down one
 // and does not check for null: most likely how the game ended with the NPC mask C961C1DE (issue 864, 2026-12-24).
-// 158 of the 498 NPC masks list no way, the masks of the stores nearly all do. Such a garment is worn the plain way alone, so the list
-// of a game mask that has just that one answers.
+// 158 of the 498 NPC masks list no way, the masks of the stores nearly all do. Such a garment is worn the plain way
+// alone, so the list of a game mask that has just that one answers.
 void answer_ways_of_garment(size_t site, NativeCallContext* c)
 {
     constexpr uint32_t kMaskWornPlain = 0x7DA2183Bu;
