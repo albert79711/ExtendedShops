@@ -864,20 +864,28 @@ void npc_garment_holder_wanted(uint64_t model, uint32_t kit, bool for_session)
         return;
     std::lock_guard<SafeMutex> g(g_garment_mutex);
     const uint64_t now = GetTickCount64();
-    for (GarmentHold& h : g_garment_holds)
-        if (h.model == model) {
-            h.wanted_ms = now;
-            h.for_session = h.for_session || for_session;
-            if (kit && kit != h.kit) {
-                // another garment of the same model: looked for anew, from the outfit that brought it before
-                h.kit = kit;
-                h.found = h.came = false;
-                h.search.start(h.search.outfit);
-                h.models_told = false;
-                h.jump_to = outfit_of(kit);
-            }
-            return;
+    auto& holds = g_garment_holds;
+    auto hold = std::find_if(holds.begin(), holds.end(),
+                             [&](const GarmentHold& h) { return h.model == model && (!kit || h.kit == kit); });
+    // Not one held for the session: a lead can wear two garments of one model, the second took the place of the first
+    // (issue 839).
+    if (hold == holds.end())
+        hold = std::find_if(holds.begin(), holds.end(),
+                            [&](const GarmentHold& h) { return h.model == model && !h.for_session; });
+    if (hold != holds.end()) {
+        GarmentHold& h = *hold;
+        h.wanted_ms = now;
+        h.for_session = h.for_session || for_session;
+        if (kit && kit != h.kit) {
+            // another garment of the same model: looked for anew, from the outfit that brought it before
+            h.kit = kit;
+            h.found = h.came = false;
+            h.search.start(h.search.outfit);
+            h.models_told = false;
+            h.jump_to = outfit_of(kit);
         }
+        return;
+    }
     GarmentHold h;
     h.model = model;
     h.kit = kit;

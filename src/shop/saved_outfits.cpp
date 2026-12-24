@@ -43,6 +43,24 @@ thread_local uint64_t t_pass_over_until = 0;
 thread_local uint32_t t_first_entry = 0;
 thread_local bool t_check_began = false;
 
+constexpr size_t kMostGarments = 128;
+SafeMutex g_garments_mutex;
+std::vector<uint32_t> g_garments; // under g_garments_mutex, as the next
+uint64_t g_garments_listed_ms = 0;
+
+void note_garments(const std::vector<uint32_t>& kits)
+{
+    std::lock_guard<SafeMutex> g(g_garments_mutex);
+    for (uint32_t kit : kits) {
+        if (!is_sellable_garment(kit))
+            continue;
+        g_garments_listed_ms = GetTickCount64();
+        if (g_garments.size() < kMostGarments &&
+            std::find(g_garments.begin(), g_garments.end(), kit) == g_garments.end())
+            g_garments.push_back(kit);
+    }
+}
+
 void log_check(uint32_t slot, uint64_t entries, int passed_over)
 {
     static SafeMutex mutex;
@@ -83,6 +101,7 @@ int saved_outfit_listed(const uint64_t* entries)
         if (is_virtual_item(key) || is_npc_garment(key))
             t_pass_over.push_back(key);
     }
+    note_garments(t_pass_over);
     t_first_entry = entries[0] ? static_cast<uint32_t>(entries[1]) : 0;
     t_pass_over_until = GetTickCount64() + kCheckMs;
     return static_cast<int>(t_pass_over.size());
@@ -102,6 +121,14 @@ bool saved_outfit_check_passes_over(bool asks_for_validity, uint32_t key)
         return false;
     t_pass_over.erase(it);
     return true;
+}
+
+std::vector<uint32_t> garments_of_saved_outfits(uint64_t* listed_ms)
+{
+    std::lock_guard<SafeMutex> g(g_garments_mutex);
+    if (listed_ms)
+        *listed_ms = g_garments_listed_ms;
+    return g_garments;
 }
 
 void detour_saved_outfit_handle(NativeCallContext* c)

@@ -532,6 +532,18 @@ bool garments_share_a_place(uint32_t a, uint32_t b)
     return kind_a == kind_b || (dressed_regions(kind_a) & dressed_regions(kind_b)) != 0;
 }
 
+uint8_t garment_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    return kind == 0xFFFF ? 0 : dressed_regions(kind);
+}
+
+uint8_t garment_half_regions(uint32_t kit)
+{
+    const uint16_t kind = garment_kind(kit);
+    return kind == 0xFFFF ? 0 : half_dressed_regions(kind);
+}
+
 GarmentsOffPlan plan_garments_off(const std::vector<uint32_t>& worn, const std::vector<uint32_t>& owned)
 {
     GarmentsOffPlan plan;

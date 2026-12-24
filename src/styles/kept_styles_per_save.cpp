@@ -43,6 +43,10 @@ std::string text_for_save()
         leave_out_not_held(lists.kept);
         text = save_lists_text(lists);
     }
+    if (text.size() > kMostInSave) {
+        lists.worn_look.clear(); // the styles count more
+        text = save_lists_text(lists);
+    }
     return text.size() > kMostInSave ? std::string{} : text;
 }
 
@@ -81,6 +85,7 @@ void take_lists_of_loaded_save(const SaveData& data)
     }
     if (own)
         backup_takes_lists_of_save();
+    worn_look_brought_by_save(own);
     log("save %llu loaded: %s, %zu kept styles, %zu more only in other saves",
         static_cast<unsigned long long>(data.generation),
         own ? "it has its own list of what the leads wear"
@@ -100,10 +105,11 @@ void follow_loaded_save(bool loading)
     g_in_save.clear();
     // Not read (the mod came after the load began): VISE takes nothing for the next save either.
     g_save_takes_lists = data.state != SaveDataState::NotRead;
-    if (!g_save_takes_lists)
+    if (!g_save_takes_lists) {
+        worn_look_brought_by_save(false);
         log("save %llu: its list of what the leads wear was not read, the one of all saves counts",
             static_cast<unsigned long long>(data.generation));
-    else if (!taken_over)
+    } else if (!taken_over)
         take_lists_of_loaded_save(data);
 }
 

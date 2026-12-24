@@ -205,8 +205,6 @@ another mod gives your character.
   the game instead and save.
 - **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
   tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
-- **Of several pieces of NPC clothing worn at once, one can be missing after a restart.** The piece you bought last
-  stays on. The other one is still yours: put it on again in a shop or at the wardrobe.
 
 <a name="upcoming"></a>
 

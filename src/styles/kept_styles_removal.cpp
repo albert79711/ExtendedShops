@@ -94,6 +94,8 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
         return;
     const bool player =
         ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed);
+    if (player)
+        kept_styles_parts::worn_look_player_dressed();
     {
         static std::atomic<int> lines{0};
         if (!player && (ped_lo || ped_hi)) {

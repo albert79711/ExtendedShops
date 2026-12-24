@@ -1094,6 +1094,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         std::vector<uint32_t> look = on_ped;
         look.insert(look.end(), kits.begin(), kits.end());
         look.insert(look.end(), put_extra.begin(), put_extra.end());
+        // What this look takes off is no top beside the others: the game's shirt that stood in for an NPC top after a
+        // load would else count as the one worn last, and the NPC top went out in its place.
+        std::erase_if(look, [&](uint32_t k) {
+            return std::find(take_off.begin(), take_off.end(), k) != take_off.end() &&
+                   std::find(kits.begin(), kits.end(), k) == kits.end() &&
+                   std::find(put_extra.begin(), put_extra.end(), k) == put_extra.end();
+        });
         const std::vector<uint32_t> tops = tops_left_out_of_look(ped, model, look);
         for (uint32_t kit : tops)
             tank_top_out = tank_top_out || wears(on_ped, ped_parts, kit);

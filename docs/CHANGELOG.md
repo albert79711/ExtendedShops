@@ -44,6 +44,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed shoes covering the toenails in the nail salon
   - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
 - **Clothing**
+  - <details><summary>Fixed worn NPC clothing missing after a load when several pieces were worn</summary>
+    <sub><i>Only the piece put on last was sure to come back; the game filled the rest with its own clothes. Every save
+    now remembers all pieces you wear. Put them on once more with this version, then save.</i></sub>
+    </details>
+  - Fixed saved outfits in the wardrobe missing NPC clothing that was not loaded yet
   - Fixed bought NPC clothing appearing late after a load or a character switch
   - Fixed a purchase in a clothing store doing nothing shortly after a load
   - Fixed some bought NPC tops not being put on
