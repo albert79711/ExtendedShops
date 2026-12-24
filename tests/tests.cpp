@@ -2770,6 +2770,11 @@ void a_saved_outfit_is_checked_without_the_mods_kits()
     CHECK(saved_outfit_listed(outfit) == 2 && saved_outfit_listed(broken) == -1);
     CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
     CHECK(saved_outfit_listed(nullptr) == -1);
+    // Their NPC garments are remembered once, for their kits
+    const uint64_t with_garments[] = {4, 0x35354747u, 0x22A087EEu, 0x35354747u, 0u};
+    uint64_t listed_ms = 0;
+    CHECK(garments_of_saved_outfits().empty() && saved_outfit_listed(with_garments) == 3);
+    CHECK((garments_of_saved_outfits(&listed_ms) == std::vector<uint32_t>{0x35354747u, 0x22A087EEu}) && listed_ms);
 }
 
 int main()

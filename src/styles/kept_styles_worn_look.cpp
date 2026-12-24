@@ -207,8 +207,7 @@ void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments)
     LeadLook& l = look_of(model);
     const Garments record = worn_look_of(model);
     const uint32_t inv = inventory_of_model(model);
-    if (!is_lead_model(model) || !std::exchange(l.put_back, false) || !g_from_save || record.empty() || !inv ||
-        !inventory_calls_ready())
+    if (!is_lead_model(model) || !l.put_back || !g_from_save || record.empty() || !inv || !inventory_calls_ready())
         return;
     const Garments marked = std::move(garments);
     garments = garments_to_put_back(marked, record, [&](uint32_t kit) { return inventory_item_count(inv, kit) > 0; });
@@ -222,6 +221,8 @@ void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments)
 size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& garments)
 {
     LeadLook& l = look_of(model);
+    // Only now: a new ped while the dressing still waited for the kits starts the wait anew
+    l.put_back = l.put_back && !is_lead_model(model);
     const Garments record = worn_look_of(model);
     Garments come, missing, on, parts;
     // Underwear only (the random look): they go on once it is switched off
