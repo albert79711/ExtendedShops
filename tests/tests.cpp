@@ -2862,37 +2862,49 @@ void own_brows_and_lashes_stay_no_items()
     CHECK(virtual_template(npc_brows) == 0x515A57C5u);
 }
 
+// An array object as a native hands it to a script: count at +8, entry size at +0x10, the entries from +0x28.
+std::vector<uint64_t> script_list(const std::vector<uint64_t>& entries)
+{
+    std::vector<uint64_t> list{0x1234, entries.size(), sizeof(uint64_t), 0, 0};
+    list.insert(list.end(), entries.begin(), entries.end());
+    return list;
+}
+
 // Issue 829 (2026-12-24): a kit of the mod in a saved outfit counted as an item the player does not own, and the wardrobe
 // emptied the outfit. The game's own items are still checked.
 void a_saved_outfit_is_checked_without_the_mods_kits()
 {
     constexpr uint32_t kPencilMustacheItem = 0x013D77F8, kPencilMustacheKit = 0x9CE0FB76, kOwnBrows = 0xF63C8256;
     const uint64_t kit_tag = uint64_t(kKitRefTag) << 32;
-    const uint64_t outfit[] = {4, kPencilMustacheItem, kit_tag | kPencilMustacheKit, kit_tag | kOwnBrows, 0xF40317DB};
+    const std::vector<uint64_t> outfit =
+        script_list({kPencilMustacheItem, kit_tag | kPencilMustacheKit, kit_tag | kOwnBrows, 0xF40317DB});
     CHECK(is_saved_outfit_slot(0x880274E1) && !is_saved_outfit_slot(0xA714BF1A));
     const auto asks = [](uint32_t key) { return saved_outfit_check_passes_over(true, key); };
     CHECK(!asks(kPencilMustacheKit)); // no check is running
-    CHECK(saved_outfit_listed(outfit) == 2);
+    uint32_t count = 0;
+    CHECK(saved_outfit_listed(outfit.data(), &count) == 2 && count == 4);
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
     CHECK(!asks(kPencilMustacheItem) && !saved_outfit_check_passes_over(false, kPencilMustacheKit));
     CHECK(asks(kPencilMustacheKit));
     CHECK(!asks(kPencilMustacheKit)); // once per entry: a shop asking next gets the item
     CHECK(!asks(0xF40317DB) && asks(kOwnBrows));
     // listed for something else than the check: the shelves built next get the items
-    CHECK(saved_outfit_listed(outfit) == 2);
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
     CHECK(!asks(kPencilMustacheKit) && !asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
-    CHECK(saved_outfit_listed(outfit) == 2);
+    CHECK(saved_outfit_listed(outfit.data()) == 2);
     CHECK(!saved_outfit_check_passes_over(false, kPencilMustacheItem));
     CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
-    const uint64_t kit_first[] = {2, kit_tag | kOwnBrows, kPencilMustacheItem};
-    CHECK(saved_outfit_listed(kit_first) == 1 && asks(kOwnBrows) && !asks(kOwnBrows));
-    const uint64_t broken[] = {uint64_t(1) << 40};
-    CHECK(saved_outfit_listed(outfit) == 2 && saved_outfit_listed(broken) == -1);
+    const std::vector<uint64_t> kit_first = script_list({kit_tag | kOwnBrows, kPencilMustacheItem});
+    CHECK(saved_outfit_listed(kit_first.data()) == 1 && asks(kOwnBrows) && !asks(kOwnBrows));
+    std::vector<uint64_t> broken = outfit;
+    broken[2] = 0x20; // entries of another kind
+    CHECK(saved_outfit_listed(outfit.data()) == 2 && saved_outfit_listed(broken.data()) == -1);
     CHECK(!asks(kPencilMustacheItem) && !asks(kPencilMustacheKit));
     CHECK(saved_outfit_listed(nullptr) == -1);
     // Their NPC garments are remembered once, for their kits
-    const uint64_t with_garments[] = {4, 0x35354747u, 0x22A087EEu, 0x35354747u, 0u};
+    const std::vector<uint64_t> with_garments = script_list({0x35354747u, 0x22A087EEu, 0x35354747u, 0u});
     uint64_t listed_ms = 0;
-    CHECK(garments_of_saved_outfits().empty() && saved_outfit_listed(with_garments) == 3);
+    CHECK(garments_of_saved_outfits().empty() && saved_outfit_listed(with_garments.data()) == 3);
     CHECK((garments_of_saved_outfits(&listed_ms) == std::vector<uint32_t>{0x35354747u, 0x22A087EEu}) && listed_ms);
 }
 
