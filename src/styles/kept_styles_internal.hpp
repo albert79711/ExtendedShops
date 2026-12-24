@@ -509,6 +509,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
 void hide_worn_game_beard_kits_for_own_dressing(); // before the mod applies a look to the player
+void hide_worn_makeup_kits_of_lead();              // before the game or the mod does
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
 uint32_t purchase_model();

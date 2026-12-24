@@ -35,6 +35,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed NPC grillz that needed two presses to take off after a load
   - Fixed shoes covering the toenails in the nail salon
   - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
+  - Fixed the game's make-ups with brows or lashes of their own being taken off only in part
 - **Clothing**
   - Fixed bought NPC clothing appearing late after a load or a character switch
   - Fixed a purchase in a clothing store doing nothing shortly after a load

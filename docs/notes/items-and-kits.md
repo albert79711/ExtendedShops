@@ -182,5 +182,8 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
   game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
   kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).
+  Game make-ups with brows or lashes of their own do the same (EA0CE93C puts on DC1FC815 and BB0A7FD4, both NPC
+  styles): the lashes took the worn mark, and the shop's remove took only them off. Their kits are no items while a
+  lead is dressed (`hide_kits_of_worn_makeup`, 2026-12-24); the styles keep their tiles.
   The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop
   items were asked for their kits, these three pairs are the whole list.
