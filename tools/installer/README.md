@@ -229,6 +229,10 @@ The Overview shows these mods as working with ExtendedShops. It is read the same
 copy next to the Setup). Add a mod only once it was tried together with ExtendedShops. The mod itself does not read
 this file.
 
+A section with `loader_file =` names another mod loader (ViceHook, Kerosene, ...). The Overview shows a yellow note that
+the mod is only tested with VISE; it never stops the install. `loader_mark =` is a text by which a loader is told that
+sits beside the runner under a system DLL's name.
+
 ## Building
 
 ```sh

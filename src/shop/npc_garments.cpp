@@ -117,8 +117,9 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
 
 } // namespace
 
-// A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
-// it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
+// A garment the racks leave out (generated/garment_copies.hpp): it draws the same as another one (the look
+// is offered once), or it is a bare template that draws nothing on the lead (its colour kits are offered), or the game
+// has no models for it.
 uint32_t garment_drawn_for(uint32_t kit)
 {
     const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
@@ -485,6 +486,11 @@ uint8_t dressed_regions(uint16_t kind)
     return kind_starts_with(kind, {"boots", "shoes"}) ? kFeet : 0;
 }
 
+} // namespace
+
+bool is_footwear(uint32_t kit) { return dressed_regions(garment_kind(kit)) == kFeet; }
+
+namespace {
 uint8_t half_dressed_regions(uint16_t kind)
 {
     if (kind_starts_with(kind, {"swimsuit", "lingerie"}))

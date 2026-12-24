@@ -375,6 +375,14 @@ struct Conflict {
     bool works = false;
 };
 
+// Another mod loader (mods.ini, "loader_file ="): nothing known to clash, but the mod is only tested with VISE. A key of
+// its own, because a Setup from before 1.3.1 would show a section with "file =" and without "works" as a clash.
+struct ModLoader {
+    std::wstring name;
+    std::vector<std::wstring> files;  // relative to the runner folder, or to the folder above when the runner sits in a bin folder
+    std::vector<std::wstring> marks;  // text in a DLL beside the runner that takes a system DLL's name
+};
+
 struct RunnerList {
     std::vector<RunnerKind> kinds;
     std::vector<std::wstring> looks;  // [Search] folder
@@ -382,6 +390,7 @@ struct RunnerList {
     std::vector<std::wstring> skips;  // [Ignore] program, lower case
     std::vector<std::wstring> saves;  // [Save folders] folder (<runner>, <exe>, %ENV%)
     std::vector<Conflict> conflicts;  // conflicts.ini and mods.ini
+    std::vector<ModLoader> loaders;   // mods.ini
     std::string vise_latest;          // the newest VISE on GitHub, empty when it could not be asked
 
     // Reads one runners.ini or conflicts.ini. A section with the name of one read before changes that one:
@@ -400,6 +409,12 @@ struct RunnerList {
                 for (auto& v : sec.all(L"program")) add_unique(skips, lower(v));
             } else if (key == L"save folders") {
                 for (auto& v : sec.all(L"folder")) add_unique(saves, v);
+            } else if (sec.has(L"loader_file")) {
+                auto it = std::find_if(loaders.begin(), loaders.end(), [&](const ModLoader& l) { return lower(l.name) == key; });
+                ModLoader& l = it != loaders.end() ? *it : loaders.emplace_back(ModLoader{sec.name, {}, {}});
+                for (auto& f : sec.all(L"loader_file"))
+                    if (f.find(L"..") == std::wstring::npos) add_unique(l.files, f);
+                for (auto& m : sec.all(L"loader_mark")) add_unique(l.marks, m);
             } else if (sec.has(L"file") || conflict_named(key)) {
                 Conflict* c = conflict_named(key);
                 if (!c) c = &conflicts.emplace_back(Conflict{sec.name, {}, {}});
@@ -2009,18 +2024,70 @@ bool mod_pattern_matches(const std::wstring& pattern, const std::wstring& rel) {
     return wildcard_match(p.substr(ps + 1).c_str(), r.substr(rs + 1).c_str());
 }
 
+// Whether the file holds `mark`, as plain or as wide text.
+bool file_holds_text(const std::string& bytes, const std::string& mark) {
+    if (bytes.empty() || mark.empty()) return false;
+    std::string wide;
+    for (char c : mark) wide += std::string(1, c) + std::string(1, '\0');
+    return bytes.find(mark) != std::string::npos || bytes.find(wide) != std::string::npos;
+}
+
 // Ultimate ASI Loader (a dinput8.dll, version.dll, winmm.dll ... next to the runner) also loads every .asi in the
 // runner folder, scripts\ and plugins\: ExtendedShops would then run a second time, without VISE.
 bool is_asi_loader(const std::wstring& path) {
     std::string bytes = read_file(path, 8 << 20);
-    if (bytes.empty()) return false;
-    for (const char* mark : {"Ultimate ASI Loader", "Ultimate-ASI-Loader"}) {
-        if (bytes.find(mark) != std::string::npos) return true;
-        std::string wide;
-        for (const char* c = mark; *c; ++c) wide += std::string(1, *c) + std::string(1, '\0');
-        if (bytes.find(wide) != std::string::npos) return true;
+    return file_holds_text(bytes, "Ultimate ASI Loader") || file_holds_text(bytes, "Ultimate-ASI-Loader");
+}
+
+// The names of the files `pattern` (relative to `dir`, * and ? only in the file name) finds.
+std::vector<std::wstring> files_like(const std::wstring& dir, const std::wstring& pattern) {
+    std::vector<std::wstring> out;
+    const size_t slash = pattern.find_last_of(L"\\/");
+    const std::wstring folder = slash == std::wstring::npos ? L"" : pattern.substr(0, slash + 1);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(join(dir, pattern).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) out.push_back(folder + fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+struct FoundLoaders {
+    std::vector<FoundMod> loaders;
+    bool vise_replaced = false;  // xinput1_4.dll, VISE's place beside the runner, is another loader's
+};
+
+// Other mod loaders in the runner folder. larp's forks keep the runner in a bin folder and the mods folder beside it.
+FoundLoaders other_loaders_in(const RunnerList& list, const std::wstring& dir) {
+    FoundLoaders found;
+    auto add = [&](const std::wstring& name, const std::wstring& rel) {
+        for (auto& m : found.loaders)
+            if (m.name == name) {
+                m.files.push_back(rel);
+                return;
+            }
+        found.loaders.push_back(FoundMod{name, {rel}, L"", ModFit::untested});
+    };
+    const bool in_bin = lower(dir.substr(dir.find_last_of(L"\\/") + 1)) == L"bin";
+    for (const auto& l : list.loaders)
+        for (const auto& pattern : l.files) {
+            for (const auto& rel : files_like(dir, pattern)) add(l.name, rel);
+            if (in_bin && pattern.find(L'\\') != std::wstring::npos)
+                for (const auto& rel : files_like(parent_of(dir), pattern)) add(l.name, L"..\\" + rel);
+        }
+    for (const wchar_t* proxy : {L"xinput1_4.dll", L"dinput8.dll", L"dxgi.dll", L"version.dll", L"winmm.dll"}) {
+        const std::string bytes = read_file(join(dir, proxy), 8 << 20);
+        if (bytes.empty() || file_holds_text(bytes, "vise_xinput_get_raw_state")) continue;  // none, or VISE's own
+        for (const auto& l : list.loaders)
+            if (std::any_of(l.marks.begin(), l.marks.end(), [&](const std::wstring& m) { return file_holds_text(bytes, narrow(m)); })) {
+                add(l.name, proxy);
+                found.vise_replaced |= lower(proxy) == L"xinput1_4.dll";
+                break;
+            }
     }
-    return false;
+    return found;
 }
 
 // Every other mod in a runner folder the way its loaders see it: .asi in plugins\ (VISE), .luau in scripts\ (VISE's
@@ -2053,6 +2120,14 @@ std::vector<FoundMod> mods_in(const RunnerList& list, const std::wstring& dir) {
         for (const auto& f : g_payload)
             if (lower(f.rel) == lower(rel)) return true;
         return lower(rel) == L"plugins\\extendedshops.asi";  // the uninstaller carries no payload
+    });
+
+    // Another mod loader has a line of its own on the Overview (other_loaders_in)
+    std::erase_if(rels, [&](const std::wstring& rel) {
+        for (const auto& l : list.loaders)
+            for (const auto& pattern : l.files)
+                if (mod_pattern_matches(pattern, rel)) return true;
+        return false;
     });
 
     std::vector<FoundMod> out;
@@ -2536,6 +2611,7 @@ struct App {
     int failed_runners = 0;
     float log_scroll = 0, log_scroll_max = 0;
     RectF log_rect;
+    float fit_scroll = 0, fit_scroll_max = 0;  // Fit NPC styles: its list of runners
 
     UpdateState update = UPDATE_OFF;   // the Setup's own update: see "Update of the Setup itself"
     UpdateOffer offer;
@@ -3156,7 +3232,7 @@ void draw_welcome(Graphics& gc, float W, float H) {
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
     float cap = g.s(28);  // whole shot so the shop menu shows (2026-12-13): narrower when the height is short
-    float ph = std::min(c.y + c.h - y - cap, c.w * 674 / 1280), pw = ph * 1280 / 674;
+    float ph = std::min(c.y + c.h - y - cap, c.w * 9 / 16), pw = ph * 16 / 9;
     if (ph > g.s(120)) {
         RectF pr(c.x, y, pw, ph);
         slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, 0);
@@ -3234,6 +3310,13 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 bool vise_is_behind(const Runner& r) {
     return r.vise && !r.vise_off && !r.vise_version.empty() && !g.list.vise_latest.empty() &&
            compare_versions(r.vise_version, g.list.vise_latest) < 0;
+}
+
+// The thin bar at the right edge of a list that is longer than its place; the mouse wheel scrolls it.
+void draw_scroll_bar(Graphics& gc, float x, float y, float track, float shown_part, float scroll, float scroll_max) {
+    if (scroll_max <= 0) return;
+    const float thumb = std::max(g.s(32), track * shown_part);
+    box(gc, RectF(x, y + (track - thumb) * (scroll / scroll_max), g.s(4), thumb), 0, kControl);
 }
 
 void draw_folder(Graphics& gc, float W, float H) {
@@ -3361,12 +3444,8 @@ void draw_folder(Graphics& gc, float W, float H) {
             }
         }
         gc.ResetClip();
-        if (g.scroll_max > 0) {
-            float track = inner_h - g.s(8);
-            float thumb = std::max(g.s(32), track * (inner_h / content));
-            float ty = g.list_rect.Y + g.s(8) + (track - thumb) * (g.scroll / g.scroll_max);
-            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
-        }
+        draw_scroll_bar(gc, g.list_rect.GetRight() - g.s(8), g.list_rect.Y + g.s(8), inner_h - g.s(8), inner_h / content,
+                        g.scroll, g.scroll_max);
     }
 
     float by = bottom + g.s(16) + opts_h;
@@ -3451,11 +3530,8 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         ly += lh;
     }
     gc.ResetClip();
-    if (g.log_scroll_max > 0) {  // the same thin bar as the runner list; the mouse wheel scrolls
-        float track = inner_h - g.s(8), thumb = std::max(g.s(32), track * (inner_h / (total + g.s(8))));
-        float ty = g.log_rect.Y + g.s(12) + (track - thumb) * (g.log_scroll / g.log_scroll_max);
-        box(gc, RectF(g.log_rect.X + g.log_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
-    }
+    draw_scroll_bar(gc, g.log_rect.GetRight() - g.s(8), g.log_rect.Y + g.s(12), inner_h - g.s(8),
+                    inner_h / (total + g.s(8)), g.log_scroll, g.log_scroll_max);
 }
 
 bool has_lines(int stage, bool failed_only) {
@@ -4468,21 +4544,36 @@ void draw_fit_progress(Graphics& gc, const FitTarget& t, const RectF& r) {
 // lit. Returns the y under them.
 float draw_fit_settings(Graphics& gc, const Content& c, float y) {
     const bool can_change = g_fit.running < 0;
+    const wchar_t *kDemand = L"On demand (recommended)", *kAll = L"All in advance";
+    // both lines start where the wider one still ends inside the page
+    const float gap = g.s(10), widest = button_width(gc, kDemand) + gap + button_width(gc, kAll);
+    const float buttons_x = c.x + std::max(g.s(110), std::min(c.w * 0.4f, c.w - widest));
     auto line = [&](const std::wstring& label, const std::wstring& a, int a_id, bool a_on, const std::wstring& b,
                     int b_id, bool enabled) {
         const float bh = g.s(34);
-        text(gc, label, g_fonts.body.get(), enabled ? kText : kMuted, RectF(c.x, y, c.w * 0.4f, bh), StringAlignmentNear,
+        text(gc, label, g_fonts.body.get(), enabled ? kText : kMuted, RectF(c.x, y, buttons_x - c.x, bh), StringAlignmentNear,
              StringAlignmentCenter, true);
-        float x = c.x + c.w * 0.4f;
+        const float x = buttons_x;
         const float aw = button_width(gc, a), bw = button_width(gc, b);
         button(gc, RectF(x, y, aw, bh), a, a_id, enabled && a_on, enabled && can_change);
-        button(gc, RectF(x + aw + g.s(10), y, bw, bh), b, b_id, enabled && !a_on, enabled && can_change);
+        button(gc, RectF(x + aw + gap, y, bw, bh), b, b_id, enabled && !a_on, enabled && can_change);
         y += bh + g.s(10);
     };
     line(L"Fit NPC styles", L"On", HOT_FIT_ON, g_fit.fitting_on, L"Off", HOT_FIT_OFF, true);
-    line(L"When to fit", L"On demand (recommended)", HOT_FIT_DEMAND, !g_fit.fit_all, L"All in advance",
+    line(L"When to fit", kDemand, HOT_FIT_DEMAND, !g_fit.fit_all, kAll,
          HOT_FIT_ALL, g_fit.fitting_on);
     return y + g.s(4);
+}
+
+bool fit_row_has_bar(size_t i) {
+    const FitTarget& t = g_fit.targets[i];
+    return (int)i == g_fit.running ||
+           ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
+}
+
+float fit_row_height(size_t i) {
+    const FitTarget& t = g_fit.targets[i];
+    return g.s((fit_row_has_bar(i) ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
 }
 
 void draw_fit(Graphics& gc, float W, float H) {
@@ -4503,12 +4594,26 @@ void draw_fit(Graphics& gc, float W, float H) {
         text(gc, L"No runner with ExtendedShops was found.", g_fonts.body.get(), kWarn, RectF(c.x, y, c.w, g.s(24)));
         return;
     }
-    for (size_t i = 0; i < g_fit.targets.size() && y < c.y + c.h; ++i) {
+    // One row per runner and per face another mod gave a lead: more than the window holds scroll.
+    const RectF list(c.x, y, c.w, c.y + c.h - y);
+    float content = 0;
+    for (size_t i = 0; i < g_fit.targets.size(); ++i) content += fit_row_height(i) + g.s(12);
+    content -= g.s(12);
+    g.fit_scroll_max = std::max(0.0f, content - list.Height);
+    g.fit_scroll = std::clamp(g.fit_scroll, 0.0f, g.fit_scroll_max);
+    const float row_w = list.Width - (g.fit_scroll_max > 0 ? g.s(16) : 0);
+    y -= g.fit_scroll;
+    Region clip(RectF(list.X - 1, list.Y, list.Width + 2, list.Height));
+    gc.SetClip(&clip);
+    for (size_t i = 0; i < g_fit.targets.size(); ++i) {
         const FitTarget& t = g_fit.targets[i];
-        bool is_running = (int)i == g_fit.running;
-        bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
-        float h = g.s((show_bar ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
-        RectF row(c.x, y, c.w, h);
+        const bool is_running = (int)i == g_fit.running, show_bar = fit_row_has_bar(i);
+        const float h = fit_row_height(i);
+        RectF row(c.x, y, row_w, h);
+        if (!row.IntersectsWith(list)) {
+            y += h + g.s(12);
+            continue;
+        }
         panel(gc, row, is_running);
         float x = row.X + g.s(22), w = row.Width - g.s(44);
         text(gc, upper(t.name), g_fonts.caps_small.get(), kText, RectF(x, row.Y + g.s(20), w * 0.5f, g.s(24)),
@@ -4527,10 +4632,12 @@ void draw_fit(Graphics& gc, float W, float H) {
             text(gc, t.runner, g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear,
                  StringAlignmentNear, true, true);
             std::wstring game = L"Game: " + (t.game.empty() ? std::wstring(L"not found") : t.game);
-            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(4), w * 0.75f);
+            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(10), w * 0.75f);
             text(gc, game, g_fonts.meta.get(), t.game.empty() ? kWarn : kMuted, RectF(x, row.Y + g.s(70), gw, g.s(18)),
                  StringAlignmentNear, StringAlignmentNear, true, true);
-            if (!running) link(gc, RectF(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26)), L"Game folder", HOT_FIT_GAME + (int)i);
+            const RectF pick(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26));
+            if (!running && list.Contains(pick))  // clickable only when whole
+                link(gc, pick, L"Game folder", HOT_FIT_GAME + (int)i);
         }
         if (show_bar) {
             draw_fit_progress(gc, t, RectF(x, ny, w, g.s(36)));
@@ -4541,6 +4648,8 @@ void draw_fit(Graphics& gc, float W, float H) {
                  StringAlignmentNear, StringAlignmentNear, true);
         y += h + g.s(12);
     }
+    gc.ResetClip();
+    draw_scroll_bar(gc, list.GetRight() - g.s(4), list.Y, list.Height, list.Height / content, g.fit_scroll, g.fit_scroll_max);
 }
 
 void draw_fit_bar(Graphics& gc, float rx, float y, float bh) {
@@ -5195,10 +5304,22 @@ void fill_overview() {
             g.lines.back().vise_tick = true;
         }
         else line(true, L"VISE " + widen(r.vise_version) + (g.list.vise_latest.empty() ? L"" : L", the newest"));
+        const FoundLoaders others = other_loaders_in(g.list, r.dir);
+        if (!others.loaders.empty()) {
+            std::wstring names;
+            for (const auto& l : others.loaders) names += (names.empty() ? L"" : L", ") + l.name + L" (" + joined_files(l) + L")";
+            line(false, L"Another mod loader is here: " + names + L". ExtendedShops is only tested with VISE. Using another loader "
+                        L"with it is at your own risk and can cause bugs, for example with the controller",
+                 true);
+        }
+        if (others.vise_replaced && r.vise)
+            line(false, L"xinput1_4.dll here belongs to another mod loader, so VISE can't start and the mod won't run. Install VISE "
+                        L"again to use the mod",
+                 true);
         // 4. Every other mod in the folder: each clash on its own line (it needs doing something), the untested and the
         //    working ones each in one line of names (2026-12-17: one line per mod was hard to read).
         auto mods = mods_in(g.list, r.dir);
-        if (mods.empty()) line(true, L"No other mods in this folder");
+        if (mods.empty() && others.loaders.empty()) line(true, L"No other mods in this folder");
         std::wstring works, untested;
         int untested_count = 0;
         for (const auto& m : mods) {
@@ -5735,7 +5856,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (update_popup_open() || saves_popup_open()) return 0;
         float d = -GET_WHEEL_DELTA_WPARAM(wp) / 120.0f * g.s(60);
         if (g.page == PAGE_FOLDER) g.scroll = std::clamp(g.scroll + d, 0.0f, g.scroll_max);
-        if (g.page >= PAGE_OVERVIEW && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
+        if (g.page == PAGE_FIT) g.fit_scroll = std::clamp(g.fit_scroll + d, 0.0f, g.fit_scroll_max);
+        else if (g.page >= PAGE_OVERVIEW && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
         redraw();
         return 0;
     }
@@ -5757,6 +5879,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g.page == PAGE_FIT) {
             if (wp == VK_RETURN && g_fit.running < 0) on_click(HOT_FIT_START);
             else if (wp == VK_ESCAPE) on_click(HOT_CANCEL);
+            else if (wp == VK_UP || wp == VK_DOWN || wp == VK_PRIOR || wp == VK_NEXT) {
+                const float step = g.s(wp == VK_UP || wp == VK_DOWN ? 60 : 240);
+                g.fit_scroll = std::clamp(g.fit_scroll + (wp == VK_DOWN || wp == VK_NEXT ? step : -step), 0.0f, g.fit_scroll_max);
+                redraw();
+            }
             return 0;
         }
         if (wp == VK_RETURN) {
@@ -6006,6 +6133,9 @@ int run_cli(int argc, wchar_t** argv) {
                                  (r.es_installed ? widen(r.es_version.empty() ? "yes" : r.es_version) : L"no") +
                                  (r.running ? L" | running" : L"") + (r.tested ? L" | tested" : L" | untested"));
             for (const auto& d : save_folders(list, r)) append_line(out, L"    saves: " + d);
+            const FoundLoaders others = other_loaders_in(list, r.dir);
+            for (const auto& l : others.loaders) append_line(out, L"    other loader: " + l.name + L" (" + joined_files(l) + L")");
+            if (others.vise_replaced) append_line(out, L"    xinput1_4.dll is another loader's");
         }
         fclose(out);
         return 0;

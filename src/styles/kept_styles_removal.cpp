@@ -9,6 +9,9 @@
 #include "game/language.hpp"
 
 #include "fit/face_sets.hpp"
+#include "shop/npc_garments.hpp"
+#include <algorithm>
+#include <iterator>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -371,6 +374,28 @@ std::vector<uint32_t> own_hair_worn(const std::vector<uint32_t>& on)
     return out;
 }
 
+// A barbers' hairstyle can come with a headband or a tie, a garment of its own that belongs to the hair.
+std::vector<uint32_t> headbands_of(const std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> out;
+    std::copy_if(kits.begin(), kits.end(), std::back_inserter(out), is_hairstyle_headband);
+    return out;
+}
+
+// The headband last seen with exactly this hairstyle on the character: the inventory names only the hair.
+std::vector<uint32_t> headband_worn_with(uint32_t model, const std::vector<uint32_t>& hair)
+{
+    std::vector<uint32_t> known;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_own_hair.find(model); it != g_own_hair.end())
+            known = it->second;
+    }
+    const std::vector<uint32_t> band = headbands_of(known);
+    std::erase_if(known, is_hairstyle_headband);
+    return known == hair ? band : std::vector<uint32_t>{};
+}
+
 // The kits of the game hairstyle the character's inventory wears now: what the game itself knows as theirs.
 std::vector<uint32_t> inventory_hair_kits(uint32_t model)
 {
@@ -410,6 +435,8 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> hair = own_hair_worn(on);
     if (hair.empty())
         return;
+    const std::vector<uint32_t> band = headbands_of(on);
+    hair.insert(hair.end(), band.begin(), band.end());
     std::sort(hair.begin(), hair.end());
     std::lock_guard<SafeMutex> g(g_mutex);
     std::vector<uint32_t>& known = g_own_hair[model];
@@ -587,6 +614,9 @@ void remember_own_hair_item(uint32_t model, uint32_t item)
     if (kits.empty())
         kits.push_back(item);
     std::sort(kits.begin(), kits.end());
+    const std::vector<uint32_t> band = headband_worn_with(model, kits);
+    kits.insert(kits.end(), band.begin(), band.end());
+    std::sort(kits.begin(), kits.end());
     std::lock_guard<SafeMutex> g(g_mutex);
     g_own_hair[model] = kits;
     g_dirty = true;
@@ -600,6 +630,8 @@ std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
     if (std::vector<uint32_t> kits = inventory_hair_kits(model); !kits.empty()) {
         if (where)
             *where = "the game hairstyle the inventory wears";
+        const std::vector<uint32_t> band = headband_worn_with(model, kits);
+        kits.insert(kits.end(), band.begin(), band.end());
         return kits;
     }
     {
@@ -653,6 +685,13 @@ std::vector<uint32_t> owed_hair_kits(uint32_t model)
 
 namespace {
 
+// Into the next look and, for a while, into every look of the player (the shop puts its own on in between).
+void owe_own_hair(uint32_t model, const std::vector<uint32_t>& kits)
+{
+    g_owed_hair = {model, kits, GetTickCount64() + 60000};
+    g_put_on_extra.insert(g_put_on_extra.end(), kits.begin(), kits.end());
+}
+
 // A hairstyle of the mod's took the place of the character's own: without it the head stays bare. An own hairstyle
 // the inventory holds is put on (the game wears it again); without one, the own hair goes back into the look, the
 // way the character's hair was before any purchase. Into the character's stored outfit too: the shop puts that on.
@@ -680,8 +719,13 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
                 "(request %lld)",
                 item, asked ? "the game was asked to put it on" : "could not be put on",
                 static_cast<long long>(answer));
-            if (asked)
+            if (asked) {
+                std::vector<uint32_t> hair = kits_of_item(item);
+                std::sort(hair.begin(), hair.end());
+                if (const std::vector<uint32_t> band = headband_worn_with(model, hair); !band.empty())
+                    owe_own_hair(model, band); // the game puts on the hair alone
                 return;
+            }
         }
     const char* where = "";
     const std::vector<uint32_t> kits = own_hair_to_put_back(model, &where);
@@ -692,8 +736,7 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
     if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model))
         for (uint32_t k : kits)
             insert_kit(stored, k);
-    g_owed_hair = {model, kits, GetTickCount64() + 60000};
-    g_put_on_extra.insert(g_put_on_extra.end(), kits.begin(), kits.end());
+    owe_own_hair(model, kits);
     g_shop_ped_refresh = true;
     log("the mod's styles removed in a shop: the inventory holds no own hairstyle, %s goes back into the look (%zu "
         "kits, first %08X)",

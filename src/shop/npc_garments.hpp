@@ -47,6 +47,9 @@ int npc_garment_body(uint32_t key);
 // A headband or tie that the barbers' hairstyles bring along (both leads can buy them): filed with the female headwear,
 // but no NPC's outfit holds it.
 bool is_hairstyle_headband(uint32_t key);
+
+// Shoes or boots, the game's or an NPC's: what covers the toes.
+bool is_footwear(uint32_t kit);
 // The game garment whose item records an NPC garment copies, 0 = none.
 uint32_t garment_template(uint32_t key);
 // Every NPC garment and its template, sorted by key (for the item tables).
@@ -71,7 +74,8 @@ std::array<uint32_t, 2> wardrobe_types();
 std::vector<uint32_t> garments_for_rack(uint32_t type, const uint32_t* items, size_t count);
 // A garment no rack offers: another one shows its look, or the game cannot draw it.
 bool is_left_out_of_racks(uint32_t kit);
-// The garment that shows the look of one left out (a copy, or a bare template that draws nothing itself), else 0.
+// The garment to show in place of one left out (a copy, or a bare template that draws nothing itself), else 0. A copy of
+// a game item has none: one bought before stays the item it is.
 uint32_t garment_drawn_for(uint32_t kit);
 // Whether a store sells an NPC garment: `list` is the stock list the game asks about. Returns -1 when the list is
 // no clothing store's (the game's answer stands), else 0 / 1.

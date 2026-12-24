@@ -17,6 +17,7 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/native_aliases.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <atomic>
@@ -242,6 +243,27 @@ void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, Enti
         own, want);
 }
 
+// The lead's shoes hid the toenails (2026-12-23). They come off the salon's own copy of the lead only: that ped goes
+// with the shop and nothing of it is saved. Every tile's look puts them on again, a tile of another tab keeps them.
+void take_shoes_off_salon_ped(EntityHandle ped, EntityHandle player)
+{
+    if (ped == player)
+        return;
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::erase_if(on, [](uint32_t kit) { return !is_footwear(kit); });
+    if (on.empty())
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t kit : on)
+        remove_kit_from_ped(ped, kit);
+    g_dressing = was;
+    static int lines = 0;
+    if (lines < 40 && ++lines)
+        log("toenail camera: %zu shoes taken off the salon's ped (first %08X)", on.size(), on[0]);
+}
+
 // In front of the feet and above them, looking down at the toes.
 bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::Vec3& target, const char*& how)
 {
@@ -424,6 +446,7 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     static uint64_t check_at[2] = {};
     const OwnCameraCalls own;
     if (g_toenail_cam) {
+        take_shoes_off_salon_ped(g_cam_ped, player);
         lift_salon_ped_to_the_player(host, g_cam_ped, player);
         aim_script_cam(host, g_toenail_cam, eye, target);
         keep_showing(host);

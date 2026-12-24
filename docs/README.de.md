@@ -210,20 +210,10 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.
-- **Manche NPC-Grillz lassen sich erst mit dem zweiten Druck abnehmen.** Das passiert nach dem Laden, wenn du das
-  Grillz vorher abgenommen und wieder angelegt hast. Der erste Druck markiert es nur als getragen, der zweite nimmt es
-  ab.
-- **Tattoos kommen und gehen manchmal.** Manche Tattoos von Jason erscheinen nach dem Laden verspätet, und hin und
-  wieder verschwindet ein Tattoo für eine Weile und taucht wieder auf. Sie kommen von selbst zurück und gehen nicht
-  verloren.
-- **Gekaufte NPC-Kleidung erscheint verspätet.** Nach dem Laden oder einem Charakterwechsel dauert es ein paar Sekunden,
-  bis deine Figur sie wieder trägt.
-- **Schuhe verdecken die Fußnägel im Nagelstudio.** Deine Figur behält dort die Schuhe an. Sie können deshalb die
-  Fußnägel verdecken, die du dir gerade ansiehst.
-- **Manche Make-ups des Spiels zeigen keine Augenbrauen.** Deine Figur hat keine Augenbrauen, solange sie eines davon
-  trägt.
-- **Das Fenster des Konverters lässt sich nicht scrollen.** Das passiert, wenn du `ExtendedShops Converter.exe` selbst
-  startest.
+- **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
+  Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
+- **Trägst du mehrere Teile NPC-Kleidung gleichzeitig, kann nach einem Neustart eines fehlen.** Das zuletzt gekaufte
+  Teil bleibt an. Das andere gehört dir weiterhin: Ziehe es im Laden oder am Kleiderschrank wieder an.
 
 <a name="geplant"></a>
 
