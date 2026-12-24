@@ -204,6 +204,8 @@ another mod gives your character.
 - **A hidden jacket comes off when you buy a shirt.** If you hide your jacket in the store and then buy a shirt, you no
   longer wear the jacket. The game does the same with its own shirts. Show the jacket before you buy, or put it on again
   at the wardrobe.
+- **Saved outfits can lose NPC clothing.** After you save and restart the game, NPC pieces can be missing from an outfit
+  in the wardrobe. You still own the pieces. Put them on again and save the outfit again.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
