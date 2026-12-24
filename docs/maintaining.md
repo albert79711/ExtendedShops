@@ -2,7 +2,7 @@
 
 What a docs, release, page or wiki change needs to know. The rules of the code are in `CLAUDE.md` (read by every
 coding session); this page is read when the work touches releases, the changelog, the installer, the converter's
-version, the README, the guide, the wiki, the mod's page, the pictures or the licence.
+version, the README, the guide, the wiki, the mod's page, the pictures, issues and labels or the licence.
 
 ## Versions and releases
 - Versions follow [Semantic Versioning 2.0.0](https://semver.org). A release is `MAJOR.MINOR.PATCH` and is only set
@@ -122,6 +122,19 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md`, `docs/notes/log-codes.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - `CLAUDE.md`, this file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
+
+## Issues, labels and milestones
+- Every issue gets one kind (`bug`, `feature request`, `documentation`, `question`), one or two `area: ...` and, while it
+  is open, at most one `status: ...`. The issue forms set the kind and `status: needs triage`.
+- `status: needs triage` (new) -> `needs info` (waits for the reporter) or `confirmed` (reproduced or cause found) ->
+  `fix in dev` (merged into `dev`, not released). The label comes off when the issue is closed.
+- `crash` for crashes and freezes; `priority: high` only for crashes, lost saves and lost styles.
+- An issue closed without a change says why: `duplicate` (with the number of the other one), `wontfix` or `invalid`.
+- A milestone is the next release and holds the bugs meant for it. A wish gets one only once it is announced under
+  "Upcoming features". The milestone is closed with the release; what is left moves to the next one.
+- An issue with `fix in dev` is closed when the release with the fix is out, not at the merge: pull requests into
+  `dev` name the issue without "Fixes" or "Closes".
+- Questions belong in the Discussions. Security problems come in privately ([SECURITY.md](../.github/SECURITY.md)).
 
 ## Licence
 - ExtendedShops is under the PolyForm Strict License 1.0.0 (`LICENSE`, plain words in `docs/TERMS.md` /

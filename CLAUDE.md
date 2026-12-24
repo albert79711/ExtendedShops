@@ -1,7 +1,7 @@
 # ExtendedShops: notes for whoever works on the code
 
 The rules of the code. Releases, the changelog's form, versions in detail, the installer, the converter's version,
-README, guide, wiki, the mod's page, pictures and the licence: [docs/maintaining.md](docs/maintaining.md), read it
+README, guide, wiki, the mod's page, pictures, issues and labels, the licence: [docs/maintaining.md](docs/maintaining.md), read it
 when the work touches one of them.
 
 ## Build, test, format
