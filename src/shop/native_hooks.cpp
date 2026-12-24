@@ -7,10 +7,10 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "shop/item_lookup_stub.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/saved_outfits.hpp"
-#include "shop/vise_clothing.hpp"
 #include "fit/copies.hpp"
 
 #include <cstring>
@@ -601,9 +601,9 @@ const void* detour_item_lookup(const void* db, uint32_t key)
 // through it: an NPC style missing there before the tables are extended is dropped from the inventory.
 constexpr uint32_t kItemDefLookupRva = 0x00B1ED80u;
 
-constexpr uint8_t kItemDefLookupCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF};
-
-ItemLookupFn g_orig_item_def_lookup = nullptr;
+// From kItemLookupStartSize on; before it only what other mods compare or hook (shop/item_lookup_stub.hpp).
+constexpr uint8_t kItemDefLookupCode[] = {0x84, 0xC0, 0x74, 0x13, 0x89, 0xF1, 0xE8};
+constexpr uint32_t kItemLookupCheckRva = 0x0093E910u; // called by the lookup's first bytes
 
 const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
@@ -611,12 +611,12 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     const HookTimer timer(Timed::ItemLookup);
     body_fit_early_hook(); // Converted files on while the save is read, before its look streams
     extend_tables_on_game_thread(g_game_base);
-    const void* entry = g_orig_item_def_lookup(db, key);
+    const void* entry = game_item_lookup(db, key);
     note_watched_lookup("B", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
     if (entry && key && is_hidden_kit_of_worn_game_item(key))
         return nullptr;
     if (!entry && db && (is_virtual_item(key) || is_npc_garment(key)) && extend_tables_on_lookup(g_game_base, key)) {
-        entry = g_orig_item_def_lookup(db, key);
+        entry = game_item_lookup(db, key);
         if (developer())
             log_once("definition lookup of NPC style (after extending)", key,
                      reinterpret_cast<uintptr_t>(__builtin_return_address(0)), entry ? "found" : "missing");
@@ -629,6 +629,14 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
         log_once("definition lookup of NPC style", key, reinterpret_cast<uintptr_t>(__builtin_return_address(0)),
                  entry ? "found" : "missing");
     return entry;
+}
+
+void hook_item_def_lookup(uintptr_t base, HookReport& r)
+{
+    g_item_lookup_detour = &detour_item_def_lookup;
+    g_item_lookup_check = reinterpret_cast<void (*)()>(base + kItemLookupCheckRva);
+    r.count(hook_code(base, kItemDefLookupRva + kItemLookupStartSize, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                      &item_lookup_stub, &g_item_lookup_rest, "item definition lookup", r.details));
 }
 
 bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* original, std::string& details)
@@ -784,10 +792,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     g_game_base = image_base;
     hook_layout_research(image_base, r);
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
-    note_item_lookup_hook(reinterpret_cast<void*>(image_base + kItemDefLookupRva), kItemDefLookupCode,
-                          sizeof kItemDefLookupCode, reinterpret_cast<void**>(&g_orig_item_def_lookup));
-    r.count(hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
-                      &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details));
+    hook_item_def_lookup(image_base, r);
     // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
     r.count(hook_process_end(r.details));
     // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
@@ -814,7 +819,6 @@ void remove_hooks()
     // Only disabled: a game thread may still be inside a trampoline or one of our detours, so neither the
     // trampolines nor this module are freed (the module pins itself, see plugin_main.cpp).
     MH_DisableHook(MH_ALL_HOOKS);
-    put_back_vise_item_lookup_jump();
 }
 
 void set_kits_of_worn_game_items(const std::vector<uint32_t>& kits)

@@ -7,7 +7,7 @@
     {"name": "ViceHook", "repository": "https://github.com/0x000NULL/vicehook"}
   ],
   "at_start": [
-    "0x65FB0", "0x6132B0", "0x694620", "0xB1ED80", "0x100B0C0", "0x13B8A20", "0x15BE960", "0x1969970",
+    "0x65FB0", "0x6132B0", "0x694620", "0x100B0C0", "0x13B8A20", "0x15BE960", "0x1969970",
     "0x1A87D70", "0x2332FF0", "0x2358620", "0x257FE90", "0x2795BD0", "0x2A38B70", "0x2BD1980", "0x2EC3CA0",
     "0x33397F0", "0x37580D0", "0x3E4AB30", "0x4037A10", "0x4062610", "0x4F66AC0", "0x54F9A40"
   ],
@@ -46,8 +46,14 @@
       "mod": "Modmee",
       "why": "takes another mod's jump there and goes on behind it",
       "places": {
-        "0x4F66AC0": ["source/src/iris_live.inc"],
-        "0xB1ED80": ["source/src/naked.inc"]
+        "0x4F66AC0": ["source/src/iris_live.inc"]
+      }
+    },
+    {
+      "mod": "Modmee",
+      "why": "compares the first 16 bytes; our hook goes in behind them",
+      "places": {
+        "0xB1ED90": ["source/src/naked.inc"]
       }
     },
     {
@@ -77,7 +83,6 @@
       "open": true,
       "why": "searches for the function's start when it starts: its features that need it are off when ExtendedShops was first",
       "places": {
-        "0xB1ED80": ["src/patterns.cpp"],
         "0x37580D0": ["src/patterns.cpp"],
         "0x4037A10": ["src/patterns.cpp"],
         "0x2358620": ["src/patterns.cpp"]
@@ -88,6 +93,13 @@
       "why": "developer research only, never placed for a player",
       "places": {
         "0x4062610": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"]
+      }
+    },
+    {
+      "mod": "VISE",
+      "why": "compares the first 16 bytes when a mod adds clothing; our hook goes in behind them",
+      "places": {
+        "0xB1ED90": ["core/src/native_items.cpp"]
       }
     },
     {
@@ -104,7 +116,6 @@
         "0x37589B0": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
         "0x4037A10": ["core/src/core_dll.cpp"],
         "0x44CC9A0": ["core/src/core_dll.cpp", "core/src/game_ui.cpp"],
-        "0xB1ED80": ["core/src/native_items.cpp"],
         "0x2EC3CA0": ["core/src/native_items.cpp"],
         "0x65FB0": ["core/src/native_store.cpp"]
       }

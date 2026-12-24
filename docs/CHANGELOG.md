@@ -32,12 +32,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Bug Fixes
 
+- Fixed the game sometimes standing still while a save loads
 - **Wardrobe**
   - Fixed saved outfits being emptied when the wardrobe is opened
   - <details><summary>Fixed saved outfits losing NPC clothing after a game restart</summary>
     <sub><i>Every save now remembers what your saved outfits hold. An outfit that already lost pieces has to be saved
     once more in the wardrobe.</i></sub>
     </details>
+  - Fixed the game putting on clothes after a load where you wore or saved none, for example no top
   - Fixed wear styles (hood up, unzipped) that could not be changed with Up and Down
 - **Play as**
   - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character

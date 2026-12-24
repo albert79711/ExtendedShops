@@ -49,10 +49,15 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - Write the new array pointer first, then the larger count: a reader in between sees the old count on the
   longer array.
 - VISE 0.9.5 and newer hook the lookup `0xB1ED80` too, for clothing other mods add (`VISE::_ITEM_INFO_ADD`): once a
-  session, at the first call, and only while the function's first 16 bytes are the game's. The mod takes its own hook
-  off once the tables are extended, lets VISE place its hook and goes back in front (`shop/vise_clothing.cpp`; read
-  from VISE 0.9.7's source, works in game with 1.2.2-dev.4257). Both sides publish new arrays: one that still holds the mod's
-  entries counts as extended (`takes_over_grown_array`).
+  session, at the first call, and only while the function's first 16 bytes are the game's. The mod's hook therefore sits
+  behind those bytes (`shop/item_lookup_stub.hpp`): push rsi, push rdi, `sub rsp, 28h`, key to esi, database to rdi and
+  a call of the check `0x93E910`, whose answer (al) the code from byte 16 on tests. The stub undoes them and goes to the
+  mod's lookup; the mod's call of the game's lookup does them again. VISE places its hook when a mod asks for it.
+- Up to 1.3.1-dev.4315 (1.3.0 too) the mod took its hook off while a save was loading and had VISE place its five hooks.
+  VISE stops every thread of the game for each and lists the threads anew while they are stopped. One of seven starts
+  stood still there (2026-12-24, 12:41): the mod's last line was the call of `VISE::_ITEM_INFO_ADD`, VISE's log had no
+  hook installed, 199 of 200 threads were stopped. Which lock VISE waited for is not known.
+- Both sides publish new arrays: one that still holds the mod's entries counts as extended (`takes_over_grown_array`).
 - `VISE::_ITEM_SET_ADD_TO_NODE` puts another mod's item into the game's own list of a clothing rack, at any time. The
   mod answers a rack from a list made once, so each ask looks for items that are new in the game's list
   (`take_items_other_mods_put_on_rack`). VISE's counter functions hook four `PLAYER::` interaction natives, again only

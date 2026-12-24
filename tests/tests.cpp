@@ -26,6 +26,7 @@
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "ui/native_view_key.hpp"
+#include "shop/item_lookup_stub.hpp"
 #include "shop/hair_bodies.hpp"
 #include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
@@ -1286,12 +1287,6 @@ void hook_target_tells_game_code_from_another_mods_jump()
     const uint8_t absolute[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00, 0x10, 0x20,
                                 0x30, 0x40, 0x50, 0x60, 0x00, 0x00, 0x35};
     CHECK(hook_target_kind(absolute, code, sizeof code) == HookTarget::kForeignJump);
-
-    CHECK(short_jump_destination(code) == nullptr);
-    const uint8_t back[] = {0xE9, 0xF6, 0xFF, 0xFF, 0xFF};
-    CHECK(short_jump_destination(back) == back - 5);
-    const uint8_t ahead[] = {0xE9, 0x10, 0x00, 0x00, 0x00};
-    CHECK(short_jump_destination(ahead) == ahead + 0x15);
 }
 
 // The Settings row's copy in the pause list, as the game, the mod and VISE (0.9.1 and newer) name it.
@@ -2732,6 +2727,69 @@ void the_body_control_hook_changes_only_the_value()
     VirtualFree(code, 0, MEM_RELEASE);
 }
 
+int g_lookup_checks = 0;
+const void* g_lookup_caller = nullptr;
+
+uint64_t count_lookup_check()
+{
+    ++g_lookup_checks;
+    return 0xFFFFFFFFFFFFFF00ull;
+}
+
+const void* rest_of_lookup(const void* database, uint32_t key)
+{
+    return key == 7 ? nullptr : static_cast<const char*>(database) + key;
+}
+
+// The mod's lookup: a key the game does not know is answered with another one's record.
+const void* lookup_with_more_items(const void* database, uint32_t key)
+{
+    g_lookup_caller = __builtin_return_address(0);
+    const void* found = game_item_lookup(database, key);
+    return found ? found : game_item_lookup(database, 40);
+}
+
+// A lookup with the game's first 16 bytes, hooked behind them: they stay, the mod's lookup gets what the game asked.
+void the_item_lookup_hook_leaves_the_first_bytes()
+{
+    static constexpr uint8_t kStart[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x89, 0xD6, 0x48, 0x89, 0xCF, 0xE8};
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    static constexpr uint8_t kRest[] = {0x89, 0xF2, 0x48, 0x89, 0xF9,       // mov edx, esi; mov rcx, rdi
+                                        0xFF, 0x15, 7,    0,    0,    0,    // call [behind this code]
+                                        0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E, // add rsp, 28h; pop rdi; pop rsi
+                                        0xC3};
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    const auto put = [&](size_t at, const auto& what) { std::memcpy(code + at, &what, sizeof what); };
+    put(0, kStart);
+    put(12, int32_t(0x80 - kItemLookupStartSize)); // the check the first bytes call
+    put(16, kJump);
+    put(22, reinterpret_cast<uint64_t>(&item_lookup_stub));
+    put(0x40, kRest);
+    put(0x40 + 18, reinterpret_cast<uint64_t>(&rest_of_lookup));
+    put(0x80, kJump);
+    put(0x86, reinterpret_cast<uint64_t>(&count_lookup_check));
+
+    g_item_lookup_detour = &lookup_with_more_items;
+    g_item_lookup_check = reinterpret_cast<void (*)()>(code + 0x80);
+    g_item_lookup_rest = reinterpret_cast<void (*)()>(code + 0x40);
+    const char database[64] = {};
+    const auto lookup = reinterpret_cast<ItemDefLookupFn>(code);
+    CHECK(lookup(database, 5) == database + 5);
+    CHECK(g_lookup_checks == 2); // once in the first bytes, once in the mod's call of the game's lookup
+    CHECK(lookup(database, 7) == database + 40);
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&rest_of_lookup), &here, sizeof here);
+    VirtualQuery(g_lookup_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the lookup or the stub
+    g_item_lookup_detour = nullptr;
+    g_item_lookup_check = nullptr;
+    g_item_lookup_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
 // The two values the game's animations move are no part of a character: read as 0 they took its torso away.
 void a_character_leaves_the_games_own_controls_alone()
 {
@@ -3065,6 +3123,7 @@ int main()
     a_played_body_keeps_its_controls();
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
+    the_item_lookup_hook_leaves_the_first_bytes();
     a_face_read_too_early_is_not_used();
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
