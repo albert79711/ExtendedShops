@@ -1,7 +1,7 @@
 name: Feature request
 description: An idea or a wish for ExtendedShops (not a bug)
 title: "[Feature]: "
-labels: [feature request]
+labels: [feature request, "status: needs triage"]
 body:
   - type: markdown
     attributes:
