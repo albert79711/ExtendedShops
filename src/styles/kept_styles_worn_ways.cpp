@@ -106,7 +106,8 @@ std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model
     for (const uint32_t kit : garments) {
         const auto it = on.find(kit);
         const uint32_t way = way_worn(model, kit);
-        if (it == on.end() || !way || it->second == way)
+        // Compared as both are drawn: a way without a part or a colour is changed when the look is built
+        if (it == on.end() || !way || garment_way_with_a_part(kit, it->second) == garment_way_with_a_part(kit, way))
             continue;
         log("worn NPC garment %08X is on in the way %08X and was worn as %08X: put on anew", kit, it->second, way);
         other.push_back(kit);

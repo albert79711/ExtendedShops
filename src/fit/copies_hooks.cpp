@@ -1479,6 +1479,7 @@ bool read_worn_parts(const uint8_t* record, uint32_t& base, std::vector<WornPart
         WornPart part;
         std::memcpy(&part.way, bytes, 4);
         std::memcpy(&part.model, bytes + 8, 8);
+        std::memcpy(part.material.data(), bytes + 0x10, sizeof part.material);
         part.hides = body_zones_hidden_by(bytes, part.zones);
         out.push_back(part);
     }
@@ -1540,10 +1541,23 @@ bool read_kit_chain(uint32_t store, uint32_t kit, std::vector<KitParts>& chain)
 constexpr uint32_t kWaysListedWithoutPart[] = {0xD3D1DBA2u, 0xF656C40Fu, 0xCB405BB8u, 0xD859B1DCu, 0x9C783318u,
                                                0xE4DF46D5u, 0x6370F541u, 0x3F016923u, 0x05C36E72u};
 
+// The way the stores wear a garment in. Few reads: asked for every garment an NPC's look names the first time.
+uint32_t way_listed_first(uint32_t store, uint32_t kit)
+{
+    for (int depth = 0; kit && depth < 6; ++depth) {
+        const uint8_t* const record = game_record(store, kit);
+        std::vector<uint32_t> ways;
+        if (lists_ways_of_wearing(record, ways))
+            return ways.empty() ? 0 : ways.front();
+        if (!record || !read_record(record + 4, sizeof kit, &kit))
+            return 0;
+    }
+    return 0;
+}
+
 uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked)
 {
-    if (std::find(std::begin(kWaysListedWithoutPart), std::end(kWaysListedWithoutPart), asked) ==
-        std::end(kWaysListedWithoutPart))
+    if (asked == kKitRefTag) // own_way_of_npc_garment's
         return asked;
     static SafeMutex mutex;
     static std::unordered_map<uint64_t, uint32_t> known;
@@ -1553,20 +1567,27 @@ uint32_t way_with_a_part(uint32_t store, uint32_t kit, uint32_t asked)
         if (const auto it = known.find(key); it != known.end())
             return it->second;
     }
+    const bool may_lack_part = std::find(std::begin(kWaysListedWithoutPart), std::end(kWaysListedWithoutPart), asked) !=
+                               std::end(kWaysListedWithoutPart);
+    // Only the way the stores wear it in is given another colour: an NPC asks for the others on purpose
+    const bool worn_by_stores = way_listed_first(store, kit) == asked;
     std::vector<KitParts> chain;
-    if (!read_kit_chain(store, kit, chain))
+    if ((may_lack_part || worn_by_stores) && !read_kit_chain(store, kit, chain))
         return asked; // asked again
-    bool has_asked = false, has_plain = false;
+    bool has_asked = !may_lack_part, has_plain = false;
     for (const WornPart& part : all_parts(chain)) {
         has_asked |= part.way == asked;
         has_plain |= part.way == kKitRefTag && part.model;
     }
-    const uint32_t way = !has_asked && has_plain ? kKitRefTag : asked;
+    uint32_t way = !has_asked && has_plain ? kKitRefTag : asked;
+    if (way != asked || worn_by_stores)
+        way = way_with_colour(chain, way);
     if (way != asked) {
         char line[160];
-        std::snprintf(line, sizeof line,
-                      "copies: NPC garment %08X has no part for the way %08X, drawn the plain way (body %d)", kit,
-                      asked, t_look_rig);
+        std::snprintf(
+            line, sizeof line,
+            "copies: NPC garment %08X has no part or colour for the way %08X, drawn in the way %08X (body %d)", kit,
+            asked, way, t_look_rig);
         log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
     }
     std::lock_guard<SafeMutex> g(mutex);
@@ -1624,6 +1645,17 @@ uint32_t own_way_of_npc_garment(uint32_t store, uint32_t kit)
             char line[140];
             std::snprintf(line, sizeof line, "dev: copies: NPC garment %08X hides the neck, drawn in the way %08X", kit,
                           way);
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+        }
+    }
+    const uint32_t wanted = way ? way : kKitRefTag;
+    if (const uint32_t coloured = way_with_colour(records, wanted); coloured != wanted) {
+        way = coloured;
+        if (log_wants(LogLevel::Debug, LogArea::Fit)) {
+            char line[140];
+            std::snprintf(line, sizeof line,
+                          "dev: copies: NPC garment %08X has no colour in the way %08X, drawn in the way %08X", kit,
+                          wanted, way);
             log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
         }
     }
@@ -1957,7 +1989,8 @@ uint32_t first_way_of(uint32_t kit)
     if (!read_kit_chain(0, kit, records))
         return 0;
     const auto lists = std::find_if(records.begin(), records.end(), [](const KitParts& r) { return r.lists_ways; });
-    return lists == records.end() ? 0 : first_way_with_a_model(records, lists->ways);
+    const uint32_t way = lists == records.end() ? 0 : first_way_with_a_model(records, lists->ways);
+    return way ? way_with_colour(records, way) : 0;
 }
 } // namespace extshops::copies_parts
 
