@@ -1,0 +1,53 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Is something broken?** Please use the [bug report
+        form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) instead. It takes the report zip
+        with the logs, and without the logs we can rarely find the cause.
+
+        Many answers are in the [wiki](https://github.com/iMex6K/ExtendedShops/wiki).
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What would you like to do, and what have you tried?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ExtendedShops version
+      description: On the Help page of the mod's menu, or in the first line of ExtendedShops.log. Write "not installed" if you do not have the mod yet.
+      placeholder: "1.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: runner
+    attributes:
+      label: Runner
+      options:
+        - LarpCity
+        - Vodka
+        - Other (write it below)
+    validations:
+      required: true
+  - type: input
+    id: runner_version
+    attributes:
+      label: Runner version, VISE version, other mods
+      placeholder: "LarpCity 1.2, VISE 0.9.8, no other look mods"
+  - type: dropdown
+    id: character
+    attributes:
+      label: Character
+      options:
+        - Not about a character
+        - Lucia
+        - Jason
+        - Both
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional.
