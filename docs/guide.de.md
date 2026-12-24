@@ -260,7 +260,7 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 ### NPC-Styles
 
-- **5.152 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
+- **5.151 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
   Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht, jeweils neben den Artikeln derselben Art
 - **Tabs:** NPC-Styles sind nach Art sortiert:
 
@@ -292,14 +292,14 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 | | |
 |---|---:|
-| **NPC-Styles als neue Shop-Artikel** | **5.152** |
+| **NPC-Styles als neue Shop-Artikel** | **5.151** |
 | &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 1.759 |
 | &nbsp;&nbsp;Frisuren | 1.290 |
 | &nbsp;&nbsp;Bartfarben | 907 |
 | &nbsp;&nbsp;Haarfarben | 376 |
 | &nbsp;&nbsp;Piercings | 301 |
 | &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nägel | 182 |
+| &nbsp;&nbsp;Nägel | 181 |
 | &nbsp;&nbsp;Bärte und Schnurrbärte | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Styles des Spiels in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |

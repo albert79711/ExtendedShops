@@ -17,6 +17,16 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   right arm, and the numbers in some tattoo names change.</i></sub>
   </details>
 
+### Bug Fixes
+
+- **Barber and Tattoo Studio**
+  - <details><summary>Fixed Lucia's own toenails missing after the mod's styles are removed</summary>
+    <sub><i>Her own toenails stood among the NPC nails and were removed with them. They are no longer sold as an NPC
+    style. If they are already missing, they come back after the next load. If you reinstalled the mod since, use Remove
+    all styles of the mod once.</i></sub>
+    </details>
+  - Fixed nails meant for Lucia staying on Jason's hands
+
 ## [1.3.1] - 2026-12-24
 
 ### Highlights
