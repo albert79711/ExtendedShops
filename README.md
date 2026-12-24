@@ -202,16 +202,10 @@ another mod gives your character.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
-- **Some NPC grillz need two presses to take off.** This happens after a load if you took the grillz off and put them
-  on again before. The first press only marks them as worn, the second one takes them off.
-- **Tattoos sometimes come and go.** Some of Jason's tattoos appear late after a load, and now and then a tattoo
-  disappears for a while and shows up again. They come back on their own and are not lost.
-- **Bought NPC clothing appears late.** After a load or a character switch it takes a few seconds until your character
-  wears it again.
-- **Shoes cover the toenails in the nail salon.** Your character keeps the shoes on there, so the shoes can hide the
-  toenails you are looking at.
-- **Some of the game's own make-up shows no eyebrows.** Your character has no eyebrows while wearing it.
-- **The converter window does not scroll.** This happens when you start `ExtendedShops Converter.exe` yourself.
+- **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
+  tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
+- **Of several pieces of NPC clothing worn at once, one can be missing after a restart.** The piece you bought last
+  stays on. The other one is still yours: put it on again in a shop or at the wardrobe.
 
 <a name="upcoming"></a>
 

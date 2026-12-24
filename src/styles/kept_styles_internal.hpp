@@ -465,6 +465,7 @@ struct FilledCollection {
     uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
+    uint8_t tile_face = 0;                 // Lashes (1) and brows (2) the game make-up in the look brings
     int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
     bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
@@ -1226,6 +1227,8 @@ void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+void forget_worn_garments_of_the_load_before();
+bool is_npc_grill(uint32_t kit);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);

@@ -69,6 +69,7 @@
 #include "fit/face_files.hpp"
 #include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
+#include "styles/garment_search.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
@@ -2669,6 +2670,46 @@ void the_native_view_key_counts_no_press_twice()
     CHECK(pad.pressed(true, false, 4030, 0));
 }
 
+// A garment remembered in outfit 5 of 6 is looked for in all six, also the ones before it, and again after a pause.
+void garment_search_tries_every_outfit()
+{
+    GarmentSearch s;
+    s.start(4);
+    s.outfits = 6;
+    std::vector<uint32_t> tried{s.outfit};
+    while (s.next(1000))
+        tried.push_back(s.outfit);
+    CHECK((tried == std::vector<uint32_t>{4, 5, 0, 1, 2, 3}));
+    CHECK(!s.round_due(1000 + 4999, 1000));
+    CHECK(s.round_due(1000 + 5000, 1000));
+    s.next_round();
+    CHECK(s.outfit == 4 && !s.round_due(99999, 0));
+    for (int round = 2; round <= 4; ++round) {
+        while (s.next(1000)) {
+        }
+        CHECK(s.rounds == round);
+        if (round < 4)
+            s.next_round();
+    }
+    CHECK(!s.round_due(900000, 1000)); // nobody asked for it since
+    CHECK(s.round_due(900000, 1001));
+    CHECK(!s.round_due(1000 + 39999, 2000)); // the pauses grow
+    GarmentSearch one;
+    one.start(0);
+    CHECK(!one.next(1) && one.outfit == 0);
+}
+
+// The own brows and lashes are no items in the game and get none from the mod.
+void own_brows_and_lashes_stay_no_items()
+{
+    const uint32_t own_brows = 0x2E50B2E8u, npc_brows = 0x61320ED3u;
+    set_style_template_by_kit(own_brows, 0x515A57C5u);
+    force_style_template(virtual_style_index(own_brows), 0x515A57C5u);
+    CHECK(is_virtual_item(own_brows) && virtual_template(own_brows) == 0);
+    force_style_template(virtual_style_index(npc_brows), 0x515A57C5u);
+    CHECK(virtual_template(npc_brows) == 0x515A57C5u);
+}
+
 // Issue 829 (2026-12-24): a kit of the mod in a saved outfit counted as an item the player does not own, and the wardrobe
 // emptied the outfit. The game's own items are still checked.
 void a_saved_outfit_is_checked_without_the_mods_kits()
@@ -2700,6 +2741,8 @@ void a_saved_outfit_is_checked_without_the_mods_kits()
 
 int main()
 {
+    own_brows_and_lashes_stay_no_items();
+    garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
     a_text_the_player_changed_in_the_ini_stays();

@@ -47,6 +47,9 @@ int npc_garment_body(uint32_t key);
 // A headband or tie that the barbers' hairstyles bring along (both leads can buy them): filed with the female headwear,
 // but no NPC's outfit holds it.
 bool is_hairstyle_headband(uint32_t key);
+
+// Shoes or boots, the game's or an NPC's: what covers the toes.
+bool is_footwear(uint32_t kit);
 // The game garment whose item records an NPC garment copies, 0 = none.
 uint32_t garment_template(uint32_t key);
 // Every NPC garment and its template, sorted by key (for the item tables).

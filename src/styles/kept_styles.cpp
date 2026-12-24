@@ -7,6 +7,7 @@
 // The kept NPC styles: the list per character and its file, dressing the player with them after a load, the
 // preview watch, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
+#include "fit/kit_hold.hpp"
 #include "shop/tile_numbers.hpp"
 
 #include "game/mod_files.hpp"
@@ -19,6 +20,7 @@
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
+#include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/piercing_places.hpp"
 
@@ -828,6 +830,28 @@ SafeMutex g_removed_mutex;
 
 std::unordered_set<uint32_t> g_removed_in_shop;
 
+namespace {
+
+// What must not leave the kit store: both leads' kept styles, the NPC garment each wears and the headband that belongs
+// to their own hair. Not while a random look is on: the kept list holds what was rolled then.
+std::vector<uint32_t> kits_the_leads_need()
+{
+    std::vector<uint32_t> kits;
+    if (g_random_on.load() || g_restore_asked.load())
+        return kits;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    for (const auto& [model, kept] : g_kept)
+        if (is_lead_model(model))
+            kits.insert(kits.end(), kept.begin(), kept.end());
+    for (const auto& [model, garment] : g_worn_garment)
+        kits.push_back(garment);
+    for (const auto& [model, hair] : g_own_hair)
+        std::copy_if(hair.begin(), hair.end(), std::back_inserter(kits), is_hairstyle_headband);
+    return kits;
+}
+
+} // namespace
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
@@ -973,6 +997,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         developer_watch_inventory(host, ped, model, loading);
     }
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
+    // Also while a loading screen is up: the NPC outfits that brought the kits are given back there.
+    hold_kits(kits_the_leads_need());
     if (settle_after_load_or_new_ped(ped, loading))
         return;
     dress_after_look_swap(ped, model, loading);

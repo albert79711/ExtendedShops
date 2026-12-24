@@ -16,6 +16,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   the last start. If a power cut or a Windows crash leaves one of them empty, the copy is put back.</i></sub>
   </details>
 
+### Updates and Setup
+
+- <details><summary>The Setup points out other mod loaders</summary>
+  <sub><i>If ViceHook, Kerosene, LuzHook, VIper or ScriptHook VI is in the runner folder, the Overview shows a note:
+  ExtendedShops is only tested with VISE. The note does not stop the install.</i></sub>
+  </details>
+
 ### Clothing Stores
 
 - <details><summary>18 pieces of NPC clothing that the stores already sell themselves are no longer listed twice</summary>
@@ -30,6 +37,19 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed wear styles (hood up, unzipped) that could not be changed with Up and Down
 - **Play as**
   - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
+- **Barber and Tattoo Studio**
+  - Fixed tattoos that came and went or appeared late after a load
+  - Fixed the headband of your own hairstyle missing after you removed an NPC hairstyle
+  - Fixed NPC grillz that needed two presses to take off after a load
+  - Fixed shoes covering the toenails in the nail salon
+  - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
+- **Clothing**
+  - Fixed bought NPC clothing appearing late after a load or a character switch
+  - Fixed a purchase in a clothing store doing nothing shortly after a load
+  - Fixed some bought NPC tops not being put on
+- **Setup and Converter**
+  - Fixed the converter window not scrolling
+  - Fixed screenshots in the Setup being cut off
 
 ## [1.3.0] - 2026-12-23
 
