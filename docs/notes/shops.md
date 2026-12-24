@@ -318,9 +318,14 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   item (`_ITEMDATABASE_IS_KEY_VALID`) is passed over. An item must be visible (`UNLOCK_IS_VISIBLE`) and owned
   (func_605414), else the slot gets a new empty collection, which the next save makes final. Items of the types
   `47D7C9DA`, `851EBBD3` and `3D13303B` are only taken out of the outfit.
-- The mod's item records turned kits the game passed over into items nobody owns (issue 829: 2 of 4 outfits empty).
-  `shop/saved_outfits.cpp` answers that one check for the mod's kits as the game does without the mod. Read from the
-  decompiled script; not checked in the game yet.
+- The mod's item records turned kits the game passed over into items (issue 829: 2 of 4 outfits empty). An NPC garment
+  fails the check when it is not owned, and also when it is owned but `npc_clothing=0`: its record stays in the tables,
+  `UNLOCK_IS_VISIBLE` says no. `shop/saved_outfits.cpp` answers the check for the mod's kits as the game does without the
+  mod. Read from the decompiled script; the emptying itself was not seen in the game yet.
+- A saved outfit holds clothing only: wearing one left a removed NPC beard off (1.3.1-dev.4311, 2026-12-24).
+- `_GET_ELEMENTS_OF_OUTFIT` hands out an array object, not a plain count and cells (dev.4311 could not read it that way).
+  It is read as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28); not
+  checked in the game yet.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

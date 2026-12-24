@@ -17,8 +17,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -33,7 +35,11 @@ namespace {
 // The slots func_76BB79 checks; every other stored outfit it takes as it is.
 constexpr uint32_t kSavedOutfitSlots[] = {0x563E915A, 0x6D89BEDC, 0x880274E1, 0x9C0B9D3B, 0x9DC7A0B3,
                                           0xB8A05664, 0xCA6379EA, 0xE251A9C6, 0xFD375F91, 0xFEFD631D};
-constexpr uint64_t kMostEntries = 512;
+constexpr uint32_t kMostEntries = 512;
+// An array object a native hands to a script, as _GET_ALL_INVENTORY_ITEMS_FOR_SLOT's (booking_places_of). An entry is
+// one cell: the key, then its tag; 4 bytes without the tag are read too.
+constexpr size_t kEntryCountAt = 0x08, kEntrySizeAt = 0x10, kEntriesAt = 0x28;
+constexpr uint32_t kEntrySize = 8, kEntrySizeNoTag = 4;
 constexpr uint64_t kCheckMs = 100; // the script checks the entries right after it listed them, without a pause
 
 // The script asks for the outfit's handle, its entries and each entry in one go on one thread.
@@ -61,7 +67,23 @@ void note_garments(const std::vector<uint32_t>& kits)
     }
 }
 
-void log_check(uint32_t slot, uint64_t entries, int passed_over)
+std::string words_at(const void* where, size_t count)
+{
+    if (!readable_now(where, count * sizeof(uint32_t)))
+        return " not readable";
+    std::string text;
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t word = 0;
+        std::memcpy(&word, static_cast<const uint8_t*>(where) + i * sizeof word, sizeof word);
+        char part[12];
+        std::snprintf(part, sizeof part, " %08X", word);
+        text += part;
+    }
+    return text;
+}
+
+// `out` is what the script got from the native, checked as readable for its first word.
+void log_check(uint32_t slot, uint32_t entries, int passed_over, const uint64_t* out)
 {
     static SafeMutex mutex;
     static std::unordered_map<uint32_t, int> last; // slot -> count written last: one line per change
@@ -72,13 +94,18 @@ void log_check(uint32_t slot, uint64_t entries, int passed_over)
             return;
     }
     char line[160];
-    if (passed_over < 0)
-        std::snprintf(line, sizeof line, "saved outfit %08X: its entries could not be read, checked as the game does",
-                      slot);
-    else
+    if (passed_over < 0) {
         std::snprintf(line, sizeof line,
-                      "saved outfit %08X: %llu entries, %d of them kits of the mod, no items in the wardrobe's check",
-                      slot, static_cast<unsigned long long>(entries), passed_over);
+                      "saved outfit %08X: its entries could not be read, checked as the game does:", slot);
+        // their first words tell what they look like instead
+        log_write(LogLevel::Info, LogArea::Shop, nullptr,
+                  line + (" script" + words_at(out, 6)) + "; list" +
+                      words_at(reinterpret_cast<const void*>(out[0]), 14));
+        return;
+    }
+    std::snprintf(line, sizeof line,
+                  "saved outfit %08X: %u entries, %d of them kits of the mod, no items in the wardrobe's check", slot,
+                  entries, passed_over);
     log_write(LogLevel::Info, LogArea::Shop, nullptr, line);
 }
 
@@ -89,21 +116,32 @@ bool is_saved_outfit_slot(uint32_t slot)
     return std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots);
 }
 
-int saved_outfit_listed(const uint64_t* entries)
+int saved_outfit_listed(const void* list, uint32_t* count)
 {
     t_pass_over.clear();
     t_check_began = false;
-    if (!entries || !readable_now(entries, sizeof *entries) || entries[0] > kMostEntries ||
-        !readable_now(entries, (entries[0] + 1) * sizeof *entries))
+    const auto* head = static_cast<const uint8_t*>(list);
+    if (!head || (reinterpret_cast<uintptr_t>(head) & 7) || !readable_now(head, kEntriesAt))
         return -1;
-    for (uint64_t i = 1; i <= entries[0]; ++i) {
-        const uint32_t key = static_cast<uint32_t>(entries[i]);
+    uint32_t entries = 0, size = 0;
+    std::memcpy(&entries, head + kEntryCountAt, 4);
+    std::memcpy(&size, head + kEntrySizeAt, 4);
+    if ((size != kEntrySize && size != kEntrySizeNoTag) || entries > kMostEntries ||
+        !readable_now(head, kEntriesAt + size_t(entries) * size))
+        return -1;
+    t_first_entry = 0;
+    for (uint32_t i = 0; i < entries; ++i) {
+        uint32_t key = 0;
+        std::memcpy(&key, head + kEntriesAt + size_t(i) * size, 4);
+        if (!i)
+            t_first_entry = key;
         if (is_virtual_item(key) || is_npc_garment(key))
             t_pass_over.push_back(key);
     }
     note_garments(t_pass_over);
-    t_first_entry = entries[0] ? static_cast<uint32_t>(entries[1]) : 0;
     t_pass_over_until = GetTickCount64() + kCheckMs;
+    if (count)
+        *count = entries;
     return static_cast<int>(t_pass_over.size());
 }
 
@@ -151,9 +189,10 @@ void detour_outfit_elements(NativeCallContext* c)
     const uint32_t slot = std::exchange(t_slot, 0);
     if (!slot || !out || handle != t_handle || !c->result || !(c->result[0] & 0xFF) || !readable_now(out, sizeof *out))
         return;
-    const auto* entries = reinterpret_cast<const uint64_t*>(out[0]);
-    const int passed_over = saved_outfit_listed(entries);
-    log_check(slot, passed_over < 0 ? 0 : entries[0], passed_over);
+    const void* list = reinterpret_cast<const void*>(out[0]);
+    uint32_t entries = 0;
+    const int passed_over = saved_outfit_listed(list, &entries);
+    log_check(slot, entries, passed_over, out);
 }
 
 } // namespace extshops
