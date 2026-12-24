@@ -38,6 +38,10 @@ Garments worn_look_followed(const Garments& record, const Garments& on, const st
 // (glasses, hats), is gone.
 Garments worn_look_after_pick(const Garments& record, uint32_t kit);
 
+// The record as the wardrobe closes: without the pieces that lost their worn mark in it (`unmarked`), and with those
+// that are on and marked (`marked_on`), each in place of an older one of its kind.
+Garments worn_look_after_wardrobe(const Garments& record, const Garments& unmarked, const Garments& marked_on);
+
 // What the game put on in place of the pieces `going_on`: worn now, not in the record, on the same part of the body.
 // What also stands in for one of `still_missing` stays until that one comes, else the lead would be bare there.
 Garments stand_ins_of(const Garments& going_on, const Garments& still_missing, const Garments& on,

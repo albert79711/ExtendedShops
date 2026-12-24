@@ -382,7 +382,13 @@ void all_worn_garments_come_back()
     CHECK(worn_look_followed(record, on, all, false) ==
           (Garments{kBracelet, kGlasses, default_shirt, default_pants, kBikerBoots}));
     CHECK(worn_look_followed(record, {kTankTop, kShorts, kCowboyBoots}, all, true) ==
-          (Garments{kTankTop, kShorts, kCowboyBoots}));          // glasses and bracelet taken off in the wardrobe
+          (Garments{kTankTop, kShorts, kCowboyBoots})); // glasses and bracelet taken off in the wardrobe
+    // The wardrobe has just closed: its marks count before the lead is looked at
+    CHECK(worn_look_after_wardrobe(record, {kGlasses}, {}) == (Garments{kBracelet, kTankTop, kShorts, kCowboyBoots}));
+    CHECK(worn_look_after_wardrobe(record, worn, {default_shirt, default_pants}) ==
+          (Garments{default_shirt, default_pants}));
+    CHECK(worn_look_after_wardrobe({glasses->kit, kBracelet}, {}, {kGlasses}) == (Garments{kBracelet, kGlasses}));
+    CHECK(worn_look_after_wardrobe(record, {}, {}) == record);
     CHECK(worn_look_followed(record, {}, all, false) == record); // undressed for a scene
     CHECK(worn_look_followed({}, worn, all, false) == worn);     // the first look with this version
 }

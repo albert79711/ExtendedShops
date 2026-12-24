@@ -51,14 +51,7 @@ std::vector<uint32_t> owned_game_garments(uint32_t inventory)
 void forget_kept_garment(uint32_t model, const std::vector<uint32_t>& off)
 {
     worn_look_taken_off(model, off);
-    const auto taken = [&](uint32_t kit) { return std::find(off.begin(), off.end(), kit) != off.end(); };
-    std::lock_guard<SafeMutex> g(g_mutex);
-    if (const auto it = g_worn_garment.find(model); it != g_worn_garment.end() && taken(it->second)) {
-        g_worn_garment.erase(it);
-        g_dirty = true;
-    }
-    if (g_wear_mark.model == model && taken(g_wear_mark.kit))
-        g_wear_mark = {};
+    forget_newest_garment_if_among(model, off);
 }
 
 // The pieces `off` a look took off for others that did not come on: on again where the lead wears nothing now
@@ -122,6 +115,19 @@ bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory)
         model, keys_text(plan.off).c_str(), keys_text(plan.put_on).c_str(), keys_text(plan.stay).c_str(),
         keys_text(marked).c_str());
     return plan.stay.empty();
+}
+
+// The garment put on last (g_worn_garment) and one still being marked, where they are among `off`
+void kept_styles_parts::forget_newest_garment_if_among(uint32_t model, const std::vector<uint32_t>& off)
+{
+    const auto taken = [&](uint32_t kit) { return std::find(off.begin(), off.end(), kit) != off.end(); };
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (const auto it = g_worn_garment.find(model); it != g_worn_garment.end() && taken(it->second)) {
+        g_worn_garment.erase(it);
+        g_dirty = true;
+    }
+    if (g_wear_mark.model == model && taken(g_wear_mark.kit))
+        g_wear_mark = {};
 }
 
 void kept_styles_parts::check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off,

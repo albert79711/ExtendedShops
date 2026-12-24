@@ -311,7 +311,7 @@ void add_worn_look_of_save(uint32_t model, std::vector<uint32_t>& garments);
 // without a kit go on once it comes. Returns how many those are.
 size_t put_garments_on_with_dressing(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& garments);
 void worn_look_after_own_dressing(uint32_t model);
-void worn_look_after_shop(uint32_t model, bool style_shop);
+void worn_look_after_shop(uint32_t model, bool style_shop, bool wardrobe);
 void worn_look_player_dressed();                       // by the game's scripts or another mod; any thread
 bool worn_look_tick(EntityHandle ped, uint32_t model); // every look round; true: a dressing began
 void load_garments_of_saved_outfits();                 // every look round
@@ -322,6 +322,7 @@ size_t late_garments_take_over(const std::vector<uint64_t>& in);
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
                                bool give_back);
 bool garments_check_waits();
+void forget_newest_garment_if_among(uint32_t model, const std::vector<uint32_t>& off);
 void forget_garments_check();
 void garments_check_hand_over(std::vector<uint64_t>& out);
 size_t garments_check_take_over(const std::vector<uint64_t>& in);

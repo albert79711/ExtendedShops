@@ -74,6 +74,9 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
   kept its mark came back instead of the ones worn. The game filled the rest with clothes of its own. When it takes the
   marks off is not known: `kept_styles_worn_look.cpp` writes the moment to `styles.log` ("lost its worn mark"). Since
   then the save holds the whole look (`styles/worn_look.hpp`).
+- The game saves 1 to 2 s after the wardrobe closes (2026-12-24, dev.4311). Taking a garment off or putting an outfit on
+  there takes the worn marks off at once, before the lead is dressed anew, so the marks count for the save. A game
+  start dropped three of five marks without a line in the log.
 
 ## Character kit files
 
