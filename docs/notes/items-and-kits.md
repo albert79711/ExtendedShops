@@ -129,14 +129,21 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
   alone (dev.406) did not keep them on, nor did the shown-slot list (407), the colour (408), all properties of
   `11E6C54D` or palette names 0 (probe dev.409). With the whole record of `5E8B3D38` the template stayed on all six
-  peds. Taking away the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
+  peds. Taking away the parts' map of hidden zones `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
   kits other kits are made from) and the store's field +0x54, with the real grill's properties and colour, was still
   not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
   palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
   kits other kits are made from use it, the kits made from them name real materials. With the materials of
   `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs. `fit/kit_templates.cpp` writes
-  the materials of their game grill into the store's own parts, clears the choice maps, sets +0x54 0 and gives them
-  the colour of the game's grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+  the materials of their game grill into the store's own parts, sets +0x54 0 and gives them the colour of the game's
+  grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+- Part +0x40 is the part's own layer and the map `35FF19D7` the zones it hides, per layer (u32 layer, 32 bytes of zone
+  bits; a vertex names its zone in the first byte of slot 26). Only templates name them, the kits made from them
+  inherit both. Piercing sets and grills hold every piece in one model and hide zones of layer `275822C4`: each part
+  slot (way of wearing) leaves out other pieces. Set `piercingsmulti_fr1_020` (template `D1BDBEB4`): ears 0, 1, 11, 33,
+  34, nostrils 10 and 16/17, brows 21 and 26, bridge 31, septum 32 (the brow and nose pieces are only in the `+hi`
+  model); an NPC wears it in way `C259C4D2`, which hides all but 0, 10 and 16. The mod cleared both fields in the
+  shared templates up to 1.3.0, so NPCs showed every piece (issue 848, read from the files 2026-12-24).
 - The kit store owns a record's parts array and frees it: when it removes a record it moves the last one into its
   slot (+0x3E4A894, the 184-byte part array assign +0x55682B0 frees the old parts and their lists through +0x3AB0).
   +0x3AB0 asks each of the game's allocators whether it owns the pointer and stops at `int3` +0x3BF4 when none does.
