@@ -338,7 +338,15 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   `ExtendedShops.outfits`, key and tag per entry), and after a load `styles/kept_styles_saved_outfits.cpp` puts back
   what is missing, each entry once its kit is in the store. The outfits are read once after a load, as the wardrobe's
   scripts list them and as its menu closes, never on a timer. VISE reads a name only at loads that begin after it was
-  first asked for: after the update to this version a fresh game start is needed. Not checked in the game yet.
+  first asked for: after the update to this version a fresh game start is needed. Seen
+  in the game with dev.4314 (2026-12-24): Jason's outfits were whole after three restarts, one deleted and one saved
+  over stayed as the player left them, also with `npc_clothing=0` in between.
+- Where a lost top, pair of trousers or shoes leaves an outfit bare, the game may put clothing of its own in before the
+  mod can look. Lucia's outfit in slot `E251A9C6`, which she wore, came back from the save with the game's top `62D2E13B`
+  in place of the NPC top `0C02D6AB`; dev.4314 took that for another outfit and the piece was lost for good. Such a
+  stand-in is told by its place on the body (`outfit_stand_ins`) and goes out again once the NPC piece is back.
+- The list ticks every saved outfit whose entries are exactly what the ped's base outfit holds (func_02B8EE,
+  func_00580F), so two outfits with the same content are both ticked, without the mod too.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 
