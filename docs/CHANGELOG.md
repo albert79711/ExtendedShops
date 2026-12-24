@@ -23,10 +23,18 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   ExtendedShops is only tested with VISE. The note does not stop the install.</i></sub>
   </details>
 
+### Clothing Stores
+
+- <details><summary>18 pieces of NPC clothing that the stores already sell themselves are no longer listed twice</summary>
+  <sub><i>For example the Eris Basics Track Shorts or the Los Santos Pounders Pants. If you bought one of them, you keep
+  it.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Wardrobe**
   - Fixed saved outfits being emptied when the wardrobe is opened
+  - Fixed wear styles (hood up, unzipped) that could not be changed with Up and Down
 - **Play as**
   - Fixed clothes not being fitted when the game's folder path contains an umlaut or another special character
 - **Barber and Tattoo Studio**

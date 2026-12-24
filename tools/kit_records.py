@@ -44,6 +44,7 @@ class KitRecords:
         self._layouts = {}
         self._element_type = {}
         self._fingerprints = {}
+        self._looks = {}
         for k in self.in_zmt:
             doc, o = self.records[k]
             self.serialize(doc, o, KIT_RECORD)
@@ -140,6 +141,17 @@ class KitRecords:
                     out.setdefault(self.u32(doc, e), values)
             k = self.u32(doc, o + 4)
         return out
+
+    def look(self, k):
+        """What a kit draws, without its properties: its own parts (models, textures, maps) and its base kits', the
+        colour field, tints and material (+0x1C to +0x27) and the last map of the record."""
+        if k not in self._looks:
+            doc, o = self.records[k]
+            base = self.u32(doc, o + 4)
+            b = self.look(base) if base in self.records else ("no base", base)
+            blob, parts, _, last = self.serialize(doc, o, KIT_RECORD)
+            self._looks[k] = hashlib.sha1(repr((blob[0x1C:0x28], parts, last, b)).encode()).hexdigest()
+        return self._looks[k]
 
     def parts(self, k):
         """(count, [(part offset)]) helper: the document and offsets of a kit's own parts (184 bytes each)."""

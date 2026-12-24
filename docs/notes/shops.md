@@ -241,6 +241,9 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   that off does not reach the fresh binding, which swallows the keys.
 - Fix: a vertical adjust hotkey (+0x90 set, +0x94 bit 0) that registers off while a shop menu is open is unregistered
   again (+0x2332F20). Tested: up / down in openings 1-3 of barber categories, held keys, racks, tattoo studio.
+- The wardrobe counts as an open shop menu too (its looks are built with the same native), so the fix also took its key
+  away: up / down are the wear styles there (hood up, unzipped). Since 2026-12-24 the key is left alone in the wardrobe.
+  Read from the code after a player's report, not tested in the game yet.
 - Input path learned: +0x583F9B0 -> +0x22BEDA0 (top input scope) -> +0x22BEE30 (listener lists; another mod hooks it)
   -> +0x22BF0F0 per listener; the first non-zero answer keeps a message. Move(component, dx, dy) +0x232FFC0 /
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);

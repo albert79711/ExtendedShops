@@ -117,8 +117,9 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
 
 } // namespace
 
-// A garment the racks leave out (generated/garment_copies.hpp): its data is another's (the look is offered once), or
-// it is a bare template that draws nothing on the lead (its colour kits are offered), or the game has no models for it.
+// A garment the racks leave out (generated/garment_copies.hpp): it draws the same as another one (the look
+// is offered once), or it is a bare template that draws nothing on the lead (its colour kits are offered), or the game
+// has no models for it.
 uint32_t garment_drawn_for(uint32_t kit)
 {
     const auto end = std::begin(kGarmentCopies) + kGarmentCopyCount;
