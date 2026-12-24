@@ -10,6 +10,10 @@ body:
 
         Search the open and closed issues first, your idea may already be there. Every request is read, but there is
         no promise or date for any of them.
+
+        **Beware of scam answers.** We never ask you to paste a command into PowerShell, the command prompt or the Run
+        window, or to download a "fix" from another site. Do not run such a command, also when the comment sounds
+        helpful.
   - type: textarea
     id: idea
     attributes:
