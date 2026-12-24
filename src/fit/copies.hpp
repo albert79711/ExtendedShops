@@ -129,6 +129,9 @@ bool copies_kit_models_loaded(uint32_t kit);
 // The way of wearing (part tag) an NPC garment asked for as `way` can be drawn in: `way`, or the plain one when the
 // garment has no part for it (it names 255 times one it has not). Any thread the game asks kits on.
 uint32_t garment_way_with_a_part(uint32_t kit, uint32_t way);
+// The way the stores and the inventory put an NPC garment on: the first one it lists that shows a model. 0: not known
+// (it lists none, its kit is not in the store). Game thread.
+uint32_t garment_first_way(uint32_t kit);
 // Developer research (play as another character): the last looks the game built, with their body (1 female, 2 male,
 // 0 neither). Any thread.
 std::vector<std::pair<uintptr_t, int>> copies_recent_looks();

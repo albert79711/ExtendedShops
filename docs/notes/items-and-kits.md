@@ -96,6 +96,14 @@ Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries
 - An NPC shirt put on and taken off again in one wardrobe visit was put on again as it closed (dev.4316, 2 of 2): at the
   second press the wardrobe asks for no garment any more, so the press was not seen. The worn mark goes at once and
   counts now (`note_picked_garment_taken_off`).
+- A look names a garment with its way of wearing (part tag: trousers `1AB6387F` as `0CA9532A` without a belt, as
+  `44E21C90` with one). The mod's dressing named the plain way, so after a load the trousers had a belt, though the
+  saved outfit held the right tag (dev.4317, 3 of 4 starts). The way is read off a copy of the lead's look and kept
+  beside the worn look (`kept_styles_worn_ways.cpp`, save line `a`, `way` in KeptStyles.txt); a garment without a known
+  one goes on in the first way it lists, as the stores put it on (`garment_first_way`).
+- Lucia's piercing set `022B34A7` went off for good as the styles were put on anew 20 s after a start with her save
+  (2 of 2, dev.4317): taken off and applied in one tick, the game left it off, though the look named it. Why this one and
+  none of Jason's is not known. What such a renewal loses goes on once more (`put_back_what_a_renewal_lost`).
 - The game's dressing at a character switch looks like a wardrobe that closes (outfit "Nightwear", 5 s before the mod
   dresses the lead). Until the mod's dressing after a load is through, it says nothing about what is worn.
 

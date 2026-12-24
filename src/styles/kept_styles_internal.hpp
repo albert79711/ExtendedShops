@@ -124,6 +124,7 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 extern std::map<uint32_t, uint32_t> g_worn_garment;
 // Per lead: all NPC garments it wears and the game's clothes beside them (styles/worn_look.hpp). g_mutex held.
 extern std::map<uint32_t, std::vector<uint32_t>> g_worn_look;
+extern WornWays g_worn_ways; // how it wears those (kept_styles_worn_ways.cpp). g_mutex held.
 // ---- beard and moustache colour worn together (kept_styles_facial_colours.cpp) ----
 // The inventory has one place for both: the save holds one of the two, the other one reads count 0.
 extern std::map<uint32_t, FacialColours> g_facial_colours;    // per model, KeptStyles.txt "colours"; g_mutex held
@@ -319,6 +320,14 @@ bool worn_look_tick(EntityHandle ped, uint32_t model); // every look round; true
 void load_garments_of_saved_outfits();                 // every look round
 void late_garments_hand_over(std::vector<uint64_t>& out);
 size_t late_garments_take_over(const std::vector<uint64_t>& in);
+// kept_styles_worn_ways.cpp: the way of wearing a garment (without a belt, hood up, sleeves rolled up ...).
+void note_worn_ways(EntityHandle ped, uint32_t model); // read off the lead, for the garments of its worn look
+void forget_worn_way(uint32_t model, uint32_t kit);    // picked anew: worn as the game puts it on
+// Those of `garments` the lead wears in another way than the record says.
+std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model,
+                                                const std::vector<uint32_t>& garments);
+// insert_kit for a kit of the lead's look: a garment goes in the way it was worn, else the way the stores put it on.
+bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
 // did not come on leaves nobody bare, `off` goes on again there.
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
@@ -474,6 +483,7 @@ size_t play_as_pick_take_over(const std::vector<uint64_t>& in);
 // the stance places the mod wrote (kept_styles_play_as_stance.cpp): place, then the factor's bits
 void stance_hand_over(std::vector<uint64_t>& out);
 size_t stance_take_over(const std::vector<uint64_t>& in);
+extern std::vector<uint32_t> g_put_on_anew; // taken off and put on anew by the dressing that g_verify_at looks at
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
