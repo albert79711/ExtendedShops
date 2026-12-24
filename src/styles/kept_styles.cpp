@@ -357,10 +357,12 @@ KitLists as_kept_now(const KitLists& read, bool (*left_out)(uint32_t kit))
 
 void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
 {
-    g_kept = as_kept_now(lists.kept, [](uint32_t kit) { return !is_virtual_item(kit); });
-    // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit
+    const auto is_no_style = [](uint32_t kit) { return !is_virtual_item(kit) || is_own_toenail_kit(kit); };
+    g_kept = as_kept_now(lists.kept, is_no_style);
+    // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit. Lucia's own toenails, written
+    // by 1.3.1 and older, stay until she has them back (give_back_toenails_taken_off).
     g_off = as_kept_now(lists.off, [](uint32_t kit) { return is_base_face_kit(kit); });
-    g_kept_elsewhere = as_kept_now(lists.elsewhere, [](uint32_t kit) { return !is_virtual_item(kit); });
+    g_kept_elsewhere = as_kept_now(lists.elsewhere, is_no_style);
     g_own_hair = std::move(lists.own_hair);
     g_character_look = std::move(lists.character_look);
     g_own_face = std::move(lists.own_face);
@@ -1026,6 +1028,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))
+        return;
+    if (take_nails_off_jason(host, ped, model))
         return;
     if (refresh_look_after_game_start(host, ped, model))
         return;

@@ -495,3 +495,9 @@ before that build.
   `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
 - After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
   by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.
+- `70DAE552` ("NPC Nails 79", `toenailsnatural_fr1_000_short`) is Lucia's own pair of toenails: three of her own outfits
+  hold it beside her brows and lashes (`character_kits_streamed.zmt`). It is no style: no tile, no item, and a removal
+  puts it back (`put_own_toenails_back`, issue 863). An entry of it on the off list marks a save where an older version
+  took it off; the next dressing puts it back and drops the entry.
+- All rigged long nails are made for the female body. Up to 1.2.1 a pair bought for Lucia while Jason was played was
+  booked for Jason; `take_nails_off_jason` clears what is left of it (issue 878, not seen in a log).

@@ -9,14 +9,30 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
-### Clothing Stores
+### Shops
 
-- <details><summary>Fixed a crash some seconds after putting on an NPC mask</summary>
-  <sub><i>158 of the NPC masks could cause it.</i></sub>
+- <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
+  <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
+  were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
+  right arm, and the numbers in some tattoo names change.</i></sub>
   </details>
-- <details><summary>Fixed NPC clothing that was invisible or without its colours</summary>
-  <sub><i>For example Lucia's Hiking Sneakers, and many T-shirts, polo shirts and brogues.</i></sub>
-  </details>
+
+### Bug Fixes
+
+- **Barber and Tattoo Studio**
+  - <details><summary>Fixed Lucia's own toenails missing after the mod's styles are removed</summary>
+    <sub><i>Her own toenails stood among the NPC nails and were removed with them. They are no longer sold as an NPC
+    style. If they are already missing, they come back after the next load. If you reinstalled the mod since, use Remove
+    all styles of the mod once.</i></sub>
+    </details>
+  - Fixed nails meant for Lucia staying on Jason's hands
+- **Clothing Stores**
+  - <details><summary>Fixed a crash some seconds after putting on an NPC mask</summary>
+    <sub><i>158 of the NPC masks could cause it.</i></sub>
+    </details>
+  - <details><summary>Fixed NPC clothing that was invisible or without its colours</summary>
+    <sub><i>For example Lucia's Hiking Sneakers, and many T-shirts, polo shirts and brogues.</i></sub>
+    </details>
 
 ## [1.3.1] - 2026-12-24
 

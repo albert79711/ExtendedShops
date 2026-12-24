@@ -66,6 +66,7 @@ void note_played_lead(uint32_t before, uint32_t now)
     g_switched_ms = GetTickCount64();
     g_last_kit_ms = 0; // the other lead's shop visit is over
     forget_the_shop_visit();
+    forget_shop_looks("the played lead changed");
     forget_the_next_dressing();
     copy_check_stop();
     park_underwear_of(before);
