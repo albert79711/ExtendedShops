@@ -55,7 +55,6 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed bought NPC clothing appearing late after a load or a character switch
   - Fixed a purchase in a clothing store doing nothing shortly after a load
   - Fixed some bought NPC tops not being put on
-  - Fixed the jacket being taken off when an NPC shirt was bought while the jacket was hidden in the store
   - Fixed an older NPC jacket coming back in place of the jacket picked last
 - **Setup and Converter**
   - Fixed the converter window not scrolling

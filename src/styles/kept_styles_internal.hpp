@@ -1189,10 +1189,9 @@ struct WearMark {
     bool only_if_on_ped = false;         // a garment: bought to wear only when the lead wears it after the purchase
     bool replaced_read = false;          // `replaced` was worked out from the look the shop showed (`look`)
     std::vector<uint32_t> replaced = {}; // garments marked worn that the bought look left out
-    bool wear = false;           // the store put it on the lead (buy and wear, wear): it has to be on afterwards
-    bool look_read = false;      // `look` was taken while the shop still showed it
-    WornLook look = {};          // what the ped wore in the bought look
-    bool jacket_seen_to = false; // the jacket the bought top does not replace was put back on, once
+    bool wear = false;      // the store put it on the lead (buy and wear, wear): it has to be on afterwards
+    bool look_read = false; // `look` was taken while the shop still showed it
+    WornLook look = {};     // what the ped wore in the bought look
 };
 extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;

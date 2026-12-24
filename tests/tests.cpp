@@ -780,15 +780,6 @@ void npc_clothing_off_leaves_nobody_bare()
     CHECK(!garments_share_a_place(bomber, kGameArmour) && !garments_share_a_place(bomber, tee));
     CHECK(worn_look_after_pick({denim, no_jacket, tee}, bomber) == (Kits{no_jacket, tee, bomber}));
 
-    // A jacket hidden in the store stays under a bought shirt; an older one that only kept its mark does not
-    const uint32_t hoodie = npc("hoodie");
-    CHECK(hoodie && jacket_that_stays(npc_shirt, {tee, denim}, {npc_shirt, denim}, {}) == denim);
-    CHECK(jacket_that_stays(npc_shirt, {tee, denim, bomber}, {npc_shirt}, {bomber, tee}) == bomber);
-    CHECK(jacket_that_stays(npc_shirt, {denim}, {npc_shirt, bomber}, {denim}) == 0);
-    CHECK(jacket_that_stays(npc_shirt, {tee, denim}, {npc_shirt}, {tee}) == 0);
-    CHECK(jacket_that_stays(hoodie, {denim}, {hoodie}, {denim}) == 0);
-    CHECK(jacket_that_stays(bomber, {denim}, {denim}, {denim}) == 0);
-
     GarmentsOffPlan p = plan_garments_off({npc_shirt, jeans, npc_hat}, {tee, shirt, shorts});
     CHECK((p.off == Kits{npc_shirt, npc_hat}) && p.put_on == Kits{shirt} && p.stay.empty()); // the same kind first
     p = plan_garments_off({npc_shirt, npc_jeans}, {tee});
