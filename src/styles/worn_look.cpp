@@ -109,18 +109,4 @@ Garments garments_to_put_back(const Garments& marked, const Garments& record,
     return out;
 }
 
-uint32_t jacket_that_stays(uint32_t kit, const Garments& left_out, const Garments& on, const Garments& record)
-{
-    if (!is_top_worn_under_a_jacket(kit))
-        return 0;
-    // An older jacket may have kept its mark: the one on the lead counts, else the one last known as worn
-    for (const uint32_t worn : on)
-        if (is_jacket(worn))
-            return has(left_out, worn) ? worn : 0;
-    for (const uint32_t jacket : left_out)
-        if (is_jacket(jacket) && has(record, jacket))
-            return jacket;
-    return 0;
-}
-
 } // namespace extshops
