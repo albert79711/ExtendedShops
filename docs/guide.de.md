@@ -386,8 +386,8 @@ Absturzes.
   </tr>
 </table>
 
-- **Auswahl:** Die Kleidungsgeschäfte verkaufen über 27.800 Teile, die im Originalspiel nur NPCs tragen: 14.005 für
-  Jason und 13.859 für Lucia. Jede Farbe und jedes Muster ist mitgezählt, identische Kopien nicht. Die Teile hängen an
+- **Auswahl:** Die Kleidungsgeschäfte verkaufen über 27.800 Teile, die im Originalspiel nur NPCs tragen: 13.991 für
+  Jason und 13.836 für Lucia. Jede Farbe und jedes Muster ist mitgezählt, identische Kopien nicht. Die Teile hängen an
   den Ständern bei der Kleidung des Ladens von derselben Art. [Wo du NPC-Kleidung findest](#npc-kleidung-staender)
   zeigt jeden Ständer und seine Läden
 - **Farben:** Alle Farben eines Teils teilen sich eine Kachel. Ein Farbrad in der Ecke der Kachel bedeutet, dass es
@@ -538,7 +538,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Cowboyhüte | Cowboyhüte | 59 | Yard sale (Port Gellhorn) |
 | Eckige Brillen | Eckige Brillen | 96 | This / That (alle 4 Läden) |
 | Eckige Sonnenbrillen | Eckige Sonnenbrillen | 252 | 247 (alle 11 Läden); A&L Surf Mart; Aline's Thrift Store; Bargain World; De'Luge Swimwear; Dr Froogal; Flip Flop House; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Sarena's Bargain Store; Xero store (Belville) |
-| Einweg-Armbänder | Einweg-Armbänder | 14 | Aline's Thrift Store |
+| Einweg-Armbänder | Einweg-Armbänder | 13 | Aline's Thrift Store |
 | Elegante Uhren | Elegante Uhren | 37 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
 | Fedoras | Fedoras | 75 | Billie's Key Lento Gift Shop; Little Cuba Souvenir Store |
 | Fischerhüte | Fischerhüte | 138 | A&L Surf Mart; Bargain World; De'Luge Swimwear; Dr Froogal; The Wonder Whale; Urban Legendz |
@@ -602,20 +602,20 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
 |---|---:|---|
 | Basketballtrikots | 81 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris |
-| Businesshemden | 253 | Ferruccio Tucci (alle 5 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
+| Businesshemden | 252 | Ferruccio Tucci (alle 5 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
 | Diensthemden | 87 | Hamlet Thrift |
-| Freizeithemden | 445 | Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Bargain World; De'Luge Swimwear; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Hamlet Thrift; Little Cuba Souvenir Store; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Slinger (alle 6 Läden); Suburban; This / That (alle 4 Läden); Yard sale (Port Gellhorn) |
+| Freizeithemden | 444 | Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Bargain World; De'Luge Swimwear; Dr Froogal; Ferruccio Tucci (alle 5 Läden); Hamlet Thrift; Little Cuba Souvenir Store; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Slinger (alle 6 Läden); Suburban; This / That (alle 4 Läden); Yard sale (Port Gellhorn) |
 | Henley-Shirts | 27 | This / That (alle 4 Läden) |
 | Kubahemden | 282 | Aline's Thrift Store; Bargain World; Nola (alle 5 Läden) |
 | Poloshirts | 300 | Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Suburban; This / That (alle 4 Läden) |
 | Sport-Basisoberteile | 36 | Eris; Nifty Threads Island Wear |
 | Sporttrikots | 66 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris; MID (alle 3 Läden) |
-| Sweatshirts | 45 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Billie's Key Lento Gift Shop; Drip Drops; Eris; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; The Wonder Whale; Urban Legendz; Vice Vinyl; Waves |
+| Sweatshirts | 44 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Billie's Key Lento Gift Shop; Drip Drops; Eris; Key Lento Kahuna; Larry's Lagoon; Lost Mines Souvenirs; Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; The Wonder Whale; Urban Legendz; Vice Vinyl; Waves |
 | Sweatshirts mit Reißverschluss | 2 | Alpha Sports (alle 6 Läden); Suburban; This / That (alle 4 Läden) |
 | Sweatshirts mit V-Ausschnitt | 19 | This / That (alle 4 Läden) |
-| T-Shirts | 1164 | 247 (Bayside, Downtown, Millport, Washington Beach); Ajax Gym; Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Alpha Sports (alle 6 Läden); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; Coquina Box; De'Luge Swimwear; Delgado & Sons; Dirt Merchants; Dock Ring Souvenirs; Dollar Domain; Dr Froogal; Drip Drops; Dynamix Fitness; Endzone (alle 4 Läden); Eris; Ferruccio Tucci (alle 5 Läden); Frontier Adventure Golf; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Hollow Earth Stall; Iron & Oak; Island Dreams; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Sea Swell Gifts; Slinger (alle 6 Läden); Souvenir Shop; Starboard Souvenirs; Stock 305; Suburban; Sunshine Sally's; Telegraphe; The Rusty Anchor; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Trotman's; Urban Legendz; Venus Fitness; Vice City Firearms; Vice Style; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Xero store (Belville); XYZ Market; Yard sale (Key Lento); Zenith |
+| T-Shirts | 1159 | 247 (Bayside, Downtown, Millport, Washington Beach); Ajax Gym; Aline's Thrift Store; Alpha Convenience Store (Gellhorn); Alpha Sports (alle 6 Läden); Bargain World; Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; Coquina Box; De'Luge Swimwear; Delgado & Sons; Dirt Merchants; Dock Ring Souvenirs; Dollar Domain; Dr Froogal; Drip Drops; Dynamix Fitness; Endzone (alle 4 Läden); Eris; Ferruccio Tucci (alle 5 Läden); Frontier Adventure Golf; Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Hollow Earth Stall; Iron & Oak; Island Dreams; Island Gifts; Key Lento Kahuna; Knick Knack Paddle Shack; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Poppers Convenience; Prestige Firearms; Quickscope; Sarena's Bargain Store; Sea Swell Gifts; Slinger (alle 6 Läden); Souvenir Shop; Starboard Souvenirs; Stock 305; Suburban; Sunshine Sally's; Telegraphe; The Rusty Anchor; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Trotman's; Urban Legendz; Venus Fitness; Vice City Firearms; Vice Style; Vice Vinyl; Washed Ashore Souvenirs; Waves; Xero store (Ambrosia); Xero store (Belville); XYZ Market; Yard sale (Key Lento); Zenith |
 | Taktische Hemden | 22 | Hamlet Thrift; Iron & Oak |
-| Tanktops | 266 | 247 (Emerald Springs, Hamlet, Key Lento, Ocean Beach, Port Gellhorn, West Kalaga, West Vice-Dale County); A&L Surf Mart; Alpha Sports (alle 6 Läden); Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; De'Luge Swimwear; Dirt Merchants; Dr Froogal; Eris; Ferruccio Tucci (alle 5 Läden); Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Prestige Firearms; Quickscope; Rico's Convenience Store; Sarena's Bargain Store; Slinger (alle 6 Läden); Suburban; Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Vice City Firearms; Washed Ashore Souvenirs; Waves; Xero store (Belville) |
+| Tanktops | 265 | 247 (Emerald Springs, Hamlet, Key Lento, Ocean Beach, Port Gellhorn, West Kalaga, West Vice-Dale County); A&L Surf Mart; Alpha Sports (alle 6 Läden); Beach Please; Billie's Key Lento Gift Shop; Chuck's Tackle & Shot; Coastal Auto Care; Coastal Souvenirs; De'Luge Swimwear; Dirt Merchants; Dr Froogal; Eris; Ferruccio Tucci (alle 5 Läden); Gellhorn Outfitters; Gifts A GoGo; Hamlet Thrift; Island Dreams; Key Lento Kahuna; Larry's Lagoon; Leroy's; Little Cuba Souvenir Store; Lost Mines Souvenirs; Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Prestige Firearms; Quickscope; Rico's Convenience Store; Sarena's Bargain Store; Slinger (alle 6 Läden); Suburban; Telegraphe; The Wonder Whale; This / That (alle 4 Läden); Thrillbilly Mud Club; Vice City Firearms; Washed Ashore Souvenirs; Waves; Xero store (Belville) |
 
 **Hosen, Shorts und Röcke**
 
@@ -632,18 +632,18 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Chinoshorts | 85 | De'Luge Swimwear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
 | Jeans | 487 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
 | Jeansshorts | 99 | Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Slinger (alle 6 Läden) |
-| Jogginghosen | 285 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Drip Drops; Endzone (alle 4 Läden); Eris; Suburban; This / That (alle 4 Läden); Urban Legendz |
+| Jogginghosen | 284 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Drip Drops; Endzone (alle 4 Läden); Eris; Suburban; This / That (alle 4 Läden); Urban Legendz |
 | Leggings (Unterschicht) | 5 | Eris |
 | Sportshorts<br><sub>auch Socken</sub> | 220 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Endzone (alle 4 Läden); Eris; Hamlet Thrift; MID (alle 3 Läden); Stock 305; Suburban |
 | Sportshorts (wenige) | 2 | Suburban |
 | Taktische Shorts | 7 | Nifty Threads Island Wear |
-| Trainingsshorts | 55 | Alpha Sports (alle 6 Läden); Eris |
+| Trainingsshorts | 54 | Alpha Sports (alle 6 Läden); Eris |
 
 **Unterwäsche und Bademode**
 
 | Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
 |---|---:|---|
-| Badehosen und Bikinihosen<br><sub>auch Nippel-Tape</sub> | 170 | De'Luge Swimwear |
+| Badehosen und Bikinihosen<br><sub>auch Nippel-Tape</sub> | 169 | De'Luge Swimwear |
 
 **Schuhe**
 
@@ -659,7 +659,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Mokassins | 18 | Flip Flop House; WHS (alle 5 Läden) |
 | Sandalen | 91 | De'Luge Swimwear; Nola (alle 5 Läden); This / That (alle 4 Läden) |
 | Sneaker | 563 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Callus (alle 5 Läden); Dr Froogal; Endzone (alle 4 Läden); Eris; Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Podium Sports (alle 6 Läden); Slinger (alle 6 Läden); Stock 305; Suburban; This / That (alle 4 Läden); WHS (alle 5 Läden); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
-| Stoffschuhe | 107 | Aline's Thrift Store; Bargain World; Dr Froogal; Flip Flop House; MID (alle 3 Läden); Nifty Threads Island Wear |
+| Stoffschuhe | 106 | Aline's Thrift Store; Bargain World; Dr Froogal; Flip Flop House; MID (alle 3 Läden); Nifty Threads Island Wear |
 | Taktische Stiefel | 137 | Iron & Oak |
 
 #### Accessoires und Besonderes für Lucia
@@ -729,7 +729,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Bikerjacken | 20 | Dr Froogal; Nifty Threads Island Wear |
 | Blazer<br><sub>auch Anzugjacken; Krawatten, Fliegen, Halstücher</sub> | 122 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
 | Bomberjacken<br><sub>auch Holster, Abzeichen, Namensschilder, Aufnäher, Werkzeuggürtel, SWAT- und Schutzausrüstung, Verbände</sub> | 220 | Aline's Thrift Store; Endzone (alle 4 Läden); Eris; Stock 305 |
-| Jeansjacken | 45 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
+| Jeansjacken | 44 | Aline's Thrift Store; Bargain World; Dr Froogal; Hamlet Thrift; MID (alle 3 Läden); Slinger (alle 6 Läden); Stock 305; This / That (alle 4 Läden) |
 | Kapuzenjacken | 95 | Alpha Sports (alle 6 Läden); MID (alle 3 Läden); Nifty Threads Island Wear; Suburban; Vice Vinyl |
 | Kapuzenpullis | 63 | Aline's Thrift Store; Drip Drops; Eris; The Wonder Whale; Urban Legendz |
 | Leder-Racerjacken | 32 | Dr Froogal |
@@ -764,7 +764,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 |---|---:|---|
 | Anzughosen | 139 | Ferruccio Tucci (alle 5 Läden); This / That (alle 4 Läden) |
 | Bleistiftröcke | 270 | De'Luge Swimwear; Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden); Nola (alle 5 Läden); Stock 305; Suburban; This / That (alle 4 Läden) |
-| Cargohosen | 357 | Alpha Sports (alle 6 Läden); De'Luge Swimwear; Dr Froogal; Iron & Oak; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Stock 305; Suburban; This / That (alle 4 Läden) |
+| Cargohosen | 356 | Alpha Sports (alle 6 Läden); De'Luge Swimwear; Dr Froogal; Iron & Oak; MID (alle 3 Läden); Nifty Threads Island Wear; Nola (alle 5 Läden); Phil's Ammu-Nation; Stock 305; Suburban; This / That (alle 4 Läden) |
 | Cargoshorts | 53 | Chuck's Tackle & Shot; Gellhorn Outfitters; Phil's Ammu-Nation; Quickscope; Thrillbilly Mud Club; Vice City Firearms |
 | Chinoshorts | 49 | Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); This / That (alle 4 Läden) |
 | Freizeitshorts | 16 | MID (alle 3 Läden); The Wonder Whale; This / That (alle 4 Läden) |
@@ -795,7 +795,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Hängt an diesem Ständer | NPC-Teile | Läden mit diesem Ständer |
 |---|---:|---|
 | Badeanzüge mit tiefem Ausschnitt | 65 | De'Luge Swimwear; Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden) |
-| Badehosen und Bikinihosen | 360 | De'Luge Swimwear; MID (alle 3 Läden); This / That (alle 4 Läden); Thrillbilly Mud Club |
+| Badehosen und Bikinihosen | 359 | De'Luge Swimwear; MID (alle 3 Läden); This / That (alle 4 Läden); Thrillbilly Mud Club |
 | Balconette-BHs<br><sub>auch Nippel-Tape</sub> | 99 | Ferruccio Tucci (alle 5 Läden); MID (alle 3 Läden) |
 | Bikini-Oberteile | 550 | Alpha Sports (alle 6 Läden); De'Luge Swimwear; MID (alle 3 Läden); Stock 305; Suburban; This / That (alle 4 Läden); Thrillbilly Mud Club |
 | Bustier-BHs | 4 | Nola (alle 5 Läden) |
@@ -820,7 +820,7 @@ NPC-Kleidung. Die Ladennamen sind die der englischen Spielversion.
 | Kniehohe Stiefel | 39 | Callus (alle 5 Läden); Nola (alle 5 Läden) |
 | Pumps | 345 | Callus (alle 5 Läden); Ferruccio Tucci (alle 5 Läden); Nola (alle 5 Läden); Stock 305 |
 | Sandalen | 229 | Callus (alle 5 Läden); Flip Flop House; MID (alle 3 Läden); WHS (alle 5 Läden) |
-| Sneaker | 548 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Callus (alle 5 Läden); Dr Froogal; Endzone (alle 4 Läden); Eris; Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Podium Sports (alle 6 Läden); Slinger (alle 6 Läden); Stock 305; Suburban; WHS (alle 5 Läden); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
+| Sneaker | 547 | Aline's Thrift Store; Alpha Sports (alle 6 Läden); Bargain World; Callus (alle 5 Läden); Dr Froogal; Endzone (alle 4 Läden); Eris; Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear; Podium Sports (alle 6 Läden); Slinger (alle 6 Läden); Stock 305; Suburban; WHS (alle 5 Läden); Yard sale (Key Lento); Yard sale (Port Gellhorn) |
 | Stiefeletten | 111 | This / That (alle 4 Läden); WHS (alle 5 Läden) |
 | Stoffschuhe | 124 | Flip Flop House; Hamlet Thrift; MID (alle 3 Läden); Nifty Threads Island Wear |
 
