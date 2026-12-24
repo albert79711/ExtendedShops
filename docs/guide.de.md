@@ -1494,8 +1494,12 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
 - **Einige Styles passen nicht richtig.** Haare können schweben oder in den Kopf ragen, und Grillz können an der
   falschen Stelle sitzen. Bitte [melde](#fehler-gefunden) Styles, die nicht passen.
 - **Einige NPC-Kleidung wird falsch dargestellt.** Ein Teil kann eine Stelle des Körpers verdecken oder unsichtbar
-  sein. Nicht alle der 27.800 Teile wurden im Spiel geprüft. In einer Umkleide oder am Kleiderschrank kannst du ein
-  Teil ausziehen. Bitte [melde](#fehler-gefunden) solche Teile und sammle mehrere davon, mit Namen, in einem Bericht.
+  sein, und manche Hemden stechen durch eine Jacke. Nicht alle der 27.800 Teile wurden im Spiel geprüft. In einer
+  Umkleide oder am Kleiderschrank kannst du ein Teil ausziehen. Bitte [melde](#fehler-gefunden) solche Teile und sammle
+  mehrere davon, mit Namen, in einem Bericht.
+- **Eine ausgeblendete Jacke wird beim Kauf eines Hemds ausgezogen.** Blendest du deine Jacke im Laden aus und kaufst
+  dann ein Hemd, trägst du die Jacke danach nicht mehr. Das Spiel macht das bei seinen eigenen Hemden genauso. Blende
+  die Jacke vor dem Kauf wieder ein oder ziehe sie am Kleiderschrank wieder an.
 - **Nach "Remove all styles of the mod" kann NPC-Kleidung anbleiben.** Der Mod ersetzt NPC-Kleidung durch Kleidung des
   Spiels, die du besitzt. Besitzt du kein passendes Teil, bleibt das NPC-Teil an. Ziehe stattdessen ein Teil des
   Spiels an und speichere, bevor du den Mod deinstallierst.

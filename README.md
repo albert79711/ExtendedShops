@@ -197,9 +197,13 @@ another mod gives your character.
 
 - **Some styles do not fit correctly.** Hair can float or clip into the head, and grillz can be in the wrong place.
   Please [report](#found-a-bug) styles that do not fit.
-- **Some NPC clothing is displayed incorrectly.** A piece can hide part of the body or be invisible. Not all of the
-  27,800 pieces have been checked in the game. To take a piece off, use a changing room or the wardrobe. Please
-  [report](#found-a-bug) such pieces and collect several of them, with their names, in one report.
+- **Some NPC clothing is displayed incorrectly.** A piece can hide part of the body or be invisible, and some shirts
+  poke through a jacket. Not all of the 27,800 pieces have been checked in the game. To take a piece off, use a
+  changing room or the wardrobe. Please [report](#found-a-bug) such pieces and collect several of them, with their
+  names, in one report.
+- **A hidden jacket comes off when you buy a shirt.** If you hide your jacket in the store and then buy a shirt, you no
+  longer wear the jacket. The game does the same with its own shirts. Show the jacket before you buy, or put it on again
+  at the wardrobe.
 - **"Remove all styles of the mod" can leave NPC clothing on.** The mod replaces NPC clothing with clothes of the game
   that you own. If you own no matching piece, the NPC piece stays on. Before you uninstall the mod, put on a piece of
   the game instead and save.
