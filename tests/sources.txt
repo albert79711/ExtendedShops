@@ -36,6 +36,7 @@ src/plugin/mod_api.cpp
 src/styles/play_as_picks.cpp
 src/styles/kept_lists.cpp
 src/styles/worn_look.cpp
+src/styles/outfit_record.cpp
 src/styles/look_backup_file.cpp
 src/game/saved_state.cpp
 src/shop/tile_places.cpp

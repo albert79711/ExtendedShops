@@ -71,6 +71,7 @@
 #include "generated/own_faces.hpp"
 #include "fit/list_line.hpp"
 #include "styles/garment_search.hpp"
+#include "styles/outfit_record.hpp"
 #include "styles/worn_look.hpp"
 #include "generated/play_as_people.hpp"
 #include "generated/virtual_hair.hpp"
@@ -2910,6 +2911,51 @@ void a_saved_outfit_is_checked_without_the_mods_kits()
     CHECK((garments_of_saved_outfits(&listed_ms) == std::vector<uint32_t>{0x35354747u, 0x22A087EEu}) && listed_ms);
 }
 
+// A game start drops NPC clothing from the saved outfits: the save's record tells what goes back.
+void saved_outfits_get_their_entries_back()
+{
+    constexpr uint32_t kJason = 0x072B3FF4u, kLucia = 0xD058819Fu, kSlot = 0x9C0B9D3Bu;
+    const uint64_t tag = uint64_t(kKitRefTag) << 32;
+    const uint64_t shirt = tag | 0x35354747u, jeans = tag | 0x22A087EEu, boots = 0x24890903u;
+    const auto is_mods = [](uint32_t key) { return key != 0x24890903u; };
+    const OutfitEntries whole{shirt, jeans, boots};
+    CHECK((outfit_entries_lost(whole, {boots}, is_mods) == OutfitEntries{shirt, jeans}));
+    CHECK(outfit_entries_lost(whole, {jeans, boots, shirt}, is_mods).empty());
+    CHECK(outfit_entries_lost(whole, {boots, tag | 0x1u}, is_mods).empty()); // another outfit
+    CHECK(outfit_entries_lost(whole, {}, is_mods).empty());                  // may have been deleted
+    CHECK(outfit_entries_lost({shirt, jeans}, {}, is_mods).size() == 2);
+    // the same piece in another wear style is no loss
+    CHECK(outfit_entries_lost({shirt}, {uint64_t(0x1234) << 32 | 0x35354747u}, is_mods).empty());
+
+    CHECK(outfit_still_waits(whole, {shirt, jeans}, {boots}) && outfit_still_waits(whole, {shirt}, {jeans, boots}));
+    CHECK(!outfit_still_waits(whole, {shirt}, {boots}));           // a piece was taken out meanwhile
+    CHECK(!outfit_still_waits(whole, {shirt}, {boots, tag | 1u})); // saved over
+    CHECK(!outfit_still_waits(whole, {}, whole));
+
+    SavedOutfits outfits, read;
+    set_outfit(outfits, {kJason, kSlot, whole});
+    set_outfit(outfits, {kLucia, kSlot, {jeans}});
+    set_outfit(outfits, {kLucia, kSlot, {shirt}});
+    CHECK(outfits.size() == 2 && outfit_in(outfits, kLucia, kSlot)->entries == OutfitEntries{shirt});
+    size_t left_out = 9;
+    const std::string text = outfits_text(outfits, 4096, &left_out);
+    CHECK(!left_out && outfits_from(text, read) && read == outfits);
+    CHECK(outfits_text(outfits, text.size() - 1, &left_out).size() < text.size() && left_out == 1);
+    CHECK(!outfits_from("", read) && !outfits_from("2\n", read) && read == outfits);
+    CHECK(!outfits_from(text.substr(0, text.size() - 4), read) && read == outfits); // cut off
+    CHECK(outfits_from(outfits_text({}, 4096), read) && read.empty());
+    set_outfit(outfits, {kLucia, kSlot, {}});
+    CHECK(outfits.size() == 1 && !outfit_in(outfits, kLucia, kSlot));
+
+    // all twenty slots with ten entries each fit into a save
+    SavedOutfits full;
+    for (const uint32_t who : {kJason, kLucia})
+        for (const uint32_t slot : kSavedOutfitSlots)
+            set_outfit(full, {who, slot, OutfitEntries(10, shirt)});
+    outfits_text(full, 4096, &left_out);
+    CHECK(full.size() == 20 && !left_out);
+}
+
 int main()
 {
     own_brows_and_lashes_stay_no_items();
@@ -2995,6 +3041,7 @@ int main()
     wardrobe_studio_is_told_by_its_mark();
     the_native_view_key_counts_no_press_twice();
     a_saved_outfit_is_checked_without_the_mods_kits();
+    saved_outfits_get_their_entries_back();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

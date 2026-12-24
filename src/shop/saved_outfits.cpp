@@ -32,9 +32,6 @@ Handler g_orig_outfit_elements = nullptr;
 
 namespace {
 
-// The slots func_76BB79 checks; every other stored outfit it takes as it is.
-constexpr uint32_t kSavedOutfitSlots[] = {0x563E915A, 0x6D89BEDC, 0x880274E1, 0x9C0B9D3B, 0x9DC7A0B3,
-                                          0xB8A05664, 0xCA6379EA, 0xE251A9C6, 0xFD375F91, 0xFEFD631D};
 constexpr uint32_t kMostEntries = 512;
 // An array object a native hands to a script, as _GET_ALL_INVENTORY_ITEMS_FOR_SLOT's (booking_places_of). An entry is
 // one cell: the key, then its tag; 4 bytes without the tag are read too.
@@ -43,7 +40,8 @@ constexpr uint32_t kEntrySize = 8, kEntrySizeNoTag = 4;
 constexpr uint64_t kCheckMs = 100; // the script checks the entries right after it listed them, without a pause
 
 // The script asks for the outfit's handle, its entries and each entry in one go on one thread.
-thread_local uint32_t t_slot = 0, t_handle = 0;
+thread_local uint32_t t_slot = 0, t_handle = 0, t_character = 0;
+thread_local bool t_own_calls = false;
 thread_local std::vector<uint32_t> t_pass_over;
 thread_local uint64_t t_pass_over_until = 0;
 thread_local uint32_t t_first_entry = 0;
@@ -65,6 +63,24 @@ void note_garments(const std::vector<uint32_t>& kits)
             std::find(g_garments.begin(), g_garments.end(), kit) == g_garments.end())
             g_garments.push_back(kit);
     }
+}
+
+SafeMutex g_listed_mutex;
+std::vector<ListedOutfit> g_listed; // under g_listed_mutex, one per character and slot
+
+void note_listed(uint32_t character, uint32_t slot, const void* list)
+{
+    ListedOutfit now{character, slot, {}};
+    if (!entries_of_list(list, now.entries))
+        return;
+    std::lock_guard<SafeMutex> g(g_listed_mutex);
+    for (ListedOutfit& l : g_listed)
+        if (l.character == character && l.slot == slot) {
+            l.entries = std::move(now.entries);
+            return;
+        }
+    if (g_listed.size() < 2 * std::size(kSavedOutfitSlots))
+        g_listed.push_back(std::move(now));
 }
 
 std::string words_at(const void* where, size_t count)
@@ -116,32 +132,49 @@ bool is_saved_outfit_slot(uint32_t slot)
     return std::find(std::begin(kSavedOutfitSlots), std::end(kSavedOutfitSlots), slot) != std::end(kSavedOutfitSlots);
 }
 
+bool entries_of_list(const void* list, std::vector<uint64_t>& entries)
+{
+    entries.clear();
+    const auto* head = static_cast<const uint8_t*>(list);
+    if (!head || (reinterpret_cast<uintptr_t>(head) & 7) || !readable_now(head, kEntriesAt))
+        return false;
+    uint32_t count = 0, size = 0;
+    std::memcpy(&count, head + kEntryCountAt, 4);
+    std::memcpy(&size, head + kEntrySizeAt, 4);
+    if ((size != kEntrySize && size != kEntrySizeNoTag) || count > kMostEntries ||
+        !readable_now(head, kEntriesAt + size_t(count) * size))
+        return false;
+    entries.resize(count);
+    for (uint32_t i = 0; i < count; ++i)
+        std::memcpy(&entries[i], head + kEntriesAt + size_t(i) * size, size);
+    return true;
+}
+
+OwnOutfitCalls::OwnOutfitCalls() { t_own_calls = true; }
+OwnOutfitCalls::~OwnOutfitCalls() { t_own_calls = false; }
+bool is_own_outfit_call() { return t_own_calls; }
+
+std::vector<ListedOutfit> take_listed_outfits()
+{
+    std::lock_guard<SafeMutex> g(g_listed_mutex);
+    return std::exchange(g_listed, {});
+}
+
 int saved_outfit_listed(const void* list, uint32_t* count)
 {
     t_pass_over.clear();
     t_check_began = false;
-    const auto* head = static_cast<const uint8_t*>(list);
-    if (!head || (reinterpret_cast<uintptr_t>(head) & 7) || !readable_now(head, kEntriesAt))
+    std::vector<uint64_t> entries;
+    if (!entries_of_list(list, entries))
         return -1;
-    uint32_t entries = 0, size = 0;
-    std::memcpy(&entries, head + kEntryCountAt, 4);
-    std::memcpy(&size, head + kEntrySizeAt, 4);
-    if ((size != kEntrySize && size != kEntrySizeNoTag) || entries > kMostEntries ||
-        !readable_now(head, kEntriesAt + size_t(entries) * size))
-        return -1;
-    t_first_entry = 0;
-    for (uint32_t i = 0; i < entries; ++i) {
-        uint32_t key = 0;
-        std::memcpy(&key, head + kEntriesAt + size_t(i) * size, 4);
-        if (!i)
-            t_first_entry = key;
-        if (is_virtual_item(key) || is_npc_garment(key))
+    t_first_entry = entries.empty() ? 0 : static_cast<uint32_t>(entries[0]);
+    for (uint64_t entry : entries)
+        if (const uint32_t key = static_cast<uint32_t>(entry); is_virtual_item(key) || is_npc_garment(key))
             t_pass_over.push_back(key);
-    }
     note_garments(t_pass_over);
     t_pass_over_until = GetTickCount64() + kCheckMs;
     if (count)
-        *count = entries;
+        *count = static_cast<uint32_t>(entries.size());
     return static_cast<int>(t_pass_over.size());
 }
 
@@ -174,9 +207,12 @@ void detour_saved_outfit_handle(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_saved_outfit_handle");
     const uint32_t slot = c->arg_count >= 2 && c->args ? static_cast<uint32_t>(c->args[1]) : 0;
     g_orig_saved_outfit_handle(c);
+    if (t_own_calls)
+        return;
     t_pass_over.clear(); // a check that failed asks for the handle again to empty the outfit: it is over
     t_slot = slot && c->result && is_saved_outfit_slot(slot) ? slot : 0;
     t_handle = t_slot ? static_cast<uint32_t>(c->result[0]) : 0;
+    t_character = t_slot ? static_cast<uint32_t>(c->args[0]) : 0;
 }
 
 void detour_outfit_elements(NativeCallContext* c)
@@ -185,6 +221,8 @@ void detour_outfit_elements(NativeCallContext* c)
     const uint32_t handle = c->arg_count >= 2 && c->args ? static_cast<uint32_t>(c->args[0]) : 0;
     const auto* out = handle ? reinterpret_cast<const uint64_t*>(c->args[1]) : nullptr;
     g_orig_outfit_elements(c);
+    if (t_own_calls)
+        return;
     t_pass_over.clear();
     const uint32_t slot = std::exchange(t_slot, 0);
     if (!slot || !out || handle != t_handle || !c->result || !(c->result[0] & 0xFF) || !readable_now(out, sizeof *out))
@@ -193,6 +231,7 @@ void detour_outfit_elements(NativeCallContext* c)
     uint32_t entries = 0;
     const int passed_over = saved_outfit_listed(list, &entries);
     log_check(slot, entries, passed_over, out);
+    note_listed(t_character, slot, list);
 }
 
 } // namespace extshops

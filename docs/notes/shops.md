@@ -330,9 +330,15 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - A saved outfit holds clothing only: wearing one left a removed NPC beard off (1.3.1-dev.4311, 2026-12-24).
 - `_GET_ELEMENTS_OF_OUTFIT` hands out an array object, not a plain count and cells (dev.4311 could not read it that way).
   It is laid out as the one of `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT` (count +8, entry size +0x10, entries from +0x28).
-- Open: over a save and a game restart an outfit loses NPC pieces, whatever `npc_clothing` says (slot `9C0B9D3B`: 6
-  entries with 4 NPC kits before, 2 with 1 after). The entries are gone, not only their kits unloaded. A load without a
-  restart kept them. Whether the save or the start drops them is not known.
+- Over a save and a game restart an outfit loses NPC pieces, also with `npc_clothing=1` (slot `9C0B9D3B`: 6 entries with
+  4 NPC kits before, 2 with 1 after). The entries are gone, not only their kits unloaded. A load without a restart kept
+  them. Probably (not proven) entries whose kits are not in the kit store yet have no category and take each other's
+  place while the save is read: one was left.
+- So every save holds what its outfits with kits of the mod hold (`styles/outfit_record.cpp`, VISE's save data
+  `ExtendedShops.outfits`, key and tag per entry), and after a load `styles/kept_styles_saved_outfits.cpp` puts back
+  what is missing, each entry once its kit is in the store. The outfits are read once after a load, as the wardrobe's
+  scripts list them and as its menu closes, never on a timer. VISE reads a name only at loads that begin after it was
+  first asked for: after the update to this version a fresh game start is needed. Not checked in the game yet.
 
 ## Remove tiles the game does not book: their price (2026-12-21, 1.2.2-dev.4197 to dev.4198)
 

@@ -28,8 +28,27 @@ extern Handler g_orig_outfit_elements;
 void detour_saved_outfit_handle(NativeCallContext* c);
 void detour_outfit_elements(NativeCallContext* c);
 
+// The slots func_76BB79 checks; every other stored outfit it takes as it is.
+constexpr uint32_t kSavedOutfitSlots[] = {0x563E915A, 0x6D89BEDC, 0x880274E1, 0x9C0B9D3B, 0x9DC7A0B3,
+                                          0xB8A05664, 0xCA6379EA, 0xE251A9C6, 0xFD375F91, 0xFEFD631D};
 // Whether `slot` is one of the places the wardrobe keeps the player's saved outfits in.
 bool is_saved_outfit_slot(uint32_t slot);
+// The entries (key, tag in the high half) of the array object _GET_ELEMENTS_OF_OUTFIT hands out. False: not readable.
+bool entries_of_list(const void* list, std::vector<uint64_t>& entries);
+// While one lives the mod itself lists or fills saved outfits on this thread: no check of the wardrobe's, no preview
+// and no look of another mod.
+struct OwnOutfitCalls {
+    OwnOutfitCalls();
+    ~OwnOutfitCalls();
+};
+bool is_own_outfit_call();
+// The saved outfits the game's scripts listed since the last call, each as it was last: the wardrobe lists an outfit
+// once it was saved.
+struct ListedOutfit {
+    uint32_t character = 0, slot = 0;
+    std::vector<uint64_t> entries;
+};
+std::vector<ListedOutfit> take_listed_outfits();
 // A saved outfit was listed on this thread and its check may follow: `list` is the array object the game
 // handed the script (`count` gets its length). Returns how many entries are the mod's kits, -1 when it cannot be read.
 int saved_outfit_listed(const void* list, uint32_t* count = nullptr);
