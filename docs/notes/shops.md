@@ -198,6 +198,12 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
 - `garment_groups.hpp` and `item_names.hpp` are made from `npc_garments.hpp`: whenever that table changes, run
   `tools/gen_garment_groups.py` and `tools/gen_item_names.py` too. Without it a new piece takes the name of the game's
   piece it copies and has no tile of its own cut (760 pieces up to 1.2.2-dev.4260, `tests/run.sh` tells).
+- The prompt "Show/Hide ..." of racks and wardrobe hides one garment per body place (region and layer). It takes the
+  garments from the lead's stored outfit where there is one, else from the ped, and of two in one place the last listed.
+  Hiding only takes the piece out of the look being built (`_REMOVE_OUTFIT_COLLECTION_ITEM`); so a jacket missing in the
+  look of a bought shirt is not replaced by it (`jacket_that_stays`). Read in the scripts, not tried in the game.
+- Every real jacket, the game's or an NPC's, is of kit category `B82D0DBA`; bags, straps, armour, badges and aprons on
+  the jacket racks are of others (`jacket_rack_places.hpp`, `is_jacket`).
 
 ## The game's script memory (2026-12-20, 1.2.2-dev.4066)
 - One block set up at the game start: 13 MB (`mov qword [rdi], 0xD00000` at 0x29DEBDE), the first 2 MB for new

@@ -490,17 +490,26 @@ namespace {
 uint32_t g_store_model = 0;
 uint32_t g_store_refused_for = 0; // the lead whose look was not written because of underwear only or the random look
 
+// The dressing about to start puts clothes on or takes some off.
+bool dressing_changes_clothes()
+{
+    const auto garment = [](uint32_t kit) { return is_npc_garment(kit) || is_game_garment(kit); };
+    return std::any_of(g_put_on_extra.begin(), g_put_on_extra.end(), garment) ||
+           std::any_of(g_take_off.begin(), g_take_off.end(), garment);
+}
+
 void sync_stored_outfit(uint32_t model, const std::vector<uint32_t>& kits)
 {
     if (!g_options.wheel_look || model != g_player_model.load(std::memory_order_relaxed))
         return;
-    // Again whenever the list or the character changed, else once a minute at most (the game's scripts overwrite
-    // the stored appearance after a switch of characters).
+    // Again whenever the list, the clothes or the character changed, else once a minute at most (the game's scripts
+    // overwrite the stored appearance after a switch of characters). The wardrobe reads the clothes it shows and hides
+    // from the stored outfit.
     static std::vector<uint32_t> last_kits;
     static uint32_t last_model = 0;
     static uint64_t last_ms = 0;
     const uint64_t now = GetTickCount64();
-    if (model == last_model && kits == last_kits && now - last_ms < 60000)
+    if (model == last_model && kits == last_kits && now - last_ms < 60000 && !dressing_changes_clothes())
         return;
     last_kits = kits;
     last_model = model;
