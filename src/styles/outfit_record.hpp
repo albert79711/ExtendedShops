@@ -40,6 +40,15 @@ void set_outfit(SavedOutfits& outfits, const SavedOutfit& outfit);
 OutfitEntries outfit_entries_lost(const OutfitEntries& record, const OutfitEntries& now,
                                   const std::function<bool(uint32_t)>& is_mods);
 
+// Whether game clothing (`stand_in`) covers the place of `lost`
+using StandsInFor = std::function<bool(uint32_t stand_in, uint32_t lost)>;
+
+// Where a lost top leaves an outfit bare, the game puts a top of its own into the outfit the lead wears, before the
+// mod can look (2026-12-24). Those entries of `now` that are not in `record` but stand in for one it lost; none when
+// any other new entry is there: that is another outfit.
+OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const StandsInFor& stands_in);
+OutfitEntries outfit_without(const OutfitEntries& entries, const OutfitEntries& left_out);
+
 // Whether the outfit is still the recorded one that waits for `waiting`: all else is there, nothing new.
 bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waiting, const OutfitEntries& now);
 

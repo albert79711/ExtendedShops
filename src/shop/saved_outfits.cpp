@@ -98,6 +98,19 @@ std::string words_at(const void* where, size_t count)
     return text;
 }
 
+std::string keys_in(const void* list)
+{
+    std::vector<uint64_t> entries;
+    std::string text;
+    if (entries_of_list(list, entries))
+        for (uint64_t entry : entries) {
+            char part[12];
+            std::snprintf(part, sizeof part, " %08X", static_cast<uint32_t>(entry));
+            text += part;
+        }
+    return text;
+}
+
 // `out` is what the script got from the native, checked as readable for its first word.
 void log_check(uint32_t slot, uint32_t entries, int passed_over, const uint64_t* out)
 {
@@ -120,9 +133,9 @@ void log_check(uint32_t slot, uint32_t entries, int passed_over, const uint64_t*
         return;
     }
     std::snprintf(line, sizeof line,
-                  "saved outfit %08X: %u entries, %d of them kits of the mod, no items in the wardrobe's check", slot,
+                  "saved outfit %08X: %u entries, %d of them kits of the mod, no items in the wardrobe's check:", slot,
                   entries, passed_over);
-    log_write(LogLevel::Info, LogArea::Shop, nullptr, line);
+    log_write(LogLevel::Info, LogArea::Shop, nullptr, line + keys_in(reinterpret_cast<const void*>(out[0])));
 }
 
 } // namespace

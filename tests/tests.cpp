@@ -2932,6 +2932,17 @@ void saved_outfits_get_their_entries_back()
     CHECK(!outfit_still_waits(whole, {shirt}, {boots, tag | 1u})); // saved over
     CHECK(!outfit_still_waits(whole, {}, whole));
 
+    // the game put a top of its own in for the lost shirt; a pair of trousers beside it was the player
+    const uint64_t game_top = 0x62D2E13Bu, game_jeans = 0x0E4CE3C3u;
+    const StandsInFor stands_in = [&](uint32_t in, uint32_t lost) {
+        return in == game_top && lost == static_cast<uint32_t>(shirt);
+    };
+    CHECK((outfit_stand_ins(whole, {boots, jeans, game_top}, stands_in) == OutfitEntries{game_top}));
+    CHECK(outfit_stand_ins(whole, {boots, game_top, game_jeans}, stands_in).empty());
+    CHECK(outfit_stand_ins(whole, {boots, jeans, shirt, game_top}, stands_in).empty()); // the shirt is there
+    CHECK(outfit_stand_ins(whole, {boots}, stands_in).empty());
+    CHECK((outfit_without({boots, game_top}, {game_top}) == OutfitEntries{boots}));
+
     SavedOutfits outfits, read;
     set_outfit(outfits, {kJason, kSlot, whole});
     set_outfit(outfits, {kLucia, kSlot, {jeans}});

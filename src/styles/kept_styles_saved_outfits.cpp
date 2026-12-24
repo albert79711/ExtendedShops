@@ -33,10 +33,12 @@ constexpr uint64_t kFirstLookMs = 3000;    // after the loading screen
 constexpr uint64_t kAskForKitsMs = 180000; // how long kits are asked for, again once the wardrobe lists the outfits
 constexpr int kMostTries = 12;             // entries put into one outfit and not found in it afterwards
 constexpr size_t kModelsAtOnce = 4;
+constexpr uint64_t kWithStandIns = 2; // in the hand-over's first number: the form with what the game put in
 
 struct WaitingOutfit {
     uint32_t character = 0, slot = 0;
-    OutfitEntries entries; // gone from the outfit, their kits are not there yet
+    OutfitEntries entries;   // gone from the outfit, their kits are not there yet
+    OutfitEntries stand_ins; // game clothing the game put in their place, out again once they are back
     int tries = 0;
 };
 
@@ -53,6 +55,13 @@ uint64_t g_ask_until = 0;
 std::string g_in_save;
 
 bool is_mods(uint32_t key) { return is_virtual_item(key) || is_npc_garment(key); }
+
+// The game fills up what a lost top, pair of trousers or shoes leaves bare. A lost jacket leaves nothing bare.
+bool stands_in_for(uint32_t stand_in, uint32_t lost)
+{
+    return is_game_garment(stand_in) && is_npc_garment(lost) && !is_jacket(lost) &&
+           (garment_regions(stand_in) & (garment_regions(lost) | garment_half_regions(lost))) != 0;
+}
 
 const char* name_of(uint32_t character) { return character == character_of_model(kLuciaModel) ? "Lucia" : "Jason"; }
 
@@ -87,7 +96,7 @@ void follow_outfit(uint32_t character, uint32_t slot, OutfitEntries now)
 {
     const SavedOutfit* const known = outfit_in(g_record, character, slot);
     if (const WaitingOutfit* const w = waiting_of(character, slot); w && known)
-        if (outfit_still_waits(known->entries, w->entries, now))
+        if (outfit_still_waits(known->entries, w->entries, outfit_without(now, w->stand_ins)))
             return;
     drop_waiting(character, slot);
     if (std::none_of(now.begin(), now.end(), [](uint64_t e) { return is_mods(static_cast<uint32_t>(e)); }) ||
@@ -108,14 +117,19 @@ std::string keys_of(const OutfitEntries& entries)
 void look_for_lost_entries(uint32_t character, uint32_t slot, const OutfitEntries& now)
 {
     const SavedOutfit* const known = outfit_in(g_record, character, slot);
-    const OutfitEntries lost = known ? outfit_entries_lost(known->entries, now, is_mods) : OutfitEntries{};
+    const OutfitEntries stand_ins = known ? outfit_stand_ins(known->entries, now, stands_in_for) : OutfitEntries{};
+    const OutfitEntries own = outfit_without(now, stand_ins);
+    const OutfitEntries lost = known ? outfit_entries_lost(known->entries, own, is_mods) : OutfitEntries{};
     if (lost.empty()) {
+        if (known && !outfit_without(known->entries, now).empty())
+            log("%s's saved outfit %08X is another one than the save's record: holds%s, recorded%s", name_of(character),
+                slot, keys_of(now).c_str(), keys_of(known->entries).c_str());
         follow_outfit(character, slot, now);
         return;
     }
-    g_waiting.push_back({character, slot, lost, 0});
-    log("%s's saved outfit %08X came with %zu of %zu entries from the save, missing:%s", name_of(character), slot,
-        now.size(), known->entries.size(), keys_of(lost).c_str());
+    g_waiting.push_back({character, slot, lost, stand_ins, 0});
+    log("%s's saved outfit %08X came with %zu of %zu entries from the save, missing:%s; put in by the game:%s",
+        name_of(character), slot, own.size(), known->entries.size(), keys_of(lost).c_str(), keys_of(stand_ins).c_str());
 }
 
 void look_at_outfits_of(uint32_t character, bool after_load)
@@ -181,6 +195,23 @@ bool put_into_outfit(uint32_t character, uint32_t slot, const OutfitEntries& ent
     return put;
 }
 
+// What the game put in for pieces that are back in the outfit goes out of it.
+void take_stand_ins_out(WaitingOutfit& w, const OutfitEntries& back)
+{
+    const OwnOutfitCalls own;
+    const uint32_t coll = stored_outfit_in(w.character, w.slot);
+    std::erase_if(w.stand_ins, [&](uint64_t s) {
+        const uint32_t item = static_cast<uint32_t>(s);
+        const bool replaced = coll && std::any_of(back.begin(), back.end(), [&](uint64_t e) {
+                                  return stands_in_for(item, static_cast<uint32_t>(e));
+                              });
+        if (replaced)
+            log("%s's saved outfit %08X: %08X, put in by the game, taken out (the game answered %d)",
+                name_of(w.character), w.slot, item, remove_collection_item(coll, item) ? 1 : 0);
+        return replaced;
+    });
+}
+
 // Those entries whose kits have come go back. Whether they are in is read from the outfit, not from the call's answer.
 void give_back_to(WaitingOutfit& w)
 {
@@ -194,7 +225,7 @@ void give_back_to(WaitingOutfit& w)
     const std::optional<OutfitEntries> before = entries_of_slot(w.character, w.slot);
     if (!before)
         return;
-    if (!outfit_still_waits(known->entries, w.entries, *before)) { // another outfit by now
+    if (!outfit_still_waits(known->entries, w.entries, outfit_without(*before, w.stand_ins))) { // another one by now
         w.entries.clear();
         return;
     }
@@ -203,7 +234,8 @@ void give_back_to(WaitingOutfit& w)
     const std::optional<OutfitEntries> now = entries_of_slot(w.character, w.slot);
     if (!now)
         return;
-    w.entries = outfit_entries_lost(known->entries, *now, [](uint32_t) { return true; });
+    w.entries = outfit_without(known->entries, *now);
+    take_stand_ins_out(w, outfit_without(come, w.entries));
     log("%s's saved outfit %08X: put back%s (the game answered %d), %zu of %zu entries now, still missing:%s",
         name_of(w.character), w.slot, keys_of(come).c_str(), taken ? 1 : 0, now->size(), known->entries.size(),
         keys_of(w.entries).c_str());
@@ -317,15 +349,16 @@ void saved_outfits_tick(bool loading)
 }
 
 // First whether the outfits were still to be read after a load, then per waiting outfit: character, slot, how many
-// entries it had, how many it waits for, both lists.
+// entries it had, how many it waits for, how many the game put in, the three lists.
 void saved_outfits_hand_over(std::vector<uint64_t>& out)
 {
-    out.push_back(g_first_look_due && g_give_back);
+    out.push_back((g_first_look_due && g_give_back ? 1u : 0u) | kWithStandIns);
     for (const WaitingOutfit& w : g_waiting)
         if (const SavedOutfit* const known = outfit_in(g_record, w.character, w.slot)) {
-            out.insert(out.end(), {w.character, w.slot, known->entries.size(), w.entries.size()});
+            out.insert(out.end(), {w.character, w.slot, known->entries.size(), w.entries.size(), w.stand_ins.size()});
             out.insert(out.end(), known->entries.begin(), known->entries.end());
             out.insert(out.end(), w.entries.begin(), w.entries.end());
+            out.insert(out.end(), w.stand_ins.begin(), w.stand_ins.end());
         }
 }
 
@@ -334,17 +367,20 @@ size_t saved_outfits_take_over(const std::vector<uint64_t>& in)
     if (in.empty())
         return 0; // a copy that did not know this
     g_taken_over = true;
-    g_first_look_due = in[0] != 0;
-    for (size_t at = 1; at + 4 <= in.size();) {
-        const uint64_t had = in[at + 2], waits = in[at + 3];
-        if (had > kMostOutfitEntries || waits > had || at + 4 + had + waits > in.size())
+    g_first_look_due = (in[0] & 1) != 0;
+    const size_t head = in[0] & kWithStandIns ? 5 : 4; // 1.3.1-dev.4314 did not know the third list
+    for (size_t at = 1; at + head <= in.size();) {
+        const uint64_t had = in[at + 2], waits = in[at + 3], put_in = head == 5 ? in[at + 4] : 0;
+        if (had > kMostOutfitEntries || waits > had || put_in > kMostOutfitEntries ||
+            at + head + had + waits + put_in > in.size())
             break;
-        const auto entries = in.begin() + static_cast<ptrdiff_t>(at + 4);
+        const auto entries = in.begin() + static_cast<ptrdiff_t>(at + head);
         const auto middle = entries + static_cast<ptrdiff_t>(had);
+        const auto last = middle + static_cast<ptrdiff_t>(waits);
         const uint32_t character = static_cast<uint32_t>(in[at]), slot = static_cast<uint32_t>(in[at + 1]);
         set_outfit(g_record, {character, slot, {entries, middle}});
-        g_waiting.push_back({character, slot, {middle, middle + static_cast<ptrdiff_t>(waits)}, 0});
-        at += 4 + had + waits;
+        g_waiting.push_back({character, slot, {middle, last}, {last, last + static_cast<ptrdiff_t>(put_in)}, 0});
+        at += head + had + waits + put_in;
     }
     return g_waiting.size();
 }

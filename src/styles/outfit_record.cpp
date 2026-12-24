@@ -63,6 +63,26 @@ OutfitEntries outfit_entries_lost(const OutfitEntries& record, const OutfitEntri
     return lost;
 }
 
+OutfitEntries outfit_stand_ins(const OutfitEntries& record, const OutfitEntries& now, const StandsInFor& stands_in)
+{
+    const OutfitEntries lost = outfit_without(record, now);
+    const OutfitEntries added = outfit_without(now, record);
+    const bool all_stand_in = std::all_of(added.begin(), added.end(), [&](uint64_t e) {
+        return std::any_of(lost.begin(), lost.end(),
+                           [&](uint64_t l) { return stands_in(static_cast<uint32_t>(e), static_cast<uint32_t>(l)); });
+    });
+    return all_stand_in ? added : OutfitEntries{};
+}
+
+OutfitEntries outfit_without(const OutfitEntries& entries, const OutfitEntries& left_out)
+{
+    OutfitEntries rest;
+    for (uint64_t e : entries)
+        if (!holds(left_out, e))
+            rest.push_back(e);
+    return rest;
+}
+
 bool outfit_still_waits(const OutfitEntries& record, const OutfitEntries& waiting, const OutfitEntries& now)
 {
     return !waiting.empty() && all_in(now, record) &&
