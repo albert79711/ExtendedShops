@@ -1,0 +1,36 @@
+# Hides a comment of a stranger that wants readers to run a command which loads and starts a program from the net
+# (the "paste this into PowerShell" scam). Hidden means folded as spam: the maintainer can show it again or delete it.
+# GitHub starts this from main only. The comment is read as data from the event file, never put into a command line.
+name: scam comments
+
+on:
+  issue_comment:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  hide:
+    if: >-
+      github.event.comment.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Always the script of main, never the one of a pull request
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Look at the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/hide_scam_comment.py
