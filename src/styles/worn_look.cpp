@@ -16,10 +16,12 @@ namespace {
 
 bool has(const Garments& list, uint32_t kit) { return std::find(list.begin(), list.end(), kit) != list.end(); }
 
-// `other` dresses a part of the body that `kit` covers at least partly (a jacket, a bikini top).
+// `other` dresses a part of the body that `kit` covers at least partly (a jacket, a bikini top), or both are of one kind
+// (glasses, hats).
 bool takes_the_place_of(uint32_t other, uint32_t kit)
 {
-    return (garment_regions(other) & (garment_regions(kit) | garment_half_regions(kit))) != 0;
+    return garments_share_a_place(other, kit) ||
+           (garment_regions(other) & (garment_regions(kit) | garment_half_regions(kit))) != 0;
 }
 
 bool any_in_place_of(const Garments& others, const Garments& record, uint32_t kit)
@@ -32,7 +34,7 @@ bool any_in_place_of(const Garments& others, const Garments& record, uint32_t ki
 
 bool belongs_into_worn_look(uint32_t kit)
 {
-    return is_npc_garment(kit) ? is_sellable_garment(kit) : garment_regions(kit) != 0;
+    return is_npc_garment(kit) ? is_sellable_garment(kit) : is_game_garment(kit);
 }
 
 Garments worn_look_followed(const Garments& record, const Garments& on, const std::function<bool(uint32_t)>& in_store,
@@ -60,7 +62,7 @@ Garments worn_look_followed(const Garments& record, const Garments& on, const st
 Garments worn_look_after_pick(const Garments& record, uint32_t kit)
 {
     Garments out = record;
-    std::erase_if(out, [&](uint32_t k) { return k == kit || (garment_regions(k) & garment_regions(kit)) != 0; });
+    std::erase_if(out, [&](uint32_t k) { return k == kit || garments_share_a_place(k, kit); });
     if (belongs_into_worn_look(kit) && out.size() < kMostInWornLook)
         out.push_back(kit);
     return out;
@@ -90,9 +92,8 @@ Garments garments_to_put_back(const Garments& marked, const Garments& record,
             out.push_back(kit);
     Garments others;
     for (uint32_t kit : marked)
-        if (!has(out, kit) && std::none_of(out.begin(), out.end(), [&](uint32_t piece) {
-                return (garment_regions(kit) & garment_regions(piece)) != 0;
-            }))
+        if (!has(out, kit) &&
+            std::none_of(out.begin(), out.end(), [&](uint32_t piece) { return garments_share_a_place(kit, piece); }))
             others.push_back(kit);
     out.insert(out.begin(), others.begin(), others.end());
     return out;

@@ -21,11 +21,14 @@ namespace {
 
 constexpr uint64_t kAfterOwnDressingMs = 4000;
 constexpr uint64_t kAfterShopMs = 6500; // the game dresses the lead anew first
+// A first look sooner, for a save right after a saved outfit was put on; the later one corrects it.
+constexpr uint64_t kSoonAfterShopMs = 1500;
 // The game changes the lead for a scene (the bed) and back again: only what stays is what the lead wears.
 constexpr uint64_t kAfterScriptsMs = 30000;
 
 struct LeadLook {
-    uint64_t due = 0; // when the lead is looked at next, 0: no event
+    uint64_t due = 0;       // when the lead is looked at next, 0: no event
+    uint64_t first_due = 0; // the same for the first look after a clothing store or the wardrobe
     bool shop = false, style_shop = false;
     bool marks = false;                  // asked for at the next look: worn marks the mod's dressing took off
     bool put_back = false;               // a save was loaded and this lead was not dressed since
@@ -90,7 +93,7 @@ void ask_for_worn_marks(uint32_t inv, const Garments& record, const Garments& on
 }
 
 // The lead a few seconds after an event: what is on is what the next load gives back.
-void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l)
+void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
 {
     const uint32_t inv = inventory_of_model(model);
     Garments on, parts;
@@ -120,7 +123,7 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l)
             keys_text(before).c_str(), g_last_event);
         set_worn_look(model, now);
     }
-    if (l.marks)
+    if (ask_marks)
         ask_for_worn_marks(inv, now, on);
 }
 
@@ -284,6 +287,7 @@ void worn_look_after_shop(uint32_t model, bool style_shop)
     LeadLook& l = look_of(model);
     l.shop = !style_shop;
     l.style_shop = style_shop;
+    l.first_due = style_shop ? 0 : GetTickCount64() + kSoonAfterShopMs;
     l.marks = true;
 }
 
@@ -303,12 +307,16 @@ bool worn_look_tick(EntityHandle ped, uint32_t model)
     const uint64_t now = GetTickCount64();
     for (const uint32_t lead : {kJasonModel, kLuciaModel}) {
         LeadLook& l = look_of(lead);
-        if (!l.due || now < l.due)
+        const bool last_look = l.due && now >= l.due;
+        if (!last_look && (!l.first_due || now < l.first_due))
             continue;
+        l.first_due = 0;
         // After a load the other lead stands by without what is still to be put back
         const EntityHandle leads_ped = ped_of_lead(lead);
         if (leads_ped.valid() && !(l.put_back && g_from_save))
-            follow_lead(leads_ped, lead, l);
+            follow_lead(leads_ped, lead, l, last_look && l.marks);
+        if (!last_look)
+            continue;
         l.due = 0;
         l.shop = l.style_shop = l.marks = false;
     }

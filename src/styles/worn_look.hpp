@@ -24,7 +24,7 @@ using Garments = std::vector<uint32_t>; // of one lead, the one put on last at t
 
 constexpr size_t kMostInWornLook = 32; // more than a body has places for
 
-// What belongs into the record: an NPC garment a rack sells, or clothes of the game that dress a part of the body.
+// What belongs into the record: an NPC garment a rack sells, or clothes of the game.
 bool belongs_into_worn_look(uint32_t kit);
 
 // The record after a look at the lead, who wears `on` now. A piece that is off leaves the record only where the lead
@@ -34,7 +34,8 @@ bool belongs_into_worn_look(uint32_t kit);
 Garments worn_look_followed(const Garments& record, const Garments& on, const std::function<bool(uint32_t)>& in_store,
                             bool players_pick);
 
-// The record once the player put `kit` on at a rack: what dressed the same part of the body is gone.
+// The record once the player put `kit` on at a rack: what dressed the same part of the body, or is of the same kind
+// (glasses, hats), is gone.
 Garments worn_look_after_pick(const Garments& record, uint32_t kit);
 
 // What the game put on in place of the pieces `going_on`: worn now, not in the record, on the same part of the body.
