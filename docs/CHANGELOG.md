@@ -9,6 +9,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Shops
+
+- <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
+  <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
+  were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
+  right arm, and the numbers in some tattoo names change.</i></sub>
+  </details>
+
 ## [1.3.1] - 2026-12-24
 
 ### Highlights
