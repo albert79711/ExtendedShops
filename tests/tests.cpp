@@ -2683,8 +2683,20 @@ void garment_search_tries_every_outfit()
     CHECK(!one.next(1) && one.outfit == 0);
 }
 
+// The own brows and lashes are no items in the game and get none from the mod.
+void own_brows_and_lashes_stay_no_items()
+{
+    const uint32_t own_brows = 0x2E50B2E8u, npc_brows = 0x61320ED3u;
+    set_style_template_by_kit(own_brows, 0x515A57C5u);
+    force_style_template(virtual_style_index(own_brows), 0x515A57C5u);
+    CHECK(is_virtual_item(own_brows) && virtual_template(own_brows) == 0);
+    force_style_template(virtual_style_index(npc_brows), 0x515A57C5u);
+    CHECK(virtual_template(npc_brows) == 0x515A57C5u);
+}
+
 int main()
 {
+    own_brows_and_lashes_stay_no_items();
     garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();

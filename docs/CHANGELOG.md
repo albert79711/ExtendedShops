@@ -32,9 +32,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   - Fixed the headband of your own hairstyle missing after you removed an NPC hairstyle
   - Fixed NPC grillz that needed two presses to take off after a load
   - Fixed shoes covering the toenails in the nail salon
+  - Fixed five of the game's make-ups (such as Subtle Natural) showing no eyebrows
 - **Clothing**
   - Fixed bought NPC clothing appearing late after a load or a character switch
   - Fixed a purchase in a clothing store doing nothing shortly after a load
+  - Fixed some bought NPC tops not being put on
 - **Setup and Converter**
   - Fixed the converter window not scrolling
   - Fixed screenshots in the Setup being cut off
