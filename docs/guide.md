@@ -19,9 +19,7 @@ works inside. The [README](../README.md) is the short version. The
 - [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Translate the mod](#translate): [Make a translation](#make-a-translation) · [What to watch for](#what-to-watch-for) · [Send it in](#send-in-your-translation)
-- [Protagonist Swap](#protagonist-swap): [Set it up](#set-it-up) · [Limits](#limits)
-- [Modmee](#modmee)
-- [Other mods](#other-mods)
+- [Other mods](#other-mods): [Protagonist Swap](#protagonist-swap) · [Modmee](#modmee) · [Kerosene](#kerosene) · [Wardrobe Studio](#wardrobe-studio)
 - [Troubleshooting](#troubleshooting): [The mod doesn't start](#the-mod-doesnt-start) · [Shops and styles](#shops-and-styles) · [Your character](#your-character) · [Get a save back](#get-a-save-back)
 - [Known issues](#known-issues)
 - [Found a bug?](#found-a-bug)
@@ -420,8 +418,8 @@ Lucia.
   the story. A message appears when a new character is available. It is on in the preset Immersive and off in the
   others
 - Your choice is saved per save game, separately for Jason and Lucia
-- **Other mods:** Play as is disabled while Protagonist Swap, Modmee or Kerosene is loaded. The page then shows which
-  mod is the reason
+- **Other mods:** Play as is disabled while Protagonist Swap or Modmee is loaded. The page then shows which mod is the
+  reason. It works beside [Kerosene](#kerosene), but Kerosene's body sliders then have little or no effect
 
 ### Random look
 
@@ -1278,12 +1276,43 @@ Send in only your own work. The [licence of contributions](../.github/CONTRIBUTI
 The names of the NPC styles and NPC clothing, the logs, the details of the install check, the Setup, the uninstaller and
 the converter window cannot be translated. More details are in [Translating](translating.md).
 
+<a name="other-mods"></a>
+
+<img src="images/readme/section-other-mods.jpg?v=5" alt="Other mods" width="100%">
+
+Most mods work together with ExtendedShops without further settings. The first part applies to every mod, the pages
+below to the mods we know more about. Mods with known conflicts are also listed in the setup's overview and on the menu
+page **Help**.
+
+### Mods with their own page
+
+| Mod | Works together | What to know |
+|---|---|---|
+| **[Protagonist Swap](#protagonist-swap)** | Yes, with two settings | Play as is disabled |
+| **[Modmee](#modmee)** | Partly | Can remove bought styles, Play as is disabled |
+| **[Kerosene](#kerosene)** | At your own risk, it uses another mod loader | Body Shape has little or no effect while you play as another character |
+| **[Wardrobe Studio](#wardrobe-studio)** | Yes | NPC clothing is disabled |
+
+### How ExtendedShops treats every other mod
+
+- **Looks from other mods:** ExtendedShops does not overwrite a look that another mod gives your character. It only
+  puts its styles on after you load a save, after a character switch and when you buy a style.
+  - If the other mod's look has no style of a kind, your bought style of that kind stays on.
+  - If the other mod's look has its own style of that kind, it replaces yours, also after loading a save.
+  - You still own the replaced style. To wear it again, put it on in a shop.
+- **Body sliders of other mods:** they work as usual while you play as Jason or Lucia. If you use [Play as](#play-as),
+  ExtendedShops keeps the body of the character you chose, so the sliders have little or no effect. This is intended.
+- **Mods that change the same game functions**, such as the text lookup: ExtendedShops calls their changes as well.
+- **Other mod loaders:** ExtendedShops is only tested with VISE. You use other loaders at your own risk.
+- **vise-menu** is optional. Its <kbd>F4</kbd> menu has an entry that opens the mod's menu.
+
 <a name="protagonist-swap"></a>
 
 <img src="images/readme/section-protagonist-swap.jpg?v=6" alt="Protagonist Swap" width="100%">
 
 You can use **Protagonist Swap** together with ExtendedShops. This needs the settings below. [Play as](#play-as), the
-character selection of ExtendedShops, is disabled while Protagonist Swap is loaded.
+character selection of ExtendedShops, is disabled while Protagonist Swap is loaded, because both mods give Jason and
+Lucia another look. The character you chose there stays saved and is used again without Protagonist Swap.
 
 ### Set it up
 
@@ -1328,30 +1357,42 @@ API](#mod-api) of ExtendedShops. This requires an update of Modmee.
   `dress_gate=0` to Modmee's `modmee.ini`. Without this line, Modmee replaces the outfits of the shop's preview
   character.
 - **Faces:** ExtendedShops [fits the styles](#fitted-to-your-body) to the faces of Modmee characters.
-- **[Play as](#play-as)** is disabled while Modmee is loaded.
+- **[Play as](#play-as)** is disabled while Modmee is loaded, because both mods give Jason and Lucia another look. The
+  character you chose there stays saved and is used again without Modmee.
+- **Body sliders:** ExtendedShops 1.3.0 switches them off. This is fixed in later versions.
+- **Imported characters:** Modmee cannot load them while ExtendedShops is installed, because both mods need the same
+  game function. Remove ExtendedShops from the game's folder for as long as you want to use them.
 
-<a name="other-mods"></a>
+<a name="kerosene"></a>
 
-<img src="images/readme/section-other-mods.jpg?v=5" alt="Other mods" width="100%">
+## Kerosene
 
-Most mods work together with ExtendedShops without further settings. Mods with known conflicts are listed in the
-setup's overview and on the menu page **Help**.
+**Kerosene** is a mod menu that runs on the mod loader ViceHook, not on VISE. ExtendedShops is only tested with VISE.
+You use both loaders together at your own risk.
 
-- **Character editors, trainers and wardrobe mods:** ExtendedShops does not overwrite a look that another mod gives
-  your character. It only puts its styles on after you load a save, after a character switch and when you buy a style.
-  - If the other mod's look has no style of a kind, your bought style of that kind stays on.
-  - If the other mod's look has its own style of that kind, it replaces yours, also after loading a save.
-  - You still own the replaced style. To wear it again, put it on in a shop.
-- **Wardrobe Studio:** [NPC clothing](#npc-clothing) is disabled while Wardrobe Studio is loaded. Hair, beards,
-  tattoos and all other styles are not affected. NPC clothing you already bought can be lost from your save if
-  Wardrobe Studio does not have the same piece. Keep a copy of your save from before you install Wardrobe Studio.
-- **Protagonist Swap** and **Modmee** have their own chapters: [Protagonist Swap](#protagonist-swap),
-  [Modmee](#modmee).
-- **Kerosene:** [Play as](#play-as) is disabled while Kerosene is loaded, because both mods change the body of your
-  character. All other features and Kerosene's Body Shape menu are not affected.
-- **Mods that hook the same game functions**, such as the text lookup, keep working. ExtendedShops calls their hooks
-  as well.
-- **vise-menu** is optional. Its <kbd>F4</kbd> menu has an entry that opens the mod's menu.
+- **Shops and styles** are not changed by ExtendedShops because of Kerosene. For clothes and hair you put on in
+  Kerosene's wardrobe, the [rules for every other mod](#other-mods) apply.
+- **Body Shape:** the sliders work while you play as Jason or Lucia. If you use [Play as](#play-as), ExtendedShops
+  keeps the body of the character you chose, so the sliders have little or no effect. This is intended. To use
+  them again, select Jason or Lucia on the menu page **Play as**, or switch off **Body shape and height** there.
+- **Heavy Weight**, an add-on for Kerosene, changes the same body. The same applies to it.
+- **Body Shape is locked:** ExtendedShops 1.3.0 switches Body Shape and Heavy Weight off. This is fixed in later
+  versions. Update ExtendedShops and restart the game.
+- **ExtendedShops no longer starts:** the loaders of VISE and Kerosene are both called `xinput1_4.dll`. If Kerosene's
+  installer replaces the file of VISE, VISE does not start any more. The replaced file is in the folder
+  `Kerosene-backup`.
+- **Controller:** Kerosene 0.14.5 fixes button presses that counted twice, according to its changelog. Update Kerosene
+  if the controller behaves strangely.
+
+<a name="wardrobe-studio"></a>
+
+## Wardrobe Studio
+
+[NPC clothing](#npc-clothing) is disabled while **Wardrobe Studio** is loaded. Hair, beards, tattoos and all other
+styles are not affected.
+
+NPC clothing you already bought can be lost from your save if Wardrobe Studio does not have the same piece. Keep a copy
+of your save from before you install Wardrobe Studio.
 
 <a name="troubleshooting"></a>
 

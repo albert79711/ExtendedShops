@@ -24,7 +24,7 @@ namespace extshops {
 namespace {
 
 constexpr ULONGLONG kLookEveryMs = 5000;
-constexpr size_t kMods = 5; // OtherMod's values
+constexpr size_t kMods = 4; // OtherMod's values
 
 std::array<std::atomic<bool>, kMods> g_loaded{};
 std::array<std::wstring, kMods> g_folders; // guarded by g_mutex
@@ -54,24 +54,11 @@ void note_loaded(OtherMod mod, const std::wstring& folder)
     g_loaded[at].store(true, std::memory_order_release);
 }
 
-bool is_marked_as_loaded(OtherMod mod) { return g_loaded[static_cast<size_t>(mod)].load(std::memory_order_acquire); }
-
 // Wardrobe Studio marks the game's process while it runs (since its 1.0.5), under whatever file name.
 bool has_wardrobe_studio_mark()
 {
     const std::wstring name = L"Local\\WardrobeStudio-running-" + std::to_wstring(GetCurrentProcessId());
     const HANDLE mark = OpenMutexW(SYNCHRONIZE, FALSE, name.c_str());
-    if (mark)
-        CloseHandle(mark);
-    return mark != nullptr;
-}
-
-// Kerosene shares a block of memory named after the game's process with its other copies (since its 0.9.1). ViceHook
-// can run it from a copy with another file name.
-bool has_kerosene_mark()
-{
-    const std::wstring name = L"Local\\Kerosene.Instance." + std::to_wstring(GetCurrentProcessId());
-    const HANDLE mark = OpenFileMappingW(FILE_MAP_READ, FALSE, name.c_str());
     if (mark)
         CloseHandle(mark);
     return mark != nullptr;
@@ -108,8 +95,6 @@ OtherMod other_mod_of(const ModuleSigns& module)
     // Not its pause-menu row (0-WardrobeStudioRow.asi) nor WardrobeStudioArchives.dll: they can be loaded without it
     if (name.starts_with(L"wardrobestudio") && !name.starts_with(L"wardrobestudioarchives"))
         return OtherMod::WardrobeStudio;
-    if (name.starts_with(L"kerosene"))
-        return OtherMod::Kerosene;
     return OtherMod::None;
 }
 
@@ -127,10 +112,8 @@ void look_for_other_mods()
         if (mod != OtherMod::None)
             note_loaded(mod, folder);
     }
-    if (!is_marked_as_loaded(OtherMod::WardrobeStudio) && has_wardrobe_studio_mark())
+    if (!g_loaded[static_cast<size_t>(OtherMod::WardrobeStudio)].load() && has_wardrobe_studio_mark())
         note_loaded(OtherMod::WardrobeStudio, {});
-    if (!is_marked_as_loaded(OtherMod::Kerosene) && has_kerosene_mark())
-        note_loaded(OtherMod::Kerosene, {});
     g_looked.store(true, std::memory_order_release);
 }
 
@@ -148,7 +131,7 @@ bool other_mod_loaded(OtherMod mod)
 {
     if (!g_looked.load(std::memory_order_acquire))
         look_for_other_mods();
-    return is_marked_as_loaded(mod);
+    return g_loaded[static_cast<size_t>(mod)].load(std::memory_order_acquire);
 }
 
 std::wstring other_mod_folder(OtherMod mod)

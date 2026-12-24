@@ -185,10 +185,11 @@ another mod gives your character.
   [More](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap)
 - **Modmee Character Editor:** not fully supported yet. Modmee can remove styles you bought when it applies its own
   look. This requires an update of Modmee. [More](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)
-- **Disabled features:** Play as is disabled while Protagonist Swap, Modmee or Kerosene is loaded. NPC clothing is
-  disabled while Wardrobe Studio is loaded.
-- **Trainers, wardrobe mods and other mods:** [Other mods in the
-  wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
+- **Kerosene:** uses another mod loader, so you use it at your own risk. Its Body Shape sliders have little or no effect
+  while you use Play as. [More](https://github.com/iMex6K/ExtendedShops/wiki/Kerosene)
+- **Wardrobe Studio:** NPC clothing is disabled while it is loaded. [More](https://github.com/iMex6K/ExtendedShops/wiki/Wardrobe-Studio)
+- **Play as** is disabled while Protagonist Swap or Modmee is loaded.
+- **All other mods:** [Other mods in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
 
 <a name="known-issues"></a>
 
@@ -249,9 +250,7 @@ reports](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 | **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu page by page, every ini switch, texts, files, logs |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | Pictures from the game |
 | **[Troubleshooting](https://github.com/iMex6K/ExtendedShops/wiki/Troubleshooting)** | Menu does not open, tab is empty, style is missing, restoring a save |
-| **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap)** | Settings for using Protagonist Swap with ExtendedShops, limits |
-| **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Modmee)** | Modmee Character Editor: support, previews, faces |
-| **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
+| **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | How ExtendedShops works with every other mod, and a page each for [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap), [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Modmee), [Kerosene](https://github.com/iMex6K/ExtendedShops/wiki/Kerosene) and [Wardrobe Studio](https://github.com/iMex6K/ExtendedShops/wiki/Wardrobe-Studio) |
 | **[Sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
 | **[Translate the mod](https://github.com/iMex6K/ExtendedShops/wiki/Translate-the-mod)** | Add your language to the menu, no programming needed |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [mod API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-API), [all styles](docs/styles), building |

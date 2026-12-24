@@ -607,14 +607,12 @@ void other_mods_are_told_by_their_modules()
     CHECK(mod_of(L"WardrobeStudio.0.4711.asi") == OtherMod::WardrobeStudio);
     CHECK(mod_of(L"0-WardrobeStudioRow.asi") == OtherMod::None);
     CHECK(mod_of(L"WardrobeStudioArchives.dll") == OtherMod::None);
-    CHECK(mod_of(L"Kerosene.asi") == OtherMod::Kerosene);
     CHECK(mod_of(L"ExtendedShops.asi") == OtherMod::None);
     // In this process there is none of them until Wardrobe Studio's mark appears
     look_for_other_mods();
     CHECK(!other_mod_loaded(OtherMod::Modmee));
     CHECK(!other_mod_loaded(OtherMod::ProtagonistSwap));
     CHECK(!other_mod_loaded(OtherMod::WardrobeStudio));
-    CHECK(!other_mod_loaded(OtherMod::Kerosene));
 }
 
 // Last of all tests: a mod found stays found.
@@ -628,15 +626,6 @@ void wardrobe_studio_is_told_by_its_mark()
     CloseHandle(mark);
     CHECK(!npc_clothing_on());
     CHECK(other_mod_folder(OtherMod::WardrobeStudio).empty());
-}
-
-void kerosene_is_told_by_its_mark()
-{
-    const std::wstring name = L"Local\\Kerosene.Instance." + std::to_wstring(GetCurrentProcessId());
-    const HANDLE mark = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 64, name.c_str());
-    look_for_other_mods();
-    CloseHandle(mark);
-    CHECK(other_mod_loaded(OtherMod::Kerosene));
 }
 
 void npc_garments_follow_the_range_of_their_rack()
@@ -2807,7 +2796,6 @@ int main()
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
     wardrobe_studio_is_told_by_its_mark();
-    kerosene_is_told_by_its_mark();
     the_native_view_key_counts_no_press_twice();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;

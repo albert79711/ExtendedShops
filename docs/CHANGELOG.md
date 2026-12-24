@@ -16,13 +16,6 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   the last start. If a power cut or a Windows crash leaves one of them empty, the copy is put back.</i></sub>
   </details>
 
-### Play as
-
-- <details><summary>Play as is disabled while Kerosene is loaded</summary>
-  <sub><i>Both mods change the body of your character. Your choice stays saved and is used again once you remove
-  Kerosene from the game.</i></sub>
-  </details>
-
 ### Bug Fixes
 
 - **Play as**

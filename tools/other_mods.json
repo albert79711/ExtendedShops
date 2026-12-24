@@ -14,14 +14,14 @@
   "known": [
     {
       "mod": "Kerosene",
-      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character (never beside Kerosene)",
+      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character",
       "places": {
         "0x4F95320": ["src/bodyshape.cpp"]
       }
     },
     {
       "mod": "Heavy Weight",
-      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character (never beside Kerosene)",
+      "why": "compares the first 16 bytes; our hook goes in behind them, and only once a lead plays as a character",
       "places": {
         "0x4F95320": ["heavy_weight.cpp"]
       }

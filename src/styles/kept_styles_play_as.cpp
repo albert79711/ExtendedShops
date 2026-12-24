@@ -298,12 +298,15 @@ const char* other_swap_mod()
     return "";
 }
 
-// The mod play as rests for, "" for none: one of those, or Kerosene, whose sliders write the same body controls and
-// sizes as a character's body (2026-12-24). Kerosene leaves the leads' look alone, so the repairs of it go on beside it.
-const char* mod_play_as_rests_for()
+bool other_swap_mod_loaded()
 {
-    const char* swap = other_swap_mod();
-    return *swap || !other_mod_loaded(OtherMod::Kerosene) ? swap : "Kerosene";
+    const char* mod = other_swap_mod();
+    static std::atomic<bool> told{false};
+    if (*mod && !told.exchange(true))
+        log("play as: %s is loaded, which gives the leads their look itself: playing as a character through this mod "
+            "rests",
+            mod);
+    return *mod != 0;
 }
 
 Played* played(uint32_t model)
@@ -311,7 +314,7 @@ Played* played(uint32_t model)
     if (!g_read)
         read();
     const auto it = g_played.find(model);
-    return it == g_played.end() || play_as_rests() ? nullptr : &it->second;
+    return it == g_played.end() || other_swap_mod_loaded() ? nullptr : &it->second;
 }
 
 // The character's kits the lead wears: the face always, the body with play_as_body.
@@ -705,7 +708,7 @@ size_t take_off_other_characters_kits(uint32_t model, const std::vector<uint32_t
 {
     if (!g_read)
         read();
-    if (other_mod_swaps_looks())
+    if (other_swap_mod_loaded())
         return 0;
     size_t changed = take_off_foreign_heads(model, on_ped, take_off);
     const Played* const now = played(model);
@@ -936,7 +939,7 @@ const char* play_as_save_refusal()
 bool play_as_keep(EntityHandle lead, uint32_t model, EntityHandle character, uint64_t character_model,
                   const std::string& name)
 {
-    if (!is_lead_model(model) || play_as_rests())
+    if (!is_lead_model(model) || other_swap_mod_loaded())
         return false;
     if (!g_read)
         read();
@@ -1108,20 +1111,9 @@ std::string character_kits_not_drawn(EntityHandle lead, uint32_t model, EntityHa
     return missing;
 }
 
-bool other_mod_swaps_looks() { return *other_swap_mod() != 0; }
+bool play_as_rests() { return other_swap_mod_loaded(); }
 
-bool play_as_rests()
-{
-    const char* mod = mod_play_as_rests_for();
-    static std::atomic<bool> told{false};
-    if (*mod && !told.exchange(true))
-        log("play as: %s is loaded, which changes the leads' look or body itself: playing as a character through this "
-            "mod rests",
-            mod);
-    return *mod != 0;
-}
-
-std::string play_as_resting_for() { return mod_play_as_rests_for(); }
+std::string play_as_resting_for() { return other_swap_mod(); }
 
 std::string play_as_name(uint32_t model)
 {
