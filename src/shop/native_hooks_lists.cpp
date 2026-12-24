@@ -15,6 +15,7 @@
 #include "game/script_heap.hpp"
 #include "ui/notify.hpp"
 #include "generated/identical_styles.hpp"
+#include "generated/npc_tattoo_rows.hpp"
 #include "game/log.hpp"
 #include "shop/hair_bodies.hpp"
 #include "shop/list_coverage.hpp"
@@ -103,7 +104,8 @@ constexpr NodeKind kNodeKinds[] = {
     {0x3F76EDD7u, StyleGroup::FacialHair, {4, 6}}, // beard colours, moustache colours
 };
 
-uint32_t face_pose_item(uint32_t studio); // below
+uint32_t face_pose_item(uint32_t studio);    // below
+uint32_t row_category_of(uint32_t category); // below
 
 constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u; // the tattoo studios' Head & Neck row
 
@@ -243,7 +245,12 @@ uint32_t usual_pose_item(uint32_t category, const std::vector<SetEntry>& merged,
             m.emplace(p.key, p.position);
         return m;
     }();
-    const auto u = usual.find(category);
+    auto u = usual.find(category);
+    if (u == usual.end()) {
+        // A kit category only NPC tattoos have: the usual position of the studios' category whose row takes it.
+        category = row_category_of(category);
+        u = usual.find(category);
+    }
     if (u == usual.end())
         return fallback;
     auto fits = [&](uint32_t item) {
@@ -294,6 +301,8 @@ namespace {
 // so no row has a model of that kind and their 26 NPC tattoos stood in no tab (shop_coverage.txt, 1.1.0-dev.113).
 // The kit data names no zone (the pose position is shared with arm and back tattoos); they go with the torso's most
 // common kind: Alligator shares a property value only torso tattoos have, and the torso has Cherub & Masks.
+// Kit categories only NPC tattoos have go with the studios' category their name is closest to
+// (tools/gen_npc_tattoo_rows.py, generated/npc_tattoo_rows.hpp).
 uint32_t row_category_of(uint32_t category)
 {
     constexpr uint32_t kTorsoCategory = 0x16AF092Eu;
@@ -302,8 +311,11 @@ uint32_t row_category_of(uint32_t category)
     case 0xB3024C9Fu: // Cherub's
         return kTorsoCategory;
     default:
-        return category;
+        break;
     }
+    const auto* it = std::lower_bound(std::begin(kNpcTattooRows), std::end(kNpcTattooRows), category,
+                                      [](const NpcTattooRow& r, uint32_t c) { return r.category < c; });
+    return it != std::end(kNpcTattooRows) && it->category == category ? it->row_category : category;
 }
 
 } // namespace

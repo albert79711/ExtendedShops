@@ -36,6 +36,7 @@ BODY_PAGE = ("Tattoos", 24)  # no page of the appearance table: NPC tattoos belo
 
 
 from model_hash import model_hash  # noqa: E402 (the shared model hash, tools/model_hash.py)
+from joaat import joaat  # noqa: E402 (the shared name hash, tools/joaat.py)
 
 
 def read_table(path):
@@ -103,6 +104,14 @@ if len(sys.argv) > 5:
     for cat, v in kind_votes.items():
         if cat not in page_of and v.most_common(1)[0][0] == "tattoos":
             page_of[cat] = BODY_PAGE
+
+# Tattoo kit categories no studio item has (only NPCs wear them) are named in tools/tattoo_category_names.txt: their
+# NPC tattoos get BODY_PAGE too (also those of the face and head: as body tattoos their models are not pinned like
+# the face tattoo models), and the studio row their name points to takes them (tools/gen_npc_tattoo_rows.py).
+for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tattoo_category_names.txt"),
+                  encoding="utf-8"):
+    if line.strip() and not line.startswith("#"):
+        page_of.setdefault(joaat(line.strip()), BODY_PAGE)
 
 new = {}
 for kit in holders:
