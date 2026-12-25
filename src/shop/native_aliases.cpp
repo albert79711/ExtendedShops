@@ -49,6 +49,7 @@
 #include <array>
 #include <string>
 #include <cstdio>
+#include <cwchar>
 #include <atomic>
 #include <cstring>
 #include <iterator>
@@ -1291,6 +1292,36 @@ bool is_own_code(const void* address)
     return at >= range.first && at < range.second;
 }
 
+// Whether the native call comes from Soul Swapper's own code (its donor outfit collection inserts). VISE invokes
+// natives through vise_core.dll, the same module game scripts call through, so look a little way up the stack for
+// that one known module; another plugin that merely hooks something on the way is not left out.
+bool caller_from_soul_swapper()
+{
+    void* frames[32] = {};
+    const USHORT n = RtlCaptureStackBackTrace(1, 32, frames, nullptr);
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&caller_from_soul_swapper), &self);
+    for (USHORT i = 0; i < n; ++i) {
+        HMODULE module = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                static_cast<LPCWSTR>(frames[i]), &module) ||
+            !module || module == self)
+            continue;
+        wchar_t path[MAX_PATH] = {};
+        if (!GetModuleFileNameW(module, path, MAX_PATH))
+            continue;
+        const wchar_t* name = std::wcsrchr(path, L'\\');
+        std::wstring lower = name ? name + 1 : path;
+        for (wchar_t& c : lower)
+            if (c >= L'A' && c <= L'Z')
+                c = static_cast<wchar_t>(c - L'A' + L'a');
+        if (lower.find(L"soulswapper") != std::wstring::npos)
+            return true;
+    }
+    return false;
+}
+
 // One body for every item native: the detours below only pass their number and their caller on (as a template body
 // each of the ~190 was a full copy of this function: 2.3 MB of the .asi and a minute of every build). The static
 // counters and lists in it each belong to the one native their branch asks for.
@@ -1330,6 +1361,12 @@ bool is_own_code(const void* address)
     }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    // Soul Swapper filling its donor outfit collection outside a style shop is not a shop preview: do not let its
+    // inserts mark the shop as open. Only that known mod's own code, not a game script's shop preview that VISE
+    // calls through the same core module.
+    const bool soul_swapper_outside_shop =
+        I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !is_own_code(caller) && other_caller(caller) != nullptr && !in_style_shop() && caller_from_soul_swapper();
     if (c->arg_count >= 1 && c->args && c->result &&
         saved_outfit_check_passes_over(I == g_is_key_valid, low(c->args[0]))) {
         c->result[0] = 0;
@@ -1373,7 +1410,8 @@ bool is_own_code(const void* address)
         name_kit_as_the_game_does(c);
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller) && is_mask(low(c->args[1])))
         before_mask_goes_in(low(c->args[0]), low(c->args[1]));
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
+        !soul_swapper_outside_shop) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
         recorder_trigger("preview", low(c->args[1]));
@@ -1390,7 +1428,7 @@ bool is_own_code(const void* address)
     }
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
-        is_reset_item(low(c->args[1]))) {
+        !soul_swapper_outside_shop && is_reset_item(low(c->args[1]))) {
         {
             const HookTimer remove_timer(Timed::RemoveTilePreview);
             on_preview_without_kept(low(c->args[0]), low(c->args[1]));
@@ -1789,7 +1827,7 @@ bool is_own_code(const void* address)
         (c->args[2] >> 32) != 0x4BDD4939u && c->args[4] > 0x10000)
         remove_prompt_on_slot_child(low(c->args[2]), reinterpret_cast<uint8_t*>(c->args[4]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
-        !is_own_outfit_call()) {
+        !is_own_outfit_call() && !soul_swapper_outside_shop) {
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
     }
