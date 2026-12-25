@@ -1150,7 +1150,7 @@ zeigt sie auf der Seite **Help**. Abschnitt `[Log]` der ini: `level` (`info`, `w
 
 <img src="images/readme/section-sorting.de.jpg?v=5" alt="Styles sortieren helfen" width="100%">
 
-Der Mod sortiert über 5.000 NPC-Styles anhand der Daten des Spiels in die Tabs der Shops. Einige davon stehen im
+Der Mod sortiert über 6.400 NPC-Styles anhand der Daten des Spiels in die Tabs der Shops. Einige davon stehen im
 falschen Tab, zum Beispiel eine mittellange Frisur im Tab Short, und einige sehen genauso aus wie ein anderer Style.
 Beides kannst du im Spiel korrigieren. Wenn du deine Sortierung einschickst, kann sie zum Standard für alle Spieler
 werden. Beim Sortieren wird nichts gekauft, und dein eigener Look wird wiederhergestellt, wenn du aufhörst.

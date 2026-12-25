@@ -9,19 +9,31 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
-### Shops
+## [1.3.2] - 2026-12-25
 
-- <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
-  <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
-  were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
-  right arm, and the numbers in some tattoo names change.</i></sub>
-  </details>
+### Highlights
+
+- About 1,000 more NPC tattoos in the tattoo studios
+- Fixed a crash some seconds after putting on an NPC mask
+- Fixed beards that changed, got lost or left a dark layer on the face
+- Lucia keeps her own toenails when the mod's styles are removed
+- Fixed NPC clothing that was invisible or without its colours
+
+Restart needed: yes
 
 ### General
 
 - <details><summary>Smaller logs, with a new switch Debug logs on the page Help</summary>
   <sub><i>Off by default: only the start, warnings and errors are written. Turn it on before you reproduce a problem for
   a bug report.</i></sub>
+  </details>
+
+### Shops
+
+- <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
+  <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
+  were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
+  right arm, and the numbers in some tattoo names change.</i></sub>
   </details>
 
 ### Bug Fixes
@@ -836,7 +848,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.0...v1.2.1
