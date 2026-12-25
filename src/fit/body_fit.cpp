@@ -758,6 +758,12 @@ KitFit body_fit_kit_fit(uint32_t kit)
     return KitFit::Fits;
 }
 
+bool body_fit_kit_unfitted_for(uint32_t kit, int rig)
+{
+    const std::vector<uint64_t> models = body_fit_kit_models(kit);
+    return std::any_of(models.begin(), models.end(), [rig](uint64_t m) { return needs_fitted_copy(m, rig); });
+}
+
 std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit)
 {
     std::vector<uint64_t> out;

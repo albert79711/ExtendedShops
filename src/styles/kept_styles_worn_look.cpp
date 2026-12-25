@@ -134,6 +134,7 @@ void follow_lead(EntityHandle ped, uint32_t model, LeadLook& l, bool ask_marks)
         set_worn_look(model, now);
     }
     note_worn_ways(ped, model);
+    mark_worn_beard_again(ped, model);
     if (ask_marks)
         ask_for_worn_marks(inv, now, on);
 }

@@ -32,6 +32,7 @@
 #include "shop/hair_bodies.hpp"
 #include "shop/look_layers.hpp"
 #include "styles/piercing_places.hpp"
+#include "styles/tattoo_places.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/saved_outfits.hpp"
 #include "shop/garment_prices.hpp"
@@ -390,6 +391,15 @@ void all_worn_garments_come_back()
     CHECK(kept_for_decency({default_shirt, default_pants}, {kShorts, jacket}) == Garments{default_shirt});
     CHECK(kept_for_decency({default_shirt}, {kShorts, bra}).empty());
     CHECK(kept_for_decency({default_shirt}, {kTankTop}).empty());
+
+    // A look takes nothing off that nothing covers for: its trousers did not come, a jacket covers no upper body
+    CHECK(kept_so_nobody_is_naked({kTankTop, default_pants}, {default_pants}, {}, false) == Garments{default_pants});
+    CHECK(kept_so_nobody_is_naked({kTankTop, default_pants}, {default_pants}, {kShorts}, false).empty());
+    CHECK(kept_so_nobody_is_naked({default_shirt, default_pants}, {default_shirt}, {jacket}, true) ==
+          Garments{default_shirt});
+    CHECK(kept_so_nobody_is_naked({default_shirt, default_pants}, {default_shirt}, {}, false).empty());
+    CHECK(kept_so_nobody_is_naked({default_shirt, default_pants}, {default_shirt}, {bra}, true).empty());
+    CHECK(kept_so_nobody_is_naked({kGlasses}, {kGlasses}, {}, true).empty()); // undressed for a scene
 
     // Glasses dress no part of the body by themselves: the same kind takes their place
     const auto kind_of = [](uint32_t kit) {
@@ -889,6 +899,15 @@ void piercing_sets_and_lobe_piercings_share_a_place()
     CHECK(piercing_place(0xDF1E409Bu) == 0xDF1E409Bu); // every other category is a place of its own
     CHECK(piercing_place(0xDF1E409Bu) != piercing_place(kPiercingSetCategory));
     CHECK(piercing_place(0) == 0); // not known stays not known
+}
+
+void a_full_chest_tattoo_excludes_the_halves()
+{
+    CHECK(tattoos_exclude_each_other(kFullChestCategory, kRightChestCategory));
+    CHECK(tattoos_exclude_each_other(kLeftChestCategory, kFullChestCategory));
+    CHECK(!tattoos_exclude_each_other(kLeftChestCategory, kRightChestCategory));
+    CHECK(!tattoos_exclude_each_other(kFullChestCategory, kFullChestCategory)); // one place: the slot rule's job
+    CHECK(!tattoos_exclude_each_other(kFullChestCategory, 0x399A9C28u));        // the belly is worn beside it
 }
 
 void handover_reaches_the_next_copy()
@@ -3284,6 +3303,7 @@ int main()
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
     piercing_sets_and_lobe_piercings_share_a_place();
+    a_full_chest_tattoo_excludes_the_halves();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
     log_repeats_are_counted_not_written();

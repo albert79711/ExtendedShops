@@ -24,6 +24,7 @@
 #include "shop/saved_outfits.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/piercing_places.hpp"
+#include "styles/tattoo_places.hpp"
 
 namespace extshops {
 
@@ -281,6 +282,16 @@ uint64_t slot_of(uint32_t kit)
     return (2ull << 40) | (uint64_t(a.group) << 8) | place_page(a);
 }
 
+bool takes_same_place(uint32_t kit, uint32_t other)
+{
+    const uint64_t slot = slot_of(kit);
+    if (slot && slot_of(other) == slot)
+        return true;
+    AppearanceItem a{}, b{};
+    return describe(kit, a) && describe(other, b) && a.group == StyleGroup::Tattoos && b.group == StyleGroup::Tattoos &&
+           tattoos_exclude_each_other(kit_category(kit), kit_category(other));
+}
+
 std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)
 
 std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped at load: taken off the ped at a restore
@@ -514,7 +525,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     if (slot)
         kits.erase(
             std::remove_if(kits.begin(), kits.end(),
-                           [&](uint32_t k) { return k != kit && slot_of(k) == slot && replaced_by_purchase(k); }),
+                           [&](uint32_t k) { return k != kit && takes_same_place(kit, k) && replaced_by_purchase(k); }),
             kits.end());
     // A game hairstyle has no slot of the mod's (not in the appearance table), yet it takes the hair slot like any
     // other: the kept NPC hairstyle goes, or the next dressing would put it back over the one just bought.

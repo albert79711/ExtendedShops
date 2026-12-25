@@ -42,6 +42,8 @@ bool esconvert_running_elsewhere(); // an esconvert of this or an earlier copy o
 // next (worn styles, the tile looked at in a shop), before the rest of a full run. Any thread. False when nothing will
 // fit them: fitting is off for their kind, the setting "Fitted to your body" is off or the game folder is unknown.
 bool convert_want_kit(uint32_t kit);
+// Whether fitting is on and possible for a kit's models (nothing is asked for). Any thread.
+bool convert_can_fit(uint32_t kit);
 // 1.2.2 (12-19): fit mode. False = as needed (default; worn and looked-at styles only), true = every style in the
 // background and again after a converter update. Setting it to all starts a run when not everything is fitted.
 bool convert_fit_all();

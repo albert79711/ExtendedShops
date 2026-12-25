@@ -58,6 +58,10 @@ Garments game_extras_on(const Garments& record, const Garments& on);
 // Of `off` what a woman has to keep on: a top without a bra or anything else at the upper body among `stays`.
 Garments kept_for_decency(const Garments& off, const Garments& stays);
 
+// Of `off` what a look must not take off a lead who wears `on`, because nothing of `coming` covers that place then: the
+// lower body, a woman's upper body too. Empty where nobody was covered before (a shower, the bed).
+Garments kept_so_nobody_is_naked(const Garments& on, const Garments& off, const Garments& coming, bool woman);
+
 // `marked`: what the inventory marks worn. Without garments the record knows a replacement for (an older pair of boots
 // that kept its mark), and with the pieces of the record named by `owned` that have no mark any more.
 Garments garments_to_put_back(const Garments& marked, const Garments& record,

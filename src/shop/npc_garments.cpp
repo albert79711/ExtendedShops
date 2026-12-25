@@ -114,6 +114,7 @@ constexpr uint32_t kGarmentsWithoutModels[] = {
     0x58DCFB15u, 0xB6776EF6u,              // the "invisible" shorts, the same
     0x640582EBu,                           // hospital gown, a template: loaded but never drawn, 2026-12-22
     0x9B98DC25u, 0x43D76491u, 0xCD122B19u, // the game refuses the only outfit that brings their kits, 2026-12-22
+    0x761EC031u,                           // Lucia's Nudist Crop Top 3: its look never loads, 2026-12-25
 };
 
 } // namespace
