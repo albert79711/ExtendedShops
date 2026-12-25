@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="images/readme/banner.jpg?v=10" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=11" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
 <h3 align="center">Die Styles und Kleidung der NPCs von GTA VI, in den Shops des Spiels.<br>Oder spiel als eine von über 200 Story-Figuren. Kein Trainer-Menü.</h3>
@@ -39,7 +39,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=19" alt="Über 5.000 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
+  <img src="images/readme/features.de.jpg?v=20" alt="Über 6.400 NPC-Styles · Über 27.800 Teile NPC-Kleidung · Als andere spielen · Alles in jedem Shop · Jason und Lucia · Passt deinem Körper · Zufalls-Look · Einstellungen · Kaufen wie im Spiel · Styles entfernen" width="100%">
 </p>
 
 **ExtendedShops** bringt Styles in die Shops, die in GTA VI nur NPCs oder die andere Hauptfigur tragen oder die an
@@ -55,8 +55,9 @@ Story-Figuren spielen.
 | **Kleidungsgeschäfte** | Über 27.800 Teile, die nur NPCs tragen ([welcher Ständer, welcher Laden](https://github.com/iMex6K/ExtendedShops/wiki/NPC-Kleidung-Staender)) |
 | **Alle Shops** | Styles aus Magazinen, Kapiteln, Editionen und Packs sind freigeschaltet. Die Styles der anderen Figur stehen in einem eigenen Tab |
 
-**Neu in dieser Version**
+**Neu in Version 1.3**
 
+- **Rund 1.000 weitere NPC-Tattoos** in den Tattoo-Studios, seit 1.3.2
 - **NPC-Kleidung** in den Kleidungsgeschäften
 - **[Play as](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen#play-as):** Spiel als eine von über 200 Story-Figuren, mit ihrem Gesicht und Körper, aber deiner Kleidung,
   deinen Styles, deinem Geld und deinem Spielstand
