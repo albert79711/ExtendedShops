@@ -21,19 +21,19 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 Restart needed: yes
 
+### General
+
+- <details><summary>Smaller logs, with a new switch Debug logs on the page Help</summary>
+  <sub><i>Off by default: only the start, warnings and errors are written. Turn it on before you reproduce a problem for
+  a bug report.</i></sub>
+  </details>
+
 ### Shops
 
 - <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
   <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
   were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
   right arm, and the numbers in some tattoo names change.</i></sub>
-  </details>
-
-### General
-
-- <details><summary>Smaller logs, with a new switch Debug logs on the page Help</summary>
-  <sub><i>Off by default: only the start, warnings and errors are written. Turn it on before you reproduce a problem for
-  a bug report.</i></sub>
   </details>
 
 ### Bug Fixes
