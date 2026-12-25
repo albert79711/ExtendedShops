@@ -15,7 +15,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - About 1,000 more NPC tattoos in the tattoo studios
 - Fixed a crash some seconds after putting on an NPC mask
-- Beards go on, off and through a load with everything that belongs to them
+- Fixed beards that changed, got lost or left a dark layer on the face
 - Lucia keeps her own toenails when the mod's styles are removed
 - Fixed NPC clothing that was invisible or without its colours
 
