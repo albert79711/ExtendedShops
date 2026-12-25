@@ -28,7 +28,7 @@ namespace es_plugin {
 void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
-    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log));
     extshops::g_dev_triggers = s.developer;
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
@@ -803,11 +803,12 @@ extshops::GuiPage help_page()
     const extshops::RuleSettings& s = g_rules.settings();
     extshops::GuiPage help{tr_later("Help"), tr("Report a problem, read the guide or view the logs."), {}};
     help.rows.push_back(section_row(tr("Get help")));
-    help.rows.push_back(
-        action_row("report", tr("Report a problem on GitHub"),
-                   tr("Packs a report and the logs into a zip, without your user name, and opens the form in your "
-                      "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
-                      "write what happened and submit. You need a GitHub account.")));
+    help.rows.push_back(action_row(
+        "report", tr("Report a problem on GitHub"),
+        tr("Packs a report and the logs into a zip, without your user name, and opens the form in your "
+           "browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, "
+           "write what happened and submit. You need a GitHub account. First turn on Debug logs further down on "
+           "this page and make the problem happen again: without it the logs hold little.")));
     help.rows.push_back(action_row("repair_body", tr("Repair invisible character"),
                                    tr("Use this if Jason's or Lucia's head or body is missing. It restores the missing "
                                       "parts of the current character and loads the look again. The other character is "
@@ -945,6 +946,9 @@ void reset_to_recommended()
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
     choose_language("auto");
     set_menu_sound_level(2);
+    auto without_debug_log = g_rules.settings();
+    without_debug_log.debug_log = false;
+    apply_settings(without_debug_log);
     ini_write(L"ExtendedShops", L"menu_shade", L"1");
     extshops::gui_set_shade(1);
     set_update_mode(1);

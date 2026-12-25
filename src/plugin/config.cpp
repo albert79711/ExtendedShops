@@ -179,6 +179,10 @@ constexpr Switch kSwitches[] = {
      ";    message card that goes away by itself."},
     {L"random_beard", nullptr, &RuleSettings::random_beard,
      "1: the menu's Random look also gives Jason a random beard with a random colour (more in section [Random])."},
+    {L"debug_log", nullptr, &RuleSettings::debug_log,
+     "1: every part of the mod writes its own log (logs\\shop.log, logs\\styles.log ...), for a bug report. 0: only\n"
+     ";    the start, warnings, errors, updates and the install check, so the logs stay small. Always on with\n"
+     ";    developer=1. (Menu: Help, Debug logs)"},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},

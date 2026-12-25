@@ -225,7 +225,8 @@ another mod gives your character.
 
 <img src="docs/images/readme/section-bug.jpg?v=5" alt="Found a bug?" width="100%">
 
-In the mod's menu, choose **Help → Report a problem on GitHub**.
+In the mod's menu, open **Help**, turn on **Debug logs** and make the problem happen again. Then choose **Report a
+problem on GitHub** on the same page.
 
 1. The mod packs your settings and logs into a zip, without your Windows user name and computer name.
 2. The [bug report form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) opens in your browser, with version and runner

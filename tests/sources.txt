@@ -18,6 +18,7 @@ src/ui/markdown.cpp
 src/dev/recorder_filter.cpp
 src/plugin/install_check_lists.cpp
 src/shop/item_lookup_stub.cpp
+src/shop/unlock_check_stub.cpp
 src/shop/style_copies.cpp
 src/shop/virtual_items.cpp
 src/shop/npc_garments.cpp

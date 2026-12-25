@@ -17,7 +17,8 @@
 //   plugins\ExtendedShops\logs\summary.txt     per game start: counts per level and area, codes seen, how the last
 //                                              session ended; rewritten every 30 s and at the end
 //
-// Levels: Error, Warn and Info are always written (ini [Log] level= can lower that to warn or error). Debug and
+// Levels: Error and Warn are always written (ini [Log] level= can lower that to error). Info too in the areas core,
+// update and install; in the other areas only with debug_log=1 (menu: Help, Debug logs) or developer=1. Debug and
 // Trace only with developer=1, and only for the areas in [Log] debug_areas= / trace_areas= (debug_areas defaults to
 // all with developer=1, so the old "dev:" lines stay where they were). Lines from the older text logs that begin with
 // "dev:" are Debug lines.
@@ -77,6 +78,7 @@ struct LogSettings {
     std::string version;     // the mod's version, for the header and the summary
     bool hot_reload = false; // the mod was loaded again into a running game: its files go on
     bool developer = false;
+    bool every_area = true;               // Info lines of every area; false: only of core, update and install
     LogLevel level = LogLevel::Info;      // the lowest level written in every area (Info, Warn or Error)
     unsigned debug_areas = 0;             // bit per area: Debug lines (developer only)
     unsigned trace_areas = 0;             // bit per area: Trace lines (developer only)
@@ -87,12 +89,12 @@ struct LogSettings {
 };
 
 // [Log] of the ini: level, debug_areas, trace_areas, archive_days, archive_mb (written with defaults when missing).
-LogSettings log_settings_from_ini(const std::wstring& ini, bool developer);
+LogSettings log_settings_from_ini(const std::wstring& ini, bool developer, bool debug_log);
 
 // Opens the files (moving last session's aside on a fresh start). Before it, lines are kept in memory and written
 // once it runs.
 void log_open(const LogSettings& s);
-// After the settings changed in the game (developer switched): levels only.
+// After the settings changed in the game (debug_log or developer switched): levels only.
 void log_set_levels(const LogSettings& s);
 // The session's header block in ExtendedShops.log: one "key: value" line each.
 void log_header(const std::vector<std::pair<std::string, std::string>>& lines);
