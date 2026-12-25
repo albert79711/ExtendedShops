@@ -183,7 +183,10 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     uintptr_t pp = 0;
     parts_of_kit_record(rec, kit_rec, cnt, pp);
     if (!pp || !cnt || cnt > 32) {
-        if (g_log) {
+        static std::mutex told_mx;
+        static std::unordered_set<uint32_t> told; // asked for every worn kit at each dressing
+        std::lock_guard<std::mutex> l(told_mx);
+        if (g_log && told.size() < 20000 && told.insert(kit).second) {
             char line[120];
             snprintf(line, sizeof line, "body fit: kit %08X has no parts (count %u)", kit, cnt);
             g_log(line);

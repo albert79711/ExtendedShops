@@ -434,6 +434,10 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
     for (uint32_t kit : copies_take_ready())
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
+    // bought pieces that stayed off until they were fitted
+    for (uint32_t kit : take_pieces_fitted_now(model))
+        if (std::find(due.begin(), due.end(), kit) == due.end())
+            due.push_back(kit);
     tick_step("look: refit: dress again, park");
     drop_styles_of_the_other_lead(due, ped, model);
     if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {

@@ -490,7 +490,8 @@ before that build.
   (`0B9482A1`, dev.4254). Now they come from the view the menu binds tiles of (`tile_places.hpp`), without the tiles the
   store does not stock, for the game's own racks too.
 - The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
-  `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+  `761EC031` has its kit and its look never loads; it draws nothing (2026-12-25) and is out of the racks
+  (`kGarmentsWithoutModels`).
 - A look a shop asked for that never loads keeps the next saved game behind its loading screen for good: tattoo
   `8FD8C03B`, looked at once, two loads out of two (2026-12-25). Of 6,096 styles it is the only one; it is left out
   (`kStylesThatNeverLoad`).
@@ -504,3 +505,17 @@ before that build.
   took it off; the next dressing puts it back and drops the entry.
 - All rigged long nails are made for the female body. Up to 1.2.1 a pair bought for Lucia while Jason was played was
   booked for Jason; `take_nails_off_jason` clears what is left of it (issue 878, not seen in a log).
+- A piece with a model for the other lead's body hangs in the air on this one (an earring at Jason's throat, issue 890).
+  `kept_styles_unfitted.cpp`: a worn piece without a fitted copy or stand-in comes off at the next dressing where the
+  lead neither owns nor keeps it, also out of the stored outfit. A bought one waits off the lead and goes on once its copy
+  is made; with fitting switched off it stays as the player has it. Hair is left alone, nobody goes bald. Not in shops,
+  during a random look or in another mod's look.
+- No dressing of the mod leaves the lower body bare, nor Lucia's upper body: what covers it stays on where nothing that
+  goes on with its kit in the store covers the place (`kept_so_nobody_is_naked`). It adds nothing, so nothing of it is
+  saved.
+- A full chest tattoo (`69DABB8B`) and one on the left or right half (`16AF092E`, `68A2BD50`) shut each other out: with
+  both kept, each dressing left one off and the next put it on again (`9FA83A7A`, `331D78D3`, 2026-12-25). The newer one
+  is worn, a purchase takes the other out (`styles/tattoo_places.hpp`). Seen left off as well, partner not proven: full
+  back `0D1F1B4D`, right leg sleeve `012A53DE` with lower right leg `509345D4`.
+- Of a mask over the ears and an ear piercing the one put into a look first is left off. After a load the mask went in
+  before the kept piercings and never came on; it goes in last now.

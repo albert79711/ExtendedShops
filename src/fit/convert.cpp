@@ -862,6 +862,17 @@ static void convert_priority_models_soon()
     }
 }
 
+bool convert_can_fit(uint32_t kit)
+{
+    if (!body_fit_on() || !g_game_known.load())
+        return false;
+    const std::vector<uint64_t> models = body_fit_kit_models(kit);
+    return std::any_of(models.begin(), models.end(), [](uint64_t m) {
+        const auto k = g_model_kind_of_hash.find(m);
+        return k != g_model_kind_of_hash.end() && g_want[k->second];
+    });
+}
+
 bool convert_want_kit(uint32_t kit)
 {
     if (!body_fit_on() || !g_game_known.load())

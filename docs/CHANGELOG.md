@@ -16,6 +16,21 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>Up and Down moved between the tiles there instead of changing the paint type. Only barbers, tattoo studios,
     nail salons and clothing stores have the grid now, every other shop looks and plays like in the game.</i></sub>
     </details>
+- **Barber and Tattoo Studio**
+  - <details><summary>Fixed Jason or Lucia wearing pieces made for the other one, such as an earring at the throat</summary>
+    <sub><i>A piece that is not fitted to the body comes off. If you bought it, it goes on as soon as it is
+    fitted.</i></sub>
+    </details>
+  - <details><summary>Fixed chest tattoos that kept coming off</summary>
+    <sub><i>The game never shows a full chest tattoo together with one on the left or right side of the chest. The one
+    bought last is worn now.</i></sub>
+    </details>
+  - Fixed five of the game's make-ups showing Lucia's eyebrows and lashes on Jason
+  - Fixed a worn beard shown as not worn after sleeping or loading
+- **Clothing Stores**
+  - Fixed an NPC mask being off after loading a game
+  - Fixed moments in which Jason or Lucia could stand there without clothes
+  - Removed Nudist Crop Top 3, which was never visible
 
 ## [1.3.2] - 2026-12-25
 

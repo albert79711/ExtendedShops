@@ -208,6 +208,7 @@ bool is_game_hairstyle(uint32_t item);   // a hairstyle the game's barbers sell 
 bool brings_a_hairstyle(uint32_t item);  // an item that is no hair and brings a hairstyle, seen in a shop's look
 std::vector<uint32_t> game_hairstyles(); // all of them
 uint64_t slot_of(uint32_t kit);
+bool takes_same_place(uint32_t kit, uint32_t other); // the same slot, or two tattoos the game never draws together
 
 // While a random look is on, the file keeps the look before it (0.32.22): what the random look gave never reaches
 // the file, so neither a game start nor a save loaded later brings it back.
@@ -655,8 +656,9 @@ std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard, or of t
 bool is_part_of_a_game_beard(uint32_t kit);
 const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
 void note_replaced_beard(uint32_t out, uint32_t in);
-std::vector<uint32_t> parts_of_replaced_beard(); // by the last purchase, without what the new beard brings
-void hide_game_beard_kits_for_the_load();        // as a load begins, and once its save's lists are read
+std::vector<uint32_t> parts_of_replaced_beard();              // by the last purchase, without what the new beard brings
+void hide_game_beard_kits_for_the_load();                     // as a load begins, and once its save's lists are read
+void mark_worn_beard_again(EntityHandle ped, uint32_t model); // its tile's tick, after the game dressed the lead
 void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
 // tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
@@ -1338,6 +1340,14 @@ void mark_newest_garment_after_own_dressing(uint32_t model);
 std::vector<uint32_t> tops_left_out_of_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& look);
 // NPC garments of the worn kits that were made for the other lead's body (a female one on Jason, a male one on Lucia):
 // they leave the look at the mod's dressing. Any other model: none.
+// kept_styles_unfitted.cpp: pieces made for the other lead without a copy for this one (issue 890).
+// Worn ones the lead neither keeps nor owns go to take_off; how many. The ped loses them once the look is on.
+size_t take_off_unfitted_strays(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off);
+bool wears_unfitted_piece(EntityHandle ped, uint32_t model);
+void take_strays_off_ped(EntityHandle ped);
+// Bought ones leave `kits` until they are fitted; then take_pieces_fitted_now names them once (the refit step)
+void hold_back_until_fitted(uint32_t model, std::vector<uint32_t>& kits, std::vector<uint32_t>& take_off);
+std::vector<uint32_t> take_pieces_fitted_now(uint32_t model);
 std::vector<uint32_t> garments_of_other_body(uint32_t model, const std::vector<uint32_t>& worn);
 void mark_bought_piercing_or_grill_worn(uint32_t model);
 void drop_garment_mark_before_load();

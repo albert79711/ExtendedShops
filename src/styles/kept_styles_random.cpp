@@ -9,6 +9,7 @@
 
 #include "styles/hair_length_odds.hpp"
 #include "styles/piercing_places.hpp"
+#include "styles/tattoo_places.hpp"
 #include "game/mod_files.hpp"
 #include "game/play_stats.hpp"
 #include "game/game_call_mark.hpp"
@@ -1032,7 +1033,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (!key || std::find(picks.begin(), picks.end(), key) != picks.end())
                 continue;
             const uint32_t place = piercing_place(kit_category(key)); // a tattoo's category stays as it is
-            if (place && std::find(places.begin(), places.end(), place) != places.end())
+            if (place && std::any_of(places.begin(), places.end(),
+                                     [&](uint32_t p) { return p == place || tattoos_exclude_each_other(p, place); }))
                 continue;
             if (place)
                 places.push_back(place);

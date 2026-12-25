@@ -19,6 +19,7 @@
 #include "fit/kit_templates.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/style_copies.hpp"
+#include "styles/worn_look.hpp"
 
 namespace extshops {
 
@@ -343,6 +344,23 @@ void leave_out_not_held(KitLists& lists)
             });
 }
 
+namespace {
+// Two owned tattoos the game never draws together (both bought before a purchase replaced the older one): the newer
+// one is worn. Asked for together, one was left off by every dressing and put on again by the next, without end.
+void leave_out_covered_tattoos(std::vector<uint32_t>& kits)
+{
+    for (size_t i = 0; i < kits.size();) {
+        const bool covered = std::any_of(kits.begin() + static_cast<ptrdiff_t>(i) + 1, kits.end(), [&](uint32_t k) {
+            return slot_of(k) != slot_of(kits[i]) && takes_same_place(kits[i], k);
+        });
+        if (covered)
+            kits.erase(kits.begin() + static_cast<ptrdiff_t>(i));
+        else
+            ++i;
+    }
+}
+} // namespace
+
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
     const uint32_t inv = inventory_of_model(model);
@@ -399,6 +417,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         if (n || is_free || booked_back || no_place || beside)
             held.push_back(kit);
     }
+    leave_out_covered_tattoos(held);
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
@@ -870,7 +889,7 @@ void keep_owned_style_again(uint32_t model, uint32_t kit)
         return;
     std::vector<uint32_t>& kits = g_kept[model];
     if (kits.size() >= kMaxKeptPerCharacter ||
-        std::any_of(kits.begin(), kits.end(), [&](uint32_t k) { return k == kit || slot_of(k) == slot_of(kit); }))
+        std::any_of(kits.begin(), kits.end(), [&](uint32_t k) { return k == kit || takes_same_place(kit, k); }))
         return;
     kits.push_back(kit);
     g_dirty = true;
@@ -1062,6 +1081,22 @@ void give_own_hair_back_for_other_leads(uint32_t model, const std::vector<uint32
 }
 } // namespace
 
+namespace {
+// 2026-12-24: no look of the mod leaves a lead naked. What it was to take off stays in where nothing it brings covers
+// the place: `coming` counts only with its kit in the store. Nothing new goes on, so nothing gets into the save.
+void leave_lead_covered(uint32_t model, const std::vector<uint32_t>& on_ped, std::vector<uint32_t>& take_off,
+                        std::vector<uint32_t> coming)
+{
+    std::erase_if(coming, [](uint32_t kit) { return !kit_in_store_now(kit); });
+    const std::vector<uint32_t> stay = kept_so_nobody_is_naked(on_ped, take_off, coming, is_lucia_model(model));
+    if (stay.empty())
+        return;
+    log("dressing: worn clothes stay on model %08X, nothing else covers that place yet:%s", model,
+        keys_text(stay).c_str());
+    std::erase_if(take_off, [&](uint32_t kit) { return std::find(stay.begin(), stay.end(), kit) != stay.end(); });
+}
+} // namespace
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
 {
     const char* why = g_dress_why; // only for this dressing, and only once it really runs
@@ -1088,8 +1123,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     step("start (model %08X, asked from +%llX%s%s)", model, static_cast<unsigned long long>(from), why ? ", " : "",
          why ? why : "");
     refresh = give_back_toenails_taken_off(ped, model) || refresh;
+    refresh = wears_unfitted_piece(ped, model) || refresh;
     filter_by_save(model, kits, true);
     note_active_styles(model, kits);
+    hold_back_until_fitted(model, kits, g_take_off);
     step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
@@ -1160,6 +1197,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     // playing as another character: its face (and body) go into every look of the player the mod loads
     if (ped_read && is_lead_model(model)) {
         take_off_unowned_npc_styles(model, on_ped, take_off);
+        take_off_unfitted_strays(model, on_ped, take_off);
         give_own_hair_back_for_other_leads(model, on_ped, kits, take_off, put_extra);
     }
     // the other lead's ped: a character's kits its stored outfit still holds go as well
@@ -1212,6 +1250,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             if (std::find(take_off.begin(), take_off.end(), kit) == take_off.end())
                 take_off.push_back(kit);
         }
+    }
+    if (ped_read && is_lead_model(model)) {
+        std::vector<uint32_t> coming = kits;
+        coming.insert(coming.end(), put_extra.begin(), put_extra.end());
+        leave_lead_covered(model, on_ped, take_off, std::move(coming));
     }
     size_t clothes_anew = 0;
     if (coll && copy_ped_to_collection(ped, coll)) {
@@ -1273,7 +1316,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 put_on_list += k;
             }
         }
-        if (put_on && ped_read)
+        // A mask that goes on with this look (worn in the loaded save) went in before the piercings, which kept it off
+        if (worn_mask(put_extra))
+            put_worn_mask_in_last(coll, model, put_extra);
+        else if (put_on && ped_read)
             put_worn_mask_in_last(coll, model, on_ped);
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
@@ -1471,6 +1517,8 @@ void poll_dressing(double dt)
             take_style_off_ped(g_dress_ped, kit);
         hide_kits_of_worn_game_beard(lead_model_of_ped(g_dress_ped));
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
+        if (ok)
+            take_strays_off_ped(g_dress_ped);
         g_dressing = false;
         if (g_dress_quiet) {
             g_dress_quiet = false;

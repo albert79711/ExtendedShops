@@ -23,6 +23,7 @@
 #include "ui/notify.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -1016,6 +1017,38 @@ uint8_t face_parts_of_game_makeup(uint32_t item)
         face &= static_cast<uint8_t>(~((is_base_lash_kit(kit) ? 1 : 0) | (is_base_brow_kit(kit) ? 2 : 0)));
     return face;
 }
+
+// Five of the game's make-ups (6F7E211C, 84AC4B78, 9361E8E3, 515A57C5, BB78BC7C) name Lucia's brows and lashes with
+// their colours, for either lead: on Jason they took the place of his own (2026-12-24). The look of a game make-up keeps
+// the own face of the lead it is for; a set the player bought as styles stays.
+void keep_own_face_with_game_makeup(uint32_t coll, uint32_t kit, FilledCollection& filled)
+{
+    if (!(filled.kind_groups & group_bit(StyleGroup::Makeup)) || !is_lead_model(filled.model) ||
+        (kit != filled.kind_tile && !is_base_face_kit(kit)))
+        return;
+    constexpr uint32_t kOfJason[] = {0xF63C8256u, 0x1C25D5E8u, 0x025F155Au, 0x5D08BCE5u};
+    constexpr uint32_t kOfLucia[] = {0x2E50B2E8u, 0xAACA11B0u, 0x5305781Bu, 0xD76E68C3u, 0x776B20B8u, 0x72C83830u};
+    const bool jason = is_jason_model(filled.model);
+    const std::span<const uint32_t> theirs = jason ? std::span<const uint32_t>(kOfLucia) : kOfJason;
+    uint8_t face = 0;
+    size_t in = 0;
+    g_dressing = true;
+    for (uint32_t k : theirs)
+        if (!is_kept_for(filled.model, k) && remove_collection_item(coll, k))
+            face |= static_cast<uint8_t>((is_base_lash_kit(k) ? 1 : 0) | (is_base_brow_kit(k) ? 2 : 0));
+    for (uint32_t own : own_face_kits_of(filled.model, face & static_cast<uint8_t>(~filled.tile_face)))
+        if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
+            in += insert_kit(coll, own) ? 1 : 0;
+    g_dressing = false;
+    static std::atomic<int> lines{0};
+    if (face && lines.fetch_add(1) < 20)
+        log("shop look %08X: game make-up %08X brings the other lead's %s, the own ones stay (%zu put in again)", coll,
+            filled.kind_tile,
+            face == 3  ? "lashes and brows"
+            : face & 1 ? "lashes"
+                       : "brows",
+            in);
+}
 } // namespace
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
@@ -1235,6 +1268,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
         }
     }
+    keep_own_face_with_game_makeup(coll, kit, filled);
     AppearanceItem known{};
     if (!is_reset_item(kit) && !is_virtual_item(kit) && !describe(kit, known) && !filled.whole_look &&
         ++filled.others >= kOthersOfAWholeLook) {
@@ -1380,8 +1414,9 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             // so the game left the worn one in (round 4164: the Retiree Blouse shown over the Alpha Gas Shirt)
             const bool top_over_top = is_main_top(kit) && is_main_top(kept) &&
                                       (is_npc_top_without_under_top(kit) || is_npc_top_without_under_top(kept));
-            const bool replaced = by_kind || top_over_top ||
-                                  (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
+            const bool replaced =
+                by_kind || top_over_top ||
+                (previewed ? takes_same_place(kit, kept) : category && kit_category(kept) == category);
             const auto in_look = std::find(filled.kept_in.begin(), filled.kept_in.end(), kept);
             // A kept style the mod already put last stays where it is when the game adds a kit that is no style
             // (clothes, body parts): taking it out and in again after every such kit doubled the inserts of a look
@@ -1866,8 +1901,8 @@ bool kept_styles_parts::tile_takes_place_of(uint32_t tile, uint32_t kept)
 {
     if (!tile)
         return false;
-    if (const uint64_t slot = slot_of(tile))
-        return slot == slot_of(kept);
+    if (slot_of(tile))
+        return takes_same_place(tile, kept);
     uint32_t groups = 0;
     int sub = -1;
     if (game_item_kind(tile, groups, sub))
@@ -3016,7 +3051,7 @@ bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle pe
             // place (self-test 2026-12-22, Jason's lash make-up 4B479D8E).
             // One bought meanwhile, or kept, in the same place stays instead.
             const auto takes_its_place = [&](uint32_t k) {
-                return k != kit && is_virtual_item(k) && !is_base_face_kit(k) && slot_of(k) == slot_of(kit);
+                return k != kit && is_virtual_item(k) && !is_base_face_kit(k) && takes_same_place(kit, k);
             };
             if (is_virtual_item(kit) && std::find(kept.begin(), kept.end(), kit) == kept.end() &&
                 std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end() &&

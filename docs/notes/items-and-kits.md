@@ -237,5 +237,10 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   Hiding the kits from the item lookups as for beards is not enough (tried 2026-12-24, taken back): with count 0 they
   count as shown and not bought (`take_off_unbought_previews`), which takes them off and the mark with them, and a
   remove of the game's item leaves the kits on (`on_item_used_up` passes over game items).
+  A dressing from a look can also take a beard's worn mark without another item getting it (Lucia after a night's sleep,
+  2026-12-25): the beard is on, its tile reads as not worn. `mark_worn_beard_again` asks for the mark where the mod looks
+  at the lead after such an event, three times a session at most for each beard.
+  Five make-ups name Lucia's face set (`2E50B2E8 776B20B8 5305781B 72C83830`) for either lead. In Jason's shop look they
+  took the place of his `025F155A` and `5D08BCE5`; `keep_own_face_with_game_makeup` puts his back.
   The shops leave such an NPC style out (`game_item_of_kit`, `shop/style_copies.cpp`); all shop
   items were asked for their kits, these three pairs are the whole list.

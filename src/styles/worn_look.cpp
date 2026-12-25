@@ -133,6 +133,23 @@ Garments kept_for_decency(const Garments& off, const Garments& stays)
     return out;
 }
 
+Garments kept_so_nobody_is_naked(const Garments& on, const Garments& off, const Garments& coming, bool woman)
+{
+    constexpr uint8_t kUpperBody = 1, kLowerBody = 2;
+    const uint8_t covered = woman ? kUpperBody | kLowerBody : kLowerBody;
+    uint8_t after = 0;
+    for (uint32_t kit : coming)
+        after |= garment_decent_regions(kit);
+    for (uint32_t kit : on)
+        if (!has(off, kit))
+            after |= garment_decent_regions(kit);
+    Garments out;
+    for (uint32_t kit : on)
+        if (has(off, kit) && !has(coming, kit) && (garment_decent_regions(kit) & covered & ~after))
+            out.push_back(kit);
+    return out;
+}
+
 Garments garments_to_put_back(const Garments& marked, const Garments& record,
                               const std::function<bool(uint32_t)>& owned)
 {
