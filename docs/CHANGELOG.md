@@ -9,6 +9,18 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-25
+
+### Highlights
+
+- About 1,000 more NPC tattoos in the tattoo studios
+- Fixed a crash some seconds after putting on an NPC mask
+- Beards go on, off and through a load with everything that belongs to them
+- Lucia keeps her own toenails when the mod's styles are removed
+- Fixed NPC clothing that was invisible or without its colours
+
+Restart needed: yes
+
 ### Shops
 
 - <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
@@ -827,7 +839,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.0...v1.2.1
