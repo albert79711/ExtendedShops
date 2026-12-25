@@ -19,6 +19,7 @@
 #include "shop/item_tables.hpp"
 #include "fit/body_fit.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/shop_menu_kind.hpp"
 #include "shop/shop_tabs.hpp"
 #include "generated/tattoo_poses.hpp"
 
@@ -90,12 +91,6 @@ extern std::vector<std::vector<SetEntry>> g_retired_lists;
 // gets the entries of the same node of the other character's shop type (both trees share node keys). With NPC
 // styles on, a barber's Hairstyle/Special node gets the NPC hairstyles, and every node of a style shop gets the NPC
 // styles whose kit category one of its items has (NPC tattoos next to the tattoos of the same kind, and so on).
-constexpr uint32_t kBarberJason = 0x50D3744Eu;
-constexpr uint32_t kBarberLucia = 0x1546FB62u;
-constexpr uint32_t kTattooLucia = 0x3C360116u;
-constexpr uint32_t kTattooJason = 0x5552F91Cu;
-constexpr uint32_t kNailSalon = 0x817A7937u;
-constexpr uint32_t kStyleShopTypes[] = {kBarberJason, kBarberLucia, kTattooLucia, kTattooJason, kNailSalon};
 constexpr uint32_t kHairstyleSignatureNode = 0x1EEA4FDBu; // Hairstyle / Signature, the first tab
 constexpr uint32_t kHairstyleSpecialNode = 0x7A9FF002u;   // Hairstyle / Special, in both barbers' trees
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,

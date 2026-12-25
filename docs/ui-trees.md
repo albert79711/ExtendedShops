@@ -115,6 +115,10 @@ panel counted 0 columns) up / down do nothing. The panel finds and makes rows fr
 from N measured ...` (12 at most); `[Developer] tile_grid_fix_sizes=1` writes the real tile (width / columns, 236 px)
 there before the panel counts.
 
+**Which menus:** all shops of the game open this one menu, so the grid goes only to the shop types in
+`src/shop/shop_menu_kind.cpp` (`menu_kind_of`); `tile_grid_test` too. For any other menu the line ends with
+`not of a shop of the mod's: left alone`.
+
 **The setting:** `[ExtendedShops] shop_grid` (3 or 0, Settings > Shop tiles; an old 5 reads as 3) runs all parts (`1022`) with width
 712 (five columns only through `tile_grid_width=1200`), height 708 and 30 tiles made ahead, read at the start. With `developer=1` a non-zero `tile_grid_test`
 and `tile_grid_width` / `_height` / `_ahead` still override it for research.

@@ -9,10 +9,10 @@
 // with the played lead's kept styles, and Lucia left the nail salon with Jason's hair and grillz (2026-12-22 21:17).
 #include "styles/kept_styles_internal.hpp"
 
-#include "dev/ui_research.hpp"
 #include "shop/native_aliases.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/shop_menu_kind.hpp"
 
 namespace extshops::kept_styles_parts {
 

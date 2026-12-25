@@ -10,6 +10,7 @@
 #include "game/game_image.hpp"
 #include "game/log.hpp"
 #include "game/pause_row_name.hpp"
+#include "shop/shop_menu_kind.hpp"
 
 #include <windows.h>
 
@@ -870,13 +871,9 @@ std::atomic<bool> g_tile_row_dump{false};
 // kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
 // kGridDownScroll, kGridRealizeMore (or-ed, 1023 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
-// The wardrobe keeps the game's one row: Up and Down are its wear styles there, so they cannot move between rows of
-// tiles (2026-12-22). It asks for its lists before its menu is read, and so does every shop.
-std::atomic<bool> g_menu_is_wardrobe{false};
-std::atomic<bool> g_shop_menu_holds{false}; // a shop asked for its lists and its menu has not closed since
-std::atomic<uint64_t> g_shop_asked_ms{0};
-constexpr uint64_t kMenuOpensWithinMs = 10000; // from a shop's first ask to its first focused tile
-int grid_parts() { return g_menu_is_wardrobe.load() ? 0 : g_tile_grid_test.load(); }
+// Only the menus of the shops the mod fills become a grid: elsewhere Up and Down have a use of their own (the wear styles
+// of the wardrobe, the paint type of the car mod shop), so they cannot move between rows of tiles.
+int grid_parts() { return menu_takes_grid() ? g_tile_grid_test.load() : 0; }
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
@@ -1297,48 +1294,14 @@ float tile_grid_tile_step() { return kGridTileStep; }
 
 int tile_grid_columns(float width)
 {
-    if (!(g_tile_grid_test.load() & kGridFixedWidth))
+    // another menu's own wrap panel can be as wide
+    if (!shop_menu_is_grid() || !(g_tile_grid_test.load() & kGridFixedWidth))
         return 0;
     const int wanted = g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth;
     // the panel's box is the viewer's width, less the panel's padding where it has some
     if (width < wanted - 40.0f || width > wanted + 1.0f)
         return 0;
     return std::max(1, static_cast<int>(width / kGridTileStep));
-}
-
-bool menu_is_wardrobe() { return g_menu_is_wardrobe.load(std::memory_order_relaxed); }
-
-void tile_row_shop_asked()
-{
-    g_shop_asked_ms.store(GetTickCount64(), std::memory_order_relaxed);
-    g_shop_menu_holds.store(true, std::memory_order_relaxed);
-    g_menu_is_wardrobe.store(false, std::memory_order_relaxed);
-}
-
-bool tile_row_wardrobe_asked()
-{
-    if (g_shop_menu_holds.load(std::memory_order_relaxed))
-        return false;
-    g_menu_is_wardrobe.store(true, std::memory_order_relaxed);
-    return true;
-}
-
-void tile_row_menu_closed() { g_shop_menu_holds.store(false, std::memory_order_relaxed); }
-
-void tile_row_no_menu()
-{
-    if (GetTickCount64() - g_shop_asked_ms.load(std::memory_order_relaxed) > kMenuOpensWithinMs)
-        tile_row_menu_closed();
-}
-
-std::vector<uint64_t> tile_row_menu_hand_over() { return {g_shop_menu_holds.load(), g_menu_is_wardrobe.load()}; }
-
-void tile_row_menu_take_over(const std::vector<uint64_t>& from)
-{
-    if (from.size() < 2)
-        return;
-    g_shop_menu_holds = from[0] != 0;
-    g_menu_is_wardrobe = from[1] != 0;
 }
 
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes)
@@ -1450,7 +1413,8 @@ void tile_row_note_outer_call(void* parser, void* destination)
 
 void tile_row_before_parse(void* element)
 {
-    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || grid_parts()))
+    // Also for a menu that stays as it is: it is no grid from then on.
+    if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
         return;
     if (g_tile_row_dump.load(std::memory_order_relaxed)) {
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
@@ -1483,9 +1447,11 @@ void tile_row_before_parse(void* element)
         }
     }
     std::string line = "dev: tile row found";
-    if (g_menu_is_wardrobe.load())
-        line += ", the wardrobe's: it stays one row";
-    if (const int parts = grid_parts()) {
+    const int parts = grid_parts();
+    shop_menu_read((parts & kGridPanel) != 0);
+    if (!parts)
+        line += menu_is_wardrobe() ? ", the wardrobe's: it stays one row" : ", not of a shop of the mod's: left alone";
+    if (parts) {
         // the scroll viewer: a wrap panel in a sideways scroll viewer has no width to wrap at
         const void* const scroll_params = child_called(scroll, "SpecializedLayoutParams");
         const void* const bar = child_called(scroll_params, "hScrollBarVisibility");

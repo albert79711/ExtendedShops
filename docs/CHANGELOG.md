@@ -9,6 +9,14 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **Shops**
+  - <details><summary>Fixed the 3 x 3 grid showing up in shops the mod does not change, such as the car mod shop</summary>
+    <sub><i>Up and Down moved between the tiles there instead of changing the paint type. Only barbers, tattoo studios,
+    nail salons and clothing stores have the grid now, every other shop looks and plays like in the game.</i></sub>
+    </details>
+
 ## [1.3.2] - 2026-12-25
 
 ### Highlights

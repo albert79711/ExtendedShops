@@ -983,7 +983,7 @@ means off. Changes to the file apply from the next game start.
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Shows `symbol.png` over the logo's bottom right corner |
 | `tile_numbers` | 1 | Tiles of the mod's styles show their place in the tab at the top left (drawn on `logo.png`) |
-| `shop_grid` | 3 | The tiles of barbers, tattoo studios and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; the wardrobe always uses one row. Requires a game restart (Shops > Shop tiles) |
+| `shop_grid` | 3 | The tiles of barbers, tattoo studios, nail salons and clothing stores: `3` a grid of 3 x 3 that scrolls down, `0` one row like in the game; the wardrobe and every other shop always use one row. Requires a game restart (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: the mod's tabs come after all of the game's tabs. 0: they start in second place. Requires a game restart (Shops > Game's tabs first) |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |

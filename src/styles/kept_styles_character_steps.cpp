@@ -13,12 +13,12 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
-#include "dev/ui_research.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_colours.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/shop_menu_kind.hpp"
 #include "shop/style_copies.hpp"
 #include "styles/npc_outfits.hpp"
 

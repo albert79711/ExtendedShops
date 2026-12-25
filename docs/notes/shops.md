@@ -259,6 +259,19 @@ Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_
   +0x2A29B60, panel hand-over +0x2A2B090, wrap panel focus step +0x2A39790 (slot 308; [ctx+0xD8] remembered index);
   wrap panel +0x200 last row index, +0x204 tiles per row, +0x208 tiles in the last row.
 
+## One menu for every shop (issue 903, 2026-12-25, read in the scripts and the item data, not tested in the game)
+- All shops open the UI app `SHOP_MENU` with the same layout and the same tree class (shared.cs func_87458E). Its
+  constructor walks the whole tree with `GET_ITEM_SUBSETS(shop type, path)`, so a shop's type is known before its menu
+  can open; `GET_ITEM_SET_ENTRIES` names it again per list, but only the first time a list is opened.
+- Shop types (joaat): `497F3BBE` st_mod_shop, `676BDEEC` st_mod_shop_bike, `15812A9B` st_ammunation, `782D43DB`
+  st_ammunation_mods, `C30AD964` st_pawn_shop, `154B9850` st_food_drink, `DBA0DF4B` / `E4E0F6F0`
+  st_electronics_store_female / _male, `F5244559` / `E993EC0D` st_safehouse_mirror_female / _male (the barber's class with
+  other flags, a list of its own). Without a name: `B1A2942D` (five paint colours, PAYSPRAY in the item names),
+  `E7D23526` (nearly all weapons), `18A93C8A` / `78A16518` (wardrobe lists used once `FB488E67` is unlocked).
+- Up to 1.3.2 every menu but the wardrobe's became the grid. In the car mod shop up / down pick the paint type
+  (vertical adjust hotkey), so the grid's rows and that key were in each other's way. Now the grid and its keys go only to
+  the types named in `menu_kind_of`; a type not named there stays the game's.
+
 ## Hairstyle variants in the grid (2026-12-22, 1.2.2-dev.4265)
 - A step (V / View) puts the variant on the shop's preview ped in place: a copy of what the ped wears, the group's other
   kits out, the variant in, loaded, applied; the text field gets a label of the variant's own (the menu looks a text up

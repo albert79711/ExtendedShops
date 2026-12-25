@@ -905,8 +905,8 @@ std::string barber_hair_tile_text()
     return extshops::load_text(g_ini, L"remove_tile", kText);
 }
 
-// [ExtendedShops] shop_grid: the style shops' tiles as a grid of 3 columns that scrolls down, or 0 for the game's one
-// row. Five columns lost Up/Down across pages and after a category switch (the game's wrap panel makes only about 17
+// [ExtendedShops] shop_grid: the tiles of the shops the mod fills (shop/shop_menu_kind.hpp) as a grid of 3 columns,
+// or 0 for the game's one row. Five columns lost Up/Down across pages and after a category switch (the game's wrap panel makes only about 17
 // tiles), so any other number is the 3-column grid (12-20); [Developer] tile_grid_width can still try 1200.
 // Read at the start: the menu's layout is changed for the whole session.
 int shop_grid_columns()

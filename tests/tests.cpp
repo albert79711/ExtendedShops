@@ -42,6 +42,7 @@
 #include "generated/hair_duplicates.hpp"
 #include "generated/item_names.hpp"
 #include "shop/shop_ranges.hpp"
+#include "shop/shop_menu_kind.hpp"
 #include "shop/shop_tabs.hpp"
 #include "shop/rack_memory.hpp"
 #include "shop/rack_looks.hpp"
@@ -3198,6 +3199,55 @@ void a_beard_and_a_moustache_share_one_place()
     CHECK(of(StyleGroup::Tattoos, kMoustachePage) == kMoustachePage);
 }
 
+// Issue 903: every shop of the game opens the same menu, and the car mod shop's became a grid too.
+void only_the_mods_shops_get_the_grid()
+{
+    constexpr uint32_t kOthers[] = {0x497F3BBEu, 0x676BDEECu,              // st_mod_shop, st_mod_shop_bike
+                                    0x15812A9Bu, 0x782D43DBu, 0xC30AD964u, // st_ammunation, .._mods, st_pawn_shop
+                                    0xF5244559u, 0xE993EC0Du, 0xE7D23526u, 0xB1A2942Du, 0u};
+    for (uint32_t type : kOthers)
+        CHECK(menu_kind_of(type) == ShopMenuKind::Other);
+    for (uint32_t type : kStyleShopTypes)
+        CHECK(menu_kind_of(type) == ShopMenuKind::Mod);
+    CHECK(menu_kind_of(0x9D28EA9Cu) == ShopMenuKind::Mod && menu_kind_of(0x39C5D33Fu) == ShopMenuKind::Mod);
+    CHECK(menu_kind_of(0x584369CBu) == ShopMenuKind::Wardrobe && menu_kind_of(0xD1F7F979u) == ShopMenuKind::Wardrobe);
+
+    CHECK(!menu_takes_grid()); // no shop asked yet
+
+    // a barber: asked, open, a tile in focus; another shop's lists read meanwhile take nothing from it
+    shop_tabs_asked(ShopMenuKind::Mod);
+    CHECK(shop_list_asked(ShopMenuKind::Mod) && menu_takes_grid());
+    shop_menu_read(menu_takes_grid());
+    shop_menu_focus(true, false);
+    CHECK(shop_list_asked(ShopMenuKind::Other) && menu_takes_grid());
+    shop_tabs_asked(ShopMenuKind::Other);
+    CHECK(!shop_list_asked(ShopMenuKind::Wardrobe) && !menu_is_wardrobe());
+    // closed and opened again: a shop does not ask for the same list twice
+    shop_menu_focus(false, true);
+    CHECK(menu_takes_grid() && shop_menu_is_grid());
+
+    // the car mod shop after it, also when a barber was driven past a moment ago
+    CHECK(shop_list_asked(ShopMenuKind::Mod));
+    shop_tabs_asked(ShopMenuKind::Other);
+    CHECK(!menu_takes_grid());
+    shop_menu_read(menu_takes_grid());
+    shop_menu_focus(true, false);
+    CHECK(shop_list_asked(ShopMenuKind::Other) && !menu_takes_grid() && !shop_menu_is_grid());
+    shop_menu_focus(false, true);
+
+    // the wardrobe, then a store
+    CHECK(shop_list_asked(ShopMenuKind::Wardrobe) && menu_is_wardrobe() && !menu_takes_grid());
+    CHECK(shop_list_asked(ShopMenuKind::Mod) && !menu_is_wardrobe() && menu_takes_grid());
+
+    // a hot reload, from this version and from one that handed over two answers
+    shop_menu_kind_take_over({1, 0, 0, 0});
+    CHECK(!menu_takes_grid() && !shop_menu_is_grid());
+    shop_menu_kind_take_over({1, 0});
+    CHECK(menu_takes_grid() && shop_menu_is_grid());
+    shop_menu_kind_take_over({0, 1});
+    CHECK(menu_is_wardrobe() && !menu_takes_grid() && !shop_menu_is_grid());
+}
+
 int main()
 {
     own_face_and_toenails_stay_no_items();
@@ -3289,6 +3339,7 @@ int main()
     a_saved_outfit_is_checked_without_the_mods_kits();
     saved_outfits_get_their_entries_back();
     a_beard_and_a_moustache_share_one_place();
+    only_the_mods_shops_get_the_grid();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

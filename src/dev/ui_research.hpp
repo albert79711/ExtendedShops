@@ -70,16 +70,6 @@ struct TileGridSizes {
 using TileGridSizesReader = TileGridSizes (*)();
 void tile_row_configure(bool dump, int grid_test, TileGridSizesReader read_sizes);
 void tile_row_before_parse(void* element);
-bool menu_is_wardrobe(); // the menu that opens or is open is a wardrobe: it keeps the row
-// Whose list was asked for. A shop that asked keeps the menu until it closes: about 2 s after a purchase the game walks
-// the wardrobe's lists in the background (shared.cs func_85F83A). False: not taken for the wardrobe's menu.
-void tile_row_shop_asked();
-bool tile_row_wardrobe_asked();
-void tile_row_menu_closed();
-void tile_row_no_menu(); // every tick without a focused tile: a shop that asked but opened no menu lets go
-// The two answers above for the next copy of the mod (hot reload in the middle of a shop visit).
-std::vector<uint64_t> tile_row_menu_hand_over();
-void tile_row_menu_take_over(const std::vector<uint64_t>& from);
 // The columns of the mod's grid for a wrap panel `width` px wide, 0 when that is not the grid's width (another panel).
 int tile_grid_columns(float width);
 float tile_grid_tile_step(); // one tile with its padding, px // from the parser detour, before the game reads `element`

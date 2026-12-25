@@ -598,6 +598,7 @@ void detour_subsets(NativeCallContext* c)
     const GameCallMark mark("shop hook", "detour_subsets");
     const HookTimer timer(Timed::ItemLists);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+    shop_tabs_asked(menu_kind_of(arg_u32(c, 0)));
     {
         // the mod's own part, without the game's answer and the developer's log (dev.252: 29-31 ms in all at a
         // shop's first tabs)
