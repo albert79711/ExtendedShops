@@ -11,6 +11,7 @@
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
 #include "shop/saved_outfits.hpp"
+#include "shop/unlock_check_stub.hpp"
 #include "fit/copies.hpp"
 
 #include <cstring>
@@ -406,16 +407,30 @@ namespace {
 // (last preview at most kPurchaseWindowMs ago), a refusal is turned into a pass.
 constexpr uint32_t kUnlockCheckRva = 0x02EC3CA0u;
 
-constexpr uint8_t kUnlockCheckCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
-                                        0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
+// From kUnlockCheckStartSize on; before it only what other mods compare or hook (shop/unlock_check_stub.hpp).
+constexpr uint8_t kUnlockCheckCode[] = {0x89, 0xCF, 0x48, 0x89, 0xD3, 0x4C, 0x89,
+                                        0xC6, 0x89, 0xFA, 0x4C, 0x89, 0xF1, 0xE8};
+constexpr uint32_t kUnlockSetRva = 0x0A922F90u; // the pointer the check's first instructions read
 
 constexpr uint64_t kPurchaseWindowMs = 120000;
 
 constexpr uintptr_t kPurchaseUnlockCheckCaller = 0x02ED2748u; // the check of a purchase's item (seen at purchases only)
 
-using UnlockCheckFn = bool (*)(uint32_t id, const uint8_t* flag, void* transaction);
-
-UnlockCheckFn g_orig_unlock_check = nullptr;
+// The place in the game that asked, as an RVA. Another mod's hook at a function's start calls the function itself, then
+// the return address lies in that mod: the nearest game code further up the stack asked it. 0: none found.
+uintptr_t game_code_that_asked(uintptr_t return_address)
+{
+    if (return_address - g_game_base < kImageSize1021)
+        return return_address - g_game_base;
+    void* frames[12];
+    const USHORT n = RtlCaptureStackBackTrace(0, sizeof frames / sizeof frames[0], frames, nullptr);
+    for (USHORT i = 0; i < n; ++i) {
+        const uintptr_t at = reinterpret_cast<uintptr_t>(frames[i]) - g_game_base;
+        if (at < kImageSize1021)
+            return at;
+    }
+    return 0;
+}
 
 bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
 {
@@ -427,19 +442,19 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     // 0.32.233 (07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
     // real, like the game's own shave item - the game takes the worn beard out itself and builds its tiles again.
     if (is_reset_item(id) && !is_booked_reset_tile(id) &&
-        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
+        game_code_that_asked(reinterpret_cast<uintptr_t>(__builtin_return_address(0))) == kPurchaseUnlockCheckCaller) {
         note_reset_tile_in_purchase(id);
         if (developer())
             g_log("dev: remove tile: checked by the purchase code");
         return false;
     }
     if (is_virtual_item(id) && !is_reset_item(id) &&
-        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller &&
+        game_code_that_asked(reinterpret_cast<uintptr_t>(__builtin_return_address(0))) == kPurchaseUnlockCheckCaller &&
         tile_waits_for_its_kit(id)) {
         note_unloaded_tile_in_purchase(id);
         return false;
     }
-    const bool ok = g_orig_unlock_check(id, flag, transaction);
+    const bool ok = game_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;
     // An NPC garment carries the lock flags of the game garment it copies (an edition item, for one): it is for sale.
@@ -806,9 +821,11 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     hook(image_base, kOutfitElementsSite, reinterpret_cast<void*>(&detour_outfit_elements), &g_orig_outfit_elements,
          r.details);
     hook_alert_buttons(image_base, r);
+    g_unlock_check_detour = &detour_unlock_check;
+    g_unlock_check_set = reinterpret_cast<const void* const*>(image_base + kUnlockSetRva);
     const bool unlock_check =
-        hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode, &detour_unlock_check,
-                  &g_orig_unlock_check, "transaction unlock check", r.details);
+        hook_code(image_base, kUnlockCheckRva + kUnlockCheckStartSize, kUnlockCheckCode, sizeof kUnlockCheckCode,
+                  &unlock_check_stub, &g_unlock_check_rest, "transaction unlock check", r.details);
     r.count(unlock_check);
     if (!unlock_check)
         r.not_working = "buying locked and NPC styles, the Remove tiles";

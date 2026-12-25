@@ -10,9 +10,11 @@ body:
 
         **Without the logs we can rarely find the cause.** The mod packs them for you:
 
-        1. In the game, open the pause menu → **ExtendedShops** → **Help** → **Report a problem on GitHub**.
-        2. This form opens in your browser and the zip is on the clipboard.
-        3. Click into the first field below and press **Ctrl+V**, or drag the zip into it.
+        1. In the game, open the pause menu → **ExtendedShops** → **Help**, switch **Debug logs** on and make the
+           problem happen once more.
+        2. On the same page: **Report a problem on GitHub**.
+        3. This form opens in your browser and the zip is on the clipboard.
+        4. Click into the first field below and press **Ctrl+V**, or drag the zip into it.
 
         Your Windows user name and computer name are taken out of the zip. The mod sends nothing by itself.
 

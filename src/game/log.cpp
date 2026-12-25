@@ -62,6 +62,7 @@ LogFile g_files[kLogAreaCount];
 LogSettings g_settings;
 std::atomic<int> g_level{static_cast<int>(LogLevel::Info)};
 std::atomic<unsigned> g_debug_areas{0}, g_trace_areas{0};
+std::atomic<bool> g_every_area{true}; // Info lines of every area (LogSettings::every_area)
 std::atomic<bool> g_developer{false};
 bool g_open = false;
 std::vector<std::pair<int, std::string>> g_early; // lines before log_open: file index, whole line
@@ -531,10 +532,11 @@ std::wstring log_archive_name(const std::wstring& file_name, int year, int month
 
 // ---- settings ------------------------------------------------------------------------------------------------------
 
-LogSettings log_settings_from_ini(const std::wstring& ini, bool developer)
+LogSettings log_settings_from_ini(const std::wstring& ini, bool developer, bool debug_log)
 {
     LogSettings s;
     s.developer = developer;
+    s.every_area = developer || debug_log;
     std::wstring level = ini_text(ini, L"level", L"info");
     for (wchar_t& c : level)
         c = static_cast<wchar_t>(std::towlower(c));
@@ -563,8 +565,17 @@ void log_set_levels(const LogSettings& s)
     g_level.store(static_cast<int>(s.level));
     g_debug_areas.store(s.developer ? s.debug_areas : 0);
     g_trace_areas.store(s.developer ? s.trace_areas : 0);
+    g_every_area.store(s.every_area);
     g_developer.store(s.developer);
 }
+
+namespace {
+// The areas a player's log keeps without debug_log: a few lines per session, and each answers what a report needs first
+constexpr bool always_written(LogArea area)
+{
+    return area == LogArea::Core || area == LogArea::Update || area == LogArea::Install;
+}
+} // namespace
 
 bool log_wants(LogLevel level, LogArea area)
 {
@@ -574,6 +585,10 @@ bool log_wants(LogLevel level, LogArea area)
         return (g_debug_areas.load(std::memory_order_relaxed) & bit) != 0;
     case LogLevel::Trace:
         return (g_trace_areas.load(std::memory_order_relaxed) & bit) != 0;
+    case LogLevel::Info:
+        if (!always_written(area) && !g_every_area.load(std::memory_order_relaxed))
+            return false;
+        [[fallthrough]];
     default:
         return static_cast<int>(level) <= g_level.load(std::memory_order_relaxed);
     }

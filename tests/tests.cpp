@@ -28,6 +28,7 @@
 #include "ui/markdown.hpp"
 #include "ui/native_view_key.hpp"
 #include "shop/item_lookup_stub.hpp"
+#include "shop/unlock_check_stub.hpp"
 #include "shop/hair_bodies.hpp"
 #include "shop/look_layers.hpp"
 #include "styles/piercing_places.hpp"
@@ -1050,6 +1051,23 @@ void log_files_split_rotate_and_summarise()
     CHECK(archived);
     CHECK(log_remove_old() > 0);
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
+}
+
+void the_areas_logs_stay_quiet_without_debug_log()
+{
+    const std::wstring ini = temp_folder() + L"no_such.ini";
+    log_set_levels(log_settings_from_ini(ini, false, false));
+    CHECK(!log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Warn, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Info, LogArea::Core));
+    CHECK(log_wants(LogLevel::Info, LogArea::Update));
+    log_set_levels(log_settings_from_ini(ini, false, true));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(!log_wants(LogLevel::Debug, LogArea::Styles)); // research lines stay with developer=1
+    log_set_levels(log_settings_from_ini(ini, true, false));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Debug, LogArea::Styles));
+    log_set_levels(LogSettings{});
 }
 
 void list_line_reads_words_numbers_and_the_rest()
@@ -2845,6 +2863,76 @@ void the_item_lookup_hook_leaves_the_first_bytes()
     VirtualFree(code, 0, MEM_RELEASE);
 }
 
+const void* g_unlock_caller = nullptr;
+const void* g_unlock_set_seen = nullptr;
+
+// What the check's rest does with its frame: the unlock set in r14, the arguments still in their registers.
+bool rest_of_unlock_check(uint32_t id, const uint8_t* flag, void* transaction, const void* set)
+{
+    g_unlock_set_seen = set;
+    return id == 5 && *flag == 8 && transaction == &g_unlock_set_seen;
+}
+
+// The mod's check: what the game refuses passes for item 7.
+bool check_with_more_items(uint32_t id, const uint8_t* flag, void* transaction)
+{
+    g_unlock_caller = __builtin_return_address(0);
+    return game_unlock_check(id, flag, transaction) || id == 7;
+}
+
+// The transaction unlock check with the game's first instructions, hooked behind them, and VISE's kind of hook (a jump
+// over the first five bytes, which its own copy of them goes back behind) in front of it.
+void the_unlock_check_hook_leaves_the_first_bytes()
+{
+    static constexpr uint8_t kStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
+                                         0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    static constexpr uint8_t kRest[] = {0x4D, 0x89, 0xF1,                          // mov r9, r14
+                                        0xFF, 0x15, 14,   0,    0,    0,           // call [behind this code]
+                                        0x48, 0x81, 0xC4, 0x98, 0,    0,    0,     // add rsp, 98h
+                                        0x5B, 0x5F, 0x5E, 0x41, 0x5E, 0xC3, 0xCC}; // pop rbx, rdi, rsi, r14; ret
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    const auto put = [&](size_t at, const auto& what) { std::memcpy(code + at, &what, sizeof what); };
+    const int set = 0;
+    put(0, kStart);
+    put(15, int32_t(0x100 - kUnlockCheckStartSize)); // where the first instructions read the unlock set
+    put(kUnlockCheckStartSize, kJump);
+    put(kUnlockCheckStartSize + 6, reinterpret_cast<uint64_t>(&unlock_check_stub));
+    put(0x40, kRest);
+    put(0x40 + sizeof kRest, reinterpret_cast<uint64_t>(&rest_of_unlock_check));
+    put(0x100, reinterpret_cast<uint64_t>(&set));
+
+    g_unlock_check_detour = &check_with_more_items;
+    g_unlock_check_set = reinterpret_cast<const void* const*>(code + 0x100);
+    g_unlock_check_rest = reinterpret_cast<void (*)()>(code + 0x40);
+    const uint8_t flag = 8;
+    const auto check = reinterpret_cast<UnlockCheckFn>(code);
+    CHECK(check(5, &flag, &g_unlock_set_seen));
+    CHECK(g_unlock_set_seen == &set);
+    CHECK(!check(6, &flag, &g_unlock_set_seen));
+    CHECK(check(7, &flag, &g_unlock_set_seen));
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&rest_of_unlock_check), &here, sizeof here);
+    VirtualQuery(g_unlock_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the check or the stub
+
+    // Another mod's hook: the first five bytes stand in its own copy, which goes on behind them
+    std::memcpy(code + 0x200, kStart, 5);
+    put(0x205, kJump);
+    put(0x20B, reinterpret_cast<uint64_t>(code + 5));
+    const auto other_mods_original = reinterpret_cast<UnlockCheckFn>(code + 0x200);
+    CHECK(other_mods_original(5, &flag, &g_unlock_set_seen));
+    CHECK(!other_mods_original(6, &flag, &g_unlock_set_seen));
+    CHECK(other_mods_original(7, &flag, &g_unlock_set_seen));
+    g_unlock_check_detour = nullptr;
+    g_unlock_check_set = nullptr;
+    g_unlock_check_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
 // The two values the game's animations move are no part of a character: read as 0 they took its torso away.
 void a_character_leaves_the_games_own_controls_alone()
 {
@@ -3155,6 +3243,7 @@ int main()
     pause_row_copies_are_known_by_name();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
+    the_areas_logs_stay_quiet_without_debug_log();
     versions_are_ordered_by_semver();
     list_line_reads_words_numbers_and_the_rest();
     release_answer_names_the_setup_and_its_hash();
@@ -3191,6 +3280,7 @@ int main()
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
     the_item_lookup_hook_leaves_the_first_bytes();
+    the_unlock_check_hook_leaves_the_first_bytes();
     a_face_read_too_early_is_not_used();
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();

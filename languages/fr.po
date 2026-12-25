@@ -817,6 +817,14 @@ msgid "Logs"
 msgstr "Journaux"
 
 #: src/plugin/plugin_log_pages.cpp
+msgid "Debug logs"
+msgstr "Journaux de débogage"
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "On: every part of the mod writes its own log. Turn it on before you reproduce a problem for a bug report. Off: only the start, warnings and errors are written, so the logs stay small."
+msgstr "Activé : chaque partie du mod écrit son propre journal. Activez-le avant de reproduire un problème pour un rapport de bug. Désactivé : seuls le démarrage, les avertissements et les erreurs sont écrits, les journaux restent donc petits."
+
+#: src/plugin/plugin_log_pages.cpp
 msgid "Newest log lines"
 msgstr "Dernières lignes des journaux"
 
@@ -1677,8 +1685,8 @@ msgid "Report a problem on GitHub"
 msgstr "Signaler un problème sur GitHub"
 
 #: src/plugin/plugin_menu.cpp
-msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
-msgstr "Met un rapport et les journaux dans un zip, sans votre nom d'utilisateur, et ouvre le formulaire dans le navigateur ainsi que le dossier du zip. Le mod n'envoie rien : glissez le zip dans le formulaire, décrivez le problème et envoyez. Compte GitHub nécessaire."
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account. First turn on Debug logs further down on this page and make the problem happen again: without it the logs hold little."
+msgstr "Met un rapport et les journaux dans un zip, sans votre nom d'utilisateur, et ouvre le formulaire dans le navigateur ainsi que le dossier du zip. Le mod n'envoie rien : glissez le zip dans le formulaire, décrivez le problème et envoyez. Compte GitHub nécessaire. Activez d'abord les journaux de débogage plus bas sur cette page et reproduisez le problème : sans eux, les journaux contiennent peu de choses."
 
 #: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"

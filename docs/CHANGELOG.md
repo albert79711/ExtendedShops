@@ -17,6 +17,13 @@ entry of their own: what they change waits under [Unreleased] for the next relea
   right arm, and the numbers in some tattoo names change.</i></sub>
   </details>
 
+### General
+
+- <details><summary>Smaller logs, with a new switch Debug logs on the page Help</summary>
+  <sub><i>Off by default: only the start, warnings and errors are written. Turn it on before you reproduce a problem for
+  a bug report.</i></sub>
+  </details>
+
 ### Bug Fixes
 
 - **Barber and Tattoo Studio**
@@ -49,6 +56,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     </details>
 - **Stability**
   - Fixed a possible crash shortly after loading a save with NPC clothing on
+- **Other Mods**
+  - Fixed ExtendedShops keeping out the purchase check that VISE 0.9.9 and newer adds for clothing of other mods
 
 ## [1.3.1] - 2026-12-24
 

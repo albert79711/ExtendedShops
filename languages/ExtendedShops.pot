@@ -797,6 +797,14 @@ msgid "Logs"
 msgstr ""
 
 #: src/plugin/plugin_log_pages.cpp
+msgid "Debug logs"
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "On: every part of the mod writes its own log. Turn it on before you reproduce a problem for a bug report. Off: only the start, warnings and errors are written, so the logs stay small."
+msgstr ""
+
+#: src/plugin/plugin_log_pages.cpp
 msgid "Newest log lines"
 msgstr ""
 
@@ -1657,7 +1665,7 @@ msgid "Report a problem on GitHub"
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp
-msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account. First turn on Debug logs further down on this page and make the problem happen again: without it the logs hold little."
 msgstr ""
 
 #: src/plugin/plugin_menu.cpp

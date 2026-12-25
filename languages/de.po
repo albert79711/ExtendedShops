@@ -817,6 +817,14 @@ msgid "Logs"
 msgstr "Logs"
 
 #: src/plugin/plugin_log_pages.cpp
+msgid "Debug logs"
+msgstr "Debug-Logs"
+
+#: src/plugin/plugin_log_pages.cpp
+msgid "On: every part of the mod writes its own log. Turn it on before you reproduce a problem for a bug report. Off: only the start, warnings and errors are written, so the logs stay small."
+msgstr "An: Jeder Teil der Mod schreibt sein eigenes Log. Schalte es ein, bevor du ein Problem für einen Fehlerbericht wiederholst. Aus: Nur der Start, Warnungen und Fehler werden geschrieben, damit die Logs klein bleiben."
+
+#: src/plugin/plugin_log_pages.cpp
 msgid "Newest log lines"
 msgstr "Neueste Logzeilen"
 
@@ -1677,8 +1685,8 @@ msgid "Report a problem on GitHub"
 msgstr "Problem auf GitHub melden"
 
 #: src/plugin/plugin_menu.cpp
-msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account."
-msgstr "Packt einen Bericht und die Logs ohne deinen Benutzernamen in ein Zip und öffnet das Formular im Browser und den Ordner mit dem Zip. Die Mod sendet nichts: Zieh das Zip ins Formular, schreib, was passiert ist, und schick es ab. Du brauchst ein GitHub-Konto."
+msgid "Packs a report and the logs into a zip, without your user name, and opens the form in your browser and the folder with the zip. Nothing is sent by the mod: drag the zip into the form, write what happened and submit. You need a GitHub account. First turn on Debug logs further down on this page and make the problem happen again: without it the logs hold little."
+msgstr "Packt einen Bericht und die Logs ohne deinen Benutzernamen in ein Zip und öffnet das Formular im Browser und den Ordner mit dem Zip. Die Mod sendet nichts: Zieh das Zip ins Formular, schreib, was passiert ist, und schick es ab. Du brauchst ein GitHub-Konto. Schalte vorher weiter unten auf dieser Seite die Debug-Logs ein und stell das Problem noch einmal nach: Ohne sie steht in den Logs wenig."
 
 #: src/plugin/plugin_menu.cpp
 msgid "Repair invisible character"

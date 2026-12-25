@@ -799,11 +799,13 @@ void VISE_CALL on_tick(void*, double dt)
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
-    note_unlisted_hair_nearby(npc_styles, dt);
+    // both checks only tell the makers which styles are missing: not on a player's time
+    const bool research = npc_styles && s.developer;
+    note_unlisted_hair_nearby(research, dt);
     extshops::tick_step("shop list coverage");
     write_shop_list_coverage(s, dt);
     extshops::tick_step("load path check");
-    check_load_paths(npc_styles, dt);
+    check_load_paths(research, dt);
     extshops::tick_step("logo");
     load_logo_once_in_game(s, dt);
     watch_logo(s, dt);
@@ -1398,7 +1400,7 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
     for (size_t at = 0; (at = switches.find(" = ", at)) != std::string::npos;)
         switches.replace(at, 3, "=");
     std::replace(switches.begin(), switches.end(), '\n', ' ');
-    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer);
+    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log);
     extshops::log_header({
         {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
         {"runner", extshops::narrow(exe)},
@@ -1465,7 +1467,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
-    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer, s.debug_log));
     extshops::g_dev_triggers = s.developer;
     load_language();
     g_rules.set_logger(&log_shop);

@@ -232,7 +232,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 
 <img src="images/readme/section-bug.de.jpg?v=5" alt="Fehler gefunden?" width="100%">
 
-Wähle im Menü des Mods **Help → Report a problem on GitHub**.
+Öffne im Menü des Mods **Help**, schalte **Debug logs** ein und stell das Problem noch einmal nach. Wähle dann auf
+derselben Seite **Report a problem on GitHub**.
 
 1. Der Mod packt deine Einstellungen und Logs in eine Zip, ohne deinen Windows-Benutzernamen und den Computernamen.
 2. Das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) öffnet sich im Browser, Version und Runner sind schon
