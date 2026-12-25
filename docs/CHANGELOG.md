@@ -30,6 +30,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
     <sub><i>Some of the game's beards bring stubble, side whiskers or chin hair of their own. They now go with the
     beard.</i></sub>
     </details>
+  - <details><summary>Fixed a beard of Jason's, or its dark shadow, staying on Lucia's face</summary>
+    <sub><i>It comes off by itself when Jason owns that beard and Lucia does not.</i></sub>
+    </details>
   - Fixed one of the game's beards turning into an NPC beard after a load
   - Fixed a bought beard being lost when an NPC moustache was worn, and the other way round
   - Fixed Remove Mod Hairstyles taking beards and make-up off, also when it was only looked at
