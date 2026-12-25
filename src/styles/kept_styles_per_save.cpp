@@ -89,6 +89,8 @@ void take_lists_of_loaded_save(const SaveData& data)
     }
     if (own)
         backup_takes_lists_of_save();
+    if (g_loading_now.load(std::memory_order_relaxed))
+        hide_game_beard_kits_for_the_load(); // again: this save's leads can own other styles
     worn_look_brought_by_save(own);
     log("save %llu loaded: %s, %zu kept styles, %zu more only in other saves",
         static_cast<unsigned long long>(data.generation),

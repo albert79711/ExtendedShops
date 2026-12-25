@@ -58,4 +58,13 @@ constexpr AppearanceItem look_layer_of(const AppearanceItem& a)
     return {a.hash, StyleGroup::Makeup, is_lash_page(a.sub_page) ? kLashMakeupPage : kBrowMakeupPage};
 }
 
+// A beard and a moustache are one item of the game's facial hair: the inventory has one place for both, and a purchase
+// takes the other one out. Kept beside a beard just bought, the moustache was dressed again and took the place back
+// (2026-12-24, E8E55D0E over 006072EF: paid, count 0 after 0.14 s). Their tabs and names go by the page itself.
+constexpr uint8_t kBeardPage = 3, kMoustachePage = 5;
+constexpr uint8_t place_page(const AppearanceItem& a)
+{
+    return a.group == StyleGroup::FacialHair && a.sub_page == kMoustachePage ? kBeardPage : a.sub_page;
+}
+
 } // namespace extshops

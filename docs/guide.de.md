@@ -260,7 +260,7 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 ### NPC-Styles
 
-- **5.151 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
+- **6.401 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
   Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht, jeweils neben den Artikeln derselben Art
 - **Tabs:** NPC-Styles sind nach Art sortiert:
 
@@ -292,8 +292,8 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 | | |
 |---|---:|
-| **NPC-Styles als neue Shop-Artikel** | **5.151** |
-| &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 1.759 |
+| **NPC-Styles als neue Shop-Artikel** | **6.401** |
+| &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 3.009 |
 | &nbsp;&nbsp;Frisuren | 1.290 |
 | &nbsp;&nbsp;Bartfarben | 907 |
 | &nbsp;&nbsp;Haarfarben | 376 |
@@ -303,7 +303,7 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 | &nbsp;&nbsp;Bärte und Schnurrbärte | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Styles des Spiels in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |
-| **Neu in den Shops, insgesamt** | **rund 6.500** |
+| **Neu in den Shops, insgesamt** | **rund 7.700** |
 
 Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet, und die Brauen und Wimpern aller NPCs (371
 Brauen, 37 Wimpern; `npc_brows=0` lässt sie weg). Frisuren mit demselben 3D-Modell teilen sich eine Kachel, deshalb
@@ -1505,6 +1505,10 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
   Spiels an und speichere, bevor du den Mod deinstallierst.
 - **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
   Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
+- **Ohrpiercings gehen ab, solange eine Maske die Ohren bedeckt.** Das Spiel zeigt nie beides. NPC-Piercing-Sets und
+  Piercings am Ohrläppchen kommen zurück, wenn du die Maske abnimmst.
+- **Einige der neuen NPC-Tattoos zeigen nichts.** Nicht alle der 1.000 neuen Tattoos wurden im Spiel geprüft. Bitte
+  [melde](#fehler-gefunden) Kacheln ohne Tattoo.
 
 <a name="fehler-gefunden"></a>
 

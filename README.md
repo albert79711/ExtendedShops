@@ -209,6 +209,10 @@ another mod gives your character.
   the game instead and save.
 - **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
   tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
+- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
+  piercings come back when you take the mask off.
+- **Some of the new NPC tattoos show nothing.** Not all of the 1,000 new tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="upcoming"></a>
 

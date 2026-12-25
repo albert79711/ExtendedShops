@@ -663,7 +663,7 @@ bool is_toenail_style(uint32_t kit)
     return describe(kit, a) && a.group == StyleGroup::Nails && a.sub_page == kToenailsPage;
 }
 
-bool put_own_toenails_back(EntityHandle ped, uint32_t model)
+bool put_own_toenails_back(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& taken_off)
 {
     if (!is_lucia_model(model) || !is_lead_model(model))
         return false;
@@ -671,15 +671,19 @@ bool put_own_toenails_back(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> on, parts;
     if ((head && head != own_head_of(lead_of_model(model))) || !ped_worn_kits(ped, on, parts))
         return false; // another character's look, or not to be read now
+    std::vector<uint32_t> bought;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        if (const auto it = g_kept.find(model);
-            it != g_kept.end() && std::any_of(it->second.begin(), it->second.end(), is_toenail_style))
-            return false; // a bought pair goes on
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            std::copy_if(it->second.begin(), it->second.end(), std::back_inserter(bought), is_toenail_style);
     }
-    // Taken off a moment ago: the ped's list shows it for a little longer
-    std::erase_if(on,
-                  [](uint32_t k) { return std::find(g_take_off.begin(), g_take_off.end(), k) != g_take_off.end(); });
+    // The list names a pair the shop's Remove Polish used up too, for other saves that still hold it
+    std::erase_if(bought,
+                  [&](uint32_t k) { return std::find(taken_off.begin(), taken_off.end(), k) != taken_off.end(); });
+    filter_by_last_check(model, bought);
+    if (!bought.empty())
+        return false; // a bought pair goes on
+    std::erase_if(on, [&](uint32_t k) { return std::find(taken_off.begin(), taken_off.end(), k) != taken_off.end(); });
     if (std::any_of(on.begin(), on.end(), [](uint32_t k) { return kit_category(k) == kToenailKitCategory; }))
         return false;
     if (const uint32_t stored = kept_styles_parts::stored_outfit_of_lead(model)) {
@@ -796,6 +800,21 @@ bool use_up_removed_style(uint32_t inventory, uint32_t item)
     else
         watch_used_up_count(inventory, item);
     return asked;
+}
+
+// What the beards in g_take_off brought beside their hair; a game beard that stays worn keeps its own
+std::vector<uint32_t> parts_of_removed_beards(bool clean_shaven, bool all)
+{
+    std::vector<uint32_t> parts = clean_shaven ? parts_of_replaced_beard() : std::vector<uint32_t>{};
+    for (uint32_t item : g_take_off)
+        for (uint32_t part : beard_parts_of(item))
+            if (std::find(parts.begin(), parts.end(), part) == parts.end())
+                parts.push_back(part);
+    if (!parts.empty() && !clean_shaven && !all)
+        for (uint32_t beard : worn_game_beard_kits())
+            if (std::find(g_take_off.begin(), g_take_off.end(), beard) == g_take_off.end())
+                std::erase(parts, beard);
+    return parts;
 }
 
 void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, const ResetAction& act,
@@ -1002,11 +1021,14 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                     add(a.hash);
         }
     }
+    take_beard_parts_off(ped, model, parts_of_removed_beards(tile == kBeardOffTile, f.all));
     // Off the player at once. Dressing a look only puts kits on, so each is taken off the ped by the game's own call.
     g_dressing = true;
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
     note_just_taken_off(model, g_take_off);
+    // Piercings and grills stay owned: the shop's exit took them for styles a tile only looked at had taken off
+    forget_in_remove_previews(g_take_off);
     {
         // A removed style is no longer one the shop previews, however lately it was bought.
         std::lock_guard<SafeMutex> g(g_preview_mutex);
@@ -1093,7 +1115,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
         log("the mod's styles removed in a shop: %zu own base kits (brows, lashes) go back on", face.size());
     }
-    const bool toenails = (action->groups & group_bit(StyleGroup::Nails)) && put_own_toenails_back(ped, model);
+    const bool toenails =
+        (action->groups & group_bit(StyleGroup::Nails)) && put_own_toenails_back(ped, model, g_take_off);
     if (toenails)
         g_shop_ped_refresh = true;
     g_take_off.clear();

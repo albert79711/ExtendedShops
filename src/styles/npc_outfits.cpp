@@ -142,6 +142,46 @@ bool release_request(const Request& r)
     return true;
 }
 
+// Requests the mod no longer needs, script thread only. One given back while its outfit is still being loaded can
+// leave a shop's look without the kit it waits for. So each waits here until its outfit is there; a few a tick, as many
+// at once stop the game for a moment.
+struct Leaving {
+    Request request{};
+    uint64_t since_ms = 0;
+    uint32_t look_kit = 0; // a shop's look (its own once loaded): the NPC style in it that it needs to get there
+};
+std::vector<Leaving> g_leaving;
+
+void give_back_once_loaded(const Request& r) { g_leaving.push_back({r, GetTickCount64()}); }
+
+// Returns whether one was given back.
+bool give_back_loaded_ones(uint64_t now_ms, void (*log)(const std::string&))
+{
+    constexpr size_t kMostPerTick = 4;
+    constexpr uint64_t kNeverComesMs = 60000;
+    size_t given = 0;
+    for (auto it = g_leaving.begin(); it != g_leaving.end() && given < kMostPerTick;) {
+        const bool loaded = outfit_request_loaded(OutfitRequest{it->request.lo, it->request.hi});
+        if (it->look_kit && loaded) {
+            it = g_leaving.erase(it);
+            continue;
+        }
+        if (it->look_kit)
+            npc_outfit_wanted(it->look_kit);
+        if (!loaded && now_ms - it->since_ms < kNeverComesMs) {
+            ++it;
+            continue;
+        }
+        static int told = 0;
+        if (!loaded && log && told < 20 && ++told)
+            log("dev: NPC outfits: an outfit no longer needed did not load within 60 s, given back all the same");
+        release_request(it->request);
+        it = g_leaving.erase(it);
+        ++given;
+    }
+    return given != 0;
+}
+
 std::atomic<bool> g_tiles_always{false};
 
 std::atomic<bool> g_loaded{false};
@@ -250,6 +290,11 @@ void npc_outfit_wanted_first(uint32_t kit)
 
 void set_npc_tiles_always(bool on) { g_tiles_always.store(on, std::memory_order_relaxed); }
 bool npc_tiles_always() { return g_tiles_always.load(std::memory_order_relaxed); }
+void npc_look_left_loading(uint64_t lo, uint32_t hi, uint32_t kit)
+{
+    g_leaving.push_back({Request{lo, hi}, GetTickCount64(), kit});
+}
+
 bool npc_kit_has_model(uint32_t kit) { return model_of_kit(kit) != SIZE_MAX; }
 
 bool npc_outfits_loaded(size_t* styles)
@@ -388,7 +433,8 @@ void give_back_outfits_no_longer_needed(const NpcOutfitWishes& wishes, uint64_t 
                 continue;
             }
             for (const Request& r : g_held[i])
-                requests_given += release_request(r) ? 1 : 0;
+                give_back_once_loaded(r);
+            requests_given += g_held[i].size();
             g_held[i].clear();
             g_holding[i].store(0, std::memory_order_relaxed);
             ++models_given;
@@ -605,6 +651,7 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
 constexpr size_t kMostGarmentHolders = 20;
 constexpr uint64_t kGarmentHolderKeepMs = 20000;
 
+constexpr uint64_t kAskAgainMs = 2000; // a garment's outfit the game did not take
 constexpr uint32_t kNoJump = 0xFFFFFFFFu;
 
 struct GarmentHold {
@@ -670,6 +717,15 @@ void remember_outfit_of(const GarmentHold& h)
         g_outfit_of_garment.emplace_back(h.kit, h.search.outfit);
 }
 
+// An outfit given back and asked for within one tick can stop the game (its own trap at +0xB46F7C, below this request; a
+// player's session ended there again and again, 2026-12-25): the next ask comes a moment later.
+void ask_a_moment_later(GarmentHold& h, uint64_t now_ms)
+{
+    constexpr uint64_t kAgainAfterMs = 250;
+    h.asks = 1;
+    h.asked_ms = now_ms - (kAskAgainMs - kAgainAfterMs);
+}
+
 // A loaded save empties the kit store while the mod still holds its requests: a garment that had come is gone then, and
 // its outfit has to be asked for anew (2026-12-22: after a load every third NPC garment on a rack had no preview). One
 // holder per tick: many outfits given back at once stopped the game (dev.4252).
@@ -684,7 +740,7 @@ void ask_again_for_a_garment_that_left(std::vector<GarmentHold>& holds, uint64_t
         release_request(h.request);
         h.held = h.found = h.came = h.models_told = false;
         h.search.start(h.search.outfit);
-        h.asks = 0;
+        ask_a_moment_later(h, now_ms);
         if (log) {
             char line[140];
             std::snprintf(line, sizeof line,
@@ -715,7 +771,7 @@ void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_
         release_request(h.request);
         h.held = h.found = h.models_told = false;
         h.search.next_round();
-        h.asks = 0;
+        ask_a_moment_later(h, now_ms);
         if (log && h.search.rounds <= 4) {
             char line[160];
             std::snprintf(line, sizeof line,
@@ -729,7 +785,8 @@ void look_again_for_a_garment_not_found(std::vector<GarmentHold>& holds, uint64_
 
 // Gives back the garment holders not looked at for a while (the oldest first when over kMostGarmentHolders), then
 // asks for the others until the game takes them.
-void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const std::string&),
+// Nothing is asked for in a tick that gave an outfit back (ask_a_moment_later).
+void hold_garment_outfits(uintptr_t base, uint64_t now_ms, bool gave_back, void (*dev_log)(const std::string&),
                           void (*log)(const std::string&))
 {
     std::lock_guard<SafeMutex> g(g_garment_mutex);
@@ -744,7 +801,7 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
             continue;
         }
         if (it->held)
-            release_request(it->request);
+            give_back_once_loaded(it->request);
         it = holds.erase(it);
     }
     ask_again_for_a_garment_that_left(holds, now_ms, log);
@@ -754,10 +811,10 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
         // next outfit asked for, until the garment came or every outfit was tried (garment_search.hpp).
         if (h.jump_to != kNoJump) {
             if (h.held && h.jump_to != h.search.outfit && !garment_came(h.kit)) {
-                release_request(h.request);
+                give_back_once_loaded(h.request);
                 h.held = false;
                 h.search.start(h.jump_to);
-                h.asks = 0;
+                ask_a_moment_later(h, now_ms);
             }
             h.jump_to = kNoJump;
         }
@@ -769,15 +826,15 @@ void hold_garment_outfits(uintptr_t base, uint64_t now_ms, void (*dev_log)(const
                 h.found = h.came = true;
                 remember_outfit_of(h);
             } else if (h.search.next(now_ms)) {
-                release_request(h.request);
+                give_back_once_loaded(h.request);
                 h.held = false;
-                h.asks = 0;
+                ask_a_moment_later(h, now_ms);
                 h.models_told = false;
             } else {
                 h.found = true; // none brought it: the outfit held last stays until the next round
             }
         }
-        if (h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < 2000))
+        if (gave_back || h.held || h.asks >= kMostAsksPerModel || (h.asks && now_ms - h.asked_ms < kAskAgainMs))
             continue;
         h.asked_ms = now_ms;
         ++h.asks;
@@ -901,7 +958,7 @@ void npc_outfits_shutdown()
 {
     if (g_dir.empty())
         return;
-    size_t requests = 0;
+    size_t requests = g_leaving.size();
     for (const auto& h : g_held)
         requests += h.size();
     for (const HeldCharacter& c : g_characters)
@@ -917,6 +974,8 @@ void npc_outfits_shutdown()
     if (!f)
         return;
     std::fprintf(f, "pid %lu\n", GetCurrentProcessId());
+    for (const Leaving& l : g_leaving)
+        std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(l.request.lo), l.request.hi);
     for (const auto& h : g_held)
         for (const Request& r : h)
             std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(r.lo), r.hi);
@@ -942,7 +1001,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         std::lock_guard<SafeMutex> g(g_garment_mutex);
         garments = !g_garment_holds.empty();
     }
-    if (!base || code_ok == 0 || (!wishes.all && !wishes.face_tattoos && g_characters.empty() && !garments))
+    if (!base || code_ok == 0 ||
+        (!wishes.all && !wishes.face_tattoos && g_characters.empty() && !garments && g_leaving.empty()))
         return;
     if (code_ok < 0) {
         code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
@@ -961,8 +1021,9 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         give_back_what_the_last_copy_held(log);
     }
     const uint64_t now_ms = GetTickCount64();
+    const bool gave_back = give_back_loaded_ones(now_ms, wishes.developer ? log : nullptr);
     ask_for_held_characters(base, now_ms, log);
-    hold_garment_outfits(base, now_ms, wishes.developer ? log : nullptr, log);
+    hold_garment_outfits(base, now_ms, gave_back, wishes.developer ? log : nullptr, log);
     if (!wishes.all && !wishes.face_tattoos)
         return;
     clock += dt;

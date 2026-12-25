@@ -68,6 +68,18 @@ int makeup_page_of(uint32_t key)
     return is_game_makeup(key) ? 0 : -1;
 }
 
+// The prompt is the script's own on a make-up tile and on a nail tile ("Remove Polish").
+bool has_remove_prompt(uint32_t tile)
+{
+    if (makeup_page_of(tile) >= 0)
+        return true;
+    if (AppearanceItem a{}; describe_style(tile, a))
+        return a.group == StyleGroup::Nails;
+    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), tile,
+                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+    return k != std::end(kShopItemKinds) && k->item == tile && k->kind == PriceKind::Nails;
+}
+
 // The make-up tile the script is checking in this call: the one whose info it asked for right before, or, on the
 // prompt's confirm, the make-up tile checked last. 0: the call is not the prompt's.
 uint32_t makeup_tile_in_this_call()
@@ -219,8 +231,9 @@ void remove_prompt_tick()
         return;
     // The shop also fills the worn look anew after a purchase or its own dressing, and that look starts with a
     // style of another kind (round 15, 2026-12-18 13:49:38: hair colour 4C110104 first, the prompt left the worn
-    // lipstick's tile). While the menu's focus is on a make-up tile the prompt is that tile's.
-    if (makeup_page_of(focused_tile_this_tick()) >= 0) {
+    // lipstick's tile). While the menu's focus is on a make-up or nail tile the prompt is that tile's (2026-12-24: the
+    // hair colour of the worn look hid Remove Polish on worn toenails).
+    if (has_remove_prompt(focused_tile_this_tick())) {
         g_other_tile_ms.store(0, std::memory_order_relaxed);
         return;
     }

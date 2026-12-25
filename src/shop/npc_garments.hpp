@@ -115,6 +115,9 @@ bool is_main_top(uint32_t kit);
 // A crop T-shirt (the game's or an NPC's): made to be worn alone, it shows through any top over it
 bool is_crop_top(uint32_t kit);
 
+// A mask, balaclava, bandana for the face or neck gaiter (the game's or an NPC's)
+bool is_mask(uint32_t kit);
+
 // A real jacket (the game's or an NPC's), not one of the bags, straps or armour that hang on the jacket racks too
 bool is_jacket(uint32_t kit);
 

@@ -491,6 +491,9 @@ before that build.
   store does not stock, for the game's own racks too.
 - The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
   `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+- A look a shop asked for that never loads keeps the next saved game behind its loading screen for good: tattoo
+  `8FD8C03B`, looked at once, two loads out of two (2026-12-25). Of 6,096 styles it is the only one; it is left out
+  (`kStylesThatNeverLoad`).
 - Buying a garment with wear dresses the lead anew and can take off a bought piercing (`07686BAD`, with the set
   `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
 - After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`

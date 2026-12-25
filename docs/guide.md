@@ -254,7 +254,7 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 ### NPC styles
 
-- **5,151 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
+- **6,401 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
 - **Tabs:** NPC styles are sorted by kind:
 
@@ -286,8 +286,8 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 | | |
 |---|---:|
-| **NPC styles as new shop items** | **5,151** |
-| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 1,759 |
+| **NPC styles as new shop items** | **6,401** |
+| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 3,009 |
 | &nbsp;&nbsp;Hairstyles | 1,290 |
 | &nbsp;&nbsp;Beard colours | 907 |
 | &nbsp;&nbsp;Hair colours | 376 |
@@ -297,7 +297,7 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 | &nbsp;&nbsp;Beards and moustaches | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
-| **New in the shops, in all** | **about 6,500** |
+| **New in the shops, in all** | **about 7,700** |
 
 Plus every magazine, chapter, edition and pack style unlocked, and the brows and lashes of all NPCs (371 brows, 37
 lashes; `npc_brows=0` leaves them out). Hairstyles with the same 3D model share one tile, so the hairstyle tabs show
@@ -1464,6 +1464,10 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
   the game instead and save.
 - **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
   tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
+- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
+  piercings come back when you take the mask off.
+- **Some of the new NPC tattoos show nothing.** Not all of the 1,000 new tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="found-a-bug"></a>
 

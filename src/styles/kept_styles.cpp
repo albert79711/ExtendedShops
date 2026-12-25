@@ -278,7 +278,7 @@ uint64_t slot_of(uint32_t kit)
         const uint32_t cat = a.group == StyleGroup::Piercings ? piercing_place(kit_category(kit)) : kit_category(kit);
         return cat ? (1ull << 40) | cat : 0;
     }
-    return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
+    return (2ull << 40) | (uint64_t(a.group) << 8) | place_page(a);
 }
 
 std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)
@@ -417,7 +417,7 @@ int g_mark_pass = 0;
 
 bool g_mark_only = false; // the mark comes after the mod's own dressing, not a purchase: nothing is used up
 
-WearMark g_wear_mark; // a bought NPC piercing or grill still to be marked worn (guarded by g_mutex)
+WearMark g_wear_mark; // a bought NPC piercing or grill, or a game beard, still to be marked worn (guarded by g_mutex)
 
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 

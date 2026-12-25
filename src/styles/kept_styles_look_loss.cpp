@@ -113,7 +113,7 @@ bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
     if (a.group == StyleGroup::Hair && a.sub_page == 0 && is_hair_kit(other))
         return true;
     AppearanceItem b{};
-    return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
+    return describe(other, b) && b.group == a.group && place_page(b) == place_page(a);
 }
 
 // How long a style just given to another mod stays off whatever the inventory says: the game works the unequip
@@ -284,7 +284,7 @@ bool styles_share_slot(uint32_t a, uint32_t b)
     const bool hair_a = is_known_hair_kit(a), hair_b = is_known_hair_kit(b);
     if (hair_a || hair_b)
         return hair_a && hair_b;
-    return known_a && known_b && x.group == y.group && x.sub_page == y.sub_page;
+    return known_a && known_b && x.group == y.group && place_page(x) == place_page(y);
 }
 
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)
@@ -384,9 +384,12 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
     kept_styles_parts::filter_by_save(model, kits, false);
     const std::vector<uint32_t> chosen = chosen_items_of(coll);
     const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
+    const bool mask_in = kept_styles_parts::look_holds_a_mask(coll, chosen);
     size_t in = 0, filled = 0, failed = 0;
     std::string in_list;
     for (uint32_t kit : kits) {
+        if (mask_in && kept_styles_parts::is_piercing_under_masks(kit)) // put in after the mask it would keep it off
+            continue;
         // Taking a style out tells whether the look holds it already (then it goes straight back in)
         if (remove_collection_item(coll, kit)) {
             insert_kit(coll, kit);

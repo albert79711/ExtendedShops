@@ -3101,6 +3101,15 @@ void saved_outfits_get_their_entries_back()
     CHECK(full.size() == 20 && !left_out);
 }
 
+void a_beard_and_a_moustache_share_one_place()
+{
+    const auto of = [](StyleGroup group, uint8_t page) { return place_page(AppearanceItem{1u, group, page}); };
+    CHECK(of(StyleGroup::FacialHair, kMoustachePage) == of(StyleGroup::FacialHair, kBeardPage));
+    CHECK(of(StyleGroup::FacialHair, 4) != of(StyleGroup::FacialHair, kBeardPage));
+    CHECK(of(StyleGroup::FacialHair, 4) != of(StyleGroup::FacialHair, 6));
+    CHECK(of(StyleGroup::Tattoos, kMoustachePage) == kMoustachePage);
+}
+
 int main()
 {
     own_face_and_toenails_stay_no_items();
@@ -3189,6 +3198,7 @@ int main()
     the_native_view_key_counts_no_press_twice();
     a_saved_outfit_is_checked_without_the_mods_kits();
     saved_outfits_get_their_entries_back();
+    a_beard_and_a_moustache_share_one_place();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

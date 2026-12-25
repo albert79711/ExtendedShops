@@ -94,10 +94,11 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
         }();
         const uint32_t cat = kit_category(kit);
         const auto c = cat ? by_category.find(cat) : by_category.end();
-        if (c == by_category.end())
+        const bool beard_part = c == by_category.end() && is_part_of_a_game_beard(kit);
+        if (c == by_category.end() && !beard_part)
             return false;
         item = kit;
-        group = c->second;
+        group = beard_part ? StyleGroup::FacialHair : c->second;
         return true;
     }
     item = it->second.first;
