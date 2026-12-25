@@ -9,8 +9,8 @@
 // what was previewed. A copy learns these only by watching the shop; without them a reloaded copy took the player's
 // look for the shop's, gave no tick to the make-up bought last and left unbought previews on.
 #include "styles/kept_styles_internal.hpp"
-#include "dev/ui_research.hpp"
 #include "fit/kit_hold.hpp"
+#include "shop/shop_menu_kind.hpp"
 
 namespace extshops {
 
@@ -76,7 +76,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     late_garments_hand_over(out["late_garments"]);
     garments_check_hand_over(out["garments_check"]);
     saved_outfits_hand_over(out["saved_outfits"]);
-    out["menu_kind"] = tile_row_menu_hand_over();
+    out["menu_kind"] = shop_menu_kind_hand_over();
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         out["removed_in_shop"].assign(g_removed_in_shop.begin(), g_removed_in_shop.end());
@@ -142,7 +142,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t play_as_pick = play_as_pick_take_over(list("play_as_pick"));
     const size_t stance = stance_take_over(list("stance_written"));
     const size_t parked = parked_underwear_take_over(list("parked_underwear"));
-    tile_row_menu_take_over(list("menu_kind"));
+    shop_menu_kind_take_over(list("menu_kind"));
     char line[1000];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
     std::snprintf(
@@ -162,7 +162,10 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
         seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
         static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
         just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting, play_as_pick, stance, lost_at_rack,
-        parked, held, late, checked, outfits, menu_is_wardrobe() ? ", a wardrobe's menu" : "");
+        parked, held, late, checked, outfits,
+        menu_is_wardrobe()    ? ", a wardrobe's menu"
+        : shop_menu_is_grid() ? ", a grid"
+                              : "");
     return line;
 }
 

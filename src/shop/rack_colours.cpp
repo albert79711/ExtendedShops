@@ -6,7 +6,6 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "shop/rack_colours.hpp"
 #include "shop/rack_looks.hpp"
-#include "dev/ui_research.hpp"
 #include "game/language.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
@@ -18,6 +17,7 @@
 #include "shop/item_texts.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/rack_overview.hpp"
+#include "shop/shop_menu_kind.hpp"
 #include "styles/hair_variants.hpp"
 #include "styles/kept_styles.hpp"
 #include "styles/npc_outfits.hpp"
@@ -804,12 +804,11 @@ void find_copies_of_opened_rack()
 void note_menu_closed(uint32_t focused)
 {
     static uint32_t last = 0;
-    if (last && !focused) {
-        tile_row_menu_closed();
+    const bool closed = last && !focused;
+    shop_menu_focus(focused != 0, closed);
+    if (closed) {
         std::lock_guard<SafeMutex> g(g_label_fields_mutex);
         g_label_fields.clear();
-    } else if (!focused) {
-        tile_row_no_menu();
     }
     last = focused;
 }

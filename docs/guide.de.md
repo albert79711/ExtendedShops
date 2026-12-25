@@ -1001,7 +1001,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Zeigt `symbol.png` über die rechte untere Ecke des Logos |
 | `tile_numbers` | 1 | Kacheln der Mod-Styles zeigen oben links ihre Stelle im Tab (auf `logo.png` gezeichnet) |
-| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; der Kleiderschrank zeigt immer eine Reihe. Braucht einen Neustart des Spiels (Shops > Shop tiles) |
+| `shop_grid` | 3 | Die Kacheln von Friseuren, Tattoostudios, Nagelstudios und Kleidungsläden: `3` ein Raster aus 3 x 3, das nach unten scrollt, `0` eine Reihe wie im Spiel; der Kleiderschrank und alle anderen Läden zeigen immer eine Reihe. Braucht einen Neustart des Spiels (Shops > Shop tiles) |
 | `game_tabs_first` | 0 | 1: Die Tabs des Mods stehen hinter allen Tabs des Spiels. 0: Sie beginnen an zweiter Stelle. Braucht einen Neustart des Spiels (Shops > Game's tabs first) |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
 | `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |

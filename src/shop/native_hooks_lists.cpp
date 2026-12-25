@@ -1121,18 +1121,16 @@ uint32_t current_shop_place() { return shop_location(); }
 // was taken for the wardrobe (one row, no colour keys, 2026-12-22).
 void tell_layout_which_menu_opens(uint32_t type)
 {
-    if (is_wardrobe_type(type)) {
-        static bool told = false; // once per walk through the wardrobe's lists (tree lock held)
-        if (tile_row_wardrobe_asked()) {
-            item_texts_show_colour_keys(false);
-            told = false;
-        } else if (!std::exchange(told, true) && g_log) {
-            g_log("the wardrobe's lists are read while a shop's menu is open: it stays the shop's");
-        }
-    } else if (is_clothing_shop_type(type) ||
-               std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes)) {
-        tile_row_shop_asked();
+    static bool told = false; // once per walk through the wardrobe's lists (tree lock held)
+    const ShopMenuKind kind = menu_kind_of(type);
+    const bool taken = shop_list_asked(kind);
+    if (kind == ShopMenuKind::Mod) {
         item_texts_show_colour_keys(true);
+    } else if (kind == ShopMenuKind::Wardrobe && taken) {
+        item_texts_show_colour_keys(false);
+        told = false;
+    } else if (kind == ShopMenuKind::Wardrobe && !std::exchange(told, true) && g_log) {
+        g_log("the wardrobe's lists are read while a shop's menu is open: it stays the shop's");
     }
 }
 

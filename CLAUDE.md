@@ -62,6 +62,8 @@ when the work touches one of them.
   until the player puts a style there in a shop (2026-12-17). The game keeps them on only through the
   inventory. A kit that must be put on anew stays on until the look holding it is applied again (`g_renew_on_apply`): never take styles off first
   and wait for a load.
+- All shops of the game share one menu. What changes its layout or keys goes only to the shops named in
+  `shop/shop_menu_kind.cpp` (`menu_kind_of`); every other shop, known or not, stays the game's (issue 903).
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request`), `dev/` tools and Debug/Trace logs only with `developer=1` (`dev/dev_triggers.hpp`);
   the `developer` default in `shop/style_rules.hpp` stays `false`. A developer tool beside a feature is off in
