@@ -14,6 +14,7 @@
 
 #include "dev/recorder_filter.hpp"
 #include "fit/body_fit_crash.hpp"
+#include "fit/garment_ways.hpp"
 #include "game/language.hpp"
 #include "game/language_files.hpp"
 #include "game/pointer_path.hpp"
@@ -27,7 +28,9 @@
 #include "ui/markdown.hpp"
 #include "ui/native_view_key.hpp"
 #include "shop/item_lookup_stub.hpp"
+#include "shop/unlock_check_stub.hpp"
 #include "shop/hair_bodies.hpp"
+#include "shop/look_layers.hpp"
 #include "styles/piercing_places.hpp"
 #include "shop/npc_garments.hpp"
 #include "shop/saved_outfits.hpp"
@@ -745,6 +748,46 @@ void garments_left_out_of_racks_stay_items()
     CHECK(is_npc_garment(0x4A0273B1u) && is_left_out_of_racks(0x4A0273B1u) && garment_drawn_for(0x4A0273B1u) == 0);
 }
 
+// A garment whose way in the stores has only the material nobody set is drawn in one that has a colour (issue 865).
+void garments_without_colour_are_drawn_in_another_way()
+{
+    using namespace copies_parts;
+    constexpr uint32_t kPlain = 0x44E21C90u, kOpen = 0x1E2F0834u, kKnotted = 0x3D26F8C9u;
+    constexpr std::array<uint64_t, 3> kUnset = {0xD2288F458AC8C7E2u, 0x13B3A5B916AC7F30u, 0x8DC90D4805245ED9u};
+    const auto part = [](uint32_t way, uint64_t model, int hides, std::array<uint64_t, 3> material) {
+        WornPart made;
+        made.way = way;
+        made.model = model;
+        made.hides = hides;
+        for (int zone = 0; zone < hides; ++zone)
+            made.zones[zone / 8] |= static_cast<uint8_t>(1u << (zone % 8));
+        made.material = material;
+        return made;
+    };
+    // The Hiking Sneakers: the colour kit names parts of its own, the plain one is the template's; both ways listed
+    KitParts colour, base;
+    colour.parts = {part(kOpen, 0, -1, {1, 0, 0}), part(kKnotted, 0, -1, {1, 0, 0})};
+    base.parts = {part(kPlain, 7, 10, kUnset), part(kOpen, 8, 10, {5, 6, 7}), part(kKnotted, 7, 12, {5, 6, 7})};
+    base.lists_ways = true;
+    base.ways = {kPlain, kOpen};
+    CHECK(worn_in_way(all_parts({colour, base}), kOpen).material == (std::array<uint64_t, 3>{1, 6, 7}));
+    CHECK(way_with_colour({colour, base}, kPlain) == kOpen);
+    CHECK(way_with_colour({colour, base}, kKnotted) == kKnotted); // has its colour
+    // No list: the way with the same model goes before one that hides the same zones
+    base.lists_ways = false;
+    base.ways.clear();
+    CHECK(way_with_colour({colour, base}, kPlain) == kKnotted);
+    // Made for under a jacket: hides too much, so the other model is taken, and without that the way stays
+    base.parts[2] = part(kKnotted, 7, 98, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kOpen);
+    base.parts[1] = part(kOpen, 0, 10, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kPlain);
+    // A part that sets one field has a colour of its own
+    colour.parts.push_back(part(kPlain, 0, -1, {1, 0, 0}));
+    base.parts[1] = part(kOpen, 8, 10, {5, 6, 7});
+    CHECK(way_with_colour({colour, base}, kPlain) == kPlain);
+}
+
 void npc_garments_follow_the_range_of_their_rack()
 {
     RuleSettings s;
@@ -1008,6 +1051,23 @@ void log_files_split_rotate_and_summarise()
     CHECK(archived);
     CHECK(log_remove_old() > 0);
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
+}
+
+void the_areas_logs_stay_quiet_without_debug_log()
+{
+    const std::wstring ini = temp_folder() + L"no_such.ini";
+    log_set_levels(log_settings_from_ini(ini, false, false));
+    CHECK(!log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Warn, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Info, LogArea::Core));
+    CHECK(log_wants(LogLevel::Info, LogArea::Update));
+    log_set_levels(log_settings_from_ini(ini, false, true));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(!log_wants(LogLevel::Debug, LogArea::Styles)); // research lines stay with developer=1
+    log_set_levels(log_settings_from_ini(ini, true, false));
+    CHECK(log_wants(LogLevel::Info, LogArea::Styles));
+    CHECK(log_wants(LogLevel::Debug, LogArea::Styles));
+    log_set_levels(LogSettings{});
 }
 
 void list_line_reads_words_numbers_and_the_rest()
@@ -2803,6 +2863,76 @@ void the_item_lookup_hook_leaves_the_first_bytes()
     VirtualFree(code, 0, MEM_RELEASE);
 }
 
+const void* g_unlock_caller = nullptr;
+const void* g_unlock_set_seen = nullptr;
+
+// What the check's rest does with its frame: the unlock set in r14, the arguments still in their registers.
+bool rest_of_unlock_check(uint32_t id, const uint8_t* flag, void* transaction, const void* set)
+{
+    g_unlock_set_seen = set;
+    return id == 5 && *flag == 8 && transaction == &g_unlock_set_seen;
+}
+
+// The mod's check: what the game refuses passes for item 7.
+bool check_with_more_items(uint32_t id, const uint8_t* flag, void* transaction)
+{
+    g_unlock_caller = __builtin_return_address(0);
+    return game_unlock_check(id, flag, transaction) || id == 7;
+}
+
+// The transaction unlock check with the game's first instructions, hooked behind them, and VISE's kind of hook (a jump
+// over the first five bytes, which its own copy of them goes back behind) in front of it.
+void the_unlock_check_hook_leaves_the_first_bytes()
+{
+    static constexpr uint8_t kStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
+                                         0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
+    static constexpr uint8_t kJump[] = {0xFF, 0x25, 0, 0, 0, 0};
+    static constexpr uint8_t kRest[] = {0x4D, 0x89, 0xF1,                          // mov r9, r14
+                                        0xFF, 0x15, 14,   0,    0,    0,           // call [behind this code]
+                                        0x48, 0x81, 0xC4, 0x98, 0,    0,    0,     // add rsp, 98h
+                                        0x5B, 0x5F, 0x5E, 0x41, 0x5E, 0xC3, 0xCC}; // pop rbx, rdi, rsi, r14; ret
+    auto* code = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code)
+        return;
+    const auto put = [&](size_t at, const auto& what) { std::memcpy(code + at, &what, sizeof what); };
+    const int set = 0;
+    put(0, kStart);
+    put(15, int32_t(0x100 - kUnlockCheckStartSize)); // where the first instructions read the unlock set
+    put(kUnlockCheckStartSize, kJump);
+    put(kUnlockCheckStartSize + 6, reinterpret_cast<uint64_t>(&unlock_check_stub));
+    put(0x40, kRest);
+    put(0x40 + sizeof kRest, reinterpret_cast<uint64_t>(&rest_of_unlock_check));
+    put(0x100, reinterpret_cast<uint64_t>(&set));
+
+    g_unlock_check_detour = &check_with_more_items;
+    g_unlock_check_set = reinterpret_cast<const void* const*>(code + 0x100);
+    g_unlock_check_rest = reinterpret_cast<void (*)()>(code + 0x40);
+    const uint8_t flag = 8;
+    const auto check = reinterpret_cast<UnlockCheckFn>(code);
+    CHECK(check(5, &flag, &g_unlock_set_seen));
+    CHECK(g_unlock_set_seen == &set);
+    CHECK(!check(6, &flag, &g_unlock_set_seen));
+    CHECK(check(7, &flag, &g_unlock_set_seen));
+    MEMORY_BASIC_INFORMATION here{}, there{};
+    VirtualQuery(reinterpret_cast<const void*>(&rest_of_unlock_check), &here, sizeof here);
+    VirtualQuery(g_unlock_caller, &there, sizeof there);
+    CHECK(here.AllocationBase == there.AllocationBase); // the caller is this program, not the check or the stub
+
+    // Another mod's hook: the first five bytes stand in its own copy, which goes on behind them
+    std::memcpy(code + 0x200, kStart, 5);
+    put(0x205, kJump);
+    put(0x20B, reinterpret_cast<uint64_t>(code + 5));
+    const auto other_mods_original = reinterpret_cast<UnlockCheckFn>(code + 0x200);
+    CHECK(other_mods_original(5, &flag, &g_unlock_set_seen));
+    CHECK(!other_mods_original(6, &flag, &g_unlock_set_seen));
+    CHECK(other_mods_original(7, &flag, &g_unlock_set_seen));
+    g_unlock_check_detour = nullptr;
+    g_unlock_check_set = nullptr;
+    g_unlock_check_rest = nullptr;
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
 // The two values the game's animations move are no part of a character: read as 0 they took its torso away.
 void a_character_leaves_the_games_own_controls_alone()
 {
@@ -2936,13 +3066,15 @@ void garment_search_tries_every_outfit()
     CHECK(!one.next(1) && one.outfit == 0);
 }
 
-// The own brows and lashes are no items in the game and get none from the mod.
-void own_brows_and_lashes_stay_no_items()
+// The own brows, lashes and toenails are no items in the game and get none from the mod.
+void own_face_and_toenails_stay_no_items()
 {
     const uint32_t own_brows = 0x2E50B2E8u, npc_brows = 0x61320ED3u;
     set_style_template_by_kit(own_brows, 0x515A57C5u);
     force_style_template(virtual_style_index(own_brows), 0x515A57C5u);
     CHECK(is_virtual_item(own_brows) && virtual_template(own_brows) == 0);
+    force_style_template(virtual_style_index(kLuciasOwnToenails), 0x622E5027u); // issue 863
+    CHECK(is_virtual_item(kLuciasOwnToenails) && virtual_template(kLuciasOwnToenails) == 0);
     force_style_template(virtual_style_index(npc_brows), 0x515A57C5u);
     CHECK(virtual_template(npc_brows) == 0x515A57C5u);
 }
@@ -3057,9 +3189,18 @@ void saved_outfits_get_their_entries_back()
     CHECK(full.size() == 20 && !left_out);
 }
 
+void a_beard_and_a_moustache_share_one_place()
+{
+    const auto of = [](StyleGroup group, uint8_t page) { return place_page(AppearanceItem{1u, group, page}); };
+    CHECK(of(StyleGroup::FacialHair, kMoustachePage) == of(StyleGroup::FacialHair, kBeardPage));
+    CHECK(of(StyleGroup::FacialHair, 4) != of(StyleGroup::FacialHair, kBeardPage));
+    CHECK(of(StyleGroup::FacialHair, 4) != of(StyleGroup::FacialHair, 6));
+    CHECK(of(StyleGroup::Tattoos, kMoustachePage) == kMoustachePage);
+}
+
 int main()
 {
-    own_brows_and_lashes_stay_no_items();
+    own_face_and_toenails_stay_no_items();
     garment_search_tries_every_outfit();
     texts_come_in_the_language_in_use();
     the_games_language_is_known_by_its_hash();
@@ -3088,6 +3229,7 @@ int main()
     shop_ranges_know_every_list_and_garment_kind();
     own_range_survives_the_ini();
     garments_left_out_of_racks_stay_items();
+    garments_without_colour_are_drawn_in_another_way();
     npc_garments_follow_the_range_of_their_rack();
     npc_clothing_off_leaves_nobody_bare();
     play_as_candidates_carry_their_model_hash();
@@ -3101,6 +3243,7 @@ int main()
     pause_row_copies_are_known_by_name();
     hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
+    the_areas_logs_stay_quiet_without_debug_log();
     versions_are_ordered_by_semver();
     list_line_reads_words_numbers_and_the_rest();
     release_answer_names_the_setup_and_its_hash();
@@ -3137,6 +3280,7 @@ int main()
     a_character_leaves_the_games_own_controls_alone();
     the_body_control_hook_changes_only_the_value();
     the_item_lookup_hook_leaves_the_first_bytes();
+    the_unlock_check_hook_leaves_the_first_bytes();
     a_face_read_too_early_is_not_used();
     a_pointer_path_ends_with_its_block();
     other_mods_are_told_by_their_modules();
@@ -3144,6 +3288,7 @@ int main()
     the_native_view_key_counts_no_press_twice();
     a_saved_outfit_is_checked_without_the_mods_kits();
     saved_outfits_get_their_entries_back();
+    a_beard_and_a_moustache_share_one_place();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

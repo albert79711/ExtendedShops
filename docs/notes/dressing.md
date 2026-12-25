@@ -399,8 +399,22 @@ before that build.
   `05C36E72`: 168 zones), so the mod draws a garment in its own way only when that hides less of the body.
   The shirts of that model (21 colours, `2E5A0E07`) are never drawn on Lucia, whatever the log says ("put on the
   preview in place"), and take her top off: left out of the racks (`kGarmentsWithoutModels`). Their records are built
-  like those of `092A9973`, which is drawn (one own part in another way, the plain one in the base's base); the reason
-  is not known (2026-12-23).
+  like those of `092A9973`, which is drawn (one own part in another way, the plain one in the base's base). Both have
+  the unset material in the plain way (see below), so that alone does not make a piece invisible.
+- `_GET_EXPANDED_KIT_HASHES(0, kit)` answers with the list of property `1C65C1AA`, null when neither the kit nor its
+  bases have one. The story's script `0E8E47D1` looks through it for a pulled down way (`EBFD59B5`, `026594CD`) of every
+  worn mask but two kinds (`11695279`, `7F6CA80C`), some seconds after it came on, without a check for null. The
+  crash of issue 864 (NPC mask `C961C1DE`, 2026-12-24) fits that: the script interpreter read address 0x8 (game
+  +0x3DE915C) while that script ran, about 10 s after the mask came on. 158 of 498 NPC masks have no list; they get the one of a game mask with `44E21C90` alone
+  (`answer_ways_of_garment`). Read from the crash log, the scripts and the kit files; not yet seen in the game.
+- The material of a part is 24 bytes at +0x10 (three u64, each taken from the first record of the chain that sets it).
+  `D2288F458AC8C7E2 13B3A5B916AC7F30 8DC90D4805245ED9` is the unset one the templates carry: the piece shows without
+  its colours or not at all. No garment of the game is worn in a way with it; 872 NPC garments were (122 T-shirts, 112
+  polo shirts, 83 brogues, 50 sneakers ...), because their colours are only in the ways their NPCs wear: the Hiking
+  Sneakers `15B57F73` (issue 865, 2026-12-24). `way_with_colour` takes a listed way with a colour, else the one that
+  hides the most similar zones, but none that hides over 50 zones more (`092A9973`: 98 against 1): 812 pieces get
+  their colours, 60 stay as they were. Read from the kit files, not yet looked at in the game; `36A40AF1`, `992CD979`,
+  `D801AEA1` and `18B2F3A2` in `kGarmentsWithoutModels` have the same fault and may go back on the racks once seen drawn.
 - Property `1C65C1AA` of a kit lists its ways of wearing; the stores and the inventory's dressing take the first. For 255
   NPC garments (119 shirt dresses, 41 casual shirts, 30 polo shirts ...) no record of the chain has a part with that tag
   (`B0413688` and `468E7EA4`: `F656C40F`), so nothing is drawn although kit and models are loaded, in the preview and on
@@ -477,7 +491,16 @@ before that build.
   store does not stock, for the game's own racks too.
 - The kits of `9B98DC25`, `43D76491` and `CD122B19` never come: the game refuses the only outfit that has them.
   `761EC031` has its kit and its look never reads loaded; not seen whether it draws, so it stays on sale.
+- A look a shop asked for that never loads keeps the next saved game behind its loading screen for good: tattoo
+  `8FD8C03B`, looked at once, two loads out of two (2026-12-25). Of 6,096 styles it is the only one; it is left out
+  (`kStylesThatNeverLoad`).
 - Buying a garment with wear dresses the lead anew and can take off a bought piercing (`07686BAD`, with the set
   `061117DD` owned as well, which excludes it). The mod puts it on again once the rack has closed.
 - After a game start the first switch to the other lead puts the game's own outfit on them (`_ADD_INVENTORY_ITEM_TO_PED`
   by the game, Jason in swim shorts `8303B5E0`), not the clothes worn at the save.
+- `70DAE552` ("NPC Nails 79", `toenailsnatural_fr1_000_short`) is Lucia's own pair of toenails: three of her own outfits
+  hold it beside her brows and lashes (`character_kits_streamed.zmt`). It is no style: no tile, no item, and a removal
+  puts it back (`put_own_toenails_back`, issue 863). An entry of it on the off list marks a save where an older version
+  took it off; the next dressing puts it back and drops the entry.
+- All rigged long nails are made for the female body. Up to 1.2.1 a pair bought for Lucia while Jason was played was
+  booked for Jason; `take_nails_off_jason` clears what is left of it (issue 878, not seen in a log).

@@ -37,7 +37,7 @@ void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* remo
             removed->push_back(other);
     };
     auto rival = [&](const AppearanceItem& b) {
-        if (b.hash != kit && b.group == a.group && b.sub_page == a.sub_page)
+        if (b.hash != kit && b.group == a.group && place_page(b) == place_page(a))
             take(b.hash);
     };
     for (const AppearanceItem& b : kAppearanceItems)
@@ -877,6 +877,65 @@ void keep_owned_style_again(uint32_t model, uint32_t kit)
     log("dressing: NPC style %08X is owned and worn, but was not on the kept list: kept again", kit);
 }
 
+// A game beard of Jason's on Lucia (issues 462 and 854): an item of his inventory brings the kit, none of hers does.
+bool is_game_beard_of_jason_on_lucia(uint32_t model, uint32_t inv, uint32_t other_inv, uint32_t kit,
+                                     const AppearanceItem& a)
+{
+    if (model != kLuciaModel || a.group != StyleGroup::FacialHair)
+        return false;
+    bool his = false;
+    for (const ShopItemKind& s : kShopItemKinds) {
+        if (s.kind != PriceKind::FacialHair || is_virtual_item(s.item))
+            continue;
+        const std::vector<uint32_t> kits = kits_of_item(s.item);
+        if (s.item != kit && std::find(kits.begin(), kits.end(), kit) == kits.end())
+            continue;
+        if (inventory_item_count(inv, s.item))
+            return false;
+        his = his || inventory_item_count(other_inv, s.item);
+    }
+    return his;
+}
+
+// For the next report of a beard on Lucia: nobody owns it, so where it came from is not known and it stays.
+void tell_of_beard_without_owner(uint32_t kit)
+{
+    static std::unordered_set<uint32_t> told;
+    if (told.size() < 20 && told.insert(kit).second)
+        log("dressing: facial hair %08X is on Lucia, neither lead keeps or owns it: left as it is", kit);
+}
+
+// The toenails 1.3.1 and older took off Lucia with the mod's own: the "off" list still names them. True: they go into
+// this look.
+bool give_back_toenails_taken_off(EntityHandle ped, uint32_t model)
+{
+    const auto marked = [&] {
+        const auto off = g_off.find(model);
+        return off != g_off.end() &&
+               std::find(off->second.begin(), off->second.end(), kLuciasOwnToenails) != off->second.end();
+    };
+    if (!is_lucia_model(model) || shop_menu_open() || g_random_on.load())
+        return false;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!marked())
+            return false;
+    }
+    const uint32_t head = worn_head_kit(ped);
+    if (!head || head != own_head_of(lead_of_model(model)))
+        return false; // later, once she looks like herself
+    const bool back = put_own_toenails_back(ped, model, g_take_off);
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (marked()) {
+        std::vector<uint32_t>& off = g_off[model];
+        std::erase(off, kLuciasOwnToenails);
+        if (off.empty())
+            g_off.erase(model);
+        g_dirty = true;
+    }
+    return back;
+}
+
 // An NPC style (not a hairstyle) on a lead that the OTHER lead bought and this lead neither keeps nor holds in its
 // inventory came in with the other lead's look. LarpCity 2026-12-21: Lucia's grillz 11E6C54D, fitted to her face, were
 // in Jason's saved look too and hung under his chin. It comes off. Only what the other lead owns: a style of this
@@ -906,8 +965,24 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
     size_t changed = 0;
     for (uint32_t k : on_ped) {
         AppearanceItem a{};
-        if (!is_virtual_item(k) || is_base_face_kit(k) || !describe(k, a) || a.group == StyleGroup::Hair ||
-            has(kept, k) || has(other_mod, k) || has(take_off, k) || is_played_character_kit(model, k))
+        if (is_base_face_kit(k) || is_own_toenail_kit(k))
+            continue;
+        if (!describe(k, a)) {
+            if (model != kLuciaModel || !is_part_of_a_game_beard(k))
+                continue;
+            a.group = StyleGroup::FacialHair;
+        }
+        if (!is_virtual_item(k)) {
+            if (!has(kept, k) && !has(other_mod, k) && !has(take_off, k) && !is_played_character_kit(model, k) &&
+                is_game_beard_of_jason_on_lucia(model, inv, other_inv, k, a)) {
+                take_off.push_back(k);
+                ++changed;
+                log("dressing: %08X of a game beard Jason owns and Lucia does not is on Lucia: it comes off", k);
+            }
+            continue;
+        }
+        if (a.group == StyleGroup::Hair || has(kept, k) || has(other_mod, k) || has(take_off, k) ||
+            is_played_character_kit(model, k))
             continue;
         const uint32_t own_count = count_in_save(inv, k);
         const uint32_t other_count = count_in_save(other_inv, k);
@@ -918,10 +993,20 @@ size_t take_off_unowned_npc_styles(uint32_t model, const std::vector<uint32_t>& 
                 k, model, own_count, int(has(other_kept, k)), other_count);
         if (own_count && !g_rolled.count(k)) // a random look's comes off again (kept_styles_look_backup.cpp)
             keep_owned_style_again(model, k);
-        if (own_count || !others)
+        // Jason has no shop for nails: a pair no list names is a leftover of Lucia's (issue 878)
+        const bool stray_nails =
+            a.group == StyleGroup::Nails && model == kJasonModel && !others && !other_look_mod_seen();
+        if (own_count || (!others && !stray_nails)) {
+            if (!own_count && a.group == StyleGroup::FacialHair && model == kLuciaModel)
+                tell_of_beard_without_owner(k);
             continue;
+        }
         take_off.push_back(k);
         ++changed;
+        if (stray_nails) {
+            log("dressing: nails %08X are on Jason without being on a list or in an inventory: they come off", k);
+            continue;
+        }
         log("dressing: NPC style %08X of the other lead is on model %08X without being kept or in its inventory: it "
             "comes off",
             k, model);
@@ -1002,6 +1087,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - reinterpret_cast<uintptr_t>(self);
     step("start (model %08X, asked from +%llX%s%s)", model, static_cast<unsigned long long>(from), why ? ", " : "",
          why ? why : "");
+    refresh = give_back_toenails_taken_off(ped, model) || refresh;
     filter_by_save(model, kits, true);
     note_active_styles(model, kits);
     step("inventory asked, %zu styles", kits.size());
@@ -1187,6 +1273,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 put_on_list += k;
             }
         }
+        if (put_on && ped_read)
+            put_worn_mask_in_last(coll, model, on_ped);
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
     // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
@@ -1265,7 +1353,10 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> missing;
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return missing;
+    const bool masked = worn_mask(on) != 0;
     for (uint32_t kit : kits) {
+        if (masked && is_piercing_under_masks(kit)) // off for as long as the mask covers it
+            continue;
         if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
             continue;
         if (std::find(on.begin(), on.end(), kit) == on.end() &&
@@ -1305,13 +1396,21 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return worn;
     for (uint32_t kit : kits) {
-        if (is_base_face_kit(kit))
+        if (is_base_face_kit(kit) || is_own_toenail_kit(kit))
             continue;
         bool is_on = wears(on, parts, kit);
         for (uint32_t real : kits_of_item(kit))
             is_on = is_on || (!is_base_face_kit(real) && wears(on, parts, real));
         if (is_on)
             worn.push_back(kit);
+    }
+    // An NPC style taken off once can be a kit of a game beard bought since: it is that beard's now, and taking it off
+    // took the beard along (2026-12-25, 7BF39BA2 of 078C943A went 19 s after the purchase).
+    if (!worn.empty()) {
+        const std::vector<uint32_t> of_game_items = kits_of_worn_game_items(model);
+        std::erase_if(worn, [&](uint32_t kit) {
+            return std::find(of_game_items.begin(), of_game_items.end(), kit) != of_game_items.end();
+        });
     }
     return worn;
 }
@@ -1370,7 +1469,7 @@ void poll_dressing(double dt)
         g_dressing = true;
         for (uint32_t kit : g_renew_now)
             take_style_off_ped(g_dress_ped, kit);
-        hide_worn_game_beard_kits_for_own_dressing();
+        hide_kits_of_worn_game_beard(lead_model_of_ped(g_dress_ped));
         const bool ok = apply_outfit_request(g_dress_ped, g_request);
         g_dressing = false;
         if (g_dress_quiet) {

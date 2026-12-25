@@ -251,6 +251,8 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
         g_dressing = false;
         note_just_taken_off(model, used);
         put_own_brows_and_lashes_back(ped, model, used);
+        if (std::any_of(used.begin(), used.end(), is_toenail_style) && put_own_toenails_back(ped, model, used))
+            start_dressing(ped, model, true);
     }
 }
 } // namespace kept_styles_parts
@@ -348,7 +350,8 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
             // The characters' own lashes and brows are NPC styles too (NPC Lashes 20 = Jason's own 5D08BCE5): never an
             // unbought preview, or they came off and went back on every 3 s after a barber visit (round 16, 14:49:59)
             if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || is_base_face_kit(kit) ||
-                !describe_layer(kit, a) || (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
+                is_own_toenail_kit(kit) || !describe_layer(kit, a) ||
+                (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
                 continue;
             shown.emplace_back(kit, at);
         }
@@ -1211,8 +1214,8 @@ void mark_bought_piercing_or_grill_worn(uint32_t model)
             inv, job.kit, job.replaced_read ? job.replaced : garments_the_bought_look_left_out(inv, job.kit, ped));
     const bool asked = count && !worn && on_ped && put_on_inventory_item(inv, job.kit, &answer);
     if (asked || job.pass == 1 || job.pass >= 8 || (job.only_if_on_ped && g_options.developer))
-        log("bought NPC %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
-            job.only_if_on_ped ? "garment" : "piercing or grill", job.kit, job.pass, inv, count,
+        log("bought %s %08X, pass %d: inventory %08X holds %u, %s%s%s (the game answered %lld)",
+            job.only_if_on_ped ? "NPC garment" : "piercing, grill or beard", job.kit, job.pass, inv, count,
             worn ? "marked worn" : "not marked worn", on_ped ? "" : ", not worn by the lead",
             asked ? ", asked to be worn" : "", static_cast<long long>(answer));
     // Picked to wear, but its kit is still not in the store: no pick of something else (2026-12-23 20:50:07, Jason's

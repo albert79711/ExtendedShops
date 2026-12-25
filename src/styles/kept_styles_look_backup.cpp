@@ -94,10 +94,11 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
         }();
         const uint32_t cat = kit_category(kit);
         const auto c = cat ? by_category.find(cat) : by_category.end();
-        if (c == by_category.end())
+        const bool beard_part = c == by_category.end() && is_part_of_a_game_beard(kit);
+        if (c == by_category.end() && !beard_part)
             return false;
         item = kit;
-        group = c->second;
+        group = beard_part ? StyleGroup::FacialHair : c->second;
         return true;
     }
     item = it->second.first;
@@ -143,7 +144,8 @@ std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
         // dev.451 (2026-12-16: the random look took the own eyebrows off): the base brows, lashes and Lucia's
         // brow colour kits are in every game make-up's kit list, so they read as worn make-up, and the random look's
         // strip and its watch after a roll took them off. They are the character's face, never a style.
-        if (is_base_face_kit(k))
+        // Lucia's own toenails neither.
+        if (is_base_face_kit(k) || is_own_toenail_kit(k))
             continue;
         if (style_of_kit_cached(k, item, g) && (groups & group_bit(g)))
             out.push_back(k);

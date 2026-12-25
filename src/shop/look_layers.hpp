@@ -38,6 +38,13 @@ constexpr bool is_base_face_kit(uint32_t k)
     return is_base_brow_kit(k) || is_base_lash_kit(k) || k == 0x776B20B8 || k == 0x72C83830;
 }
 
+// Lucia's own toenails, as the outfits the game itself has for her hold them beside her brows and lashes. They are in the
+// NPC nail tables too: a remove tile took them off with the mod's toenails and she had none any more (issue 863,
+// 2026-12-24). A bought pair takes their place; they come back with its removal (put_own_toenails_back).
+constexpr uint32_t kLuciasOwnToenails = 0x70DAE552u;
+constexpr bool is_own_toenail_kit(uint32_t k) { return k == kLuciasOwnToenails; }
+constexpr uint8_t kToenailsPage = 19;
+
 constexpr uint8_t kBrowMakeupPage = 15, kLashMakeupPage = 16;
 
 // Brows group pages 9 (lashes) and 10 (lash colours); 7 and 8 are brows and brow colours.
@@ -49,6 +56,15 @@ constexpr AppearanceItem look_layer_of(const AppearanceItem& a)
     if (a.group != StyleGroup::Brows)
         return a;
     return {a.hash, StyleGroup::Makeup, is_lash_page(a.sub_page) ? kLashMakeupPage : kBrowMakeupPage};
+}
+
+// A beard and a moustache are one item of the game's facial hair: the inventory has one place for both, and a purchase
+// takes the other one out. Kept beside a beard just bought, the moustache was dressed again and took the place back
+// (2026-12-24, E8E55D0E over 006072EF: paid, count 0 after 0.14 s). Their tabs and names go by the page itself.
+constexpr uint8_t kBeardPage = 3, kMoustachePage = 5;
+constexpr uint8_t place_page(const AppearanceItem& a)
+{
+    return a.group == StyleGroup::FacialHair && a.sub_page == kMoustachePage ? kBeardPage : a.sub_page;
 }
 
 } // namespace extshops

@@ -266,6 +266,7 @@ size_t g_apply_item_collection = SIZE_MAX;
 size_t g_using_component = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
+size_t g_kit_ways = SIZE_MAX;
 size_t g_included_kits = SIZE_MAX;
 thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked about on this thread
 size_t g_fillout_ui_data = SIZE_MAX;
@@ -906,6 +907,32 @@ void call_with_alias(size_t site, NativeCallContext* c)
     }
 }
 
+// _GET_EXPANDED_KIT_HASHES(0, kit) -> the ways a garment can be worn in (its property 1C65C1AA), null when it lists
+// none. Some seconds after a lead put a mask on, a script of the story looks through its ways for a pulled down one
+// and does not check for null: most likely how the game ended with the NPC mask C961C1DE (issue 864, 2026-12-24).
+// 158 of the 498 NPC masks list no way, the masks of the stores nearly all do. Such a garment is worn the plain way
+// alone, so the list of a game mask that has just that one answers.
+void answer_ways_of_garment(size_t site, NativeCallContext* c)
+{
+    constexpr uint32_t kMaskWornPlain = 0x7DA2183Bu;
+    g_orig[site](c);
+    if (c->arg_count < 2 || !c->args || !c->result || c->result[0] || !is_npc_garment(low(c->args[1])))
+        return;
+    const uint64_t asked = c->args[1];
+    c->args[1] = with_low(asked, kMaskWornPlain);
+    g_orig[site](c);
+    c->args[1] = asked;
+    static SafeMutex mutex;
+    static std::unordered_set<uint32_t> told;
+    std::lock_guard<SafeMutex> g(mutex);
+    if (!told.insert(low(asked)).second)
+        return;
+    char line[160];
+    std::snprintf(line, sizeof line, "NPC garment %08X lists no ways of wearing: %s", low(asked),
+                  c->result[0] ? "the game is told the plain one" : "the game mask's list is missing too");
+    log_info(LogArea::Shop, line);
+}
+
 // Who called a native: null for the game itself and for this mod, else the calling module's file name (another
 // mod, or VISE on behalf of a script or plugin).
 uintptr_t g_game_from = 0, g_game_to = 0;
@@ -1297,6 +1324,10 @@ bool is_own_code(const void* address)
         }
         return;
     }
+    if (I == g_kit_ways) {
+        answer_ways_of_garment(I, c);
+        return;
+    }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
     if (c->arg_count >= 1 && c->args && c->result &&
@@ -1340,6 +1371,8 @@ bool is_own_code(const void* address)
         return;
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller))
         name_kit_as_the_game_does(c);
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && !is_own_code(caller) && is_mask(low(c->args[1])))
+        before_mask_goes_in(low(c->args[0]), low(c->args[1]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
@@ -1377,10 +1410,12 @@ bool is_own_code(const void* address)
             c->result[0] = 1;
             // 1.1.0-dev.117 (2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
             // the menu makes the entry's list the tile is there; asked later (the tile is looked at or bought) it
-            // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
+            // is not when the player owns no mod style of its kinds, and the menu calls it sold out. Clean Shaven takes
+            // a beard of the game's as well and reads "Applied" without one: it is always there (2026-12-24: the beards'
+            // tab came without it while the only beard worn was one of the game's).
             const ResetAction* action = reset_action_of_item(low(c->args[1]));
             const bool listing = GetTickCount64() - g_reset_entry_listed_ms.load(std::memory_order_relaxed) < 500;
-            if (action && action->shop == ResetShop::Barber && !listing &&
+            if (action && action->shop == ResetShop::Barber && low(c->args[1]) != kBeardOffTile && !listing &&
                 !player_owns_mod_style_for_tile(low(c->args[1])))
                 c->result[0] = 0;
             static std::atomic<int> lines{0};
@@ -1848,6 +1883,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_kit_props = i;
         else if (std::strcmp(name, "MISC::_DOES_KIT_EXIST") == 0)
             g_kit_exists = i;
+        else if (std::strcmp(name, "MISC::_GET_EXPANDED_KIT_HASHES") == 0)
+            g_kit_ways = i;
         else if (std::strcmp(name, "MISC::_GET_INCLUDED_KITS_FOR_MODEL") == 0)
             g_included_kits = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST") == 0)

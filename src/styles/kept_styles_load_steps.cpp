@@ -95,11 +95,14 @@ void note_loading_change(bool loading)
         note_item_record_type(0);
         g_use_type_search = TypeSearch{};
         forget_styles_left_off();
-        forget_shop_looks();
+        forget_shop_looks("a save is loading");
         g_grill_check_since = 0;
+        hide_game_beard_kits_for_the_load();
     }
-    if (!loading && was_loading)
+    if (!loading && was_loading) {
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
+        note_load_over();
+    }
     was_loading = loading;
     g_in_loading = loading;
     g_loading_now.store(loading, std::memory_order_relaxed);
@@ -277,7 +280,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                     continue;
                 // The own brows and lashes are the character's face, worn or not: used up, they were gone from the
                 // stored outfit and off after the next clothing store (Jason's 5D08BCE5, 2026-12-22)
-                if (is_base_face_kit(v.hash))
+                if (is_base_face_kit(v.hash) || is_own_toenail_kit(v.hash))
                     continue;
                 const uint32_t count = inventory_item_count(inv, v.hash);
                 uint64_t guid[2];

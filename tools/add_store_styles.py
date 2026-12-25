@@ -28,6 +28,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from joaat import joaat, tattoo_category_names  # noqa: E402 (the shared name hash, tools/joaat.py)
+
 HAIR = "864B03AE"
 # The 4 beard ids of the barber's beard list in character_kits_streamed.zmt that no shop sells (31F5D82C 9A47AA0A
 # A8EF5701 DE1AC157) were taken out in 0.32.211: no kit record and no model in any game file, so nothing can load them.
@@ -48,6 +51,7 @@ for path in sys.argv[5:]:
 in_files = set()
 holders = defaultdict(set)  # kit -> model files that hold it
 file_category = {}
+variant_of = {}  # kit -> the kit it is a variant of (its category is that kit's)
 model = None
 for line in open(scan, errors="replace"):
     p = line.split()
@@ -58,6 +62,19 @@ for line in open(scan, errors="replace"):
         holders[p[0].upper()].add(model)
         if not p[1].startswith("="):
             file_category.setdefault(p[0].upper(), p[1].upper())
+        else:
+            variant_of.setdefault(p[0].upper(), p[1][1:].upper())
+
+
+def category_of(kit):
+    """The kit category from the dumps or the kit files; a variant has that of the kit it is made from."""
+    for _ in range(4):
+        cat = next((d[kit][0] for d in dumps if kit in d), file_category.get(kit))
+        if cat or kit not in variant_of:
+            return cat
+        kit = variant_of[kit]
+    return None
+
 
 styles_path, hair_path, cat_path = (os.path.join(src, n) for n in ("virtual_styles.hpp", "virtual_hair.hpp", "npc_kit_categories.hpp"))
 styles_text, hair_text, cat_text = (open(p).read() for p in (styles_path, hair_path, cat_path))
@@ -84,6 +101,10 @@ for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "style
         c, g, pg = line.split()
         if c.upper() in SORTED_ONLY:
             sorting[c.upper()] = (g, int(pg))
+# Tattoo kit categories only NPCs wear, known by name: body tattoos (page 24, as in tools/gen_npc_styles.py), also
+# those of the face; the studio row their name points to takes them (tools/gen_npc_tattoo_rows.py).
+for name in tattoo_category_names():
+    sorting.setdefault("%08X" % joaat(name), ("Tattoos", 24))
 
 
 def place(kit, cat):
@@ -102,6 +123,10 @@ def is_item(kit):
     return kit in sold or any(kit in d and d[kit][1] != "0" for d in dumps)
 
 
+# Variants the game's appearance table lists are looks of the game's own items, not NPC styles.
+appearance_text = open(os.path.join(src, "appearance_items.hpp")).read()
+listed_looks = set(re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::", appearance_text))
+
 new = []
 first = dumps[0]
 for kit, (cat, item) in sorted(first.items()):
@@ -117,7 +142,9 @@ with_model = []
 for kit in sorted(in_files):
     if kit in taken or kit in known or kit in failed or is_item(kit):
         continue
-    cat = next((d[kit][0] for d in dumps if kit in d), file_category.get(kit))
+    if kit in variant_of and kit in listed_looks:
+        continue
+    cat = category_of(kit)
     if cat and (p := place(kit, cat)):
         new.append(p)
         with_model.append(kit)

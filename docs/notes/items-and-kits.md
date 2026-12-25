@@ -226,6 +226,12 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   engine added that item to the single beard slot and the bought game beard left the save (count 0, paid). While the
   game dresses from a look (1.5 s from `_ADD_INVENTORY_ITEM_TO_PED`), the item lookups answer "no item" for the
   kits of the game beard worn (`set_kits_of_worn_game_items`, `shop/native_hooks.cpp`).
+  Most of the game's beards have such a kit (33 NPC styles, `npc_styles_in_game_beards`, `shop/style_copies.cpp`), as
+  Unkempt Full Beard `34AF6B37` with `E8E55D0E`. A load books the save's look itself, 8 s after the loading screen comes
+  up and before any look goes on a ped: `03E8FCBA` -> `03E971B8` -> `027C6B8E`, which asks the item definition lookup
+  about each kit first and puts the item into the inventory. The inventory cannot be asked by then which beard is worn,
+  so that one caller gets "no item" for all 33 during a load, except those a lead bought as NPC styles. Not the other
+  callers: `0288B4EB` reads the save's inventory and drops what has no definition.
   Game make-ups with brows or lashes of their own have the same fault: EA0CE93C puts on DC1FC815 and BB0A7FD4, both
   NPC styles. 0.1 s after the purchase the lashes take the worn mark, and the shop's remove takes only them off.
   Hiding the kits from the item lookups as for beards is not enough (tried 2026-12-24, taken back): with count 0 they

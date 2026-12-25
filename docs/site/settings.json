@@ -1,5 +1,5 @@
 {
   "help": "Settings of the mod's page. Edit on GitHub and commit to main: the page is rebuilt in about a minute. changelog_from: the oldest release whose notes the page shows (every release from it up to the newest, newest first). changelog_open: the release whose full notes are open at first; the others show their highlights and open on a click. The Download button always takes the newest release.",
   "changelog_from": "1.1.0",
-  "changelog_open": "1.3.1"
+  "changelog_open": "1.3.2"
 }

@@ -23,6 +23,9 @@ Rewrites in src/:
 
   ExtendedShops_character_kit_places.txt (optional) written by the same developer scan: every place a known
                                     style's key stands in a model file
+Not for adding styles to the tables as they are: it writes the models and categories anew and drops what
+add_store_styles.py and the kit searches put in. New styles go in with add_store_styles.py, which only adds.
+
 usage: gen_npc_styles.py <ExtendedShops_character_kits.txt> <ExtendedShops_kits.txt> <src folder> [<places.txt>
        [<shop_items.csv>]]
 """
@@ -36,6 +39,7 @@ BODY_PAGE = ("Tattoos", 24)  # no page of the appearance table: NPC tattoos belo
 
 
 from model_hash import model_hash  # noqa: E402 (the shared model hash, tools/model_hash.py)
+from joaat import joaat, tattoo_category_names  # noqa: E402 (the shared name hash, tools/joaat.py)
 
 
 def read_table(path):
@@ -103,6 +107,12 @@ if len(sys.argv) > 5:
     for cat, v in kind_votes.items():
         if cat not in page_of and v.most_common(1)[0][0] == "tattoos":
             page_of[cat] = BODY_PAGE
+
+# Tattoo kit categories no studio item has (only NPCs wear them) are named in tools/tattoo_category_names.txt: their
+# NPC tattoos get BODY_PAGE too (also those of the face and head: as body tattoos their models are not pinned like
+# the face tattoo models), and the studio row their name points to takes them (tools/gen_npc_tattoo_rows.py).
+for name in tattoo_category_names():
+    page_of.setdefault(joaat(name), BODY_PAGE)
 
 new = {}
 for kit in holders:

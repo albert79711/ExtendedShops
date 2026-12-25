@@ -216,6 +216,10 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
   Spiels an und speichere, bevor du den Mod deinstallierst.
 - **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
   Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
+- **Ohrpiercings gehen ab, solange eine Maske die Ohren bedeckt.** Das Spiel zeigt nie beides. NPC-Piercing-Sets und
+  Piercings am Ohrläppchen kommen zurück, wenn du die Maske abnimmst.
+- **Einige der neuen NPC-Tattoos zeigen nichts.** Nicht alle der 1.000 neuen Tattoos wurden im Spiel geprüft. Bitte
+  [melde](#fehler-gefunden) Kacheln ohne Tattoo.
 
 <a name="geplant"></a>
 
@@ -228,7 +232,8 @@ keinen Look, den ein anderer Mod deiner Figur gibt.
 
 <img src="images/readme/section-bug.de.jpg?v=5" alt="Fehler gefunden?" width="100%">
 
-Wähle im Menü des Mods **Help → Report a problem on GitHub**.
+Öffne im Menü des Mods **Help**, schalte **Debug logs** ein und stell das Problem noch einmal nach. Wähle dann auf
+derselben Seite **Report a problem on GitHub**.
 
 1. Der Mod packt deine Einstellungen und Logs in eine Zip, ohne deinen Windows-Benutzernamen und den Computernamen.
 2. Das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) öffnet sich im Browser, Version und Runner sind schon

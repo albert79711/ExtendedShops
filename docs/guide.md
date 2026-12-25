@@ -254,7 +254,7 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 ### NPC styles
 
-- **5,152 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
+- **6,401 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
 - **Tabs:** NPC styles are sorted by kind:
 
@@ -286,18 +286,18 @@ The mod adds its styles and clothes to the shop menus of the game, as additional
 
 | | |
 |---|---:|
-| **NPC styles as new shop items** | **5,152** |
-| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 1,759 |
+| **NPC styles as new shop items** | **6,401** |
+| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 3,009 |
 | &nbsp;&nbsp;Hairstyles | 1,290 |
 | &nbsp;&nbsp;Beard colours | 907 |
 | &nbsp;&nbsp;Hair colours | 376 |
 | &nbsp;&nbsp;Piercings | 301 |
 | &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nails | 182 |
+| &nbsp;&nbsp;Nails | 181 |
 | &nbsp;&nbsp;Beards and moustaches | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
-| **New in the shops, in all** | **about 6,500** |
+| **New in the shops, in all** | **about 7,700** |
 
 Plus every magazine, chapter, edition and pack style unlocked, and the brows and lashes of all NPCs (371 brows, 37
 lashes; `npc_brows=0` leaves them out). Hairstyles with the same 3D model share one tile, so the hairstyle tabs show
@@ -988,6 +988,7 @@ means off. Changes to the file apply from the next game start.
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
+| `debug_log` | 0 | 1: every part of the mod writes its own log, for a bug report. 0: only the start, warnings, errors, updates and the install check (Help > Debug logs) |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles the mod adds to the shops: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
@@ -1106,14 +1107,14 @@ start and not deleted. To open the folder, use **Help > Open the mod folder** in
 </p>
 
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
-error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
+error of all parts. With **Debug logs** on (page **Help**, ini `debug_log`), each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
 `update`, `dev`, `reload` (hot reloads) and `install` (the install check). `logs\summary.txt` counts the lines and
 codes of each session and states how the session ended. It is written when the game closes, one second after each
 warning or error, and at a crash, including the place of the crash. If a crash could not be recorded, it is noted at
 the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`, `INFO`
-(always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
+(the core, `update` and `install` always, the other parts with `debug_log=1`) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
 `CONV-E01`; [the log codes](notes/log-codes.md) list them with their meaning and likely cause. The same line many
 times in a row is written once, followed by `same as above xN`. Old logs are archived: a full file (4 MB for
 `ExtendedShops.log`, 2 MB for a part) goes to `logs\archive\`, the last session's files are kept as `.previous.log`
@@ -1464,6 +1465,10 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
   the game instead and save.
 - **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
   tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
+- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
+  piercings come back when you take the mask off.
+- **Some of the new NPC tattoos show nothing.** Not all of the 1,000 new tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="found-a-bug"></a>
 
@@ -1479,11 +1484,12 @@ If the problem remains, check the [known issues](#known-issues) and [report it](
   <sub>The page Help with Report a problem on GitHub</sub>
 </p>
 
-1. Open the menu page **Help** and press **Report a problem on GitHub**. The mod saves your logs in a zip file and
+1. Open the menu page **Help**, turn on **Debug logs** and make the problem happen again.
+2. On the same page press **Report a problem on GitHub**. The mod saves your logs in a zip file and
    opens its folder. It also opens the bug report form in your browser, with version, runner and start already filled
    in.
-2. Drag the zip into the form, or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
-3. Write what you did, what happened and what you expected. Add a screenshot if the problem is visible in the game.
+3. Drag the zip into the form, or paste it with <kbd>Ctrl</kbd> + <kbd>V</kbd>.
+4. Write what you did, what happened and what you expected. Add a screenshot if the problem is visible in the game.
    Submit the form.
 
 You need a GitHub account. The mod does not send the report itself.
@@ -1566,6 +1572,7 @@ scripts in `tools/`).
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_lookup_stub.cpp` | The way from the middle of the game's item lookup into the mod and back: its first bytes stay the game's, so VISE and other mods can hook it for clothing of their own |
+| `unlock_check_stub.cpp` | The same for the purchase's unlock check, so clothing that other mods add through VISE can be bought beside ExtendedShops |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
 | `category_fixes.cpp` | Kinds corrected by hand (`data\category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
 | `hair_bodies.cpp` | The body each NPC hairstyle is made for (`generated/hair_bodies.hpp` from `tools/gen_hair_bodies.py`), for the switch `hair_own_body` and the random look |

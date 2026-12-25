@@ -221,6 +221,11 @@ void add_services_row(extshops::GuiPage& page)
 void add_log_rows(extshops::GuiPage& page)
 {
     page.rows.push_back(section_row(tr("Logs")));
+    page.rows.push_back(toggle_row(
+        "debug_log", tr("Debug logs"),
+        tr("On: every part of the mod writes its own log. Turn it on before you reproduce a problem for a bug report. "
+           "Off: only the start, warnings and errors are written, so the logs stay small."),
+        settings().debug_log, false));
     page.rows.push_back(open_row("log_show_latest", tr("Newest log lines"),
                                  tr("Opens the newest 60 lines of every part of the mod in a window over this menu.")));
     uint64_t total = 0;
@@ -249,7 +254,12 @@ void show_log_files()
 
 bool log_pages_do(const extshops::GuiInput& in)
 {
-    if (in.id == "log_show_latest") {
+    if (in.id == "debug_log") {
+        auto s = settings();
+        s.debug_log = !s.debug_log;
+        apply_settings(s);
+        log_line(std::string("menu window: debug logs ") + (s.debug_log ? "on" : "off"));
+    } else if (in.id == "log_show_latest") {
         extshops::gui_show_info(tr("Newest log lines"), latest_text());
     } else if (in.id == "log_show_files") {
         show_log_files();

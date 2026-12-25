@@ -48,6 +48,11 @@ void npc_outfit_wanted(uint32_t kit);
 // The same for the style a shop previews (the tile the player is on): its outfit is asked for before the others.
 void npc_outfit_wanted_first(uint32_t kit);
 
+// A shop's look the mod asked for and no longer waits for, still loading. Without the outfit that brings its NPC style
+// `kit` it never gets there, and a saved game loaded then waits for every look asked for: the outfit is kept until the
+// look is loaded, and a look that does not load is given back. Script thread.
+void npc_look_left_loading(uint64_t lo, uint32_t hi, uint32_t kit);
+
 // A character the lead plays as: the first outfit of its model is asked for and held for the session, so that its
 // face and body kits (`kits`) stay in the kit store without the character around. A load empties the store: the outfit
 // is asked for anew when one of them left. Script thread.

@@ -31,6 +31,8 @@ SKIP = {  # hooked on their own in native_hooks.cpp
 # _GET_INCLUDED_KITS_FOR_MODEL: the shops call a style "Applied" when this fails for the item's outfit (see
 # native_aliases.cpp), which it does for every NPC style.
 EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES", "MISC::_DOES_KIT_EXIST",
+         # a mask's ways of wearing, read without a check for none (native_aliases.cpp, issue 864)
+         "MISC::_GET_EXPANDED_KIT_HASHES",
          "MISC::_GET_INCLUDED_KITS_FOR_MODEL", "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC",
          # the game puts a look on a ped: watched for the log line that says why bought styles left the look
          "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED",

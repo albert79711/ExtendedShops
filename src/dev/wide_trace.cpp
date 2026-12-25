@@ -46,6 +46,24 @@ Handler g_orig[kSites] = {};
 std::atomic<uint8_t> g_state[kSites + kAliases] = {}; // 0 unseen, 1 seen in the baseline, 2 logged in the watch
 void (*g_log)(const std::string&) = nullptr;
 uintptr_t g_game_lo = 0, g_game_hi = 0;
+
+// VISE wraps the natives it knows: the game's own calls of those reach the hooks from its module.
+bool from_game(uintptr_t at)
+{
+    if (at >= g_game_lo && at < g_game_hi)
+        return true;
+    static uintptr_t lo = 0, hi = 0;
+    if (!hi) {
+        const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(L"vise_core.dll"));
+        if (!base)
+            return false;
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        lo = base;
+        hi = base + reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + static_cast<uintptr_t>(dos->e_lfanew))
+                        ->OptionalHeader.SizeOfImage;
+    }
+    return at >= lo && at < hi;
+}
 std::atomic<int> g_phase{kOff};
 std::atomic<int> g_lines{0};
 std::atomic<uint64_t> g_start_ms{0};
@@ -309,7 +327,7 @@ void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
 // template body each of them was a full copy of this code, 1.5 MB of the .asi).
 [[gnu::noinline]] void trace_site(size_t site, NativeCallContext* c, uintptr_t from)
 {
-    if (from < g_game_lo || from >= g_game_hi || !watched(site)) {
+    if (!from_game(from) || !watched(site)) {
         g_orig[site](c);
         return;
     }
@@ -439,7 +457,7 @@ void note_bundle_call(const char* name, const NativeCallContext* c)
 
 void wide_trace_alias_answered(const char* name, const NativeCallContext* c, uintptr_t caller)
 {
-    if (c && c->args && c->arg_count > 0 && caller >= g_game_lo && caller < g_game_hi) {
+    if (c && c->args && c->arg_count > 0 && from_game(caller)) {
         note_watched_word_call(name, c->args, c->arg_count, true, c->result ? c->result[0] : 0);
         note_bundle_call(name, c);
     }
@@ -449,30 +467,27 @@ bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kO
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
-    if (c && c->args && caller >= g_game_lo && caller < g_game_hi && !item_lookup_watch_running())
+    if (c && c->args && from_game(caller) && !item_lookup_watch_running())
         note_watched_word_call(name, c->args, c->arg_count, false, 0);
-    if (recorder_on() && alias_index < kAliases && caller >= g_game_lo && caller < g_game_hi) {
+    if (recorder_on() && alias_index < kAliases && from_game(caller)) {
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
         recorder_call(kSites + alias_index, name, c && c->args ? c->args : nullptr, n, false, 0);
     }
-    if (g_box_on.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
-        caller < g_game_hi) {
+    if (g_box_on.load(std::memory_order_relaxed) && alias_index < kAliases && from_game(caller)) {
         uint64_t a[6] = {};
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
         for (int i = 0; i < n && i < 6; ++i)
             a[i] = c->args[i];
         box_note(kSites + alias_index, a, n, false, 0); // called before the native ran: no answer yet
     }
-    if (g_focus_armed.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
-        caller < g_game_hi) {
+    if (g_focus_armed.load(std::memory_order_relaxed) && alias_index < kAliases && from_game(caller)) {
         uint64_t a[6] = {};
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
         for (int i = 0; i < n && i < 6; ++i)
             a[i] = c->args[i];
         focus_note(kSites + alias_index, name, a, n, false, 0);
     }
-    if (g_phase.load(std::memory_order_relaxed) == kOff || alias_index >= kAliases || caller < g_game_lo ||
-        caller >= g_game_hi)
+    if (g_phase.load(std::memory_order_relaxed) == kOff || alias_index >= kAliases || !from_game(caller))
         return;
     uint64_t a[6] = {};
     const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;

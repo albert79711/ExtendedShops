@@ -7,6 +7,10 @@ body:
         with the logs, and without the logs we can rarely find the cause.
 
         Many answers are in the [wiki](https://github.com/iMex6K/ExtendedShops/wiki).
+
+        **Beware of scam answers.** We never ask you to paste a command into PowerShell, the command prompt or the Run
+        window, or to download a "fix" from another site. Do not run such a command, also when the comment sounds
+        helpful.
   - type: textarea
     id: question
     attributes:

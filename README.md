@@ -209,6 +209,10 @@ another mod gives your character.
   the game instead and save.
 - **Some of the game's make-ups come off only in part.** This concerns make-ups with brows or lashes of their own. The
   tile can show them as not applied. To take such a make-up off, use "Remove Mod Make-up" at the barber.
+- **Ear piercings come off while a mask covers the ears.** The game never shows both. NPC piercing sets and ear lobe
+  piercings come back when you take the mask off.
+- **Some of the new NPC tattoos show nothing.** Not all of the 1,000 new tattoos have been checked in the game. Please
+  [report](#found-a-bug) tiles without a tattoo.
 
 <a name="upcoming"></a>
 
@@ -221,7 +225,8 @@ another mod gives your character.
 
 <img src="docs/images/readme/section-bug.jpg?v=5" alt="Found a bug?" width="100%">
 
-In the mod's menu, choose **Help → Report a problem on GitHub**.
+In the mod's menu, open **Help**, turn on **Debug logs** and make the problem happen again. Then choose **Report a
+problem on GitHub** on the same page.
 
 1. The mod packs your settings and logs into a zip, without your Windows user name and computer name.
 2. The [bug report form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) opens in your browser, with version and runner

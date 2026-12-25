@@ -9,6 +9,68 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-25
+
+### Highlights
+
+- About 1,000 more NPC tattoos in the tattoo studios
+- Fixed a crash some seconds after putting on an NPC mask
+- Fixed beards that changed, got lost or left a dark layer on the face
+- Lucia keeps her own toenails when the mod's styles are removed
+- Fixed NPC clothing that was invisible or without its colours
+
+Restart needed: yes
+
+### General
+
+- <details><summary>Smaller logs, with a new switch Debug logs on the page Help</summary>
+  <sub><i>Off by default: only the start, warnings and errors are written. Turn it on before you reproduce a problem for
+  a bug report.</i></sub>
+  </details>
+
+### Shops
+
+- <details><summary>About 1,000 more NPC tattoos in the tattoo studios</summary>
+  <sub><i>Tattoos on spots only NPCs have (upper and lower arms, thighs, sides of the back, face and more) had no tab and
+  were left out. They now stand in the tab of the closest spot. Tattoos on the right wrist moved from the torso to the
+  right arm, and the numbers in some tattoo names change.</i></sub>
+  </details>
+
+### Bug Fixes
+
+- **Barber and Tattoo Studio**
+  - <details><summary>Fixed Lucia's own toenails missing after the mod's styles are removed</summary>
+    <sub><i>Her own toenails stood among the NPC nails and were removed with them. They are no longer sold as an NPC
+    style. If they are already missing, they come back after the next load. If you reinstalled the mod since, use Remove
+    all styles of the mod once.</i></sub>
+    </details>
+  - Fixed nails meant for Lucia staying on Jason's hands
+  - <details><summary>Fixed a dark layer staying on the face after a beard was changed or removed</summary>
+    <sub><i>Some of the game's beards bring stubble, side whiskers or chin hair of their own. They now go with the
+    beard.</i></sub>
+    </details>
+  - <details><summary>Fixed a beard of Jason's, or its dark shadow, staying on Lucia's face</summary>
+    <sub><i>It comes off by itself when Jason owns that beard and Lucia does not.</i></sub>
+    </details>
+  - Fixed one of the game's beards turning into an NPC beard after a load
+  - Fixed a bought beard being lost when an NPC moustache was worn, and the other way round
+  - Fixed Remove Mod Hairstyles taking beards and make-up off, also when it was only looked at
+  - Fixed Clean Shaven missing while one of the game's beards is worn
+  - Fixed the Remove Polish button missing on NPC nails
+  - Fixed Remove Mod Piercings putting the piercings back on when the studio closes
+- **Clothing Stores**
+  - <details><summary>Fixed a crash some seconds after putting on an NPC mask</summary>
+    <sub><i>158 of the NPC masks could cause it.</i></sub>
+    </details>
+  - Fixed some NPC masks not going on in the item wheel while an NPC ear piercing is worn
+  - <details><summary>Fixed NPC clothing that was invisible or without its colours</summary>
+    <sub><i>For example Lucia's Hiking Sneakers, and many T-shirts, polo shirts and brogues.</i></sub>
+    </details>
+- **Stability**
+  - Fixed a possible crash shortly after loading a save with NPC clothing on
+- **Other Mods**
+  - Fixed ExtendedShops keeping out the purchase check that VISE 0.9.9 and newer adds for clothing of other mods
+
 ## [1.3.1] - 2026-12-24
 
 ### Highlights
@@ -786,7 +848,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.0...v1.2.1

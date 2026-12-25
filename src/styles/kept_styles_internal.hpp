@@ -146,6 +146,7 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 extern std::map<uint32_t, std::vector<uint32_t>> g_character_look;
 // The kit category of hairstyles (the game's, the NPCs', the story characters' own)
 constexpr uint32_t kHairKitCategory = 0x864B03AEu;
+constexpr uint32_t kToenailKitCategory = 0xC9469A2Bu;
 // The groups a swap mod's character keeps their own look in: what the remove tiles give back
 constexpr uint32_t kCharacterLookGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
                                           group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows);
@@ -328,6 +329,14 @@ std::vector<uint32_t> garments_worn_another_way(EntityHandle ped, uint32_t model
                                                 const std::vector<uint32_t>& garments);
 // insert_kit for a kit of the lead's look: a garment goes in the way it was worn, else the way the stores put it on.
 bool insert_as_worn(uint32_t coll, uint32_t model, uint32_t kit);
+// kept_styles_masks.cpp: the game leaves one of the two off where a look holds a mask that covers the ears and a
+// piercing set or an ear lobe piercing: the one put in first.
+bool is_piercing(uint32_t kit);
+bool is_piercing_under_masks(uint32_t kit);
+uint32_t worn_mask(const std::vector<uint32_t>& on); // 0 for none
+bool look_holds_a_mask(uint32_t coll, const std::vector<uint32_t>& items);
+// A mask the lead wears goes into the look `coll` again, behind the piercings just put in
+void put_worn_mask_in_last(uint32_t coll, uint32_t model, const std::vector<uint32_t>& on);
 // kept_styles_garments_off.cpp: a few seconds after a dressing `off` must be off, once `put_on` is on. `give_back`: what
 // did not come on leaves nobody bare, `off` goes on again there.
 void check_garments_after_look(uint32_t model, const std::vector<uint32_t>& off, const std::vector<uint32_t>& put_on,
@@ -379,6 +388,7 @@ void renew_own_face_after_remove(EntityHandle ped); // kept_styles_character_ste
 void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
+std::vector<uint32_t> kits_of_worn_game_items(uint32_t model); // beard, make-up, nails, grill and their kits
 bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
@@ -511,6 +521,7 @@ struct FilledCollection {
     uint8_t tile_face = 0;                 // Lashes (1) and brows (2) the game make-up in the look brings
     int inserts = 0;                       // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;        // Kits of the worn game item an NPC style looked at replaces
+    uint32_t mask = 0;                     // a mask is in: kept piercings went in before it
     bool beard_off = false;                // The look of the Clean Shaven tile: no beard goes in
     uint32_t held_tile = 0;                // A booked remove tile put in first: a pick only if more tiles follow
     uint64_t filled_ms = 0;                // when the game last put a kit into it
@@ -523,7 +534,9 @@ struct FilledCollection {
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
-void forget_shop_looks(); // at a loading screen
+std::vector<uint32_t> kept_styles_for_look(uint32_t model); // those the inventory still holds, none with the switch off
+void forget_in_remove_previews(const std::vector<uint32_t>& replaced);
+void forget_shop_looks(const char* why); // at a loading screen and at a character switch
 extern SafeMutex g_removed_mutex;
 extern std::unordered_set<uint32_t> g_removed_in_shop;
 
@@ -551,7 +564,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
 // while in the studio.
 void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
-void hide_worn_game_beard_kits_for_own_dressing(); // before the mod applies a look to the player
+void hide_kits_of_worn_game_beard(uint32_t model); // right before a look goes on that lead
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
 uint32_t purchase_model();
@@ -607,6 +620,7 @@ extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
 // Which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
+bool game_item_kind(uint32_t item, uint32_t& groups, int& sub); // of a game item no table of styles describes
 struct RemoveFilter {
     uint32_t groups = 0;
     int hair_sub = -1;      // -1 every hair item, 0 hairstyles only, 1 hair colours only
@@ -616,7 +630,7 @@ struct RemoveFilter {
     bool match(uint32_t key) const
     {
         AppearanceItem a{};
-        if (!describe(key, a) || !(groups & group_bit(a.group)))
+        if (!describe(key, a) || !(groups & group_bit(a.group)) || is_own_toenail_kit(key))
             return false;
         return a.group != StyleGroup::Hair || hair_sub < 0 || (a.sub_page == 1) == (hair_sub == 1);
     }
@@ -624,10 +638,26 @@ struct RemoveFilter {
     bool match_barber(uint32_t key) const
     {
         AppearanceItem a{};
-        return barber_all || match(key) || (!describe(key, a) && hairstyles());
+        if (barber_all || match(key))
+            return true;
+        if (describe(key, a))
+            return false;
+        // A game item of no table of styles: by its kind in the shops. Without it Jason's beards and make-ups on
+        // Lucia counted as hairstyles, and Remove Mod Hairstyles took them off (2026-12-24).
+        uint32_t kind = 0;
+        int sub = -1;
+        return game_item_kind(key, kind, sub) ? (groups & kind) != 0 : hairstyles();
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// kept_styles_beard_parts.cpp: stubble, side whiskers and chin hair some game beards bring beside their hair
+std::vector<uint32_t> beard_parts_of(uint32_t item); // of a game beard, or of the ones an NPC style is a kit of
+bool is_part_of_a_game_beard(uint32_t kit);
+const ShopItemKind* shop_item_kind(uint32_t item); // the price table's entry of a game item, null: none
+void note_replaced_beard(uint32_t out, uint32_t in);
+std::vector<uint32_t> parts_of_replaced_beard(); // by the last purchase, without what the new beard brings
+void hide_game_beard_kits_for_the_load();        // as a load begins, and once its save's lists are read
+void take_beard_parts_off(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& parts);
 // The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
 // tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
 std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all);
@@ -649,6 +679,11 @@ std::vector<uint32_t> kits_kept_out_by_request();
 // Kits of an earlier look_without.request list the newest one leaves out: they go back on (taken once)
 std::vector<uint32_t> take_kits_put_back_by_request();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
+// Lucia without any toenails gets her own ones into the next look. True: start a dressing for it.
+bool is_toenail_style(uint32_t kit);
+// `taken_off`: kits taken off the ped a moment ago, which its list still shows.
+bool put_own_toenails_back(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& taken_off);
+bool take_nails_off_jason(const vise::Host& host, EntityHandle ped, uint32_t model); // a tick step
 // kept_styles_garments_off.cpp: the NPC clothing the character wears goes into g_take_off (start a dressing after it);
 // false when some of it stays on because no clothing of the game is owned for its place.
 bool take_npc_garments_off(EntityHandle ped, uint32_t model, uint32_t inventory);

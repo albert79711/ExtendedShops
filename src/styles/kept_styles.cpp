@@ -278,7 +278,7 @@ uint64_t slot_of(uint32_t kit)
         const uint32_t cat = a.group == StyleGroup::Piercings ? piercing_place(kit_category(kit)) : kit_category(kit);
         return cat ? (1ull << 40) | cat : 0;
     }
-    return (2ull << 40) | (uint64_t(a.group) << 8) | a.sub_page;
+    return (2ull << 40) | (uint64_t(a.group) << 8) | place_page(a);
 }
 
 std::unordered_set<uint32_t> g_rolled; // every NPC style a random look gave this session (never put back)
@@ -357,10 +357,12 @@ KitLists as_kept_now(const KitLists& read, bool (*left_out)(uint32_t kit))
 
 void kept_styles_parts::use_kept_lists_locked(KeptLists lists)
 {
-    g_kept = as_kept_now(lists.kept, [](uint32_t kit) { return !is_virtual_item(kit); });
-    // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit
+    const auto is_no_style = [](uint32_t kit) { return !is_virtual_item(kit) || is_own_toenail_kit(kit); };
+    g_kept = as_kept_now(lists.kept, is_no_style);
+    // base face kits: written by 1.1.1 and older after a remove tile, see is_base_face_kit. Lucia's own toenails, written
+    // by 1.3.1 and older, stay until she has them back (give_back_toenails_taken_off).
     g_off = as_kept_now(lists.off, [](uint32_t kit) { return is_base_face_kit(kit); });
-    g_kept_elsewhere = as_kept_now(lists.elsewhere, [](uint32_t kit) { return !is_virtual_item(kit); });
+    g_kept_elsewhere = as_kept_now(lists.elsewhere, is_no_style);
     g_own_hair = std::move(lists.own_hair);
     g_character_look = std::move(lists.character_look);
     g_own_face = std::move(lists.own_face);
@@ -415,7 +417,7 @@ int g_mark_pass = 0;
 
 bool g_mark_only = false; // the mark comes after the mod's own dressing, not a purchase: nothing is used up
 
-WearMark g_wear_mark; // a bought NPC piercing or grill still to be marked worn (guarded by g_mutex)
+WearMark g_wear_mark; // a bought NPC piercing or grill, or a game beard, still to be marked worn (guarded by g_mutex)
 
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 
@@ -1026,6 +1028,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))
+        return;
+    if (take_nails_off_jason(host, ped, model))
         return;
     if (refresh_look_after_game_start(host, ped, model))
         return;

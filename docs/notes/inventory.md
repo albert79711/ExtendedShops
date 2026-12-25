@@ -12,6 +12,10 @@ item list holds pointers only, no item key; the item being bought is the one las
   `B1362542` when the item itself carries flag 8 (not unlocked for purchase), `1AE73071` when a required unlock (a
   pack or edition) is missing. `_INVENTORY_APPLY_ITEM_COLLECTION` runs the check again, so forcing only the
   VALIDATE result books nothing.
+- VISE 0.9.9 and newer hook this check too, for clothing other mods add (`VISE::_ITEM_INFO_ADD`), only while its first 12
+  bytes are the game's. The mod's hook therefore sits at `+0x13` (`shop/unlock_check_stub.hpp`), behind four pushes,
+  `sub rsp, 98h` and `mov r14, [0xA922F90]` (the unlock set); id, flag and transaction are still in ecx, rdx and r8
+  there. With VISE's hook in front the return address lies in VISE: `game_code_that_asked` finds the game's own caller.
 - Behind it is the **unlock flag test** `0x6132B0` `bool(set, u32 id, u8 flags)` with 24 callers. An id that is not
   in the set counts as locked.
 - `F535BF14` means the item has no entry in the item extras table (see below).

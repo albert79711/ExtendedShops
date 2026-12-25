@@ -260,7 +260,7 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 ### NPC-Styles
 
-- **5.152 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
+- **6.401 NPC-Styles als Shop-Artikel:** Frisuren, Bärte und Schnurrbärte, Haar- und Bartfarben, Make-up, Tattoos,
   Piercings, Nägel und Grillz, die das Spiel nur NPCs anzieht, jeweils neben den Artikeln derselben Art
 - **Tabs:** NPC-Styles sind nach Art sortiert:
 
@@ -292,18 +292,18 @@ Der Mod ergänzt die Shop-Menüs des Spiels um eigene Tabs und Kacheln mit seine
 
 | | |
 |---|---:|
-| **NPC-Styles als neue Shop-Artikel** | **5.152** |
-| &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 1.759 |
+| **NPC-Styles als neue Shop-Artikel** | **6.401** |
+| &nbsp;&nbsp;Tattoos (einschließlich der Gang-Gesichtstattoos) | 3.009 |
 | &nbsp;&nbsp;Frisuren | 1.290 |
 | &nbsp;&nbsp;Bartfarben | 907 |
 | &nbsp;&nbsp;Haarfarben | 376 |
 | &nbsp;&nbsp;Piercings | 301 |
 | &nbsp;&nbsp;Make-up | 219 |
-| &nbsp;&nbsp;Nägel | 182 |
+| &nbsp;&nbsp;Nägel | 181 |
 | &nbsp;&nbsp;Bärte und Schnurrbärte | 100 |
 | &nbsp;&nbsp;Grillz | 18 |
 | **Styles des Spiels in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |
-| **Neu in den Shops, insgesamt** | **rund 6.500** |
+| **Neu in den Shops, insgesamt** | **rund 7.700** |
 
 Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet, und die Brauen und Wimpern aller NPCs (371
 Brauen, 37 Wimpern; `npc_brows=0` lässt sie weg). Frisuren mit demselben 3D-Modell teilen sich eine Kachel, deshalb
@@ -1006,6 +1006,7 @@ an, `0` bedeutet aus. Änderungen an der Datei gelten ab dem nächsten Spielstar
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
 | `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
+| `debug_log` | 0 | 1: Jeder Teil des Mods schreibt sein eigenes Log, für einen Fehlerbericht. 0: nur der Start, Warnungen, Fehler, Updates und die Installationsprüfung (Help > Debug logs) |
 | `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |
 | `groups` | alle | Arten von Styles, die der Mod in die Shops bringt: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
@@ -1128,14 +1129,14 @@ Ordner.
 </p>
 
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
-jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
+jeden Fehler aller Teile. Mit **Debug logs** (Seite **Help**, ini `debug_log`) schreibt jeder Teil seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
 `fit`, `ui`, `update`, `dev`, `reload` (Hot Reloads) und `install` (die Installationsprüfung). `logs\summary.txt`
 zählt die Zeilen und Codes jeder Sitzung und nennt, wie die Sitzung endete. Die Datei wird beim Schließen des Spiels
 geschrieben, eine Sekunde nach jeder Warnung oder jedem Fehler und bei einem Absturz, mit der Stelle des Absturzes.
 Konnte ein Absturz nicht aufgezeichnet werden, wird er beim nächsten Start vermerkt.
 
 Jede Zeile hat dieselben Spalten: `Zeit | Stufe | Bereich | Code | Text | Schlüssel=Wert`. Stufen sind `ERROR`,
-`WARN`, `INFO` (immer geschrieben) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat
+`WARN`, `INFO` (Kern, `update` und `install` immer, die anderen Teile mit `debug_log=1`) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat
 einen festen Code wie `CONV-E01`; [die Log-Codes](notes/log-codes.md) listen sie mit Bedeutung und wahrscheinlicher
 Ursache. Dieselbe Zeile viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN`. Alte Logs
 werden archiviert: Eine volle Datei (4 MB bei `ExtendedShops.log`, 2 MB bei einem Teil) kommt nach `logs\archive\`,
@@ -1505,6 +1506,10 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
   Spiels an und speichere, bevor du den Mod deinstallierst.
 - **Manche Make-ups des Spiels gehen nur zum Teil ab.** Das betrifft Make-ups mit eigenen Brauen oder Wimpern. Die
   Kachel kann sie als nicht angewendet zeigen. Nimm so ein Make-up beim Friseur mit "Remove Mod Make-up" ab.
+- **Ohrpiercings gehen ab, solange eine Maske die Ohren bedeckt.** Das Spiel zeigt nie beides. NPC-Piercing-Sets und
+  Piercings am Ohrläppchen kommen zurück, wenn du die Maske abnimmst.
+- **Einige der neuen NPC-Tattoos zeigen nichts.** Nicht alle der 1.000 neuen Tattoos wurden im Spiel geprüft. Bitte
+  [melde](#fehler-gefunden) Kacheln ohne Tattoo.
 
 <a name="fehler-gefunden"></a>
 
@@ -1520,11 +1525,12 @@ Besteht das Problem weiter, prüfe die [bekannten Probleme](#bekannte-probleme) 
   <sub>Die Seite Help mit Report a problem on GitHub</sub>
 </p>
 
-1. Auf der Menüseite **Help** **Report a problem on GitHub** drücken. Der Mod speichert deine Logs in einer Zip-Datei
+1. Auf der Menüseite **Help** **Debug logs** einschalten und das Problem noch einmal nachstellen.
+2. Auf derselben Seite **Report a problem on GitHub** drücken. Der Mod speichert deine Logs in einer Zip-Datei
    und öffnet ihren Ordner. Außerdem öffnet er im Browser das Fehlerformular, in dem Version, Runner und Start schon
    ausgefüllt sind.
-2. Die Zip ins Formular ziehen oder mit <kbd>Strg</kbd> + <kbd>V</kbd> einfügen.
-3. Schreib, was du gemacht hast, was passiert ist und was du erwartet hast. Ist das Problem im Spiel zu sehen, füge
+3. Die Zip ins Formular ziehen oder mit <kbd>Strg</kbd> + <kbd>V</kbd> einfügen.
+4. Schreib, was du gemacht hast, was passiert ist und was du erwartet hast. Ist das Problem im Spiel zu sehen, füge
    einen Screenshot hinzu. Sende das Formular ab.
 
 Du brauchst ein GitHub-Konto. Der Mod verschickt den Bericht nicht selbst.

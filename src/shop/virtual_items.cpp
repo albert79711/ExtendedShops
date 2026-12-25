@@ -189,7 +189,12 @@ void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
 // The characters' own brows and lashes are no items in the game. With a template they became make-ups to it, in the
 // game's one make-up slot: buying a make-up that brings them (Subtle Natural 6F7E211C) booked the brows as the make-up
 // taken out, and the one just bought lost its worn mark (2026-12-24).
-static bool stays_without_item(size_t index) { return is_base_face_kit(kVirtualStyleKits[index].hash); }
+// Lucia's own toenails neither: they would take the salon's nail slot from a bought pair of fingernails.
+static bool stays_without_item(size_t index)
+{
+    const uint32_t kit = kVirtualStyleKits[index].hash;
+    return is_base_face_kit(kit) || is_own_toenail_kit(kit);
+}
 
 void force_style_template(size_t index, uint32_t real_item)
 {
